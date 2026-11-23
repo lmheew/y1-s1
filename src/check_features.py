@@ -489,13 +489,14 @@ with sync_playwright() as p:
     pg = ctx.new_page()
     pg.goto(BASE + '/')
     pg.wait_for_selector('#news .n-day')
+    # (the home page draws the latest six entries, so the older of those days may have left it)
+    shown = [d for d in ('2026-11-17', '2026-11-19', '2026-11-20') if pg.locator(f'#news .n-day:has(time[datetime="{d}"])').count()]
     check('new (20 Nov): the days Quiz 09, the improper integrals and Quiz 10 arrived are New on the home page',
-          pg.locator('#news .n-day:has(time[datetime="2026-11-17"]) .new-pill').count() == 1
-          and pg.locator('#news .n-day:has(time[datetime="2026-11-19"]) .new-pill').count() == 1
-          and pg.locator('#news .n-day:has(time[datetime="2026-11-20"]) .new-pill').count() == 1)
+          '2026-11-20' in shown and all(pg.locator(f'#news .n-day:has(time[datetime="{d}"]) .new-pill').count() == 1 for d in shown), shown)
     pg.goto(BASE + '/math/integrals/')
     pg.wait_for_selector('#view-summary .unit')
-    check('new (20 Nov): Calculus midterm 2 has its own tab dots, Exams with its past midterms', dots(pg) == ['practice', 'formulas', 'quizzes', 'exams'], dots(pg))
+    # Exams holds this year's paper of 23 Nov, after this moment, so it has no dot here (see 23 Nov below)
+    check('new (20 Nov): Calculus midterm 2 has its own tab dots', dots(pg) == ['practice', 'formulas', 'quizzes'], dots(pg))
     pills = [pg.locator(f'#su-{u} .unit-head .new-pill').count() for u in ('u1', 'u2', 'u3', 'u4', 'u5', 'u6')]
     check('new (20 Nov): Calculus midterm 2 marks the lessons of the last 14 days, not the first one or its graph',
           pills == [0, 1, 1, 1, 1, 1] and pg.locator('#gx-riemann .new-pill').count() == 0, pills)
@@ -517,6 +518,21 @@ with sync_playwright() as p:
     pg.wait_for_selector('#past')
     check('new (20 Nov): its AY2024 past midterm is New, the older ones not', pg.locator('#p2024 .sheet-title .new-pill').count() == 1
           and pg.locator('#past .sheet-title .new-pill').count() == 1, pg.locator('#past .sheet-title .new-pill').count())
+    ctx.close()
+
+    # ---- noon on 23 Nov, when this year's paper of the integral part arrived: Calculus midterm 2's Exams has its dot,
+    # and its five past midterms (17, 20 and 23 Nov) are New ----
+    ctx = b.new_context(viewport={'width': 390, 'height': 844})
+    ctx.clock.set_fixed_time(datetime.datetime(2026, 11, 23, 12, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=9))))
+    ctx.route(STUB, lambda r: r.fulfill(status=200, body='', content_type='text/css'))
+    pg = ctx.new_page()
+    pg.goto(BASE + '/math/integrals/')
+    pg.wait_for_selector('#view-summary .unit')
+    check('new (23 Nov): Calculus midterm 2 has a dot on Exams, for this year\'s paper', 'exams' in dots(pg), dots(pg))
+    pg.click('#tab-exams')
+    pg.wait_for_selector('#past')
+    check('new (23 Nov): this year\'s paper is New, with the past midterms of 17 and 20 Nov', pg.locator('#p2026 .sheet-title .new-pill').count() == 1
+          and pg.locator('#past .sheet-title .new-pill').count() == 5 and 'exams' not in dots(pg), pg.locator('#past .sheet-title .new-pill').count())
     ctx.close()
 
         # ---- the picker at noon on the day Calculus midterm 2 was last updated (its card's date, which each What's new line

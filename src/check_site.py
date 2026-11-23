@@ -442,11 +442,12 @@ with sync_playwright() as p:
         check(f'{label}: a midterm 2 mock answer opens with its steps', page.locator('#im5-q6 .answer li').count() == 3
               and page.locator('#im5-q6 .steps > *').count() >= 4, page.locator('#im5-q6 .steps > *').count())
         check(f'{label}: midterm 2 Exams has no sideways scroll', overflow(page) <= 0, overflow(page))
-        check(f'{label}: midterm 2 Exams has the past midterms of the integral part, AY2022 to AY2025',
-              [x.inner_text().strip() for x in page.locator('#past .seg-btn').all()] == ['AY2022', 'AY2023', 'AY2024', 'AY2025'] and page.locator('#past h2').inner_text() == 'Past midterms')
+        check(f'{label}: midterm 2 Exams has the past midterms of the integral part, AY2022 to AY2026 (this year\'s)',
+              [x.inner_text().strip() for x in page.locator('#past .seg-btn').all()] == ['AY2022', 'AY2023', 'AY2024', 'AY2025', 'AY2026'] and page.locator('#past h2').inner_text() == 'Past midterms')
         if PASSWORD:
             check(f'{label}: the one unlock opens them too, as mock-like sheets with their questions',
-                  page.locator('#past .sheet.lock').count() == 0 and page.locator('#past .sheet.mock').count() == 4 and page.locator('#p2022 .rq').count() == 3
+                  page.locator('#past .sheet.lock').count() == 0 and page.locator('#past .sheet.mock').count() == 5 and page.locator('#p2022 .rq').count() == 3
+                  and page.locator('#p2026 .rq').count() == 6 and page.locator('#p2026 .parts li.solo').count() == 2 and '100 pt' in page.locator('#p2026 .sheet-sub').inner_text()
                   and page.locator('#p2025 .rq').count() == 6 and page.locator('#p2025 .parts li.solo').count() == 1 and '100 pt' in page.locator('#p2025 .sheet-sub').inner_text()
                   and page.locator('#p2023 .rq').count() == 3 and page.locator('#p2024 .rq').count() == 4 and page.locator('#p2024 .parts li.solo').count() == 3
                   and page.locator('#p2024 .time').inner_text() == '60:00' and '100 pt' in page.locator('#p2024 .sheet-sub').inner_text())
@@ -458,14 +459,15 @@ with sync_playwright() as p:
             q.locator('details.ent > summary').click()
             q.locator('.ent-in').nth(1).fill('s Gamma(s)')
             q.locator('.ent-check').click()
-            check(f'{label}: the unlocked AY2025 paper has answer boxes that mark, and its Finish button; the older papers have none',
+            check(f'{label}: the unlocked AY2025 and AY2026 papers have answer boxes that mark, and their Finish buttons; the older papers have none',
                   page.locator('#p2025 .ent-in').count() == 14 and page.locator('#p2025 .t-done').count() == 1
+                  and page.locator('#p2026 .ent-in').count() == 13 and page.locator('#p2026 .t-done').count() == 1
                   and page.locator('#p2022 .ent, #p2023 .ent, #p2024 .ent').count() == 0
                   and q.locator('.ent-row').nth(1).get_attribute('class') == 'ent-row ok' and q.locator('.ent-tally').inner_text() == '1 of 3 right',
                   (page.locator('#p2025 .ent-in').count(), q.locator('.ent-row').nth(1).get_attribute('class')))
             page.locator('#p2025 .mk-clear').click()
         else:
-            check(f'{label}: midterm 2 past midterms are locked', page.locator('#past .sheet.lock').count() == 4 and page.locator('#past .rq').count() == 0)
+            check(f'{label}: midterm 2 past midterms are locked', page.locator('#past .sheet.lock').count() == 5 and page.locator('#past .rq').count() == 0)
         check(f'{label}: midterm 2 Exams has no sideways scroll', overflow(page) <= 0, overflow(page))
         hits = search(page, 'riemann')
         check(f'{label}: midterm 2 search finds the lesson and its practice', any(t.startswith('Practice · Day 14 & 15') for t in hits)

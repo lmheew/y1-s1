@@ -60,6 +60,13 @@
   ],
   "news": [
     {
+      "date": "2026-11-23",
+      "subject": "math",
+      "title": "Calculus midterm 2: this year's midterm",
+      "text": "Calculus midterm 2's Exams tab has this year's midterm of the integral part (23 Nov), retyped with step-by-step answers and answer boxes (password needed). Besides definite integrals on an interval, a log form, a root form and two integrals by parts, it has a volume of revolution with a hole, the length of y = ln x, and the area under a parametric curve.",
+      "link": "math/integrals/#exams"
+    },
+    {
       "date": "2026-11-21",
       "subject": "math",
       "title": "Calculus midterm 2: answer boxes in the mocks",
