@@ -60,6 +60,13 @@
   ],
   "news": [
     {
+      "date": "2026-11-24",
+      "subject": "physics",
+      "title": "Physics final: the new class schedule",
+      "text": "Physics final: the page follows the class schedule as of 17 Nov. It adds 19-9 The adiabatic expansion of an ideal gas (Class 55, 5 Jan) and 20-3 Refrigerators and real engines (Class 58, 12 Jan), so both are on the exam again: their “Not on the exam” tags are gone and the night-before sheet has their formulas. Only 15-3 and 18-6 stay off the exam. 16-1 moves to Class 35 (24 Nov), 16-2 and 16-3 to Class 36 (26 Nov), and 16-5 (Class 40, 3 Dec) is an online class, on demand.",
+      "link": "physics/final/"
+    },
+    {
       "date": "2026-11-23",
       "subject": "math",
       "title": "Calculus midterm 2: this year's midterm",

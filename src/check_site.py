@@ -552,9 +552,9 @@ with sync_playwright() as p:
               page.locator('#view-summary section.unit').count() == 6 and page.locator('#view-summary .smod').count() == 40
               and page.locator('#view-summary .smod .wex').count() == 40 and page.locator('#view-summary .tile').count() == 7,
               (page.locator('#view-summary .smod').count(), page.locator('#view-summary .wex').count()))
-        check(f'{label}: Physics final: 36 modules show their class, 4 are marked not on the schedule',
-              page.locator('.smod-when:not(.off)').count() == 36 and page.locator('.smod.unlisted .smod-when.off').count() == 4
-              and sorted(page.locator('.smod.unlisted').evaluate_all('els => els.map(e => e.id)')) == ['su-c15-m153', 'su-c18-m186', 'su-c19-m199', 'su-c20-m203'])
+        check(f'{label}: Physics final: 38 modules show their class, the 2 the schedule leaves out are marked not on the exam',
+              page.locator('.smod-when:not(.off)').count() == 38 and page.locator('.smod.unlisted .smod-when.off').count() == 2
+              and sorted(page.locator('.smod.unlisted').evaluate_all('els => els.map(e => e.id)')) == ['su-c15-m153', 'su-c18-m186'])
         check(f'{label}: Physics final Summary has no sideways scroll', overflow(page) <= 0, overflow(page))
         shot(page, f'{label}-physics-final-summary')
         for tab, sel in (('practice', '#view-practice .prob'), ('formulas', '#view-formulas .frow'), ('quizzes', '#view-quizzes .soon-box'), ('exams', '#view-exams .soon-box')):

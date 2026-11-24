@@ -609,7 +609,7 @@ export const practice = {
 
 **(c)** $W=nR\Delta T=(2.0)(8.31)(20)\approx332$ J, the difference.` },
     { tier: 'a', topic: 'A diesel engine’s squeeze',
-      stem: R`Air ($\gamma=1.4$) at $300$ K and $1.0\times10^5$ Pa is squeezed quickly (adiabatically) to $\frac{1}{32}$ of its volume. Treat it as $1.0$ mol of a diatomic ideal gas; $R=8.31\ \text{J/(mol}\cdot\text{K)}$. Module 19-9 (not on the exam).`,
+      stem: R`Air ($\gamma=1.4$) at $300$ K and $1.0\times10^5$ Pa is squeezed quickly (adiabatically) to $\frac{1}{32}$ of its volume. Treat it as $1.0$ mol of a diatomic ideal gas; $R=8.31\ \text{J/(mol}\cdot\text{K)}$.`,
       parts: [R`Find its final temperature.`, R`Find its final pressure.`, R`How much work is done on it?`],
       answer: [R`$1200$ K`, R`$1.28\times10^7$ Pa`, R`About $1.9\times10^4$ J`],
       sol: R`**(a)** $TV^{\gamma-1}$ stays the same: $T_f=300\times32^{0.4}=300\times2^{2}=1200$ K, since $32^{0.4}=(2^5)^{0.4}=2^2$.
@@ -672,7 +672,6 @@ export const practice = {
 
 **(b)** In kelvins: $773$ K and $298$ K, so $\varepsilon_C=1-\frac{298}{773}\approx0.61$. With degrees Celsius it would wrongly come out $0.95$.` },
     { tier: 'f', topic: 'A refrigerator',
-      stem: R`Module 20-3 (not on the exam).`,
       parts: [R`A refrigerator with $K=3.0$ removes $600$ J from its inside. How much work does it need, and how much heat goes to the kitchen?`, R`Find the coefficient of performance of a Carnot refrigerator between $250$ K and $300$ K.`],
       answer: [R`$200$ J of work; $800$ J to the kitchen`, R`$5.0$`],
       sol: R`**(a)** $|W|=\frac{|Q_L|}{K}=\frac{600}{3.0}=200$ J, and $|Q_H|=600+200=800$ J.
@@ -749,7 +748,7 @@ export const practice = {
 
 **(c)** Each molecule has a chance of $\frac{1}{2}$, so all of them: $\left(\frac{1}{2}\right)^{N_A}$, a number with about $1.8\times10^{23}$ zeros after the decimal point.` },
     { tier: 'x', topic: 'A freezer',
-      stem: R`A Carnot freezer keeps its inside at $255$ K in a kitchen at $300$ K. Module 20-3 (not on the exam).`,
+      stem: R`A Carnot freezer keeps its inside at $255$ K in a kitchen at $300$ K.`,
       parts: [R`Find its coefficient of performance.`, R`How much work does it need to remove $1.7\times10^6$ J from its inside?`, R`How much heat goes into the kitchen?`],
       answer: [R`$\frac{17}{3}\approx5.7$`, R`$3.0\times10^5$ J`, R`$2.0\times10^6$ J`],
       sol: R`**(a)** $K_C=\frac{255}{300-255}=\frac{255}{45}=\frac{17}{3}\approx5.7$.

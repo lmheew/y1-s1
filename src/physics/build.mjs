@@ -188,10 +188,12 @@ function exampleHTML(c, no, title, ex, index) {
 }
 // a bold label at the start of a point, as plain text for search
 const pointLabel = (it) => (it.match(/^\*\*(.+?)\*\*/) || [, ''])[1].replace(/[:.]$/, '').replace(/\$[^$]*\$/g, (m) => plainP(m));
-// A module's class on the schedule (the final's chapters): [class number, date], or null when the schedule leaves the
+// A module's class on the schedule (the final's chapters): [class number, date] (and a note, such as 'online, on demand',
+// shown after the date), or null when the schedule leaves the
 // module out, which also leaves it off the exam (the professor, 17 Nov 2026); the midterm's modules have no third entry
 // and show no line.
-const classDay = ([n, d]) => `Class ${n} · ` + new Date(`${d}T12:00:00+09:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Tokyo' });
+const classDay = ([n, d, note]) => `Class ${n} · ` + new Date(`${d}T12:00:00+09:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Tokyo' })
+  + (note ? ` · ${note}` : '');
 const OFF_EXAM = 'Not on the exam';
 function moduleHTML(S, c, [no, title, when], index) {
   const m = S[c.id].mods.find((x) => x.no === no);
