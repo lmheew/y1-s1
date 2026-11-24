@@ -21,7 +21,7 @@
       "subject": "math",
       "course": "Calculus & Linear Algebra 1",
       "name": "Linear Algebra midterm",
-      "date": null,
+      "date": "2026-12-25",
       "time": null,
       "page": "math/linear-algebra/"
     },
@@ -59,6 +59,13 @@
     }
   ],
   "news": [
+    {
+      "date": "2026-11-24",
+      "subject": "math",
+      "title": "Linear Algebra: notes from the first class",
+      "text": "The Linear Algebra page now has notes, in the four blocks of the course schedule: Introduction to matrices, Determinants, Simultaneous linear equations and Application. The first class (24 Nov) is up: the size and entries of a matrix, sums, differences and scalar multiples, the laws they follow, and when two matrices are equal, with 7 practice problems and their formulas. The Linear Algebra midterm (the Christmas exam) is on 25 Dec, and the first in-class quiz on 27 Nov.",
+      "link": "math/linear-algebra/#summary"
+    },
     {
       "date": "2026-11-24",
       "subject": "physics",

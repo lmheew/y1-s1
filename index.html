@@ -160,11 +160,12 @@
   #next > .up-when { font-size: 14px; color: var(--ink-soft); }
   /* While site.json loads on a first visit, a quiet panel keeps the card's room, so the subjects under it don't jump
      when it comes in (later visits draw the card before the page shows, from the copy kept on the device). Its height
-     is the card's, which depends on how the card's buttons wrap. */
+     is the next exam's card's, which depends on how its name and buttons wrap: these follow the Linear Algebra
+     midterm's card (25 Dec 2026), whose name fits on one line from 386 px and whose three buttons share a row from 437. */
   #next > .wait { display: grid; place-items: center; min-height: 334px; margin: 0; border: 1px solid var(--glass-edge); border-radius: 26px;
     background: var(--glass); box-shadow: var(--glass-shine), var(--glass-shadow); }
-  @media (min-width: 438px) { #next > .wait { min-height: 282px; } }
-  @media (min-width: 476px) { #next > .wait { min-height: 249px; } }
+  @media (min-width: 386px) { #next > .wait { min-height: 301px; } }
+  @media (min-width: 437px) { #next > .wait { min-height: 249px; } }
 
   /* where the reading was left */
   .resume { display: flex; align-items: center; gap: 12px; margin-top: 12px; min-height: 60px; padding: 10px 14px 10px 16px; border-radius: 20px; color: var(--ink); text-decoration: none; transition: transform .15s ease; }
@@ -444,7 +445,7 @@
     // an exam links to its own page (page in site.json), or else to its subject's page
     const COURSE_PAGE = { math: 'math/', physics: 'physics/' };
     // pages that hold only past exams so far (no Practice or night-before sheet yet): the next-exam card opens their Exams
-    const EXAMS_ONLY = ['math/linear-algebra/', 'math/calculus-final/'];
+    const EXAMS_ONLY = ['math/calculus-final/'];
     // each subject's badge and short name, as its card shows them (read before a New label is added to the card)
     const BADGE = { math: $('#card-math .s-icon').innerHTML, physics: $('#card-physics .s-icon').innerHTML };
     const SHORT = { math: $('#card-math .s-kicker').textContent, physics: $('#card-physics .s-kicker').textContent };

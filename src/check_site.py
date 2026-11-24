@@ -96,7 +96,10 @@ with sync_playwright() as p:
         check(f'{label}: exam picker has a card for each exam page: midterms 1 and 2, Linear Algebra and the Calculus final',
               [a.get_attribute('href') for a in page.locator('a.exam').all()] == ['derivatives/', 'integrals/', 'linear-algebra/', 'calculus-final/']
               and page.locator('.exam.soon').count() == 0)
-        check(f'{label}: the past-exam pages say what they hold', page.locator('#exam-linear-algebra .e-stats').inner_text().replace('\n', ' ') == '1 past midterm · 3 past finals'
+        # Linear Algebra has notes since 24 Nov 2026 and keeps its past papers in two groups; the Calculus final has only past papers
+        check(f'{label}: the Linear Algebra and Calculus final cards say what they hold', page.locator('#exam-linear-algebra .e-stats').inner_text().replace('\n', ' ')
+              == '1 of 4 lessons · 7 practice problems · 1 past midterm · 3 past finals'
+              and 'Classes 35–59' in page.locator('#exam-linear-algebra .kicker').inner_text()
               and page.locator('#exam-calculus-final .e-stats').inner_text() == '2 past finals', page.locator('#exam-linear-algebra .e-stats').inner_text())
         check(f'{label}: exam picker has no sideways scroll', overflow(page) <= 0, overflow(page))
         check(f'{label}: exam picker links home', page.locator('.foot-links a[href="../"]').count() == 1)
@@ -482,11 +485,15 @@ with sync_playwright() as p:
         check(f'{label}: midterm 2 has no console errors', not errors, errors[:3])
         ctx.close()
 
-        # ---- the pages that hold only past exams so far (Linear Algebra, the Calculus final), in a fresh browser: each
-        # opens on Exams, its other tabs say what is coming, and the one password opens its papers ----
+        # ---- the pages with past exams in groups (Linear Algebra, the Calculus final), in a fresh browser. The Calculus
+        # final holds only past exams so far: it opens on Exams and its other tabs say what is coming. Linear Algebra has
+        # notes since its first class (24 Nov 2026): it opens on Summary, with one lesson per block of the schedule (the
+        # first taught so far, the rest greyed out), and its Quizzes tab says when the first quiz is. The one password
+        # opens the papers of both ----
         for slug, brand, groups, papers in (('linear-algebra', 'Linear Algebra', {'past': ['AY2024'], 'past-finals': ['AY2022', 'AY2023', 'Remedial']},
                                              {'p2024': 4, 'p2022': 3, 'p2023': 4, 'p2023r': 4}),
                                             ('calculus-final', 'Calculus final', {'past': ['AY2022', 'AY2023']}, {'p2022': 4, 'p2023': 4})):
+            notes = slug == 'linear-algebra'
             ctx = browser.new_context(viewport=vp)
             ctx.route(re.compile(r'^https?://(?!localhost[:/])'), lambda r: r.fulfill(status=200, body='', content_type='text/css'))
             page = ctx.new_page()
@@ -495,16 +502,43 @@ with sync_playwright() as p:
             page.on('pageerror', lambda e: errors.append(str(e)))
             page.goto(BASE + '/math/')
             page.click(f'a.exam[href="{slug}/"]')
+            if notes:
+                page.wait_for_selector('#view-summary .unit')
+                page.wait_for_load_state('load')
+                tiles = page.locator('#view-summary .tile')
+                check(f'{label}: {brand} opens on Summary: four lessons by class number (one taught, three to come), then the habits',
+                      page.locator('#view-summary').is_visible() and page.locator('.brand small').inner_text() == brand
+                      and tiles.count() == 5 and page.locator('#view-summary .tile.upcoming').count() == 3 and page.locator('#view-summary .unit').count() == 1
+                      and page.locator('#view-summary .tile[data-target="su-u1"] .tile-k').inner_text() == 'Classes 35–40'
+                      and page.locator('#su-u1 .unit-head .kicker').inner_text().startswith('Classes 35–40 · 24 Nov – 3 Dec')
+                      and 'Introduction to matrices' in page.locator('#su-u1 h2').inner_text() and 'Class 37' in page.locator('#su-u1 .unit-note').inner_text(),
+                      tiles.all_inner_texts()[:2])
+                check(f'{label}: {brand} Summary has no sideways scroll', overflow(page) <= 0, overflow(page))
+                shot(page, f'{label}-{slug}-summary')
+                page.click('#tab-practice')
+                page.wait_for_selector('#view-practice .prob')
+                check(f'{label}: {brand} Practice has the 24 Nov problems, ids 1.1 to 1.7', page.locator('#pu1 .prob').count() == 7
+                      and page.locator('#prob-1-1').count() == 1 and page.locator('#prob-1-7').count() == 1 and page.locator('.uring-no').inner_text() == '35–40')
+                page.click('#tab-formulas')
+                page.wait_for_selector('#view-formulas .frow')
+                check(f'{label}: {brand} Formulas has the sums and scalar multiples', page.locator('#fg-g1 .frow').count() == 9
+                      and page.locator('#fg-g1 .kicker').inner_text() == 'Classes 35–40 · 24 Nov')
+                page.click('#tab-quizzes')
+                page.wait_for_selector('#view-quizzes .soon-box')
+                check(f'{label}: {brand} Quizzes says when the first quiz is', '27 Nov (Class 37)' in page.locator('#view-quizzes .soon-box').inner_text())
+                page.click('#tab-exams')
             page.wait_for_selector('#view-exams .up-item')
             page.wait_for_load_state('load')
-            check(f'{label}: {brand} opens on Exams', page.locator('#view-exams').is_visible() and page.locator('.brand small').inner_text() == brand)
+            if not notes:
+                check(f'{label}: {brand} opens on Exams', page.locator('#view-exams').is_visible() and page.locator('.brand small').inner_text() == brand)
             segs = {g: [b.inner_text().strip() for b in page.locator(f'#{g} .seg-btn').all()] for g in groups}
-            check(f'{label}: {brand} Exams has its past papers in their groups, locked, and no mocks', segs == groups and page.locator('#view-exams .sheet.lock').count() == len(papers)
-                  and page.locator('#view-exams .rq').count() == 0 and page.locator('#mocks').count() == 0 and page.locator('#view-exams .night-link').count() == 0, segs)
+            check(f'{label}: {brand} Exams has its past papers in their groups, locked, and no mocks yet', segs == groups and page.locator('#view-exams .sheet.lock').count() == len(papers)
+                  and page.locator('#view-exams .rq').count() == 0 and page.locator('#mocks .soon-box').count() == (1 if notes else 0)
+                  and page.locator('#view-exams .night-link').count() == (1 if notes else 0), segs)
             check(f'{label}: {brand} Exams lists the five Math exams', page.locator('#view-exams .up-item').count() == 5)
             check(f'{label}: {brand} Exams has no sideways scroll', overflow(page) <= 0, overflow(page))
             shot(page, f'{label}-{slug}-exams')
-            for view in ('summary', 'practice', 'formulas', 'quizzes'):
+            for view in () if notes else ('summary', 'practice', 'formulas', 'quizzes'):
                 page.click(f'#tab-{view}')
                 page.wait_for_selector(f'#view-{view} .soon-box')
                 check(f'{label}: {brand} {view} says what is coming', page.locator(f'#view-{view} .soon-box').count() == 1 and page.locator(f'#view-{view} .qgroup h2').count() == 1

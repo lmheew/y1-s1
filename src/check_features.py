@@ -195,7 +195,11 @@ with sync_playwright() as p:
               and 'days 14–25' in cards.nth(1).locator('.kicker').inner_text().lower() and '6 lessons' in cards.nth(1).locator('.e-stats').inner_text()
               and '4 mocks' in cards.nth(1).locator('.e-stats').inner_text() and ' 0 ' not in f" {cards.nth(1).locator('.e-stats').inner_text()} ",
               cards.nth(1).locator('.e-stats').inner_text())
-        check(f'{label}: picker: an undated exam says so', 'Date to be announced' in cards.nth(2).inner_text())
+        # Linear Algebra has notes since 24 Nov 2026 (its lessons by class number) and its midterm a date; the Calculus final has none yet
+        check(f'{label}: picker: Linear Algebra has its midterm date, its class span and the lessons so far', 'Fri 25 Dec' in cards.nth(2).inner_text()
+              and 'classes 35–59' in cards.nth(2).locator('.kicker').inner_text().lower() and '1 of 4 lessons' in cards.nth(2).locator('.e-stats').inner_text(),
+              cards.nth(2).inner_text())
+        check(f'{label}: picker: an undated exam says so', 'Date to be announced' in cards.nth(3).inner_text())
         check(f'{label}: picker: no sideways scroll', overflow(pg) <= 0, overflow(pg))
         shot('picker', True)
 
@@ -1390,23 +1394,33 @@ with sync_playwright() as p:
     check('countdown: the picker counts down to each exam: in 3 days, Tomorrow, Done, and nothing for an undated one', lefts == ['in 3 days', 'Tomorrow', 'Done', '']
           and pg.locator('.e-when.soon').count() == 2 and pg.locator('.e-when.past').count() == 1, lefts)
     pg.screenshot(path=f'{SHOTS}/picker-countdowns.png', full_page=True)
-    # the next exam is one whose page holds only past exams so far (EXAMS_ONLY in index.html): its card opens that page's
-    # Exams, with no Practice progress and no night-before sheet (the home page reads site.json itself, so a changed
-    # copy of it is enough here)
-    ctx2 = b.new_context(viewport={'width': 390, 'height': 844}, service_workers='block')
-    ctx2.route(STUB, lambda r: r.fulfill(status=200, body='', content_type='text/css'))
-    only = json.load(open(os.path.join(REPO, 'site.json')))
-    for x in only['exams']:
-        x.update(date=None, time=None)
-    next(x for x in only['exams'] if x['name'] == 'Linear Algebra midterm').update(date=str(today + datetime.timedelta(days=4)))
-    ctx2.route(re.compile(r'.*/site\.json(\?.*)?$'), lambda r: r.fulfill(status=200, body=json.dumps(only), content_type='application/json'))
-    pg2 = ctx2.new_page()
-    pg2.goto(BASE + '/')
-    pg2.wait_for_selector('#next-exam')
+    # the next exam is one whose page holds only past exams so far (EXAMS_ONLY in index.html; the Calculus final, since
+    # Linear Algebra got notes on 24 Nov 2026): its card opens that page's Exams, with no Practice progress and no
+    # night-before sheet, while the Linear Algebra midterm's card has both like any page with notes (the home page reads
+    # site.json itself, so a changed copy of it is enough here)
+    def next_card(name):
+        ctx2 = b.new_context(viewport={'width': 390, 'height': 844}, service_workers='block')
+        ctx2.route(STUB, lambda r: r.fulfill(status=200, body='', content_type='text/css'))
+        only = json.load(open(os.path.join(REPO, 'site.json')))
+        for x in only['exams']:
+            x.update(date=None, time=None)
+        next(x for x in only['exams'] if x['name'] == name).update(date=str(today + datetime.timedelta(days=4)))
+        ctx2.route(re.compile(r'.*/site\.json(\?.*)?$'), lambda r: r.fulfill(status=200, body=json.dumps(only), content_type='application/json'))
+        pg2 = ctx2.new_page()
+        pg2.goto(BASE + '/')
+        pg2.wait_for_selector('#next-exam')
+        return ctx2, pg2
+    ctx2, pg2 = next_card('Calculus final')
     check('countdown: a next exam on a page with only past exams opens its Exams, with no Practice progress',
-          'Linear Algebra midterm' in pg2.locator('#next-exam').inner_text() and pg2.locator('#next-exam .nx-btns a').count() == 2
-          and pg2.locator('#next-exam a[href="math/linear-algebra/#exams"]').count() == 1 and pg2.locator('#next-exam .prog').count() == 0
+          'Calculus final' in pg2.locator('#next-exam').inner_text() and pg2.locator('#next-exam .nx-btns a').count() == 2
+          and pg2.locator('#next-exam a[href="math/calculus-final/#exams"]').count() == 1 and pg2.locator('#next-exam .prog').count() == 0
           and pg2.locator('#next-exam a[href$="#practice"], #next-exam a[href$="#night"]').count() == 0, pg2.locator('#next-exam').inner_html()[:300])
+    ctx2.close()
+    ctx2, pg2 = next_card('Linear Algebra midterm')
+    check('countdown: the Linear Algebra midterm, now with notes, links its Practice and night-before sheet',
+          'Linear Algebra midterm' in pg2.locator('#next-exam').inner_text() and pg2.locator('#next-exam .nx-btns a').count() == 3
+          and pg2.locator('#next-exam a[href="math/linear-algebra/#practice"]').count() == 1 and pg2.locator('#next-exam a[href="math/linear-algebra/#night"]').count() == 1,
+          pg2.locator('#next-exam').inner_html()[:300])
     ctx2.close()
     pg.goto(BASE2 + '/physics/')
     pg.wait_for_selector('.exams')

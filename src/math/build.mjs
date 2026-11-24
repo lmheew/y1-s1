@@ -32,6 +32,8 @@ import * as INT from './integrals/content.mjs';
 import * as INTX from './integrals/extras.mjs';
 import * as INTF from './integrals/followups.mjs';
 import { mocks as INT_MOCKS } from './integrals/exams.mjs';
+import * as LA from './linear-algebra/content.mjs';
+import * as LAX from './linear-algebra/extras.mjs';
 import { SITE_URL, fmtDate, esc, tex, inline, items, blocks, withPts, texPlain, plain, entry, toggle, solToggle, lazyTab, sessionSetup, practiceButtons, nightTools, nightLink, partsList, answerBox, MARU,
   band, ring, addedAttr, meta, timerHTML, unlockForm, katexCSS, FONT_LINKS, indexScript, readAll, KATEX_TWEAK, hash, writeIfChanged,
   THEME_EARLY, HEAD_COMMON, ogTags, ITER, b64, unb64, normalize, readJSON, deriveKey, sealBox, openBox, PICKER_CSS, PICKER_JS, SB_EDGE, SB_FOOT, KATEX_DIR } from '../shared/build-lib.mjs';
@@ -68,7 +70,7 @@ const EXAMS = [
   { id: 'integrals', page: 'integrals', exam: 'Calculus midterm 2 (integrals)', kicker: 'Calculus midterm 2', title: 'Integrals',
     text: 'Riemann sums and definite integrals, primitive functions, integration by parts and substitution, applications, parametric and polar curves, improper integrals and orthogonal functions.' },
   { id: 'linear-algebra', page: 'linear-algebra', exam: 'Linear Algebra midterm', kicker: 'Linear Algebra', title: 'Linear algebra',
-    text: 'Past Linear Algebra exams with worked answers: the AY2024 Christmas exam, and the AY2022 and AY2023 finals with the AY2023 retake. Notes follow once the Linear Algebra classes start.' },
+    text: 'Matrices, determinants, simultaneous linear equations and their applications, added after each class, with past exams: the AY2024 Christmas exam, and the AY2022 and AY2023 finals with the AY2023 retake.' },
   { id: 'calculus-final', page: 'calculus-final', exam: 'Calculus final', kicker: 'Calculus final', title: 'Derivatives, integrals and series',
     text: 'The Calculus part of the AY2022 and AY2023 finals, with worked answers and their MATLAB problems. Notes for the final follow after the midterms.' },
 ];
@@ -77,13 +79,14 @@ const EXAMS = [
 const probId = (u, p, pi) => p.id || `${u.id.slice(1)}.${pi + 1}`;
 // a lesson's label: its day numbers ("Day 1 & 2"), or its dates ("2 & 3 Nov") when the schedule gives no day numbers
 const dayOf = (u) => u.days || u.dates;
-// "Day 10 & 11" -> "10–11" (or "2 & 3 Nov" -> "2–3") for the small practice rings
-const dayShort = (u) => (u.days ? u.days.replace(/^Day /, '').replace(' & ', '–') : u.dates.replace(/^(\d+) & (\d+).*$/, '$1–$2'));
-// the span of an exam's lessons for its card and Formulas tab: "Days 1–12", or from the dates, "2–20 Nov" (also while
-// only some lessons have day numbers yet, as on Calculus midterm 2)
+// "Day 10 & 11" -> "10–11", "Classes 35–40" -> "35–40" (or "2 & 3 Nov" -> "2–3") for the small practice rings
+const dayShort = (u) => (u.days ? u.days.replace(/^(Day|Classes|Class) /, '').replace(' & ', '–') : u.dates.replace(/^(\d+) & (\d+).*$/, '$1–$2'));
+// the span of an exam's lessons for its card and Formulas tab: "Days 1–12" (Linear Algebra's lessons go by class
+// numbers: "Classes 35–59"), or from the dates, "2–20 Nov" (also while only some lessons have day numbers yet, as on
+// Calculus midterm 2)
 function spanOf(units) {
   const dayNums = units.flatMap((u) => ((u.days || '').match(/\d+/g) || []).map(Number));
-  if (dayNums.length && units.every((u) => u.days)) return `Days ${Math.min(...dayNums)}–${Math.max(...dayNums)}`;
+  if (dayNums.length && units.every((u) => u.days)) return `${units.every((u) => /^Class/.test(u.days)) ? 'Classes' : 'Days'} ${Math.min(...dayNums)}–${Math.max(...dayNums)}`;
   const ends = (s) => { const n = s.match(/\d+/g).map(Number); return { lo: n[0], hi: n[n.length - 1], mon: s.match(/[A-Z][a-z]{2}/)[0] }; };
   const a = ends(units[0].dates), b = ends(units[units.length - 1].dates);
   return a.mon === b.mon ? `${a.lo}–${b.hi} ${b.mon}` : `${a.lo} ${a.mon} – ${b.hi} ${b.mon}`;
@@ -202,9 +205,12 @@ const CALCULUS_FINAL = {
     night: ['The night before', 'Comes with the notes', `Until the final has notes of its own, use the night-before sheets of ${MIDTERM_LINKS}.`],
   },
 };
+// Linear Algebra held only its past exams until its first class (24 Nov 2026); since then it has notes, one unit per
+// block of the schedule (src/math/linear-algebra/), and still opens on Summary like the Calculus midterm pages.
 const LINEAR_ALGEBRA = {
-  id: 'linear-algebra', name: 'Linear Algebra', short: 'Linear Algebra', examsOnly: true,
-  units: [], habits: '', practice: {}, tags: {}, formulas: [], followups: {}, mocks: [], icons: { habits: '' }, graphs: {}, graphsAdded: '',
+  id: 'linear-algebra', name: 'Linear Algebra', short: 'Linear Algebra',
+  units: LA.units, habits: LA.habits, practice: LA.practice, tags: LAX.tags, formulas: LAX.formulas, followups: {}, mocks: [],
+  icons: LAX.UNIT_ICONS, graphs: LAX.GRAPHS, graphsAdded: LAX.GRAPHS_ADDED,
   testbarAdded: '', seen: 'math-linear-algebra', quizFile: null, pastFile: 'past-linear-algebra.mjs',
   // two groups: the exam before the winter break (this year's Linear Algebra midterm) and the finals
   pastText: [
@@ -213,29 +219,26 @@ const LINEAR_ALGEBRA = {
     { id: 'past-finals', group: 'final', kicker: 'Real final papers', title: 'Past finals', noun: 'past finals', one: 'past final', focus: PAST_FOCUS,
       lock: 'The past exams are locked with the same password as the in-class sheets.' },
   ],
-  conf: { store: 'cla1-linear-algebra-review', seen: 'math-linear-algebra', home: 'exams', scores: 'cla1-linear-algebra-scores',
-    suggest: ['determinant', 'inverse', 'Hermitian', 'row echelon', 'LDU', 'rank'], tryWords: '"determinant" or "rank"' },
+  conf: { store: 'cla1-linear-algebra-review', seen: 'math-linear-algebra', home: 'summary', scores: 'cla1-linear-algebra-scores',
+    suggest: ['scalar multiple', 'equality', 'determinant', 'inverse', 'Hermitian', 'rank'], tryWords: '"scalar" or "determinant"' },
   title: 'CLA1 Linear Algebra Review',
-  description: 'Past Linear Algebra exams of Calculus &amp; Linear Algebra 1, with worked answers. Notes follow once the classes start.',
+  description: 'Review for Linear Algebra in Calculus &amp; Linear Algebra 1: key ideas, practice problems with worked solutions and formulas, added after each class, and past exams with worked answers.',
   og: {
     title: 'CLA1 Review · Linear Algebra',
-    description: 'Unofficial review notes for Linear Algebra: past exams with worked answers, notes to follow.',
+    description: 'Unofficial review notes for Linear Algebra: key ideas, practice problems with worked solutions and formulas, added after each class, and past exams.',
     url: 'math/linear-algebra/', image: 'og-math-linear-algebra.png',
-    alt: 'CLA1 Review, Linear Algebra: past exams with worked answers, notes to follow',
+    alt: 'CLA1 Review, Linear Algebra: summary, practice, formulas, quizzes and past exams',
   },
   lede: {
-    summary: 'Notes for each Linear Algebra lesson are added here once the classes start.',
-    practice: () => 'Practice problems with worked solutions come with the Linear Algebra lessons.',
-    formulas: 'The formulas come with the Linear Algebra lessons.',
-    quizzes: 'The in-class quizzes of Linear Algebra are added here after each class.',
+    summary: 'One section per block of the course schedule, added to after each class: the key ideas, and the common mistakes to avoid.',
+    practice: (total) => `${total} practice problems with worked solutions. Try each one on paper, open the answer, then mark how it went.`,
+    formulas: 'Every formula from the lessons so far on one page, plus the exact trig values you need without a calculator.',
+    quizzes: 'In-class quizzes come almost every two classes, on dates announced after each quiz. Each sheet (password needed) and two open follow-ups are added here after the class.',
     exams: (n, lock) => `Upcoming exams with a countdown, and ${n} past exams${lock ? ' <span class="nw">(password needed)</span>' : ''}: the one before the winter break, and the finals. Start the timer, work on paper, then open the answers and mark your paper.`,
   },
-  later: {
-    summary: ['Linear Algebra', 'Notes after the first class', 'Each lesson gets its key ideas and common mistakes here, after its class.'],
-    practice: ['Practice', 'Comes with the lessons', 'Practice problems with worked solutions follow each Linear Algebra lesson.'],
-    formulas: ['Formulas', 'Comes with the lessons', 'Each lesson’s formulas are added here after its class.'],
-    quizzes: ['In-class quizzes', 'Coming with the lessons', 'Each in-class quiz, with two open follow-ups, is added here after its class.'],
-    night: ['The night before', 'Comes with the notes', 'The night-before sheet follows once the lessons have notes.'],
+  soon: {
+    quizzes: 'The first in-class quiz on Linear Algebra is on 27 Nov (Class 37).',
+    mocks: 'Mock midterms with a timer and self-scoring are coming as the lessons are covered.',
   },
 };
 const PAGES = [DERIVATIVES, INTEGRALS, LINEAR_ALGEBRA, CALCULUS_FINAL];
@@ -877,18 +880,18 @@ ${indexScript(r.INDEX)}
 
 // the facts under an exam's card on the picker
 function statsOf(P, r) {
-  // an exams-only page: how many past papers of each group
-  if (P.examsOnly) return (Array.isArray(P.pastText) ? P.pastText : [P.pastText]).map((G) => {
+  // how many past papers of each group (a page with one group calls them past midterms unless it says otherwise)
+  const past = (Array.isArray(P.pastText) ? P.pastText : [P.pastText]).map((G) => {
     const n = r.pastList.filter((p) => !G.group || p.group === G.group).length;
     return n ? `${n} ${n === 1 ? G.one || G.noun : G.noun}` : '';
   });
+  // an exams-only page: only those
+  if (P.examsOnly) return past;
   const ready = P.units.filter((u) => !u.upcoming).length, all = P.units.length;
-  // every lesson has notes: say so, and still list only the parts it has (no "0 mocks")
-  if (ready === all) return [`${all} lessons`, `${r.total} practice problems`, r.nos.length ? `${r.nos.length} quizzes` : '',
-    P.mocks.length ? `${P.mocks.length} mocks` : '', r.pastList.length ? `${r.pastList.length} past midterms` : ''];
-  // an exam still being taught: the lessons so far, and only the parts it already has
-  return [`${ready} of ${all} lessons`, `${r.total} practice problems`, r.nos.length ? `${r.nos.length} quizzes` : '',
-    P.mocks.length ? `${P.mocks.length} mocks` : '', r.pastList.length ? `${r.pastList.length} past midterms` : ''];
+  // every lesson has notes: say so, and still list only the parts it has (no "0 mocks"); an exam still being taught:
+  // the lessons so far, and only the parts it already has
+  return [ready === all ? `${all} lessons` : `${ready} of ${all} lessons`, `${r.total} practice problems`, r.nos.length ? `${r.nos.length} quizzes` : '',
+    P.mocks.length ? `${P.mocks.length} mocks` : '', ...past];
 }
 
 // ---------- the exam picker (math/index.html) ----------

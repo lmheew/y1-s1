@@ -140,8 +140,9 @@ CARDS = {
               '<span class="pill">Quizzes</span><span class="pill">Exams</span>'),
     'og-math-linear-algebra.png': dict(
         title='CLA1 Review', kicker='Linear Algebra',
-        lede='Past Linear Algebra exams with worked answers. Notes follow once the classes start.',
-        pills='<span class="pill on">Past exams</span><span class="pill later">Notes · later</span>'),
+        lede='Key ideas, worked solutions and formulas, added after each class, with past exams.',
+        pills='<span class="pill on">Summary</span><span class="pill">Practice</span><span class="pill">Formulas</span>'
+              '<span class="pill">Quizzes</span><span class="pill">Exams</span>'),
     'og-math-calculus-final.png': dict(
         graph='int', title='CLA1 Review', kicker='Calculus final',
         lede='Past Calculus finals with worked answers, the MATLAB parts included.',
