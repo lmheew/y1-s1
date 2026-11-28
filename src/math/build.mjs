@@ -34,6 +34,7 @@ import * as INTF from './integrals/followups.mjs';
 import { mocks as INT_MOCKS } from './integrals/exams.mjs';
 import * as LA from './linear-algebra/content.mjs';
 import * as LAX from './linear-algebra/extras.mjs';
+import * as LAF from './linear-algebra/followups.mjs';
 import { SITE_URL, fmtDate, esc, tex, inline, items, blocks, withPts, texPlain, plain, entry, toggle, solToggle, lazyTab, sessionSetup, practiceButtons, nightTools, nightLink, partsList, answerBox, MARU,
   band, ring, addedAttr, meta, timerHTML, unlockForm, katexCSS, FONT_LINKS, indexScript, readAll, KATEX_TWEAK, hash, writeIfChanged,
   THEME_EARLY, HEAD_COMMON, ogTags, ITER, b64, unb64, normalize, readJSON, deriveKey, sealBox, openBox, PICKER_CSS, PICKER_JS, SB_EDGE, SB_FOOT, KATEX_DIR } from '../shared/build-lib.mjs';
@@ -206,12 +207,13 @@ const CALCULUS_FINAL = {
   },
 };
 // Linear Algebra held only its past exams until its first class (24 Nov 2026); since then it has notes, one unit per
-// block of the schedule (src/math/linear-algebra/), and still opens on Summary like the Calculus midterm pages.
+// block of the schedule (src/math/linear-algebra/), and opens on Summary like the Calculus midterm pages. Its in-class
+// sheets (from Quiz 11, 27 Nov) are in private/inclass-linear-algebra.mjs; they print no points (`quizPoints`).
 const LINEAR_ALGEBRA = {
   id: 'linear-algebra', name: 'Linear Algebra', short: 'Linear Algebra',
-  units: LA.units, habits: LA.habits, practice: LA.practice, tags: LAX.tags, formulas: LAX.formulas, followups: {}, mocks: [],
-  icons: LAX.UNIT_ICONS, graphs: LAX.GRAPHS, graphsAdded: LAX.GRAPHS_ADDED,
-  testbarAdded: '', seen: 'math-linear-algebra', quizFile: null, pastFile: 'past-linear-algebra.mjs',
+  units: LA.units, habits: LA.habits, practice: LA.practice, tags: LAX.tags, formulas: LAX.formulas, followups: LAF.followups, mocks: [],
+  icons: LAX.UNIT_ICONS, graphs: LAX.GRAPHS, graphsAdded: LAX.GRAPHS_ADDED, quizPoints: '',
+  testbarAdded: '', seen: 'math-linear-algebra', quizFile: 'inclass-linear-algebra.mjs', pastFile: 'past-linear-algebra.mjs',
   // two groups: the exam before the winter break (this year's Linear Algebra midterm) and the finals
   pastText: [
     { id: 'past', group: 'midterm', kicker: 'Before the winter break', title: 'Past midterms', noun: 'past midterms', one: 'past midterm', focus: PAST_FOCUS,
@@ -237,7 +239,6 @@ const LINEAR_ALGEBRA = {
     exams: (n, lock) => `Upcoming exams with a countdown, and ${n} past exams${lock ? ' <span class="nw">(password needed)</span>' : ''}: the one before the winter break, and the finals. Start the timer, work on paper, then open the answers and mark your paper.`,
   },
   soon: {
-    quizzes: 'The first in-class quiz on Linear Algebra is on 27 Nov (Class 37).',
     mocks: 'Mock midterms with a timer and self-scoring are coming as the lessons are covered.',
   },
 };
@@ -398,14 +399,19 @@ function render(P, { quizzes, past, locked, lockedNos = [], lockedPast = [] }) {
     }).join('')}
   </article>`;
   }
+  // the points a quiz sheet is worth, in its subtitle: the Calculus sheets are 10 pt; Linear Algebra's print none ('')
+  const PTS = P.quizPoints === undefined ? '10 pt' : P.quizPoints;
   const lockHTML = (no, days) => `
   <article class="sheet lock" id="rq${no}" data-seg="0">
-    <header class="sheet-head"><div><h3 class="sheet-title">In-class Quiz ${no}</h3><p class="sheet-sub">${meta([days, '10 pt'])}</p></div></header>
+    <header class="sheet-head"><div><h3 class="sheet-title">In-class Quiz ${no}</h3><p class="sheet-sub">${meta([days, PTS])}</p></div></header>
     ${unlockForm(no, 'The in-class sheets are locked. Follow-up A and B are open to everyone.')}
   </article>`;
   const nos = [...new Set([...Object.keys(followups), ...(quizzes ? quizzes.map((q) => q.no) : lockedNos)])].sort();
   const quizzesHTML = nos.map((no) => {
-    const u = units.find((x) => x.quiz === `Quiz ${no}`) || { title: `Quiz ${no}`, days: '' };
+    // a quiz's unit: the one whose `quiz` names it, or (a block with more than one quiz) whose `quizDays` lists it
+    const u = units.find((x) => x.quiz === `Quiz ${no}` || (x.quizDays && x.quizDays[no])) || { title: `Quiz ${no}`, days: '' };
+    // a block's own label for this quiz's classes (Linear Algebra: "Classes 35 & 36" in the block "Classes 35–40")
+    const own = u.quizDays && u.quizDays[no];
     const q = quizzes && quizzes.find((x) => x.no === no);
     const hasInClass = Boolean(q) || (!quizzes && lockedNos.includes(no));
     const [fa, fb] = followups[no] || [];
@@ -416,17 +422,17 @@ function render(P, { quizzes, past, locked, lockedNos = [], lockedPast = [] }) {
     const first = kinds[0][0];
     let group = '';
     // the schedule's day label ("Day 1 & 2"), so a build with or without the password draws the same card
-    const days = u.days || (q && q.days) || '';
+    const days = own || u.days || (q && q.days) || '';
     if (q) {
-      const html = sheetHTML(`rq${no}`, '0', true, `In-class Quiz ${no}`, `${days} · 10 pt`, '', q.qs, `Quiz ${no}`, 'real quiz test in-class', locked ? PRIV : INDEX);
+      const html = sheetHTML(`rq${no}`, '0', true, `In-class Quiz ${no}`, `${days} · ${PTS}`, '', q.qs, `Quiz ${no}`, 'real quiz test in-class', locked ? PRIV : INDEX);
       if (locked) { sheets[`rq${no}`] = html.trim(); group += lockHTML(no, days); } else group += html;
     } else if (hasInClass) group += lockHTML(no, days);
-    if (fa) group += sheetHTML(`rq${no}a`, '1', first === '1', `Follow-up Quiz ${no}-A`, 'Same skills, new numbers · 10 pt', '', fa.qs, `Quiz ${no} Follow-up A`, 'follow-up remedial extra quiz', INDEX);
-    if (fb) group += sheetHTML(`rq${no}b`, '2', first === '2', `Follow-up Quiz ${no}-B`, 'Targets common mistakes · 10 pt', fb.focus.replace(/^Targets the usual slips: /, 'Watch for '), fb.qs, `Quiz ${no} Follow-up B`, 'follow-up remedial extra quiz slips', INDEX);
+    if (fa) group += sheetHTML(`rq${no}a`, '1', first === '1', `Follow-up Quiz ${no}-A`, `Same skills, new numbers · ${PTS}`, '', fa.qs, `Quiz ${no} Follow-up A`, 'follow-up remedial extra quiz', INDEX);
+    if (fb) group += sheetHTML(`rq${no}b`, '2', first === '2', `Follow-up Quiz ${no}-B`, `Targets common mistakes · ${PTS}`, fb.focus.replace(/^Targets the usual slips: /, 'Watch for '), fb.qs, `Quiz ${no} Follow-up B`, 'follow-up remedial extra quiz slips', INDEX);
     const lockMark = hasInClass && locked ? `<span class="seg-lock">${UI_ICONS.lock}</span>` : '';
     return `
 <section class="qgroup" id="qg${no}">
-  <header class="qg-head"><p class="kicker">${meta([`Quiz ${no}`, u.days])}</p><h2>${esc(u.title)}</h2></header>
+  <header class="qg-head"><p class="kicker">${meta([`Quiz ${no}`, own || u.days])}</p><h2>${esc(u.title)}</h2></header>
   <div class="seg" role="tablist" aria-label="Quiz ${no} sheets">${kinds.map(([seg, s, label]) =>
     `<button type="button" class="seg-btn" role="tab" data-seg="${seg}" aria-controls="rq${no}${s}" aria-selected="${seg === first}">${label}${seg === '0' ? lockMark : ''}</button>`).join('')}</div>
   ${group}
@@ -890,7 +896,7 @@ function statsOf(P, r) {
   const ready = P.units.filter((u) => !u.upcoming).length, all = P.units.length;
   // every lesson has notes: say so, and still list only the parts it has (no "0 mocks"); an exam still being taught:
   // the lessons so far, and only the parts it already has
-  return [ready === all ? `${all} lessons` : `${ready} of ${all} lessons`, `${r.total} practice problems`, r.nos.length ? `${r.nos.length} quizzes` : '',
+  return [ready === all ? `${all} lessons` : `${ready} of ${all} lessons`, `${r.total} practice problems`, r.nos.length ? `${r.nos.length} ${r.nos.length === 1 ? 'quiz' : 'quizzes'}` : '',
     P.mocks.length ? `${P.mocks.length} mocks` : '', ...past];
 }
 

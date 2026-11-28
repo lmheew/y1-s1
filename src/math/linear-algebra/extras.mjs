@@ -1,6 +1,7 @@
 // Search tags, the Formulas tab and the lesson icons of the Linear Algebra page (math/linear-algebra/).
 const R = String.raw;
 const NOV24 = '2026-11-24';
+const NOV29 = '2026-11-29';
 
 // search tags for the practice problems (by id)
 export const tags = {
@@ -11,6 +12,15 @@ export const tags = {
   '1.5': 'equality equal matrices unknowns entries no solution',
   '1.6': 'matrix equation solve for X scalar multiple',
   '1.7': 'two unknown matrices add subtract equations',
+  '1.8': 'transpose A^T rows become columns size combination not defined',
+  '1.9': 'expand collect linear combination simplify first distributive',
+  '1.10': 'product defined sizes inner numbers outer numbers all products squares',
+  '1.11': 'all products of two matrices squares defined row times column',
+  '1.12': 'AB BA product order not commutative commute',
+  '1.13': 'commute AX = XA find all matrices equal entries',
+  '1.14': 'square of a sum (A+B)^2 AB BA expansion trap',
+  '1.15': 'scalar triple product cross product volume parallelepiped determinant coplanar',
+  '1.16': 'determinant 2×2 ad − bc equation',
 };
 
 // Formula groups: `quiz` starts with the lesson's day label (its class numbers), which the night-before sheet matches,
@@ -26,6 +36,21 @@ export const formulas = [
     ['Associative law', R`(A+B)+C=A+(B+C)`],
     ['Distributive law over a sum of matrices', R`r(A+B)=rA+rB`],
     ['Distributive law over a sum of numbers', R`(r+s)A=rA+sA`],
+  ] },
+  { id: 'g1b', title: 'Products, the transpose and a first look at determinants', quiz: 'Classes 35–40 · 26 Nov', added: NOV29, rows: [
+    ['Transpose', R`(A^T)_{ij}=a_{ji},\quad (A^T)^T=A`],
+    ['When AB is defined', R`(m\times n)(n\times p)\to m\times p`],
+    ['Entry of a product', R`(AB)_{ij}=\sum_{k=1}^{n}a_{ik}b_{kj}`],
+    ['Associative law', R`(AB)C=A(BC)`],
+    ['Distributive law on the left', R`A(B+C)=AB+AC`],
+    ['Distributive law on the right', R`(A+B)C=AC+BC`],
+    ['Numbers move freely', R`r(AB)=(rA)B=A(rB)`],
+    ['Identity matrix', R`AI=IA=A`],
+    ['Order matters', R`AB\ne BA\ \text{in general}`],
+    ['Square of a sum', R`(A+B)^2=A^2+AB+BA+B^2`],
+    ['2 × 2 determinant', R`\begin{vmatrix}a&b\\c&d\end{vmatrix}=ad-bc`],
+    ['Scalar triple product', R`\mathbf a\cdot(\mathbf b\times\mathbf c)=\begin{vmatrix}a_1&a_2&a_3\\b_1&b_2&b_3\\c_1&c_2&c_3\end{vmatrix}`],
+    ['Volume of a parallelepiped', R`V=|\mathbf a\cdot(\mathbf b\times\mathbf c)|`],
   ] },
 ];
 

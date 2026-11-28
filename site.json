@@ -60,6 +60,13 @@
   ],
   "news": [
     {
+      "date": "2026-11-29",
+      "subject": "math",
+      "title": "Linear Algebra: products of matrices and Quiz 11",
+      "text": "The Linear Algebra page has Class 36 (26 Nov): the transpose, products of matrices and when they are defined, why AB and BA differ and which matrices commute, the square of a sum, and a first look at determinants (the 2 × 2 determinant, and the scalar triple product as the volume of a parallelepiped), with 9 practice problems and their formulas. Quiz 11 (27 Nov, on Classes 35 and 36) is in Quizzes (password needed), with two open follow-ups. Class 37 was a MATLAB session.",
+      "link": "math/linear-algebra/#summary"
+    },
+    {
       "date": "2026-11-24",
       "subject": "math",
       "title": "Linear Algebra: notes from the first class",

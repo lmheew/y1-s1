@@ -16,10 +16,11 @@ const { quizzes } = await import(pathToFileURL(inclass).href);
 const pastFiles = fs.readdirSync(path.join(SRC, 'private')).filter((f) => /^past(-[\w-]+)?\.mjs$/.test(f));
 const past = [];
 for (const f of pastFiles) past.push(...(await import(pathToFileURL(path.join(SRC, 'private', f)).href)).past);
-// Calculus midterm 2's in-class sheets (math/integrals/locked.json)
-const intFile = path.join(SRC, 'private', 'inclass-integrals.mjs');
-const intQuizzes = fs.existsSync(intFile) ? (await import(pathToFileURL(intFile).href)).quizzes : [];
-// every private question, in-class (both exam pages) or past paper
+// the other pages' in-class sheets: private/inclass-<page>.mjs (Calculus midterm 2's, Linear Algebra's)
+const inclassFiles = fs.readdirSync(path.join(SRC, 'private')).filter((f) => /^inclass-[\w-]+\.mjs$/.test(f));
+const intQuizzes = [];
+for (const f of inclassFiles) intQuizzes.push(...(await import(pathToFileURL(path.join(SRC, 'private', f)).href)).quizzes);
+// every private question, in-class (every exam page) or past paper
 const privateQs = [...quizzes.flatMap((q) => q.qs), ...intQuizzes.flatMap((q) => q.qs), ...past.flatMap((p) => p.qs)];
 const MATH = path.join(ROOT, 'math');
 const exams = fs.readdirSync(MATH, { withFileTypes: true }).filter((d) => d.isDirectory() && fs.existsSync(path.join(MATH, d.name, 'index.html')))
@@ -34,8 +35,9 @@ for (const f of [path.join('math', 'index.html'), ...exams]) {
   pub += page.replace(/<script type="application\/json" id="search-index">[\s\S]*?<\/script>/, '') + lazy.join('\n') + '\n';
   index += (page.match(/<script type="application\/json" id="search-index">([\s\S]*?)<\/script>/) || [, '[]'])[1];
 }
-// the public sources of both exam pages: wording they print on purpose doesn't count
-const shared = ['content.mjs', 'followups.mjs', 'extras.mjs', 'integrals/content.mjs', 'integrals/followups.mjs', 'integrals/extras.mjs']
+// the public sources of the exam pages with notes: wording they print on purpose doesn't count
+const shared = ['content.mjs', 'followups.mjs', 'extras.mjs', 'integrals/content.mjs', 'integrals/followups.mjs', 'integrals/extras.mjs',
+  'linear-algebra/content.mjs', 'linear-algebra/followups.mjs', 'linear-algebra/extras.mjs']
   .map((f) => fs.readFileSync(path.join(SRC, f), 'utf8')).join('\n');
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 let leaks = 0, checked = 0;
@@ -56,5 +58,5 @@ for (const x of privateQs) {
   }
 }
 const ids = (pub.match(/id="(rq\d+|p\d{4}\w*)-q\d+"/g) || []).length + (index.match(/"id":"(rq\d+|p\d{4}\w*)-q\d+"/g) || []).length;
-console.log(`checked ${checked} private formulas and sentences (${quizzes.length + intQuizzes.length} in-class sheets and ${past.length} past papers in ${pastFiles.join(', ')}) against ${exams.length + 1} pages: ${leaks} in public; private question ids: ${ids}`);
+console.log(`checked ${checked} private formulas and sentences (${quizzes.length + intQuizzes.length} in-class sheets in inclass.mjs, ${inclassFiles.join(', ')}, and ${past.length} past papers in ${pastFiles.join(', ')}) against ${exams.length + 1} pages: ${leaks} in public; private question ids: ${ids}`);
 process.exit(leaks || ids ? 1 : 0);

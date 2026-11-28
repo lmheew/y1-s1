@@ -98,7 +98,7 @@ with sync_playwright() as p:
               and page.locator('.exam.soon').count() == 0)
         # Linear Algebra has notes since 24 Nov 2026 and keeps its past papers in two groups; the Calculus final has only past papers
         check(f'{label}: the Linear Algebra and Calculus final cards say what they hold', page.locator('#exam-linear-algebra .e-stats').inner_text().replace('\n', ' ')
-              == '1 of 4 lessons · 7 practice problems · 1 past midterm · 3 past finals'
+              == '1 of 4 lessons · 16 practice problems · 1 quiz · 1 past midterm · 3 past finals'
               and 'Classes 35–59' in page.locator('#exam-linear-algebra .kicker').inner_text()
               and page.locator('#exam-calculus-final .e-stats').inner_text() == '2 past finals', page.locator('#exam-linear-algebra .e-stats').inner_text())
         check(f'{label}: exam picker has no sideways scroll', overflow(page) <= 0, overflow(page))
@@ -517,15 +517,23 @@ with sync_playwright() as p:
                 shot(page, f'{label}-{slug}-summary')
                 page.click('#tab-practice')
                 page.wait_for_selector('#view-practice .prob')
-                check(f'{label}: {brand} Practice has the 24 Nov problems, ids 1.1 to 1.7', page.locator('#pu1 .prob').count() == 7
-                      and page.locator('#prob-1-1').count() == 1 and page.locator('#prob-1-7').count() == 1 and page.locator('.uring-no').inner_text() == '35–40')
+                check(f'{label}: {brand} Practice has the problems of 24 and 26 Nov, ids 1.1 to 1.16', page.locator('#pu1 .prob').count() == 16
+                      and page.locator('#prob-1-1').count() == 1 and page.locator('#prob-1-16').count() == 1 and page.locator('.uring-no').inner_text() == '35–40')
                 page.click('#tab-formulas')
                 page.wait_for_selector('#view-formulas .frow')
-                check(f'{label}: {brand} Formulas has the sums and scalar multiples', page.locator('#fg-g1 .frow').count() == 9
-                      and page.locator('#fg-g1 .kicker').inner_text() == 'Classes 35–40 · 24 Nov')
+                check(f'{label}: {brand} Formulas has a group per class, labelled with the block and the date', page.locator('#fg-g1 .frow').count() == 9
+                      and page.locator('#fg-g1 .kicker').inner_text() == 'Classes 35–40 · 24 Nov' and page.locator('#fg-g1b .frow').count() == 13
+                      and page.locator('#fg-g1b .kicker').inner_text() == 'Classes 35–40 · 26 Nov')
+                # Quiz 11 (27 Nov) covers Classes 35 and 36 of the block: its own label (quizDays), the in-class sheet locked, the
+                # follow-ups open, and no points on any of its sheets (the paper prints none)
                 page.click('#tab-quizzes')
-                page.wait_for_selector('#view-quizzes .soon-box')
-                check(f'{label}: {brand} Quizzes says when the first quiz is', '27 Nov (Class 37)' in page.locator('#view-quizzes .soon-box').inner_text())
+                page.wait_for_selector('#view-quizzes #qg11')
+                check(f'{label}: {brand} Quizzes has Quiz 11 on Classes 35 & 36: the in-class sheet locked, Follow-up A and B open, no points',
+                      page.locator('#qg11 .qg-head .kicker').inner_text() == 'Quiz 11 · Classes 35 & 36' and page.locator('#qg11 .seg-btn').count() == 3
+                      and page.locator('#rq11.sheet.lock').count() == 1 and page.locator('#rq11a .rq').count() == 3 and page.locator('#rq11b .rq').count() == 3
+                      and 'pt' not in ' '.join(page.locator('#qg11 .sheet-sub').all_inner_texts()) and page.locator('#view-quizzes .soon-box').count() == 0,
+                      page.locator('#qg11 .sheet-sub').all_inner_texts())
+                check(f'{label}: {brand} Quizzes has no sideways scroll', overflow(page) <= 0, overflow(page))
                 page.click('#tab-exams')
             page.wait_for_selector('#view-exams .up-item')
             page.wait_for_load_state('load')
@@ -561,6 +569,11 @@ with sync_playwright() as p:
                 hits = search(page, 'Christmas' if slug == 'linear-algebra' else 'MATLAB')
                 check(f'{label}: {brand} search finds its past papers after unlocking',
                       any(t.startswith('Christmas exam AY2024 · [') if slug == 'linear-algebra' else t.startswith('Final AY20') for t in hits), hits[:4])
+                if notes:
+                    page.click('#tab-quizzes')
+                    page.wait_for_selector('#rq11 .rq')
+                    check(f'{label}: {brand}: the same unlock opens Quiz 11, with its three questions', page.locator('#rq11 .rq').count() == 3
+                          and page.locator('#view-quizzes .sheet.lock').count() == 0)
             check(f'{label}: {brand} has no console errors', not errors, errors[:3])
             ctx.close()
 
