@@ -11,18 +11,22 @@
 // Class 36 (26 Nov) wasn't attended, so its notes follow the topics a classmate named (products of matrices, when
 // they commute, a start on determinants) and what Quiz 11 asks (the transpose, the scalar triple product as a volume);
 // match them to the slides if those arrive. Class 37 was a MATLAB session for the numerical-analysis course.
+// Class 38 (30 Nov) follows the reading set for it, Anton's Elementary Linear Algebra 1.4 (inverses, the rules of
+// matrix algebra) and 1.7 (diagonal, triangular and symmetric matrices), as its slides weren't seen. Class 39 (1 Dec),
+// linear transformations, was written the day before the class from its reading, 1.8. Match both to the slides.
 // A block still to come has `upcoming: true` and shows as a greyed-out Summary tile.
 // Markup: $inline$, $$display$$, **bold**, "- " list items (continuation lines join the item),
 // blank line = new block. Every answer here is checked in verify.py (this folder).
 const R = String.raw;
 const NOV24 = '2026-11-24';
 const NOV29 = '2026-11-29';
+const NOV30 = '2026-11-30';
 
 export const units = [
   {
-    id: 'u1', quiz: 'Quiz 11', quizDays: { '11': 'Classes 35 & 36' }, starred: true, days: 'Classes 35–40', dates: '24 Nov – 3 Dec', added: NOV29,
+    id: 'u1', quiz: 'Quiz 11', quizDays: { '11': 'Classes 35 & 36' }, starred: true, days: 'Classes 35–40', dates: '24 Nov – 3 Dec', added: NOV30,
     title: 'Introduction to matrices',
-    intro: R`Six classes, 24 Nov to 3 Dec. Notes so far: Classes 35 and 36 (24 and 26 Nov), on sums, differences and scalar multiples, the transpose, products of matrices and a first look at determinants. Class 37 (27 Nov) was a MATLAB session for Introduction to Numerical Analysis Programming, with Quiz 11 on Classes 35 and 36. The rest follow after each class.`,
+    intro: R`Six classes, 24 Nov to 3 Dec. Notes so far: Classes 35 and 36 (24 and 26 Nov), on sums, differences and scalar multiples, the transpose, products of matrices and a first look at determinants. Class 37 (27 Nov) was a MATLAB session for Introduction to Numerical Analysis Programming, with Quiz 11 on Classes 35 and 36. Class 38 (30 Nov) follows the sections set for it in the textbook (Anton, Elementary Linear Algebra, 1.4 and 1.7): inverses and the rules of matrix algebra, then diagonal, triangular and symmetric matrices. Class 39 (1 Dec), linear transformations, is written ahead of the class from its section, 1.8. The rest follow after each class.`,
     ideas: R`
 - **A matrix** is a rectangular array of numbers. An $m\times n$ matrix has $m$ rows and $n$ columns, and $a_{ij}$ is its entry in row $i$ and column $j$ (row first). We write $A=(a_{ij})$:
 $$A=\begin{pmatrix}a_{11}&a_{12}&a_{13}\\a_{21}&a_{22}&a_{23}\end{pmatrix}\quad(2\times3)$$
@@ -59,7 +63,60 @@ $$\begin{vmatrix}a&b\\c&d\end{vmatrix}=ad-bc$$
 For three vectors in space, the scalar triple product $\mathbf a\cdot(\mathbf b\times\mathbf c)$ is the $3\times3$ determinant with rows $\mathbf a$, $\mathbf b$ and $\mathbf c$:
 $$\begin{aligned}\mathbf a\cdot(\mathbf b\times\mathbf c)&=a_1(b_2c_3-b_3c_2)\\&\quad-a_2(b_1c_3-b_3c_1)\\&\quad+a_3(b_1c_2-b_2c_1)\end{aligned}$$
 Its absolute value is the volume of the parallelepiped with the edges $\mathbf a$, $\mathbf b$ and $\mathbf c$, and it is $0$ exactly when the three vectors lie in one plane.
-$$V=|\mathbf a\cdot(\mathbf b\times\mathbf c)|$$`,
+$$V=|\mathbf a\cdot(\mathbf b\times\mathbf c)|$$
+- **The zero matrix** $O$ has every entry $0$. For matrices of fitting sizes,
+$$A+O=A,\quad A-A=O,\quad AO=O$$
+But a product can be $O$ when neither factor is, and $AB=AC$ does not give $B=C$: matrices have **no cancellation law**. For example,
+$$\begin{pmatrix}1&1\\2&2\end{pmatrix}\begin{pmatrix}1&-1\\-1&1\end{pmatrix}=\begin{pmatrix}0&0\\0&0\end{pmatrix}$$
+- **The inverse:** a square matrix $A$ is **invertible** (nonsingular) when some matrix $B$ of its size has $AB=BA=I$. There is only one such $B$, written $A^{-1}$:
+$$AA^{-1}=A^{-1}A=I$$
+A square matrix with no inverse is **singular**: $O$, for example, or any matrix with a row or a column of zeros.
+- **The $2\times2$ inverse:** $\mathord{A=\begin{pmatrix}a&b\\c&d\end{pmatrix}}$ is invertible exactly when its determinant $ad-bc$ is not $0$, and then
+$$A^{-1}=\frac{1}{ad-bc}\begin{pmatrix}d&-b\\-c&a\end{pmatrix}$$
+Swap the two entries on the main diagonal, change the signs of the other two, and divide by $ad-bc$. For example, $4\cdot2-3\cdot2=2$, so
+$$\begin{aligned}\begin{pmatrix}4&3\\2&2\end{pmatrix}^{-1}&=\frac{1}{2}\begin{pmatrix}2&-3\\-2&4\end{pmatrix}\\[4pt]&=\begin{pmatrix}1&-\frac{3}{2}\\-1&2\end{pmatrix}\end{aligned}$$
+- **Solving with the inverse:** if $A$ is invertible, $A\mathbf x=\mathbf b$ has exactly one solution, $\mathbf x=A^{-1}\mathbf b$: multiply both sides by $A^{-1}$ on the left. In the same way $AX=B$ gives $X=A^{-1}B$, but $XA=B$ gives $X=BA^{-1}$. There is no dividing by a matrix, and the side matters.
+- **Rules for inverses:** for invertible matrices $A$ and $B$ of one size and a number $k\ne0$,
+$$\begin{aligned}(AB)^{-1}&=B^{-1}A^{-1}\\(A^{-1})^{-1}&=A\\(kA)^{-1}&=\frac{1}{k}A^{-1}\end{aligned}$$
+The order reverses. Multiplying shows why:
+$$\begin{aligned}(AB)(B^{-1}A^{-1})&=A(BB^{-1})A^{-1}\\&=AA^{-1}=I\end{aligned}$$
+- **Powers:** $A^0=I$, and for an invertible $A$, $A^{-n}=(A^{-1})^n$, the inverse of $A^n$. For integers $r,s\ge0$ (any integers when $A$ is invertible),
+$$A^rA^s=A^{r+s},\qquad (A^r)^s=A^{rs}$$
+- **Matrix polynomials:** for $p(x)=a_0+a_1x+\dots+a_mx^m$ and a square $A$,
+$$p(A)=a_0I+a_1A+\dots+a_mA^m$$
+The constant term becomes $a_0I$: $p(x)=x^2-2x+3$ gives $p(A)=A^2-2A+3I$.
+- **Rules for the transpose:**
+$$\begin{aligned}(A^T)^T&=A\\(A\pm B)^T&=A^T\pm B^T\\(kA)^T&=kA^T\\(AB)^T&=B^TA^T\end{aligned}$$
+The order reverses again. If $A$ is invertible, so is $A^T$, and $(A^T)^{-1}=(A^{-1})^T$.
+- **Diagonal matrices:** a square matrix whose entries off the main diagonal are all $0$. For $D=\operatorname{diag}(d_1,\dots,d_n)$, with $d_1$, …, $d_n$ on its diagonal,
+$$D^k=\operatorname{diag}(d_1^k,\dots,d_n^k)$$
+$D$ is invertible exactly when no $d_i$ is $0$, and then $D^{-1}=\operatorname{diag}(\frac{1}{d_1},\dots,\frac{1}{d_n})$. On the left, $D$ multiplies row $i$ by $d_i$; on the right, column $i$:
+$$\begin{aligned}\begin{pmatrix}2&0\\0&3\end{pmatrix}\begin{pmatrix}1&4\\5&6\end{pmatrix}&=\begin{pmatrix}2&8\\15&18\end{pmatrix}\\[4pt]\begin{pmatrix}1&4\\5&6\end{pmatrix}\begin{pmatrix}2&0\\0&3\end{pmatrix}&=\begin{pmatrix}2&12\\10&18\end{pmatrix}\end{aligned}$$
+- **Triangular matrices:** a square matrix is **upper triangular** when every entry below the main diagonal is $0$ ($a_{ij}=0$ for $i>j$), and **lower triangular** when every entry above it is $0$ ($a_{ij}=0$ for $i<j$). The transpose of an upper triangular matrix is lower triangular, and the other way round. A product of upper triangular matrices is upper triangular, with the products of the diagonal entries on its diagonal (the same for lower). A triangular matrix is invertible exactly when no entry on its main diagonal is $0$, and then its inverse is triangular of the same kind.
+- **Symmetric matrices:** a square matrix with $A^T=A$, that is $a_{ij}=a_{ji}$: the entries mirror each other across the main diagonal.
+$$\begin{pmatrix}1&4&-2\\4&0&5\\-2&5&3\end{pmatrix}$$
+If $A$ and $B$ are symmetric, so are $A^T$, $A\pm B$ and $kA$, but $AB$ is symmetric only when $AB=BA$. An invertible symmetric matrix has a symmetric inverse. And for **any** matrix $A$, $AA^T$ and $A^TA$ are square and symmetric:
+$$(AA^T)^T=(A^T)^TA^T=AA^T$$
+- **Transformations:** a transformation $T:\mathbb{R}^n\to\mathbb{R}^m$ gives each vector $\mathbf x$ of $\mathbb{R}^n$ (the **domain**) one vector $T(\mathbf x)$ of $\mathbb{R}^m$ (the **codomain**), the **image** of $\mathbf x$. When $m=n$, $T$ is an **operator** on $\mathbb{R}^n$.
+- **Matrix transformations:** an $m\times n$ matrix $A$ gives $T_A:\mathbb{R}^n\to\mathbb{R}^m$, $T_A(\mathbf x)=A\mathbf x$, with $\mathbf x$ written as a column. The $n$ columns of $A$ say how many numbers go in, and its $m$ rows how many come out. For example,
+$$\begin{pmatrix}1&2&0\\-1&0&3\end{pmatrix}\begin{pmatrix}x_1\\x_2\\x_3\end{pmatrix}=\begin{pmatrix}x_1+2x_2\\-x_1+3x_3\end{pmatrix}$$
+is a transformation from $\mathbb{R}^3$ to $\mathbb{R}^2$ that sends $(1,1,1)$ to $(3,2)$.
+- **Linear transformations:** $T$ is **linear** when, for all vectors $\mathbf u$, $\mathbf v$ and numbers $k$,
+$$\begin{aligned}T(\mathbf u+\mathbf v)&=T(\mathbf u)+T(\mathbf v)\\T(k\mathbf u)&=kT(\mathbf u)\end{aligned}$$
+Every matrix transformation is linear, since $A(\mathbf u+\mathbf v)=A\mathbf u+A\mathbf v$ and $A(k\mathbf u)=kA\mathbf u$. A linear $T$ has $T(\mathbf 0)=\mathbf 0$ and keeps every combination, $T(k_1\mathbf v_1+k_2\mathbf v_2)=k_1T(\mathbf v_1)+k_2T(\mathbf v_2)$, so it is known once it is known on a few vectors. A shift such as $T(x,y)=(x+1,y)$ is not linear ($T(\mathbf 0)\ne\mathbf 0$), and neither is a formula with $x^2$ or $xy$ in it.
+- **The standard matrix:** the other way round, every linear $T:\mathbb{R}^n\to\mathbb{R}^m$ is a matrix transformation, $T(\mathbf x)=[T]\mathbf x$, for exactly one matrix $[T]$. Its columns are the images of the standard unit vectors $\mathbf e_1=(1,0,\dots,0)$, …, $\mathbf e_n=(0,\dots,0,1)$:
+$$[T]=\big(\,T(\mathbf e_1)\mid T(\mathbf e_2)\mid\cdots\mid T(\mathbf e_n)\,\big)$$
+For example, $T(x_1,x_2)=(2x_1-x_2,\ x_1+3x_2,\ 4x_2)$ has $T(\mathbf e_1)=(2,1,0)$ and $T(\mathbf e_2)=(-1,3,4)$, so
+$$[T]=\begin{pmatrix}2&-1\\1&3\\0&4\end{pmatrix}$$
+Each row holds the coefficients of one line of the formula.
+- **Reflections** of the plane about the $x$-axis, $(x,y)\mapsto(x,-y)$, about the $y$-axis, $(x,y)\mapsto(-x,y)$, and about the line $y=x$, $(x,y)\mapsto(y,x)$, have the standard matrices
+$$\begin{pmatrix}1&0\\0&-1\end{pmatrix},\quad\begin{pmatrix}-1&0\\0&1\end{pmatrix},\quad\begin{pmatrix}0&1\\1&0\end{pmatrix}$$
+- **Projections** (orthogonal) onto the $x$-axis, $(x,y)\mapsto(x,0)$, and onto the $y$-axis, $(x,y)\mapsto(0,y)$:
+$$\begin{pmatrix}1&0\\0&0\end{pmatrix},\quad\begin{pmatrix}0&0\\0&1\end{pmatrix}$$
+- **Rotation** about the origin through an angle $\theta$, anticlockwise: $\mathbf e_1$ goes to $(\cos\theta,\sin\theta)$ and $\mathbf e_2$ to $(-\sin\theta,\cos\theta)$, so
+$$R_\theta=\begin{pmatrix}\cos\theta&-\sin\theta\\\sin\theta&\cos\theta\end{pmatrix}$$
+A quarter turn, $\theta=\frac{\pi}{2}$, sends $(x,y)$ to $(-y,x)$.
+- **Scaling** by a number $k\ge0$, $\mathbf x\mapsto k\mathbf x$, has the standard matrix $kI$: a dilation when $k>1$, a contraction when $0\le k<1$.`,
     watch: R`
 - Matrices of different sizes can't be added, subtracted or equal: $A+B$ for a $2\times3$ and a $3\times2$ matrix is not defined. Don't fill the gaps with zeros.
 - $a_{ij}$ is row $i$, column $j$: $a_{23}$ is in the second row and the third column, not the other way round.
@@ -71,7 +128,19 @@ $$V=|\mathbf a\cdot(\mathbf b\times\mathbf c)|$$`,
 - $(AB)_{ij}$ is a row times a column, not $a_{ij}b_{ij}$: matrices are not multiplied entry by entry.
 - Keep the order: $AB$ and $BA$ are different matrices (or one isn't defined), so $(A+B)^2\ne A^2+2AB+B^2$ in general.
 - $A^2$ needs a square matrix: a $1\times3$ row times itself is not defined.
-- A volume is $|\mathbf a\cdot(\mathbf b\times\mathbf c)|$: a negative triple product only means the other orientation.`,
+- A volume is $|\mathbf a\cdot(\mathbf b\times\mathbf c)|$: a negative triple product only means the other orientation.
+- $AB=O$ doesn't mean $A=O$ or $B=O$, and $AB=AC$ doesn't give $B=C$ unless $A$ is invertible.
+- In the $2\times2$ inverse, swap $a$ and $d$ but only change the signs of $b$ and $c$, then divide by $ad-bc$. If $ad-bc=0$, there is no inverse.
+- $(AB)^{-1}=B^{-1}A^{-1}$ and $(AB)^T=B^TA^T$: the order reverses, and $A^{-1}B^{-1}$ is usually a different matrix.
+- There is no $\frac{B}{A}$ for matrices: $AX=B$ gives $X=A^{-1}B$, and $XA=B$ gives $X=BA^{-1}$.
+- In $p(A)$ the constant term is a multiple of $I$: $A^2-2A+3$ means $A^2-2A+3I$.
+- $DA$ multiplies the rows of $A$ by the diagonal entries of $D$, and $AD$ its columns.
+- A diagonal or triangular matrix with a $0$ on its main diagonal has no inverse.
+- Two symmetric matrices have a symmetric product only when they commute.
+- An $m\times n$ matrix maps $\mathbb{R}^n$ to $\mathbb{R}^m$: its number of columns is the size of the input.
+- To test whether $T$ is linear, try $T(\mathbf 0)$ first: if it isn't $\mathbf 0$, $T$ isn't linear. If it is, check both conditions: a square or a product of the variables breaks them.
+- $T(\mathbf e_1)$, $T(\mathbf e_2)$, … go into the standard matrix as columns, not rows.
+- In the rotation matrix the minus sign is at the top right, $-\sin\theta$, for an anticlockwise turn.`,
   },
   { id: 'u2', upcoming: true, days: 'Classes 41–46', dates: '4–14 Dec', title: 'Determinants' },
   { id: 'u3', upcoming: true, days: 'Classes 47–52', dates: '15–24 Dec', title: 'Simultaneous linear equations' },
@@ -84,7 +153,9 @@ export const habits = R`
 - For a matrix equation such as $2X-A=B$, solve for $X$ first, $\mathord{X=\frac{1}{2}(A+B)}$, then work out the entries.
 - Before multiplying, write the sizes $(m\times n)(n\times p)$ under the product: the inner numbers must match.
 - For "all products of two matrices", check every pair in both orders, squares included, before calculating anything.
-- Keep entries exact: fractions such as $\frac{3}{2}$, not decimals.`;
+- Keep entries exact: fractions such as $\frac{3}{2}$, not decimals.
+- After finding an inverse, multiply it back: $AA^{-1}$ must come out as $I$.
+- For a standard matrix, work out $T(\mathbf e_1)$, $T(\mathbf e_2)$, … first, then write them side by side as columns.`;
 
 // ---------------- Practice ----------------
 // ids are unit number.n (1.1, 1.2 …), kept in this page's own store: append new problems and never renumber.
@@ -319,5 +390,225 @@ The volume is $0$: in fact $\mathbf w=\mathbf u+\mathbf v$, so the three vectors
 **(1)** $3\cdot4-(-2)\cdot5=12+10=22$.
 
 **(2)** $x\cdot x-2\cdot3=10$, so $x^2=16$ and $x=\pm4$.` },
+    // Class 38 (30 Nov), from the sections set for it (Anton 1.4 and 1.7)
+    { src: 'A product of zero', added: NOV30,
+      stem: R`Let $\mathord{A=\begin{pmatrix}1&2\\2&4\end{pmatrix}}$ and $\mathord{B=\begin{pmatrix}2&-4\\-1&2\end{pmatrix}}$.`,
+      parts: [R`$AB$`, R`$BA$`, R`Find a matrix $C\ne B$ with $AC=AB$. What does it say about cancelling $A$?`],
+      hint: R`Row times column, as always. For (3), look at (1): which $C$ makes $AC$ zero at once?`,
+      answer: [R`(1) $\begin{pmatrix}0&0\\0&0\end{pmatrix}$`, R`(2) $\begin{pmatrix}-6&-12\\3&6\end{pmatrix}$`, R`(3) For example $C=O$: $AO=O=AB$, but $O\ne B$. So $AC=AB$ doesn't give $C=B$.`],
+      sol: R`
+**(1)** Row by column: $1\cdot2+2\cdot(-1)=0$, $1\cdot(-4)+2\cdot2=0$, $2\cdot2+4\cdot(-1)=0$ and $2\cdot(-4)+4\cdot2=0$. So
+$$AB=\begin{pmatrix}0&0\\0&0\end{pmatrix}$$
+although neither $A$ nor $B$ is $O$.
+
+**(2)** The other way round, the rows of $B$ meet the columns of $A$: $2\cdot1+(-4)\cdot2=-6$ at the top left, and so on:
+$$BA=\begin{pmatrix}-6&-12\\3&6\end{pmatrix}$$
+So $BA\ne O$ even though $AB=O$.
+
+**(3)** Take $C=O$: then $AC=O=AB$, but $C\ne B$ (any multiple $kB$ with $k\ne1$ works too). So $A$ can't be cancelled from $AC=AB$. Cancelling is allowed only when $A$ is invertible, and this $A$ isn't: $1\cdot4-2\cdot2=0$.` },
+    { src: 'Inverses of 2 × 2 matrices', added: NOV30,
+      stem: R`Find the inverse of each matrix, or show that it has none.`,
+      parts: [R`$\begin{pmatrix}5&3\\3&2\end{pmatrix}$`, R`$\begin{pmatrix}4&-2\\3&1\end{pmatrix}$`, R`$\begin{pmatrix}6&4\\9&6\end{pmatrix}$`],
+      hint: R`Find $ad-bc$ first. If it isn't $0$, swap $a$ and $d$, change the signs of $b$ and $c$, and divide by $ad-bc$.`,
+      answer: [R`(1) $\begin{pmatrix}2&-3\\-3&5\end{pmatrix}$`, R`(2) $\frac{1}{10}\begin{pmatrix}1&2\\-3&4\end{pmatrix}$`, R`(3) None: $ad-bc=36-36=0$`],
+      sol: R`
+**(1)** $ad-bc=5\cdot2-3\cdot3=1$, so
+$$\begin{pmatrix}5&3\\3&2\end{pmatrix}^{-1}=\begin{pmatrix}2&-3\\-3&5\end{pmatrix}$$
+Check: the top row of the product is $5\cdot2+3\cdot(-3)=1$ and $5\cdot(-3)+3\cdot5=0$, and the bottom row gives $0$ and $1$.
+
+**(2)** $ad-bc=4\cdot1-(-2)\cdot3=4+6=10$, so
+$$\begin{pmatrix}4&-2\\3&1\end{pmatrix}^{-1}=\frac{1}{10}\begin{pmatrix}1&2\\-3&4\end{pmatrix}$$
+The $-2$ became $+2$: change the sign, whatever it was.
+
+**(3)** $ad-bc=6\cdot6-4\cdot9=0$, so the matrix has no inverse. Its second row is $\frac{3}{2}$ times the first.` },
+    { src: 'Solve a system with the inverse', added: NOV30,
+      stem: R`Write the system $3x+2y=1$, $4x+3y=2$ as $A\mathbf x=\mathbf b$.`,
+      parts: [R`Find $A^{-1}$.`, R`Solve the system with $A^{-1}$.`, R`Solve $3x+2y=0$, $4x+3y=5$ with the same $A^{-1}$.`],
+      hint: R`$A$ holds the coefficients. Then $\mathbf x=A^{-1}\mathbf b$, with $A^{-1}$ on the left.`,
+      answer: [R`(1) $\mathord{A^{-1}=\begin{pmatrix}3&-2\\-4&3\end{pmatrix}}$`, R`(2) $x=-1$, $y=2$`, R`(3) $x=-10$, $y=15$`],
+      sol: R`
+**(1)** $\mathord{A=\begin{pmatrix}3&2\\4&3\end{pmatrix}}$, $\mathord{\mathbf x=\begin{pmatrix}x\\y\end{pmatrix}}$ and $\mathord{\mathbf b=\begin{pmatrix}1\\2\end{pmatrix}}$. With $ad-bc=9-8=1$,
+$$A^{-1}=\begin{pmatrix}3&-2\\-4&3\end{pmatrix}$$
+
+**(2)** Multiply both sides by $A^{-1}$ on the left:
+$$\mathbf x=A^{-1}\mathbf b=\begin{pmatrix}3\cdot1-2\cdot2\\-4\cdot1+3\cdot2\end{pmatrix}=\begin{pmatrix}-1\\2\end{pmatrix}$$
+So $x=-1$ and $y=2$. Check: $3\cdot(-1)+2\cdot2=1$ and $4\cdot(-1)+3\cdot2=2$.
+
+**(3)** Only $\mathbf b$ changes:
+$$\mathbf x=A^{-1}\begin{pmatrix}0\\5\end{pmatrix}=\begin{pmatrix}-10\\15\end{pmatrix}$$
+Once $A^{-1}$ is known, each new right-hand side costs one product.` },
+    { src: 'AX = B and XA = B', added: NOV30,
+      stem: R`Let $\mathord{A=\begin{pmatrix}2&1\\1&1\end{pmatrix}}$ and $\mathord{B=\begin{pmatrix}3&0\\1&2\end{pmatrix}}$. Find the matrix $X$ with`,
+      parts: [R`$AX=B$`, R`$XA=B$`],
+      hint: R`Find $A^{-1}$ first, then multiply by it on the side where $A$ stands: $X=A^{-1}B$ or $X=BA^{-1}$.`,
+      answer: [R`(1) $\begin{pmatrix}2&-2\\-1&4\end{pmatrix}$`, R`(2) $\begin{pmatrix}3&-3\\-1&3\end{pmatrix}$`],
+      sol: R`
+**(1)** $ad-bc=2-1=1$, so $\mathord{A^{-1}=\begin{pmatrix}1&-1\\-1&2\end{pmatrix}}$. $A$ stands on the left of $X$, so multiply both sides on the left by $A^{-1}$:
+$$X=A^{-1}B=\begin{pmatrix}1&-1\\-1&2\end{pmatrix}\begin{pmatrix}3&0\\1&2\end{pmatrix}=\begin{pmatrix}2&-2\\-1&4\end{pmatrix}$$
+
+**(2)** Now $A$ stands on the right of $X$, so multiply on the right:
+$$X=BA^{-1}=\begin{pmatrix}3&0\\1&2\end{pmatrix}\begin{pmatrix}1&-1\\-1&2\end{pmatrix}=\begin{pmatrix}3&-3\\-1&3\end{pmatrix}$$
+The two answers differ, because $A^{-1}B\ne BA^{-1}$. Check: $\mathord{\begin{pmatrix}3&-3\\-1&3\end{pmatrix}\begin{pmatrix}2&1\\1&1\end{pmatrix}=\begin{pmatrix}3&0\\1&2\end{pmatrix}}$.` },
+    { src: 'The inverse of a product', added: NOV30,
+      stem: R`Let $\mathord{A=\begin{pmatrix}1&2\\1&3\end{pmatrix}}$ and $\mathord{B=\begin{pmatrix}2&1\\3&2\end{pmatrix}}$.`,
+      parts: [R`Find $A^{-1}$ and $B^{-1}$.`, R`Find $(AB)^{-1}$ in two ways: from $AB$, and as $B^{-1}A^{-1}$.`, R`Is $A^{-1}B^{-1}$ the same matrix?`, R`Find $(A^T)^{-1}$.`],
+      hint: R`Both determinants are $1$. For (4), use $(A^T)^{-1}=(A^{-1})^T$.`,
+      answer: [R`(1) $\mathord{A^{-1}=\begin{pmatrix}3&-2\\-1&1\end{pmatrix}}$, $\mathord{B^{-1}=\begin{pmatrix}2&-1\\-3&2\end{pmatrix}}$`, R`(2) $\begin{pmatrix}7&-5\\-11&8\end{pmatrix}$`,
+               R`(3) No: $\mathord{A^{-1}B^{-1}=\begin{pmatrix}12&-7\\-5&3\end{pmatrix}}$`, R`(4) $\begin{pmatrix}3&-1\\-2&1\end{pmatrix}$`],
+      sol: R`
+**(1)** $ad-bc$ is $3-2=1$ for $A$ and $4-3=1$ for $B$, so
+$$A^{-1}=\begin{pmatrix}3&-2\\-1&1\end{pmatrix},\quad B^{-1}=\begin{pmatrix}2&-1\\-3&2\end{pmatrix}$$
+
+**(2)** First way: $\mathord{AB=\begin{pmatrix}8&5\\11&7\end{pmatrix}}$, with $ad-bc=56-55=1$, so $\mathord{(AB)^{-1}=\begin{pmatrix}7&-5\\-11&8\end{pmatrix}}$. Second way, in the reversed order:
+$$B^{-1}A^{-1}=\begin{pmatrix}2&-1\\-3&2\end{pmatrix}\begin{pmatrix}3&-2\\-1&1\end{pmatrix}=\begin{pmatrix}7&-5\\-11&8\end{pmatrix}$$
+The same matrix.
+
+**(3)** In the order of the letters:
+$$A^{-1}B^{-1}=\begin{pmatrix}12&-7\\-5&3\end{pmatrix}$$
+That isn't $(AB)^{-1}$: the order has to reverse.
+
+**(4)** $(A^T)^{-1}$ is the transpose of $A^{-1}$:
+$$(A^T)^{-1}=(A^{-1})^T=\begin{pmatrix}3&-1\\-2&1\end{pmatrix}$$
+The formula agrees: $\mathord{A^T=\begin{pmatrix}1&1\\2&3\end{pmatrix}}$ has $ad-bc=1$, and swapping and changing signs gives the same matrix.` },
+    { src: 'A matrix polynomial', added: NOV30,
+      stem: R`Let $\mathord{A=\begin{pmatrix}1&2\\3&0\end{pmatrix}}$ and $p(x)=x^2-x-6$.`,
+      parts: [R`Calculate $p(A)$.`, R`Use (1) to write $A^{-1}$ with $A$ and $I$, and find it.`],
+      hint: R`$p(A)=A^2-A-6I$: the constant becomes a multiple of $I$. For (2), write the result of (1) as $A(\dots)=I$.`,
+      answer: [R`(1) $p(A)=O$, the zero matrix`, R`(2) $\mathord{A^{-1}=\frac{1}{6}(A-I)=\frac{1}{6}\begin{pmatrix}0&2\\3&-1\end{pmatrix}}$`],
+      sol: R`
+**(1)** First $\mathord{A^2=\begin{pmatrix}7&2\\3&6\end{pmatrix}}$. Then
+$$\begin{aligned}p(A)&=A^2-A-6I\\&=\begin{pmatrix}7-1-6&2-2-0\\3-3-0&6-0-6\end{pmatrix}\\&=\begin{pmatrix}0&0\\0&0\end{pmatrix}\end{aligned}$$
+
+**(2)** By (1), $A^2-A=6I$, so $A(A-I)=6I$, that is $A\cdot\frac{1}{6}(A-I)=I$. The other order gives $I$ too, since $A$ and $A-I$ commute. So
+$$A^{-1}=\frac{1}{6}(A-I)=\frac{1}{6}\begin{pmatrix}0&2\\3&-1\end{pmatrix}$$
+The $2\times2$ formula agrees: $ad-bc=-6$, and $\frac{1}{-6}\begin{pmatrix}0&-2\\-3&1\end{pmatrix}$ is the same matrix.` },
+    { src: 'Diagonal matrices', added: NOV30,
+      stem: R`Let $D=\operatorname{diag}(2,-1,3)$, the $3\times3$ diagonal matrix with $2$, $-1$ and $3$ on its main diagonal, and
+$$A=\begin{pmatrix}1&2\\0&1\\-1&4\end{pmatrix}$$`,
+      parts: [R`$D^3$`, R`$D^{-1}$`, R`$DA$`],
+      hint: R`Powers and the inverse act on each diagonal entry. $DA$ multiplies each row of $A$ by the matching diagonal entry.`,
+      answer: [R`(1) $\operatorname{diag}(8,-1,27)$`, R`(2) $\operatorname{diag}(\frac{1}{2},-1,\frac{1}{3})$`, R`(3) $\begin{pmatrix}2&4\\0&-1\\-3&12\end{pmatrix}$`],
+      sol: R`
+**(1)** Cube each diagonal entry: $2^3=8$, $(-1)^3=-1$ and $3^3=27$, so $D^3=\operatorname{diag}(8,-1,27)$.
+
+**(2)** No diagonal entry is $0$, so $D$ is invertible, and $D^{-1}=\operatorname{diag}(\frac{1}{2},-1,\frac{1}{3})$. Check: $DD^{-1}=\operatorname{diag}(1,1,1)=I$.
+
+**(3)** $DA$ multiplies row $1$ of $A$ by $2$, row $2$ by $-1$ and row $3$ by $3$:
+$$DA=\begin{pmatrix}2&4\\0&-1\\-3&12\end{pmatrix}$$
+$AD$ isn't defined here: $(3\times2)(3\times3)$.` },
+    { src: 'Triangular matrices', added: NOV30,
+      stem: R`Let
+$$\begin{gathered}U=\begin{pmatrix}1&2&-1\\0&3&1\\0&0&-2\end{pmatrix},\quad V=\begin{pmatrix}2&0&1\\0&1&4\\0&0&1\end{pmatrix}\\[6pt]W=\begin{pmatrix}1&0&0\\4&0&0\\2&5&3\end{pmatrix}\end{gathered}$$`,
+      parts: [R`Calculate $UV$. What kind of matrix is it, and what is on its main diagonal?`, R`Which of $U$, $V$ and $W$ are invertible?`, R`What kind of matrix is $W^T$?`],
+      hint: R`A triangular matrix is invertible exactly when its main diagonal has no $0$.`,
+      answer: [R`(1) $\mathord{UV=\begin{pmatrix}2&2&8\\0&3&13\\0&0&-2\end{pmatrix}}$, upper triangular, with the products of the diagonal entries on its diagonal: $1\cdot2$, $3\cdot1$ and $(-2)\cdot1$`,
+               R`(2) $U$ and $V$, but not $W$: it has a $0$ on its main diagonal.`, R`(3) Upper triangular`],
+      sol: R`
+**(1)** Row by column. For example, the top-right entry is $1\cdot1+2\cdot4+(-1)\cdot1=8$:
+$$UV=\begin{pmatrix}2&2&8\\0&3&13\\0&0&-2\end{pmatrix}$$
+It is upper triangular again, and its diagonal holds the products of the diagonal entries: $1\cdot2=2$, $3\cdot1=3$ and $(-2)\cdot1=-2$.
+
+**(2)** The diagonals of $U$ ($1$, $3$, $-2$) and $V$ ($2$, $1$, $1$) have no $0$, so both are invertible. $W$ is lower triangular with a $0$ in the middle of its diagonal, so it is not.
+
+**(3)** The transpose of a lower triangular matrix is upper triangular:
+$$W^T=\begin{pmatrix}1&4&2\\0&0&5\\0&0&3\end{pmatrix}$$` },
+    { src: 'Symmetric matrices', added: NOV30,
+      stem: R`Three questions on symmetric matrices, the square matrices with $A^T=A$.`,
+      parts: [R`Find $x$ and $y$ that make $\mathord{\begin{pmatrix}1&x&3\\2&4&y\\3&-1&5\end{pmatrix}}$ symmetric.`,
+              R`$\mathord{A=\begin{pmatrix}1&2\\2&3\end{pmatrix}}$ and $\mathord{B=\begin{pmatrix}0&1\\1&-1\end{pmatrix}}$ are symmetric. Is $AB$?`,
+              R`For $\mathord{M=\begin{pmatrix}1&0&2\\-1&3&1\end{pmatrix}}$, calculate $MM^T$ and $M^TM$.`],
+      hint: R`Symmetric means $a_{ij}=a_{ji}$: the entries mirror each other across the main diagonal.`,
+      answer: [R`(1) $x=2$, $y=-1$`, R`(2) No: $\mathord{AB=\begin{pmatrix}2&-1\\3&-1\end{pmatrix}}$, because $AB\ne BA$.`,
+               R`(3) $\mathord{MM^T=\begin{pmatrix}5&1\\1&11\end{pmatrix}}$ and $\mathord{M^TM=\begin{pmatrix}2&-3&1\\-3&9&3\\1&3&5\end{pmatrix}}$, both symmetric`],
+      sol: R`
+**(1)** Symmetric means $a_{ij}=a_{ji}$. So $x=a_{12}$ must equal $a_{21}=2$, and $y=a_{23}$ must equal $a_{32}=-1$. The pair $a_{13}=a_{31}=3$ already matches. So $x=2$ and $y=-1$.
+
+**(2)** Row by column:
+$$AB=\begin{pmatrix}2&-1\\3&-1\end{pmatrix}$$
+It isn't symmetric ($-1\ne3$). Two symmetric matrices have a symmetric product only when they commute, and here $\mathord{BA=\begin{pmatrix}2&3\\-1&-1\end{pmatrix}}$, which is $(AB)^T$, not $AB$.
+
+**(3)** $M$ is $2\times3$, so $MM^T$ is $2\times2$ and $M^TM$ is $3\times3$:
+$$\begin{gathered}MM^T=\begin{pmatrix}5&1\\1&11\end{pmatrix}\\[6pt]M^TM=\begin{pmatrix}2&-3&1\\-3&9&3\\1&3&5\end{pmatrix}\end{gathered}$$
+Both are symmetric, as $AA^T$ and $A^TA$ always are.` },
+    // Class 39 (1 Dec), written ahead of the class from its section (Anton 1.8)
+    { src: 'A matrix transformation', added: NOV30,
+      stem: R`Let $\mathord{A=\begin{pmatrix}2&-1&0\\1&3&-2\end{pmatrix}}$ and $T_A(\mathbf x)=A\mathbf x$.`,
+      parts: [R`What are the domain and the codomain of $T_A$?`, R`Find $T_A(1,2,-1)$.`, R`Find $T_A(\mathbf e_1)$, $T_A(\mathbf e_2)$ and $T_A(\mathbf e_3)$.`],
+      hint: R`An $m\times n$ matrix takes vectors with $n$ entries to vectors with $m$ entries. Write the vector as a column before multiplying.`,
+      answer: [R`(1) Domain $\mathbb{R}^3$, codomain $\mathbb{R}^2$: $T_A:\mathbb{R}^3\to\mathbb{R}^2$`, R`(2) $(0,9)$`, R`(3) $(2,1)$, $(-1,3)$ and $(0,-2)$: the columns of $A$`],
+      sol: R`
+**(1)** $A$ is $2\times3$: it multiplies columns with $3$ entries and gives columns with $2$. So $T_A:\mathbb{R}^3\to\mathbb{R}^2$, with domain $\mathbb{R}^3$ and codomain $\mathbb{R}^2$.
+
+**(2)** As a column:
+$$A\begin{pmatrix}1\\2\\-1\end{pmatrix}=\begin{pmatrix}2-2+0\\1+6+2\end{pmatrix}=\begin{pmatrix}0\\9\end{pmatrix}$$
+So $T_A(1,2,-1)=(0,9)$.
+
+**(3)** $A\mathbf e_j$ is column $j$ of $A$, so $T_A(\mathbf e_1)=(2,1)$, $T_A(\mathbf e_2)=(-1,3)$ and $T_A(\mathbf e_3)=(0,-2)$. That is why $A$ is the standard matrix of $T_A$.` },
+    { src: 'The standard matrix from a formula', added: NOV30,
+      stem: R`Let $T:\mathbb{R}^2\to\mathbb{R}^3$ be $T(x_1,x_2)=(x_1-2x_2,\ 3x_1,\ x_1+x_2)$.`,
+      parts: [R`Find the standard matrix $[T]$.`, R`Find $T(2,-1)$ with $[T]$, and check it with the formula.`],
+      hint: R`Its columns are $T(\mathbf e_1)=T(1,0)$ and $T(\mathbf e_2)=T(0,1)$. Each row holds the coefficients of $x_1$ and $x_2$ in one line of the formula.`,
+      answer: [R`(1) $\begin{pmatrix}1&-2\\3&0\\1&1\end{pmatrix}$`, R`(2) $(4,6,1)$`],
+      sol: R`
+**(1)** $T(1,0)=(1,3,1)$ and $T(0,1)=(-2,0,1)$. These are the columns:
+$$[T]=\begin{pmatrix}1&-2\\3&0\\1&1\end{pmatrix}$$
+A line with no $x_2$, such as $3x_1$, gets a $0$ in the $x_2$ column.
+
+**(2)** As a column:
+$$[T]\begin{pmatrix}2\\-1\end{pmatrix}=\begin{pmatrix}2+2\\6+0\\2-1\end{pmatrix}=\begin{pmatrix}4\\6\\1\end{pmatrix}$$
+The formula gives the same: $2-2\cdot(-1)=4$, $3\cdot2=6$ and $2+(-1)=1$.` },
+    { src: 'Linear or not?', added: NOV30,
+      stem: R`Which of these transformations are linear? Give the standard matrix of each one that is.`,
+      parts: [R`$T(x,y)=(x+y,\ 2x)$`, R`$T(x,y)=(x+1,\ y)$`, R`$T(x,y)=(xy,\ x)$`, R`$T(x,y,z)=(z,\ x-y)$`],
+      hint: R`Try $T(\mathbf 0)$ first. A linear $T$ has $T(k\mathbf u)=kT(\mathbf u)$: a constant or a product of the variables breaks it.`,
+      answer: [R`(1) Linear: $\begin{pmatrix}1&1\\2&0\end{pmatrix}$`, R`(2) Not linear: $T(0,0)=(1,0)$`, R`(3) Not linear: $T(2,2)=(4,2)$, but $2T(1,1)=(2,2)$`, R`(4) Linear: $\begin{pmatrix}0&0&1\\1&-1&0\end{pmatrix}$`],
+      sol: R`
+**(1)** Each line is a sum of $x$ and $y$ times fixed numbers, so $T$ is a matrix transformation, and so linear:
+$$T(x,y)=\begin{pmatrix}1&1\\2&0\end{pmatrix}\begin{pmatrix}x\\y\end{pmatrix}$$
+
+**(2)** $T(0,0)=(1,0)\ne(0,0)$, but a linear $T$ sends $\mathbf 0$ to $\mathbf 0$. Not linear: a shift isn't a linear transformation.
+
+**(3)** $T(0,0)=(0,0)$, so check the conditions. With $\mathbf u=(1,1)$: $T(1,1)=(1,1)$, but $T(2,2)=(4,2)\ne2T(1,1)=(2,2)$. Not linear: the product $xy$ grows like $k^2$, not like $k$.
+
+**(4)** $T(\mathbf e_1)=(0,1)$, $T(\mathbf e_2)=(0,-1)$ and $T(\mathbf e_3)=(1,0)$, and $T(\mathbf x)=[T]\mathbf x$ with
+$$[T]=\begin{pmatrix}0&0&1\\1&-1&0\end{pmatrix}$$
+So $T$ is linear, from $\mathbb{R}^3$ to $\mathbb{R}^2$.` },
+    { src: 'Operators on the plane', added: NOV30,
+      stem: R`Find the standard matrix of each operator on $\mathbb{R}^2$, and the image of the point given.`,
+      parts: [R`The reflection about the line $y=x$; the point $(3,-1)$.`, R`The orthogonal projection onto the $x$-axis; the point $(3,-1)$.`,
+              R`The rotation through $\frac{\pi}{3}$, anticlockwise; the point $(2,0)$.`, R`The rotation through $\frac{\pi}{2}$, anticlockwise; the point $(1,2)$.`],
+      hint: R`Find where $\mathbf e_1$ and $\mathbf e_2$ go, and write their images as columns. For (3), $\cos\frac{\pi}{3}=\frac{1}{2}$ and $\sin\frac{\pi}{3}=\frac{\sqrt3}{2}$.`,
+      answer: [R`(1) $\begin{pmatrix}0&1\\1&0\end{pmatrix}$; $(-1,3)$`, R`(2) $\begin{pmatrix}1&0\\0&0\end{pmatrix}$; $(3,0)$`, R`(3) $\frac{1}{2}\begin{pmatrix}1&-\sqrt3\\\sqrt3&1\end{pmatrix}$; $(1,\sqrt3)$`, R`(4) $\begin{pmatrix}0&-1\\1&0\end{pmatrix}$; $(-2,1)$`],
+      sol: R`
+**(1)** The reflection about $y=x$ swaps the coordinates: $\mathbf e_1=(1,0)$ goes to $(0,1)$, and $\mathbf e_2$ to $(1,0)$. So
+$$\begin{pmatrix}0&1\\1&0\end{pmatrix}\begin{pmatrix}3\\-1\end{pmatrix}=\begin{pmatrix}-1\\3\end{pmatrix}$$
+
+**(2)** The projection keeps $x$ and drops $y$: $\mathbf e_1\mapsto(1,0)$ and $\mathbf e_2\mapsto(0,0)$. So
+$$\begin{pmatrix}1&0\\0&0\end{pmatrix}\begin{pmatrix}3\\-1\end{pmatrix}=\begin{pmatrix}3\\0\end{pmatrix}$$
+$(3,0)$ is the foot of the perpendicular from $(3,-1)$ to the $x$-axis.
+
+**(3)** With $\cos\frac{\pi}{3}=\frac{1}{2}$ and $\sin\frac{\pi}{3}=\frac{\sqrt3}{2}$:
+$$R_{\pi/3}=\begin{pmatrix}\frac{1}{2}&-\frac{\sqrt3}{2}\\\frac{\sqrt3}{2}&\frac{1}{2}\end{pmatrix}=\frac{1}{2}\begin{pmatrix}1&-\sqrt3\\\sqrt3&1\end{pmatrix}$$
+So $(2,0)$ goes to $\frac{1}{2}(2,2\sqrt3)=(1,\sqrt3)$: still at distance $2$ from the origin, now at the angle $\frac{\pi}{3}$.
+
+**(4)** $\cos\frac{\pi}{2}=0$ and $\sin\frac{\pi}{2}=1$, so
+$$R_{\pi/2}=\begin{pmatrix}0&-1\\1&0\end{pmatrix},\qquad (1,2)\mapsto(-2,1)$$
+A quarter turn sends $(x,y)$ to $(-y,x)$.` },
+    { src: 'A linear T from two images', added: NOV30,
+      stem: R`$T:\mathbb{R}^2\to\mathbb{R}^2$ is linear, with $T(1,1)=(3,1)$ and $T(1,-1)=(1,5)$.`,
+      parts: [R`Find $T(\mathbf e_1)$ and $T(\mathbf e_2)$.`, R`Find the standard matrix $[T]$.`, R`Find $T(4,2)$.`],
+      hint: R`$\mathbf e_1=\frac{1}{2}(1,1)+\frac{1}{2}(1,-1)$ and $\mathbf e_2=\frac{1}{2}(1,1)-\frac{1}{2}(1,-1)$. A linear $T$ keeps sums and multiples.`,
+      answer: [R`(1) $T(\mathbf e_1)=(2,3)$, $T(\mathbf e_2)=(1,-2)$`, R`(2) $\begin{pmatrix}2&1\\3&-2\end{pmatrix}$`, R`(3) $(10,8)$`],
+      sol: R`
+**(1)** $\mathbf e_1=\frac{1}{2}(1,1)+\frac{1}{2}(1,-1)$, so by linearity
+$$T(\mathbf e_1)=\frac{1}{2}(3,1)+\frac{1}{2}(1,5)=(2,3)$$
+and $\mathbf e_2=\frac{1}{2}(1,1)-\frac{1}{2}(1,-1)$ gives
+$$T(\mathbf e_2)=\frac{1}{2}(3,1)-\frac{1}{2}(1,5)=(1,-2)$$
+
+**(2)** The images are the columns:
+$$[T]=\begin{pmatrix}2&1\\3&-2\end{pmatrix}$$
+Check: it sends $(1,1)$ to $(2+1,3-2)=(3,1)$ and $(1,-1)$ to $(2-1,3+2)=(1,5)$.
+
+**(3)** $T(4,2)=(2\cdot4+1\cdot2,\ 3\cdot4-2\cdot2)=(10,8)$. Or, without $[T]$: $(4,2)=3(1,1)+(1,-1)$, so $T(4,2)=3(3,1)+(1,5)=(10,8)$.` },
   ],
 };

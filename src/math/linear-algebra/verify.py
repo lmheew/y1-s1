@@ -62,6 +62,34 @@ def det_leibniz(A):
         sign = (-1) ** sum(1 for i in range(n) for j in range(i + 1, n) if p[i] > p[j])
         total += sign * math.prod(Fr(A[i][p[i]]) for i in range(n))
     return total
+def inv(A):
+    """the inverse by Gauss-Jordan elimination, exactly, or None for a singular matrix (independent of the 2x2 formula)"""
+    n = len(A)
+    W = [[Fr(v) for v in row] + eye(n)[i] for i, row in enumerate(A)]
+    for c in range(n):
+        p = next((r for r in range(c, n) if W[r][c] != 0), None)
+        if p is None:
+            return None
+        W[c], W[p] = W[p], W[c]
+        W[c] = [v / W[c][c] for v in W[c]]
+        for r in range(n):
+            if r != c and W[r][c] != 0:
+                W[r] = [a - W[r][c] * b for a, b in zip(W[r], W[c])]
+    return [row[n:] for row in W]
+def mpow(A, k):
+    """A^k for any integer k (k < 0 through the inverse)"""
+    if k < 0:
+        return mpow(inv(A), -k)
+    R = eye(len(A))
+    for _ in range(k):
+        R = mul(R, A)
+    return R
+def zeros(m, n):
+    return [[Fr(0)] * n for _ in range(m)]
+def diag(*d):
+    return [[Fr(d[i]) if i == j else Fr(0) for j in range(len(d))] for i in range(len(d))]
+def col(*v):
+    return [[Fr(x)] for x in v]
 
 # ---------- the page's TeX, written out from the values ----------
 def fmt(v):
@@ -126,6 +154,93 @@ for _ in range(100):
     ok_plane &= dot(a, cross(b, tuple(s * x + t * y for x, y in zip(a, b)))) == 0
 check("summary: the expansion along the first row is a.(b x c) and the 3x3 determinant (100 random triples)", ok_exp)
 check("summary: three vectors in one plane give 0", ok_plane)
+# Class 38 (30 Nov): the zero matrix, inverses and their rules, diagonal, triangular and symmetric matrices
+A, B = M([[1, 1], [2, 2]]), M([[1, -1], [-1, 1]])
+check("summary: a product of two non-zero matrices can be O", mul(A, B) == zeros(2, 2) and A != zeros(2, 2) != B
+      and tex(A) + tex(B) + '=' + tex(zeros(2, 2)) in IDEAS)
+A = M([[4, 3], [2, 2]])
+check("summary: the 2x2 inverse example, with ad - bc = 4*2 - 3*2 = 2", det2(A) == 4 * 2 - 3 * 2 == 2
+      and inv(A) == scale(Fr(1, 2), M([[2, -3], [-2, 4]])) == M([[1, Fr(-3, 2)], [-1, 2]]) and r'4\cdot2-3\cdot2=2' in IDEAS)
+check("summary: the example's working is in the Summary", tex(A) + r'^{-1}&=\frac{1}{2}' + tex(M([[2, -3], [-2, 4]])) + r'\\[4pt]&=' + tex(inv(A)) in IDEAS)
+check("summary: the 2x2 inverse formula is in the Summary", r'A^{-1}=\frac{1}{ad-bc}\begin{pmatrix}d&-b\\-c&a\end{pmatrix}' in IDEAS)
+ok_zero_line, ok_chain = True, True
+for _ in range(50):
+    X = rmat(3, 3)
+    i = rng.randrange(3)
+    Zr = [row[:] for row in X]; Zr[i] = [Fr(0)] * 3            # a row of zeros
+    Zc = [[Fr(0) if j == i else v for j, v in enumerate(row)] for row in X]   # a column of zeros
+    ok_zero_line &= inv(Zr) is None and inv(Zc) is None
+    G, H = rmat(3, 3), rmat(3, 3)
+    if inv(G) and inv(H):
+        ok_chain &= mul(mul(G, H), mul(inv(H), inv(G))) == mul(mul(G, mul(H, inv(H))), inv(G)) == eye(3)
+check("summary: a matrix with a row or a column of zeros is singular", ok_zero_line)
+check("summary: (AB)(B^-1 A^-1) = A(BB^-1)A^-1 = I", ok_chain and r'(AB)(B^{-1}A^{-1})&=A(BB^{-1})A^{-1}\\&=AA^{-1}=I' in IDEAS)
+D, A = M([[2, 0], [0, 3]]), M([[1, 4], [5, 6]])
+check("summary: D on the left scales the rows, on the right the columns", mul(D, A) == M([[2, 8], [15, 18]]) and mul(A, D) == M([[2, 12], [10, 18]])
+      and tex(D) + tex(A) + '&=' + tex(mul(D, A)) in IDEAS and tex(A) + tex(D) + '&=' + tex(mul(A, D)) in IDEAS)
+S = M([[1, 4, -2], [4, 0, 5], [-2, 5, 3]])
+check("summary: the symmetric example is symmetric", T(S) == S and tex(S) in IDEAS)
+ok_tri = {k: True for k in ('transpose', 'product', 'invertible', 'inverse')}
+ok_sym = {k: True for k in ('sum', 'product', 'commuting', 'inverse', 'aat')}
+for _ in range(100):
+    n = rng.randint(2, 4)
+    U1 = [[rmat(1, 1)[0][0] if j >= i else Fr(0) for j in range(n)] for i in range(n)]
+    U2 = [[rmat(1, 1)[0][0] if j >= i else Fr(0) for j in range(n)] for i in range(n)]
+    upper = lambda X: all(X[i][j] == 0 for i in range(n) for j in range(i))
+    ok_tri['transpose'] &= upper(U1) and all(T(U1)[i][j] == 0 for i in range(n) for j in range(i + 1, n))
+    P = mul(U1, U2)
+    ok_tri['product'] &= upper(P) and all(P[i][i] == U1[i][i] * U2[i][i] for i in range(n))
+    ok_tri['invertible'] &= (inv(U1) is None) == any(U1[i][i] == 0 for i in range(n))
+    if inv(U1) is not None:       # the inverse of an upper triangular matrix is upper, of a lower one lower
+        ok_tri['inverse'] &= upper(inv(U1)) and all(inv(T(U1))[i][j] == 0 for i in range(n) for j in range(i + 1, n))
+    X, Y = rmat(n, n), rmat(n, n)
+    SA, SB = add(X, T(X)), add(Y, T(Y))
+    k = Fr(rng.randint(-9, 9), 2)
+    ok_sym['sum'] &= all(T(Z) == Z for Z in (T(SA), add(SA, SB), sub(SA, SB), scale(k, SA)))
+    ok_sym['product'] &= (T(mul(SA, SB)) == mul(SA, SB)) == (mul(SA, SB) == mul(SB, SA))
+    C = add(mul(SA, SA), scale(3, SA))                        # a polynomial in SA: symmetric, and commutes with SA
+    ok_sym['commuting'] &= T(C) == C and mul(SA, C) == mul(C, SA) and T(mul(SA, C)) == mul(SA, C)
+    if inv(SA) is not None:
+        ok_sym['inverse'] &= T(inv(SA)) == inv(SA)
+    R2 = rmat(n, rng.randint(1, 4))
+    ok_sym['aat'] &= T(mul(R2, T(R2))) == mul(R2, T(R2)) and T(mul(T(R2), R2)) == mul(T(R2), R2)
+ok_tri['invertible'] &= inv(M([[1, 5], [0, 0]])) is None and inv(M([[2, 5], [0, -1]])) is not None
+for k, v in ok_tri.items():
+    check(f"summary: triangular matrices ({k}), 100 random ones", v)
+for k, v in ok_sym.items():
+    check(f"summary: symmetric matrices ({k}), 100 random ones", v)
+check("summary: (AA^T)^T = (A^T)^T A^T = AA^T is in the Summary", r'(AA^T)^T=(A^T)^TA^T=AA^T' in IDEAS)
+for law in (r'(AB)^{-1}&=B^{-1}A^{-1}', r'(A^{-1})^{-1}&=A', r'(kA)^{-1}&=\frac{1}{k}A^{-1}', r'A^rA^s=A^{r+s},\qquad (A^r)^s=A^{rs}',
+            r'(A^T)^T&=A', r'(A\pm B)^T&=A^T\pm B^T', r'(kA)^T&=kA^T', r'(AB)^T&=B^TA^T', r'D^k=\operatorname{diag}(d_1^k,\dots,d_n^k)',
+            r'p(A)=a_0I+a_1A+\dots+a_mA^m', r'p(A)=A^2-2A+3I', r'AA^{-1}=A^{-1}A=I', r'A+O=A,\quad A-A=O,\quad AO=O'):
+    check(f"summary: {law.replace('&', '')} is stated", law in IDEAS)
+# Class 39 (1 Dec): matrix transformations, linearity, the standard matrix, operators on the plane
+A = M([[1, 2, 0], [-1, 0, 3]])
+check("summary: the matrix transformation example sends (1,1,1) to (3,2)", mul(A, col(1, 1, 1)) == col(3, 2) and r'sends $(1,1,1)$ to $(3,2)$' in IDEAS
+      and all(mul(A, col(a, b, c)) == col(a + 2 * b, -a + 3 * c) for a, b, c in ((rng.randint(-9, 9), rng.randint(-9, 9), rng.randint(-9, 9)) for _ in range(20)))
+      and tex(A) + r'\begin{pmatrix}x_1\\x_2\\x_3\end{pmatrix}=\begin{pmatrix}x_1+2x_2\\-x_1+3x_3\end{pmatrix}' in IDEAS)
+Tf = lambda x1, x2: (2 * x1 - x2, x1 + 3 * x2, 4 * x2)
+check("summary: the standard matrix example, from T(e1) = (2,1,0) and T(e2) = (-1,3,4)", Tf(1, 0) == (2, 1, 0) and Tf(0, 1) == (-1, 3, 4)
+      and '[T]=' + tex(T(M([Tf(1, 0), Tf(0, 1)]))) in IDEAS and tex(T(M([Tf(1, 0), Tf(0, 1)]))) == tex(M([[2, -1], [1, 3], [0, 4]])))
+check("summary: a shift is not linear: T(0) = (1, 0)", (0 + 1, 0) != (0, 0) and r'$T(x,y)=(x+1,y)$' in IDEAS)
+OPS = {'refl_x': (lambda x, y: (x, -y), M([[1, 0], [0, -1]])), 'refl_y': (lambda x, y: (-x, y), M([[-1, 0], [0, 1]])),
+       'refl_yx': (lambda x, y: (y, x), M([[0, 1], [1, 0]])), 'proj_x': (lambda x, y: (x, 0), M([[1, 0], [0, 0]])),
+       'proj_y': (lambda x, y: (0, y), M([[0, 0], [0, 1]]))}
+pts = [(Fr(rng.randint(-9, 9)), Fr(rng.randint(-9, 9))) for _ in range(30)]
+for key, (f, Mx) in OPS.items():
+    check(f"summary: the operator {key}: its matrix sends every point where the map does", all(mul(Mx, col(x, y)) == col(*f(x, y)) for x, y in pts))
+check("summary: the reflections' matrices are in the Summary, in the order of the text", ',\\quad'.join(tex(OPS[k][1]) for k in ('refl_x', 'refl_y', 'refl_yx')) in IDEAS)
+check("summary: the projections' matrices are in the Summary", ',\\quad'.join(tex(OPS[k][1]) for k in ('proj_x', 'proj_y')) in IDEAS)
+ok_rot = True
+for _ in range(50):
+    th, x, y = rng.uniform(-7, 7), rng.uniform(-5, 5), rng.uniform(-5, 5)
+    w = complex(x, y) * complex(math.cos(th), math.sin(th))           # turning by th about the origin
+    ok_rot &= math.isclose(math.cos(th) * x - math.sin(th) * y, w.real, abs_tol=1e-9) and math.isclose(math.sin(th) * x + math.cos(th) * y, w.imag, abs_tol=1e-9)
+check("summary: R_theta turns every point by theta (50 random ones), and a quarter turn sends (x,y) to (-y,x)", ok_rot
+      and all(math.isclose(a, b, abs_tol=1e-12) for a, b in zip((math.cos(math.pi / 2) * 3 - math.sin(math.pi / 2) * 5, math.sin(math.pi / 2) * 3 + math.cos(math.pi / 2) * 5), (-5, 3)))
+      and r'R_\theta=\begin{pmatrix}\cos\theta&-\sin\theta\\\sin\theta&\cos\theta\end{pmatrix}' in IDEAS and r'sends $(x,y)$ to $(-y,x)$' in IDEAS)
+for law in (r'T(\mathbf u+\mathbf v)&=T(\mathbf u)+T(\mathbf v)\\T(k\mathbf u)&=kT(\mathbf u)', r'[T]=\big(\,T(\mathbf e_1)\mid T(\mathbf e_2)\mid\cdots\mid T(\mathbf e_n)\,\big)'):
+    check(f"summary: {law.replace('&', '')[:50]} is stated", law in IDEAS)
 
 # ================= FORMULAS (random exact matrices and vectors) =================
 ok = {k: True for k in ('entry', 'eq', 'sum', 'scal', 'diff', 'comm', 'assoc', 'dist1', 'dist2',
@@ -171,6 +286,89 @@ for _ in range(200):
 pairs = [(rmat(2, 2), rmat(2, 2)) for _ in range(50)]
 ok['noncomm'] = mul(*pairs[0]) != mul(*reversed(pairs[0])) and sum(mul(x, y) != mul(y, x) for x, y in pairs) >= 45
 ok['square'] &= any(mul(add(x, y), add(x, y)) != add(add(mul(x, x), scale(2, mul(x, y))), mul(y, y)) for x, y in pairs)
+# Class 38 and 39 rows
+NEW = ('zero', 'nocancel', 'inverse', 'inv2', 'solve', 'invprod', 'invinv', 'powers', 'exps', 'poly', 'tsum', 'tprod', 'tinv',
+       'diag', 'tri', 'sym', 'aat', 'mt', 'lin_add', 'lin_mul', 'lin_zero', 'stdmat', 'rot', 'scale') + tuple(OPS)
+ok.update({k: True for k in NEW})
+def rinv(n):
+    """a random invertible n x n matrix"""
+    while True:
+        X = rmat(n, n)
+        if inv(X) is not None:
+            return X
+nonzero = lambda: Fr(rng.choice([v for v in range(-9, 10) if v]), rng.choice((1, 2, 3)))
+reverse_differs = 0
+for _ in range(150):
+    m, n, p = rng.randint(1, 4), rng.randint(1, 4), rng.randint(1, 4)
+    X, Y = rmat(m, n), rmat(m, n)
+    k = nonzero()
+    ok['zero'] &= add(X, zeros(m, n)) == X and sub(X, X) == zeros(m, n) and mul(X, zeros(n, p)) == zeros(m, p)
+    # no cancellation: a singular A (its second row t times the first) and C = B + N, N's columns in A's null space
+    a_, b_, t = Fr(rng.randint(1, 6)), Fr(rng.randint(-6, 6)), Fr(rng.randint(-4, 4))
+    S, Bm = M([[a_, b_], [t * a_, t * b_]]), rmat(2, 2)
+    N = mul(M([[-b_], [a_]]), M([[nonzero(), nonzero()]]))
+    ok['nocancel'] &= det2(S) == 0 and inv(S) is None and N != zeros(2, 2) and mul(S, Bm) == mul(S, add(Bm, N)) and add(Bm, N) != Bm
+    G, H = rinv(n), rinv(n)
+    Bn, Cn = rmat(n, 2), rmat(n, 2)
+    ok['nocancel'] &= mul(inv(G), mul(G, Bn)) == Bn and (mul(G, Bn) == mul(G, Cn)) == (Bn == Cn)     # an invertible A can be cancelled
+    Gi = inv(G)
+    ok['inverse'] &= mul(G, Gi) == eye(n) == mul(Gi, G)
+    X2 = rmat(2, 2)
+    if det2(X2) != 0:
+        (a, b), (c, d) = X2
+        ok['inv2'] &= inv(X2) == scale(1 / det2(X2), M([[d, -b], [-c, a]]))
+    ok['inv2'] &= inv(M([[a_, b_], [t * a_, t * b_]])) is None                  # ad - bc = 0: no inverse
+    bv, y = rmat(n, 1), rmat(n, 1)
+    ok['solve'] &= mul(G, mul(Gi, bv)) == bv and mul(Gi, mul(G, y)) == y           # x = A^-1 b solves it, and any solution is A^-1 b
+    ok['invprod'] &= inv(mul(G, H)) == mul(inv(H), Gi)
+    reverse_differs += n >= 2 and mul(Gi, inv(H)) != inv(mul(G, H))
+    ok['invinv'] &= inv(Gi) == G and inv(scale(k, G)) == scale(1 / k, Gi)
+    ok['powers'] &= mpow(G, 0) == eye(n) and all(mul(mpow(G, e), mpow(G, -e)) == eye(n) and mpow(G, -e) == mpow(Gi, e) for e in (1, 2, 3))
+    r, s = rng.randint(-3, 3), rng.randint(-3, 3)
+    K = rmat(n, n)
+    r0, s0 = abs(r), abs(s)
+    ok['exps'] &= (mul(mpow(G, r), mpow(G, s)) == mpow(G, r + s) and mpow(mpow(G, r), s) == mpow(G, r * s)
+                   and mul(mpow(K, r0), mpow(K, s0)) == mpow(K, r0 + s0) and mpow(mpow(K, r0), s0) == mpow(K, r0 * s0))
+    coef = [Fr(rng.randint(-5, 5)) for _ in range(rng.randint(1, 4))]
+    horner = zeros(n, n)
+    for cf in reversed(coef):
+        horner = add(mul(horner, K), scale(cf, eye(n)))
+    ok['poly'] &= horner == [[sum(cf * mpow(K, e)[i][j] for e, cf in enumerate(coef)) for j in range(n)] for i in range(n)]
+    ok['poly'] &= add(sub(mpow(K, 2), scale(2, K)), scale(3, eye(n))) == [[mpow(K, 2)[i][j] - 2 * K[i][j] + 3 * (i == j) for j in range(n)] for i in range(n)]
+    ok['tsum'] &= T(add(X, Y)) == add(T(X), T(Y)) and T(sub(X, Y)) == sub(T(X), T(Y)) and T(scale(k, X)) == scale(k, T(X))
+    P, Q = rmat(m, n), rmat(n, p)
+    ok['tprod'] &= T(mul(P, Q)) == mul(T(Q), T(P))
+    ok['tinv'] &= inv(T(G)) == T(Gi)
+    dd = [nonzero() for _ in range(n)]
+    ok['diag'] &= all(mpow(diag(*dd), e) == diag(*(v ** e for v in dd)) for e in range(-3, 5))
+    U = [[rmat(1, 1)[0][0] if j >= i else Fr(0) for j in range(n)] for i in range(n)]
+    ok['tri'] &= (inv(U) is not None) == all(U[i][i] != 0 for i in range(n)) and (inv(T(U)) is not None) == all(U[i][i] != 0 for i in range(n))
+    Ssym = add(K, T(K))
+    ok['sym'] &= T(Ssym) == Ssym and all(Ssym[i][j] == Ssym[j][i] for i in range(n) for j in range(n))
+    ok['aat'] &= T(mul(X, T(X))) == mul(X, T(X)) and T(mul(T(X), X)) == mul(T(X), X)
+    # linear transformations: T_A for a random m x n matrix A
+    A_, u, v = rmat(m, n), rmat(n, 1), rmat(n, 1)
+    ok['mt'] &= shape(mul(A_, u)) == (m, 1) and mul(A_, rmat(n + 1, 1)) is None
+    ok['lin_add'] &= mul(A_, add(u, v)) == add(mul(A_, u), mul(A_, v))
+    ok['lin_mul'] &= mul(A_, scale(k, u)) == scale(k, mul(A_, u))
+    ok['lin_zero'] &= mul(A_, zeros(n, 1)) == zeros(m, 1)
+    # the standard matrix: built from the images of e_1, ..., e_n as columns, it is A again, and [T]x = T(x)
+    built = T([[row[0] for row in mul(A_, [[Fr(int(i == j))] for i in range(n)])] for j in range(n)])
+    ok['stdmat'] &= built == A_ and mul(built, u) == mul(A_, u)
+    ok['scale'] &= mul(scale(k, eye(2)), col(u[0][0], v[0][0])) == scale(k, col(u[0][0], v[0][0]))
+    x, y = Fr(rng.randint(-9, 9)), Fr(rng.randint(-9, 9))
+    for key, (f, Mx) in OPS.items():
+        ok[key] &= mul(Mx, col(x, y)) == col(*f(x, y))
+ok['invprod'] &= reverse_differs >= 50          # and A^-1 B^-1 is usually a different matrix
+ok['tri'] &= inv(M([[3, 0, 0], [1, 0, 0], [4, 2, 5]])) is None
+for key in ('refl_x', 'refl_y', 'refl_yx'):     # a reflection undone by itself, the line fixed
+    ok[key] &= mul(OPS[key][1], OPS[key][1]) == eye(2)
+ok['refl_yx'] &= mul(OPS['refl_yx'][1], col(3, 3)) == col(3, 3)
+for key in ('proj_x', 'proj_y'):                # a projection repeated changes nothing, and what it drops is perpendicular to the axis
+    Px = OPS[key][1]
+    ok[key] &= mul(Px, Px) == Px and all(dot([a - b for a, b in zip((x, y), [r[0] for r in mul(Px, col(x, y))])], [r[0] for r in mul(Px, col(1, 1))]) == 0
+                                         for x, y in pts)
+ok['rot'] = ok_rot
 ROWS = {  # formula row (by its TeX) -> the check that covers it
     r'A=(a_{ij}),\quad i\text{: row},\ j\text{: column}': 'entry',
     r'A=B\iff a_{ij}=b_{ij}\ \text{for all }i,j': 'eq',
@@ -194,11 +392,40 @@ ROWS = {  # formula row (by its TeX) -> the check that covers it
     r'\begin{vmatrix}a&b\\c&d\end{vmatrix}=ad-bc': 'det2',
     r'\mathbf a\cdot(\mathbf b\times\mathbf c)=\begin{vmatrix}a_1&a_2&a_3\\b_1&b_2&b_3\\c_1&c_2&c_3\end{vmatrix}': 'triple',
     r'V=|\mathbf a\cdot(\mathbf b\times\mathbf c)|': 'volume',
+    r'A+O=A,\quad A-A=O,\quad AO=O': 'zero',
+    r'AB=AC\ \text{does not give}\ B=C': 'nocancel',
+    r'AA^{-1}=A^{-1}A=I': 'inverse',
+    r'\begin{pmatrix}a&b\\c&d\end{pmatrix}^{-1}=\frac{1}{ad-bc}\begin{pmatrix}d&-b\\-c&a\end{pmatrix}': 'inv2',
+    r'A\mathbf x=\mathbf b\iff\mathbf x=A^{-1}\mathbf b': 'solve',
+    r'(AB)^{-1}=B^{-1}A^{-1}': 'invprod',
+    r'(A^{-1})^{-1}=A,\quad (kA)^{-1}=\frac{1}{k}A^{-1}': 'invinv',
+    r'A^0=I,\quad A^{-n}=(A^{-1})^n': 'powers',
+    r'A^rA^s=A^{r+s},\quad (A^r)^s=A^{rs}': 'exps',
+    r'p(A)=a_0I+a_1A+\dots+a_mA^m': 'poly',
+    r'(A\pm B)^T=A^T\pm B^T,\quad (kA)^T=kA^T': 'tsum',
+    r'(AB)^T=B^TA^T': 'tprod',
+    r'(A^T)^{-1}=(A^{-1})^T': 'tinv',
+    r'D^k=\operatorname{diag}(d_1^k,\dots,d_n^k)': 'diag',
+    r'\text{invertible}\iff\text{no }0\text{ on the diagonal}': 'tri',
+    r'A^T=A,\quad a_{ij}=a_{ji}': 'sym',
+    r'(AA^T)^T=AA^T,\quad (A^TA)^T=A^TA': 'aat',
+    r'T_A(\mathbf x)=A\mathbf x,\quad T_A:\mathbb{R}^n\to\mathbb{R}^m': 'mt',
+    r'T(\mathbf u+\mathbf v)=T(\mathbf u)+T(\mathbf v)': 'lin_add',
+    r'T(k\mathbf u)=kT(\mathbf u)': 'lin_mul',
+    r'T(\mathbf 0)=\mathbf 0': 'lin_zero',
+    r'[T]=\big(\,T(\mathbf e_1)\mid\cdots\mid T(\mathbf e_n)\,\big)': 'stdmat',
+    r'R_\theta=\begin{pmatrix}\cos\theta&-\sin\theta\\\sin\theta&\cos\theta\end{pmatrix}': 'rot',
+    r'kI=\begin{pmatrix}k&0\\0&k\end{pmatrix}': 'scale',
 }
+ROWS.update({tex(Mx): key for key, (f, Mx) in OPS.items()})
+# a row that is only a matrix must name its operator: (kind of map, the line or axis)
+NAMED = {'refl_x': ('Reflection', 'x-axis'), 'refl_y': ('Reflection', 'y-axis'), 'refl_yx': ('Reflection', 'y = x'),
+         'proj_x': ('Projection', 'x-axis'), 'proj_y': ('Projection', 'y-axis')}
 for g in PAGE['formulas']:
     for k, (name, t) in enumerate(g['rows'], 1):
         key = ROWS.get(t)
-        check(f"formula {g['id']}.{k} ({name}) on random exact matrices", bool(key) and ok[key], t)
+        named = key not in NAMED or all(w in name for w in NAMED[key])
+        check(f"formula {g['id']}.{k} ({name}) on random exact matrices", bool(key) and ok[key] and named, t)
         if key:
             checked.add(f"{g['id']}.{k}")
 for law in (r'A+B&=B+A', r'(A+B)+C&=A+(B+C)', r'r(A+B)&=rA+rB', r'(r+s)A&=rA+sA',
@@ -365,6 +592,182 @@ check("P1.16 (1): 3*4 - (-2)*5 = 22", det2(M([[3, -2], [5, 4]])) == 22 and PROBS
 roots = [x for x in range(-20, 21) if det2(M([[x, 2], [3, x]])) == 10]
 check("P1.16 (2): x^2 - 6 = 10 has the roots 4 and -4, and no others", roots == [-4, 4] and PROBS['1.16']['answer'][1] == r'(2) $x=4$ or $x=-4$', roots)
 checked.add('1.16')
+
+# ---- Class 38 (30 Nov) ----
+# 1.17  a product of zero, and no cancelling
+A = M([[1, 2], [2, 4]]); B = M([[2, -4], [-1, 2]])
+check("P1.17 (1)(2): AB = O, but BA is not", mul(A, B) == zeros(2, 2) and mul(B, A) == M([[-6, -12], [3, 6]]))
+check("P1.17: the entries written out", [1 * 2 + 2 * (-1), 1 * (-4) + 2 * 2, 2 * 2 + 4 * (-1), 2 * (-4) + 4 * 2] == [0, 0, 0, 0] and 2 * 1 + (-4) * 2 == -6 == mul(B, A)[0][0]
+      and r'$1\cdot2+2\cdot(-1)=0$, $1\cdot(-4)+2\cdot2=0$, $2\cdot2+4\cdot(-1)=0$ and $2\cdot(-4)+4\cdot2=0$' in PROBS['1.17']['sol'] and r'$2\cdot1+(-4)\cdot2=-6$' in PROBS['1.17']['sol'])
+check("P1.17 (3): C = O, or any kB with k != 1, gives AC = AB; A is singular (1*4 - 2*2 = 0)", mul(A, zeros(2, 2)) == mul(A, B)
+      and all(mul(A, scale(k, B)) == mul(A, B) and scale(k, B) != B for k in (-3, -1, 0, 2, 5)) and det2(A) == 1 * 4 - 2 * 2 == 0 and inv(A) is None)
+on_page('1.17', 'A', tex(A), ('stem',)); on_page('1.17', 'B', tex(B), ('stem',))
+on_page('1.17', '(1)', tex(zeros(2, 2)), ('answer',)); on_page('1.17', '(2)', tex(mul(B, A)), ('answer',))
+checked.add('1.17')
+# 1.18  inverses of 2 x 2 matrices
+X1, X2, X3 = M([[5, 3], [3, 2]]), M([[4, -2], [3, 1]]), M([[6, 4], [9, 6]])
+check("P1.18 (1): ad - bc = 1 and the inverse", det2(X1) == 5 * 2 - 3 * 3 == 1 and inv(X1) == M([[2, -3], [-3, 5]]) and mul(X1, inv(X1)) == eye(2)
+      and (5 * 2 + 3 * (-3), 5 * (-3) + 3 * 5) == (1, 0))
+check("P1.18 (2): ad - bc = 4 + 6 = 10 and the inverse", det2(X2) == 4 * 1 - (-2) * 3 == 4 + 6 == 10 and inv(X2) == scale(Fr(1, 10), M([[1, 2], [-3, 4]])))
+check("P1.18 (3): 6*6 - 4*9 = 0, no inverse; the second row 3/2 times the first", det2(X3) == 6 * 6 - 4 * 9 == 0 and inv(X3) is None and [Fr(3, 2) * v for v in X3[0]] == X3[1])
+for X in (X1, X2, X3):
+    on_page('1.18', 'the matrix', tex(X), ('parts',))
+on_page('1.18', '(1)', tex(inv(X1)), ('answer',)); on_page('1.18', '(2)', r'\frac{1}{10}' + tex(M([[1, 2], [-3, 4]])), ('answer',))
+on_page('1.18', '(1) in the steps', tex(X1) + '^{-1}=' + tex(inv(X1)), ('sol',)); on_page('1.18', '(2) in the steps', tex(X2) + r'^{-1}=\frac{1}{10}' + tex(M([[1, 2], [-3, 4]])), ('sol',))
+checked.add('1.18')
+# 1.19  a system solved with the inverse
+A = M([[3, 2], [4, 3]]); Ai = inv(A)
+x1, x2 = mul(Ai, col(1, 2)), mul(Ai, col(0, 5))
+check("P1.19 (1): ad - bc = 9 - 8 = 1 and A^-1", det2(A) == 9 - 8 == 1 and Ai == M([[3, -2], [-4, 3]]))
+check("P1.19 (2): x = -1, y = 2 solves 3x + 2y = 1, 4x + 3y = 2", x1 == col(-1, 2) and mul(A, x1) == col(1, 2) and (3 * 1 - 2 * 2, -4 * 1 + 3 * 2) == (-1, 2))
+check("P1.19 (3): x = -10, y = 15 solves 3x + 2y = 0, 4x + 3y = 5", x2 == col(-10, 15) and mul(A, x2) == col(0, 5))
+check("P1.19: the answers", PROBS['1.19']['answer'][1:] == [r'(2) $x=-1$, $y=2$', r'(3) $x=-10$, $y=15$'])
+on_page('1.19', 'A^-1', 'A^{-1}=' + tex(Ai), ('answer',)); on_page('1.19', 'A and b', 'A=' + tex(A), ('sol',)); on_page('1.19', 'b', r'\mathbf b=' + tex(col(1, 2)), ('sol',))
+on_page('1.19', 'the working of A^-1 b', r'\begin{pmatrix}3\cdot1-2\cdot2\\-4\cdot1+3\cdot2\end{pmatrix}=' + tex(x1), ('sol',))
+on_page('1.19', '(3)', 'A^{-1}' + tex(col(0, 5)) + '=' + tex(x2), ('sol',))
+checked.add('1.19')
+# 1.20  AX = B and XA = B
+A = M([[2, 1], [1, 1]]); B = M([[3, 0], [1, 2]]); Ai = inv(A)
+X1, X2 = mul(Ai, B), mul(B, Ai)
+check("P1.20: A^-1, X = A^-1 B and X = B A^-1, which differ", Ai == M([[1, -1], [-1, 2]]) and X1 == M([[2, -2], [-1, 4]]) and X2 == M([[3, -3], [-1, 3]])
+      and mul(A, X1) == B and mul(X2, A) == B and X1 != X2)
+on_page('1.20', 'A', tex(A), ('stem',)); on_page('1.20', 'B', tex(B), ('stem',))
+on_page('1.20', '(1)', tex(X1), ('answer',)); on_page('1.20', '(2)', tex(X2), ('answer',))
+on_page('1.20', 'A^-1', 'A^{-1}=' + tex(Ai), ('sol',))
+on_page('1.20', 'X = A^-1 B', 'X=A^{-1}B=' + tex(Ai) + tex(B) + '=' + tex(X1), ('sol',))
+on_page('1.20', 'X = B A^-1', 'X=BA^{-1}=' + tex(B) + tex(Ai) + '=' + tex(X2), ('sol',))
+on_page('1.20', 'the check XA = B', tex(X2) + tex(A) + '=' + tex(B), ('sol',))
+checked.add('1.20')
+# 1.21  the inverse of a product, and of a transpose
+A = M([[1, 2], [1, 3]]); B = M([[2, 1], [3, 2]])
+Ai, Bi, AB = inv(A), inv(B), mul(A, B)
+check("P1.21 (1): A^-1 and B^-1 (both determinants 1)", det2(A) == 3 - 2 == 1 and det2(B) == 4 - 3 == 1 and Ai == M([[3, -2], [-1, 1]]) and Bi == M([[2, -1], [-3, 2]]))
+check("P1.21 (2): AB, ad - bc = 56 - 55 = 1, and (AB)^-1 = B^-1 A^-1", AB == M([[8, 5], [11, 7]]) and det2(AB) == 56 - 55 == 1
+      and inv(AB) == mul(Bi, Ai) == M([[7, -5], [-11, 8]]))
+check("P1.21 (3): A^-1 B^-1 is a different matrix", mul(Ai, Bi) == M([[12, -7], [-5, 3]]) and mul(Ai, Bi) != inv(AB))
+check("P1.21 (4): (A^T)^-1 = (A^-1)^T, and A^T has ad - bc = 1", inv(T(A)) == T(Ai) == M([[3, -1], [-2, 1]]) and det2(T(A)) == 1)
+on_page('1.21', 'A', tex(A), ('stem',)); on_page('1.21', 'B', tex(B), ('stem',))
+for what, s in (('A^-1', 'A^{-1}=' + tex(Ai)), ('B^-1', 'B^{-1}=' + tex(Bi)), ('(AB)^-1', tex(inv(AB))), ('A^-1 B^-1', 'A^{-1}B^{-1}=' + tex(mul(Ai, Bi))), ('(A^T)^-1', tex(T(Ai)))):
+    on_page('1.21', what, s, ('answer',))
+for what, s in (('AB', 'AB=' + tex(AB)), ('(AB)^-1', '(AB)^{-1}=' + tex(inv(AB))), ('B^-1 A^-1', 'B^{-1}A^{-1}=' + tex(Bi) + tex(Ai) + '=' + tex(mul(Bi, Ai))),
+                ('A^-1 B^-1', 'A^{-1}B^{-1}=' + tex(mul(Ai, Bi))), ('(A^T)^-1', '(A^T)^{-1}=(A^{-1})^T=' + tex(T(Ai))), ('A^T', 'A^T=' + tex(T(A)))):
+    on_page('1.21', what, s, ('sol',))
+checked.add('1.21')
+# 1.22  a matrix polynomial, and the inverse from it
+A = M([[1, 2], [3, 0]])
+check("P1.22 (1): A^2, and p(A) = A^2 - A - 6I = O", mul(A, A) == M([[7, 2], [3, 6]]) and add(sub(mul(A, A), A), scale(-6, eye(2))) == zeros(2, 2)
+      and [7 - 1 - 6, 2 - 2 - 0, 3 - 3 - 0, 6 - 0 - 6] == [0, 0, 0, 0])
+Ai = scale(Fr(1, 6), sub(A, eye(2)))
+check("P1.22 (2): A^-1 = (A - I)/6, both ways round, and the 2x2 formula agrees (ad - bc = -6)", inv(A) == Ai and mul(A, Ai) == eye(2) == mul(Ai, A)
+      and mul(A, sub(A, eye(2))) == mul(sub(A, eye(2)), A) and det2(A) == -6 and scale(Fr(1, -6), M([[0, -2], [-3, 1]])) == Ai and sub(A, eye(2)) == M([[0, 2], [3, -1]]))
+on_page('1.22', 'A', tex(A), ('stem',)); on_page('1.22', 'A^2', 'A^2=' + tex(mul(A, A)), ('sol',))
+on_page('1.22', 'the working of p(A)', r'p(A)&=A^2-A-6I\\&=\begin{pmatrix}7-1-6&2-2-0\\3-3-0&6-0-6\end{pmatrix}\\&=' + tex(zeros(2, 2)), ('sol',))
+on_page('1.22', '(2)', r'A^{-1}=\frac{1}{6}(A-I)=\frac{1}{6}' + tex(sub(A, eye(2))), ('answer', 'sol'))
+on_page('1.22', 'the formula', r'\frac{1}{-6}\begin{pmatrix}0&-2\\-3&1\end{pmatrix}', ('sol',))
+checked.add('1.22')
+# 1.23  diagonal matrices
+D = diag(2, -1, 3); A = M([[1, 2], [0, 1], [-1, 4]])
+check("P1.23 (1): D^3 = diag(8, -1, 27)", mpow(D, 3) == diag(8, -1, 27) and PROBS['1.23']['answer'][0] == r'(1) $\operatorname{diag}(8,-1,27)$')
+check("P1.23 (2): D^-1 = diag(1/2, -1, 1/3)", inv(D) == diag(Fr(1, 2), -1, Fr(1, 3)) and mul(D, inv(D)) == eye(3)
+      and PROBS['1.23']['answer'][1] == r'(2) $\operatorname{diag}(\frac{1}{2},-1,\frac{1}{3})$')
+check("P1.23 (3): DA scales the rows by 2, -1 and 3; AD is not defined", mul(D, A) == M([[2, 4], [0, -1], [-3, 12]]) and mul(A, D) is None)
+on_page('1.23', 'A', tex(A), ('stem',)); on_page('1.23', '(3)', tex(mul(D, A)), ('answer',)); on_page('1.23', '(3) in the steps', 'DA=' + tex(mul(D, A)), ('sol',))
+checked.add('1.23')
+# 1.24  triangular matrices
+U = M([[1, 2, -1], [0, 3, 1], [0, 0, -2]]); V = M([[2, 0, 1], [0, 1, 4], [0, 0, 1]]); W = M([[1, 0, 0], [4, 0, 0], [2, 5, 3]])
+UV = mul(U, V)
+check("P1.24 (1): UV, upper triangular, its diagonal 1*2, 3*1 and (-2)*1", UV == M([[2, 2, 8], [0, 3, 13], [0, 0, -2]])
+      and all(UV[i][j] == 0 for i in range(3) for j in range(i)) and [UV[i][i] for i in range(3)] == [U[i][i] * V[i][i] for i in range(3)] == [2, 3, -2]
+      and 1 * 1 + 2 * 4 + (-1) * 1 == 8 == UV[0][2])
+check("P1.24 (2): U and V are invertible, W is not", inv(U) is not None and inv(V) is not None and inv(W) is None and det_leibniz(W) == 0)
+check("P1.24 (3): W^T is upper triangular", T(W) == M([[1, 4, 2], [0, 0, 5], [0, 0, 3]]) and all(T(W)[i][j] == 0 for i in range(3) for j in range(i)))
+for what, s in (('U', 'U=' + tex(U)), ('V', 'V=' + tex(V)), ('W', 'W=' + tex(W))):
+    on_page('1.24', what, s, ('stem',))
+on_page('1.24', '(1)', 'UV=' + tex(UV), ('answer', 'sol')); on_page('1.24', 'W^T', 'W^T=' + tex(T(W)), ('sol',))
+checked.add('1.24')
+# 1.25  symmetric matrices
+S = M([[1, 2, 3], [2, 4, -1], [3, -1, 5]])
+check("P1.25 (1): x = 2 and y = -1 make it symmetric", T(S) == S and PROBS['1.25']['answer'][0] == r'(1) $x=2$, $y=-1$'
+      and r'\begin{pmatrix}1&x&3\\2&4&y\\3&-1&5\end{pmatrix}' in PROBS['1.25']['parts'][0])
+A = M([[1, 2], [2, 3]]); B = M([[0, 1], [1, -1]])
+check("P1.25 (2): A and B symmetric, AB not, and BA = (AB)^T", T(A) == A and T(B) == B and mul(A, B) == M([[2, -1], [3, -1]]) and T(mul(A, B)) != mul(A, B)
+      and mul(B, A) == M([[2, 3], [-1, -1]]) == T(mul(A, B)))
+Mm = M([[1, 0, 2], [-1, 3, 1]])
+check("P1.25 (3): MM^T and M^TM, both symmetric", mul(Mm, T(Mm)) == M([[5, 1], [1, 11]]) and mul(T(Mm), Mm) == M([[2, -3, 1], [-3, 9, 3], [1, 3, 5]])
+      and T(mul(Mm, T(Mm))) == mul(Mm, T(Mm)) and T(mul(T(Mm), Mm)) == mul(T(Mm), Mm))
+for what, s in (('A', 'A=' + tex(A)), ('B', 'B=' + tex(B)), ('M', 'M=' + tex(Mm))):
+    on_page('1.25', what, s, ('parts',))
+for what, s in (('AB', 'AB=' + tex(mul(A, B))), ('MM^T', 'MM^T=' + tex(mul(Mm, T(Mm)))), ('M^TM', 'M^TM=' + tex(mul(T(Mm), Mm)))):
+    on_page('1.25', what, s, ('answer', 'sol'))
+on_page('1.25', 'BA', 'BA=' + tex(mul(B, A)), ('sol',))
+checked.add('1.25')
+
+# ---- Class 39 (1 Dec), ahead of the class ----
+# 1.26  a matrix transformation
+A = M([[2, -1, 0], [1, 3, -2]])
+check("P1.26 (1): 2 x 3, so R^3 -> R^2", shape(A) == (2, 3) and r'$T_A:\mathbb{R}^3\to\mathbb{R}^2$' in PROBS['1.26']['answer'][0])
+check("P1.26 (2): T_A(1, 2, -1) = (0, 9)", mul(A, col(1, 2, -1)) == col(0, 9) and [2 - 2 + 0, 1 + 6 + 2] == [0, 9] and PROBS['1.26']['answer'][1] == r'(2) $(0,9)$')
+check("P1.26 (3): the images of e1, e2 and e3 are the columns", [mul(A, col(*e)) for e in ((1, 0, 0), (0, 1, 0), (0, 0, 1))] == [col(2, 1), col(-1, 3), col(0, -2)]
+      and PROBS['1.26']['answer'][2].startswith('(3) $(2,1)$, $(-1,3)$ and $(0,-2)$'))
+on_page('1.26', 'A', 'A=' + tex(A), ('stem',))
+on_page('1.26', 'the working', 'A' + tex(col(1, 2, -1)) + r'=\begin{pmatrix}2-2+0\\1+6+2\end{pmatrix}=' + tex(col(0, 9)), ('sol',))
+checked.add('1.26')
+# 1.27  the standard matrix from a formula
+Tf = lambda x1, x2: (x1 - 2 * x2, 3 * x1, x1 + x2)
+std = T(M([Tf(1, 0), Tf(0, 1)]))
+check("P1.27 (1): [T] has the columns T(1,0) = (1,3,1) and T(0,1) = (-2,0,1)", std == M([[1, -2], [3, 0], [1, 1]]) and Tf(1, 0) == (1, 3, 1) and Tf(0, 1) == (-2, 0, 1))
+check("P1.27: [T]x = T(x) for every x (20 random ones)", all(mul(std, col(a, b)) == col(*Tf(a, b)) for a, b in ((rng.randint(-9, 9), rng.randint(-9, 9)) for _ in range(20))))
+check("P1.27 (2): T(2, -1) = (4, 6, 1) by [T] and by the formula", mul(std, col(2, -1)) == col(4, 6, 1) == col(*Tf(2, -1)) and [2 + 2, 6 + 0, 2 - 1] == [4, 6, 1]
+      and (2 - 2 * (-1), 3 * 2, 2 + (-1)) == (4, 6, 1) and PROBS['1.27']['answer'][1] == r'(2) $(4,6,1)$')
+on_page('1.27', '(1)', tex(std), ('answer',)); on_page('1.27', '[T]', '[T]=' + tex(std), ('sol',))
+on_page('1.27', 'the working', '[T]' + tex(col(2, -1)) + r'=\begin{pmatrix}2+2\\6+0\\2-1\end{pmatrix}=' + tex(col(4, 6, 1)), ('sol',))
+checked.add('1.27')
+# 1.28  linear or not
+def is_linear(f, n):
+    """additive and homogeneous on 40 random vectors and numbers (a map that isn't fails at once)"""
+    for _ in range(40):
+        u, v, k = [Fr(rng.randint(-9, 9)) for _ in range(n)], [Fr(rng.randint(-9, 9)) for _ in range(n)], Fr(rng.randint(-9, 9))
+        if f(*[a + b for a, b in zip(u, v)]) != tuple(a + b for a, b in zip(f(*u), f(*v))) or f(*[k * a for a in u]) != tuple(k * a for a in f(*u)):
+            return False
+    return True
+f1, f2, f3, f4 = (lambda x, y: (x + y, 2 * x)), (lambda x, y: (x + 1, y)), (lambda x, y: (x * y, x)), (lambda x, y, z: (z, x - y))
+check("P1.28: (1) and (4) are linear, (2) and (3) are not", [is_linear(f1, 2), is_linear(f2, 2), is_linear(f3, 2), is_linear(f4, 3)] == [True, False, False, True])
+check("P1.28 (1): its standard matrix", T(M([f1(1, 0), f1(0, 1)])) == M([[1, 1], [2, 0]]))
+check("P1.28 (2): T(0, 0) = (1, 0)", f2(0, 0) == (1, 0))
+check("P1.28 (3): T(0, 0) = (0, 0), but T(2, 2) = (4, 2) and 2T(1, 1) = (2, 2)", f3(0, 0) == (0, 0) and f3(1, 1) == (1, 1) and f3(2, 2) == (4, 2) and tuple(2 * v for v in f3(1, 1)) == (2, 2))
+check("P1.28 (4): T(e1), T(e2), T(e3) and the standard matrix", [f4(1, 0, 0), f4(0, 1, 0), f4(0, 0, 1)] == [(0, 1), (0, -1), (1, 0)]
+      and T(M([f4(1, 0, 0), f4(0, 1, 0), f4(0, 0, 1)])) == M([[0, 0, 1], [1, -1, 0]]))
+on_page('1.28', '(1)', tex(M([[1, 1], [2, 0]])), ('answer',)); on_page('1.28', '(4)', tex(M([[0, 0, 1], [1, -1, 0]])), ('answer',))
+on_page('1.28', '(1) as a product', r'T(x,y)=' + tex(M([[1, 1], [2, 0]])) + r'\begin{pmatrix}x\\y\end{pmatrix}', ('sol',))
+on_page('1.28', '(4) in the steps', '[T]=' + tex(M([[0, 0, 1], [1, -1, 0]])), ('sol',))
+checked.add('1.28')
+# 1.29  operators on the plane (the rotations in floating point: sqrt 3 isn't a fraction)
+check("P1.29 (1): the reflection about y = x sends (3, -1) to (-1, 3)", mul(OPS['refl_yx'][1], col(3, -1)) == col(-1, 3)
+      and tex(OPS['refl_yx'][1]) + tex(col(3, -1)) + '=' + tex(col(-1, 3)) in PROBS['1.29']['sol'])
+check("P1.29 (2): the projection onto the x-axis sends (3, -1) to (3, 0)", mul(OPS['proj_x'][1], col(3, -1)) == col(3, 0)
+      and tex(OPS['proj_x'][1]) + tex(col(3, -1)) + '=' + tex(col(3, 0)) in PROBS['1.29']['sol'])
+r3, c, s = math.sqrt(3), math.cos(math.pi / 3), math.sin(math.pi / 3)
+check("P1.29 (3): R_(pi/3) = (1/2)(1, -sqrt3; sqrt3, 1), and (2, 0) goes to (1, sqrt3), still 2 from the origin at the angle pi/3",
+      all(math.isclose(a, b / 2, abs_tol=1e-12) for a, b in zip((c, -s, s, c), (1, -r3, r3, 1)))
+      and math.isclose(c * 2 - s * 0, 1) and math.isclose(s * 2 + c * 0, r3) and math.isclose(math.hypot(1, r3), 2) and math.isclose(math.atan2(r3, 1), math.pi / 3)
+      and r'R_{\pi/3}=\begin{pmatrix}\frac{1}{2}&-\frac{\sqrt3}{2}\\\frac{\sqrt3}{2}&\frac{1}{2}\end{pmatrix}=\frac{1}{2}\begin{pmatrix}1&-\sqrt3\\\sqrt3&1\end{pmatrix}' in PROBS['1.29']['sol'])
+c, s = math.cos(math.pi / 2), math.sin(math.pi / 2)
+check("P1.29 (4): R_(pi/2) = (0, -1; 1, 0) and (1, 2) goes to (-2, 1)", all(math.isclose(a, b, abs_tol=1e-12) for a, b in zip((c, -s, s, c), (0, -1, 1, 0)))
+      and mul(M([[0, -1], [1, 0]]), col(1, 2)) == col(-2, 1) and r'R_{\pi/2}=\begin{pmatrix}0&-1\\1&0\end{pmatrix},\qquad (1,2)\mapsto(-2,1)' in PROBS['1.29']['sol'])
+check("P1.29: the answers", PROBS['1.29']['answer'] == [r'(1) $\begin{pmatrix}0&1\\1&0\end{pmatrix}$; $(-1,3)$', r'(2) $\begin{pmatrix}1&0\\0&0\end{pmatrix}$; $(3,0)$',
+      r'(3) $\frac{1}{2}\begin{pmatrix}1&-\sqrt3\\\sqrt3&1\end{pmatrix}$; $(1,\sqrt3)$', r'(4) $\begin{pmatrix}0&-1\\1&0\end{pmatrix}$; $(-2,1)$'])
+checked.add('1.29')
+# 1.30  a linear T from two images
+Te1 = tuple(Fr(1, 2) * (a + b) for a, b in zip((3, 1), (1, 5))); Te2 = tuple(Fr(1, 2) * (a - b) for a, b in zip((3, 1), (1, 5)))
+std = T(M([Te1, Te2]))
+check("P1.30 (1): e1 = ((1,1) + (1,-1))/2 and e2 = ((1,1) - (1,-1))/2, so T(e1) = (2, 3) and T(e2) = (1, -2)", Te1 == (2, 3) and Te2 == (1, -2)
+      and tuple(Fr(1, 2) * (a + b) for a, b in zip((1, 1), (1, -1))) == (1, 0) and tuple(Fr(1, 2) * (a - b) for a, b in zip((1, 1), (1, -1))) == (0, 1))
+check("P1.30 (2): [T] sends (1, 1) to (3, 1) and (1, -1) to (1, 5)", std == M([[2, 1], [3, -2]]) and mul(std, col(1, 1)) == col(3, 1) and mul(std, col(1, -1)) == col(1, 5))
+check("P1.30 (3): T(4, 2) = (10, 8), also from (4, 2) = 3(1, 1) + (1, -1)", mul(std, col(4, 2)) == col(10, 8) and (3 * 1 + 1, 3 * 1 - 1) == (4, 2)
+      and (3 * 3 + 1, 3 * 1 + 5) == (10, 8) and (2 * 4 + 1 * 2, 3 * 4 - 2 * 2) == (10, 8))
+on_page('1.30', '(2)', tex(std), ('answer',)); on_page('1.30', '[T]', '[T]=' + tex(std), ('sol',))
+check("P1.30: the answers", PROBS['1.30']['answer'][0] == r'(1) $T(\mathbf e_1)=(2,3)$, $T(\mathbf e_2)=(1,-2)$' and PROBS['1.30']['answer'][2] == r'(3) $(10,8)$')
+checked.add('1.30')
 
 # ================= FOLLOW-UPS =================
 FU = PAGE['followups']

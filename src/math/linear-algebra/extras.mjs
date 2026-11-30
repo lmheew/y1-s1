@@ -2,6 +2,7 @@
 const R = String.raw;
 const NOV24 = '2026-11-24';
 const NOV29 = '2026-11-29';
+const NOV30 = '2026-11-30';
 
 // search tags for the practice problems (by id)
 export const tags = {
@@ -21,6 +22,20 @@ export const tags = {
   '1.14': 'square of a sum (A+B)^2 AB BA expansion trap',
   '1.15': 'scalar triple product cross product volume parallelepiped determinant coplanar',
   '1.16': 'determinant 2×2 ad − bc equation',
+  '1.17': 'zero matrix product AB = O zero divisors cancellation law fails AC = AB singular',
+  '1.18': 'inverse 2×2 formula ad − bc swap change signs singular no inverse invertible',
+  '1.19': 'solve a linear system with the inverse Ax = b x = A^-1 b simultaneous equations',
+  '1.20': 'matrix equation AX = B XA = B A^-1 B B A^-1 left right side order',
+  '1.21': 'inverse of a product (AB)^-1 = B^-1 A^-1 reversed order transpose inverse (A^T)^-1',
+  '1.22': 'matrix polynomial p(A) constant times I Cayley inverse from a polynomial',
+  '1.23': 'diagonal matrix diag powers inverse DA scales rows',
+  '1.24': 'triangular upper lower product diagonal entries invertible transpose',
+  '1.25': 'symmetric matrix A^T = A a_ij = a_ji product commute M M^T M^T M',
+  '1.26': 'matrix transformation T_A domain codomain R^n R^m image standard unit vectors e_1 columns',
+  '1.27': 'standard matrix from a formula T(e_1) T(e_2) columns coefficients linear transformation',
+  '1.28': 'linear or not linearity test T(0) = 0 shift additive homogeneous standard matrix',
+  '1.29': 'operator reflection y = x projection x-axis rotation pi/3 pi/2 standard matrix image',
+  '1.30': 'linear transformation from two images linearity combination standard matrix',
 };
 
 // Formula groups: `quiz` starts with the lesson's day label (its class numbers), which the night-before sheet matches,
@@ -51,6 +66,39 @@ export const formulas = [
     ['2 × 2 determinant', R`\begin{vmatrix}a&b\\c&d\end{vmatrix}=ad-bc`],
     ['Scalar triple product', R`\mathbf a\cdot(\mathbf b\times\mathbf c)=\begin{vmatrix}a_1&a_2&a_3\\b_1&b_2&b_3\\c_1&c_2&c_3\end{vmatrix}`],
     ['Volume of a parallelepiped', R`V=|\mathbf a\cdot(\mathbf b\times\mathbf c)|`],
+  ] },
+  { id: 'g1c', title: 'Inverses, and diagonal, triangular and symmetric matrices', quiz: 'Classes 35–40 · 30 Nov', added: NOV30, rows: [
+    ['Zero matrix', R`A+O=A,\quad A-A=O,\quad AO=O`],
+    ['No cancellation law', R`AB=AC\ \text{does not give}\ B=C`],
+    ['Inverse', R`AA^{-1}=A^{-1}A=I`],
+    ['Inverse of a 2 × 2 matrix (ad − bc ≠ 0)', R`\begin{pmatrix}a&b\\c&d\end{pmatrix}^{-1}=\frac{1}{ad-bc}\begin{pmatrix}d&-b\\-c&a\end{pmatrix}`],
+    ['Solving with the inverse', R`A\mathbf x=\mathbf b\iff\mathbf x=A^{-1}\mathbf b`],
+    ['Inverse of a product', R`(AB)^{-1}=B^{-1}A^{-1}`],
+    ['Inverse of an inverse and of a multiple', R`(A^{-1})^{-1}=A,\quad (kA)^{-1}=\frac{1}{k}A^{-1}`],
+    ['Powers', R`A^0=I,\quad A^{-n}=(A^{-1})^n`],
+    ['Laws of exponents', R`A^rA^s=A^{r+s},\quad (A^r)^s=A^{rs}`],
+    ['Matrix polynomial', R`p(A)=a_0I+a_1A+\dots+a_mA^m`],
+    ['Transpose of a sum and of a multiple', R`(A\pm B)^T=A^T\pm B^T,\quad (kA)^T=kA^T`],
+    ['Transpose of a product', R`(AB)^T=B^TA^T`],
+    ['Transpose of an inverse', R`(A^T)^{-1}=(A^{-1})^T`],
+    ['Diagonal matrix', R`D^k=\operatorname{diag}(d_1^k,\dots,d_n^k)`],
+    ['Triangular matrix', R`\text{invertible}\iff\text{no }0\text{ on the diagonal}`],
+    ['Symmetric matrix', R`A^T=A,\quad a_{ij}=a_{ji}`],
+    ['Always symmetric', R`(AA^T)^T=AA^T,\quad (A^TA)^T=A^TA`],
+  ] },
+  { id: 'g1d', title: 'Linear transformations', quiz: 'Classes 35–40 · 1 Dec', added: NOV30, rows: [
+    ['Matrix transformation (A is m × n)', R`T_A(\mathbf x)=A\mathbf x,\quad T_A:\mathbb{R}^n\to\mathbb{R}^m`],
+    ['Linear: sums', R`T(\mathbf u+\mathbf v)=T(\mathbf u)+T(\mathbf v)`],
+    ['Linear: multiples', R`T(k\mathbf u)=kT(\mathbf u)`],
+    ['A linear T keeps the origin', R`T(\mathbf 0)=\mathbf 0`],
+    ['Standard matrix', R`[T]=\big(\,T(\mathbf e_1)\mid\cdots\mid T(\mathbf e_n)\,\big)`],
+    ['Reflection about the x-axis', R`\begin{pmatrix}1&0\\0&-1\end{pmatrix}`],
+    ['Reflection about the y-axis', R`\begin{pmatrix}-1&0\\0&1\end{pmatrix}`],
+    ['Reflection about the line y = x', R`\begin{pmatrix}0&1\\1&0\end{pmatrix}`],
+    ['Projection onto the x-axis', R`\begin{pmatrix}1&0\\0&0\end{pmatrix}`],
+    ['Projection onto the y-axis', R`\begin{pmatrix}0&0\\0&1\end{pmatrix}`],
+    ['Rotation through θ, anticlockwise', R`R_\theta=\begin{pmatrix}\cos\theta&-\sin\theta\\\sin\theta&\cos\theta\end{pmatrix}`],
+    ['Scaling by k', R`kI=\begin{pmatrix}k&0\\0&k\end{pmatrix}`],
   ] },
 ];
 

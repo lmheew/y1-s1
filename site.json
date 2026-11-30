@@ -60,6 +60,13 @@
   ],
   "news": [
     {
+      "date": "2026-11-30",
+      "subject": "math",
+      "title": "Linear Algebra: inverses, special matrices and linear transformations",
+      "text": "The Linear Algebra page has Class 38 (30 Nov), from the sections set for it in the textbook (1.4 and 1.7): the zero matrix and why matrices can't be cancelled, inverses (the 2 × 2 formula, solving a system with the inverse, the inverse of a product), powers and matrix polynomials, the rules of the transpose, and diagonal, triangular and symmetric matrices. Class 39 (1 Dec) is up ahead of the class, from its section 1.8: matrix transformations, linearity, the standard matrix, and reflections, projections and rotations of the plane. With 14 practice problems and two formula groups.",
+      "link": "math/linear-algebra/#summary"
+    },
+    {
       "date": "2026-11-29",
       "subject": "math",
       "title": "Linear Algebra: products of matrices and Quiz 11",

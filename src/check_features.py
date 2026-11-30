@@ -493,10 +493,13 @@ with sync_playwright() as p:
     pg = ctx.new_page()
     pg.goto(BASE + '/')
     pg.wait_for_selector('#news .n-day')
-    # (the home page draws the latest six entries, so the older of those days may have left it)
+    # (the home page draws the latest six entries, so those days may have left it: since the update of 30 Nov all three
+    # have, and What's new's own moment, below, covers its New labels)
+    latest6 = {n['date'] for n in sorted(json.load(open(os.path.join(SITE, 'site.json'), encoding='utf-8'))['news'], key=lambda n: n['date'], reverse=True)[:6]}
+    drawn = [d for d in ('2026-11-17', '2026-11-19', '2026-11-20') if d in latest6]
     shown = [d for d in ('2026-11-17', '2026-11-19', '2026-11-20') if pg.locator(f'#news .n-day:has(time[datetime="{d}"])').count()]
-    check('new (20 Nov): the days Quiz 09, the improper integrals and Quiz 10 arrived are New on the home page',
-          '2026-11-20' in shown and all(pg.locator(f'#news .n-day:has(time[datetime="{d}"]) .new-pill').count() == 1 for d in shown), shown)
+    check('new (20 Nov): the days Quiz 09, the improper integrals and Quiz 10 arrived are New on the home page while it draws them',
+          shown == drawn and all(pg.locator(f'#news .n-day:has(time[datetime="{d}"]) .new-pill').count() == 1 for d in shown), (shown, drawn))
     pg.goto(BASE + '/math/integrals/')
     pg.wait_for_selector('#view-summary .unit')
     # Exams holds this year's paper of 23 Nov, after this moment, so it has no dot here (see 23 Nov below)
