@@ -2058,6 +2058,358 @@ C.m3.worked = function () {
 </script>
 
 <!-- ===================================================================
+     la-mod-m4: Module 4, linear transformations
+     =================================================================== -->
+<script id="la-mod-m4">
+(function (G) {
+'use strict';
+const LA = G.LA, X = LA.H_, { D, M } = X;
+const { F, F0, F1, simp, mat, vec, mul, add, sub, scale, T, eqM, det, inv, inv2, eye, isIdentity, tex, texP, texMat, texTerm, texLin, texTuple, texCol, trigExact, randUnimodular, dot, norm2, colOf, colAt, solve } = LA;
+const apply = (A, v) => mul(A, colOf(v)).map((r) => r[0]);
+const radTeX = (deg) => {
+  const q = F(deg, 180), s = q.sign() < 0 ? '-' : '', a = q.abs();
+  if (a.isOne()) return s + '\\pi';
+  return s + '\\frac{' + (a.n === 1n ? '' : a.n) + '\\pi}{' + a.d + '}';
+};
+X.apply = apply; X.radTeX = radTeX;
+const rot = (deg) => { const { cos, sin } = trigExact(deg); return [[cos, simp(sin.neg())], [sin, cos]]; };
+X.rot = rot;
+const VARS = ['x', 'y', 'z'];
+
+/* 1. Linear or not? */
+LA.GEN['m4.linear'] = {
+  module: 'm4', label: 'Linear or not?',
+  make(R) {
+    const n = R.pick([2, 2, 3]), m = R.pick([2, 2, 3]), vars = VARS.slice(0, n);
+    const comps = Array.from({ length: m }, () => ({ kind: 'lin', c: vars.map(() => R.int(-3, 3)), k: 0 }));
+    if (comps.some((c) => c.c.every((x) => x === 0))) return null;
+    const broken = R.chance(0.55) ? R.pick(['const', 'prod', 'sq', 'abs']) : null, bi = R.int(0, m - 1);
+    if (broken) { comps[bi].kind = broken; comps[bi].k = R.nz(-4, 4); comps[bi].v = R.int(0, n - 1); comps[bi].w = (comps[bi].v + 1) % n; }
+    const ev = (c, u) => {
+      let s = c.c.reduce((acc, a, i) => acc.add(F(a).mul(u[i])), F0);
+      if (c.kind === 'const') s = s.add(F(c.k));
+      if (c.kind === 'prod') s = s.add(u[c.v].mul(u[c.w]));
+      if (c.kind === 'sq') s = s.add(u[c.v].mul(u[c.v]));
+      if (c.kind === 'abs') s = s.add(u[c.v].abs());
+      return simp(s);
+    };
+    const Tf = (u) => comps.map((c) => ev(c, u));
+    const texC = (c) => {
+      const lin = c.c.map((a, i) => [F(a), vars[i]]);
+      if (c.kind === 'const') return texLin(lin, F(c.k));
+      if (c.kind === 'lin') return texLin(lin);
+      const extra = c.kind === 'prod' ? vars[c.v] + vars[c.w] : c.kind === 'sq' ? vars[c.v] + '^{2}' : '|' + vars[c.v] + '|';
+      return texLin([[F1, extra], ...lin]);
+    };
+    const formula = 'T' + '(' + vars.join(',') + ') = \\bigl(' + comps.map(texC).join(',\\ ') + '\\bigr)';
+    const prompt = '<p>Is the map ' + M('T:\\mathbb R^{' + n + '}\\to\\mathbb R^{' + m + '}') + ' linear? If it is, give its representation matrix (Anton: standard matrix); if not, give a counterexample.</p>' + D(formula);
+    const steps = [], E = Array.from({ length: n }, (_, j) => vars.map((_, i) => (i === j ? F1 : F0)));
+    steps.push('A map is linear when every component is a combination ' + M('a_1' + vars[0] + ' + \\dots') + ' of the variables: no constant term, no products, powers, absolute values or functions such as ' + M('\\sin') + '. Then ' + M('T(\\mathbf x) = A\\mathbf x') + '.');
+    let answer, check;
+    if (!broken) {
+      const A = comps.map((c) => c.c.map((a) => F(a)));
+      steps.push('Every component here is such a combination, so ' + M('T') + ' is linear. Read the coefficients row by row (row ' + M('i') + ' = component ' + M('i') + '):' + D('A = ' + texMat(A)));
+      steps.push('Check with the columns: column ' + M('j') + ' must be ' + M('T(\\mathbf e_j)') + ':' + D(E.map((e, j) => 'T(\\mathbf e_' + (j + 1) + ') = ' + texTuple(Tf(e))).join(',\\quad ')));
+      answer = '<p>Linear.</p>' + D('A = ' + texMat(A));
+      let lawsOk = true;
+      for (let t = 0; t < 6; t++) { const u = R.vec(n, -5, 5), v = R.vec(n, -5, 5), c = F(R.int(-4, 4)); if (!Tf(LA.vadd(u, v)).every((x, i) => x.eq(Tf(u)[i].add(Tf(v)[i]))) || !Tf(LA.vscale(c, u)).every((x, i) => x.eq(c.mul(Tf(u)[i])))) lawsOk = false; }
+      check = X.check([['T(u+v) = T(u)+T(v) and T(cu) = cT(u) on random vectors', lawsOk], ['Columns of A are T(eⱼ)', E.every((e, j) => Tf(e).every((x, i) => x.eq(A[i][j])))]]);
+    } else {
+      const c = comps[bi];
+      let u, k, why;
+      if (broken === 'const') { u = vars.map(() => F0); why = 'Every linear map sends ' + M('\\mathbf 0') + ' to ' + M('\\mathbf 0') + ', but component ' + (bi + 1) + ' has the constant ' + M(tex(F(c.k))) + ':' + D('T(\\mathbf 0) = ' + texTuple(Tf(u)) + ' \\ne \\mathbf 0'); }
+      else {
+        u = vars.map(() => F1); if (broken === 'abs') u[c.v] = F1;
+        k = broken === 'abs' ? F(-1) : F(2);
+        const Tu = Tf(u), Tku = Tf(LA.vscale(k, u)), kTu = LA.vscale(k, Tu);
+        why = 'Test ' + M('T(c\\mathbf u) = cT(\\mathbf u)') + ' with ' + M('\\mathbf u = ' + texTuple(u)) + ' and ' + M('c = ' + tex(k)) + ':' + D('T(' + tex(k) + '\\mathbf u) = ' + texTuple(Tku) + ',\\qquad ' + tex(k) + 'T(\\mathbf u) = ' + texTuple(kTu)) +
+          'They differ' + (broken === 'abs' ? ' (' + M('|-1| = 1') + ', not ' + M('-1') + ')' : ' (the ' + (broken === 'prod' ? 'product' : 'square') + ' grows by ' + M('c^{2} = 4') + ', not ' + M('c = 2') + ')') + '.';
+        if (Tku.every((x, i) => x.eq(kTu[i]))) return null;
+      }
+      steps.push('Component ' + (bi + 1) + ', ' + M(texC(c)) + ', is not such a combination, so ' + M('T') + ' is <strong>not linear</strong>. One counterexample is enough. ' + why);
+      answer = '<p><strong>Not linear</strong>: component ' + (bi + 1) + ' is ' + M(texC(c)) + '.</p>';
+      const viol = broken === 'const' ? !Tf(u).every((x) => x.isZero()) : !Tf(LA.vscale(k, u)).every((x, i) => x.eq(k.mul(Tf(u)[i])));
+      check = X.check([['The counterexample really breaks linearity', viol]]);
+    }
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 2. Representation matrix from a formula, and a composition */
+LA.GEN['m4.formula'] = {
+  module: 'm4', label: 'Representation matrix from a formula',
+  make(R) {
+    const [n, m] = R.pick([[3, 2], [2, 3], [2, 2], [3, 3]]);
+    const A = R.mat(m, n, -3, 3, 0.25), S = R.mat(2, m, -2, 3, 0.2);
+    if (A.some((r) => r.every((x) => x.isZero())) || S.some((r) => r.every((x) => x.isZero()))) return null;
+    const vars = VARS.slice(0, n), svars = ['u', 'v', 'w'].slice(0, m);
+    const fT = 'T(' + vars.join(',') + ') = \\bigl(' + A.map((r) => texLin(r.map((a, i) => [a, vars[i]]))).join(',\\ ') + '\\bigr)';
+    const fS = 'S(' + svars.join(',') + ') = \\bigl(' + S.map((r) => texLin(r.map((a, i) => [a, svars[i]]))).join(',\\ ') + '\\bigr)';
+    const p = R.vec(n, -3, 3), Tp = apply(A, p), SA = mul(S, A);
+    const prompt = '<p>Let ' + M('T:\\mathbb R^{' + n + '}\\to\\mathbb R^{' + m + '}') + ' and ' + M('S:\\mathbb R^{' + m + '}\\to\\mathbb R^{2}') + ' be</p>' + D(fT) + D(fS) +
+      '<p><strong>(a)</strong> Find the representation matrices of ' + M('T') + ' and ' + M('S') + '. <strong>(b)</strong> Find ' + M('T' + texTuple(p)) + '. <strong>(c)</strong> Find the representation matrix of ' + M('S\\circ T') + ' (first ' + M('T') + ', then ' + M('S') + ').</p>';
+    const steps = [
+      'The representation matrix (Anton: standard matrix) has one <strong>row</strong> per component and one <strong>column</strong> per variable: ' + M('T') + ' is ' + M(m + '\\times ' + n) + ', ' + M('S') + ' is ' + M('2\\times ' + m) + '.' + D('[T] = ' + texMat(A) + ',\\qquad [S] = ' + texMat(S)),
+      'Multiply the matrix by the column vector:' + D('T' + texTuple(p) + ' = ' + texMat(A) + texCol(p) + ' = ' + texCol(Tp)),
+      M('(S\\circ T)(\\mathbf x) = S(T(\\mathbf x)) = [S]\\,[T]\\,\\mathbf x') + ': the map applied <em>first</em> stands on the <em>right</em>.' + D('[S\\circ T] = [S][T] = ' + X.exprMat(S, A) + ' = ' + texMat(SA)),
+      'Sizes check: ' + M('(2\\times ' + m + ')(' + m + '\\times ' + n + ') = 2\\times ' + n) + ', a map ' + M('\\mathbb R^{' + n + '}\\to\\mathbb R^{2}') + ' ✓. (' + M('[T][S]') + (m === 2 && n === 2 ? ' would be the other order, a different map.)' : ' is not even defined here.)')
+    ];
+    const answer = D('[T] = ' + texMat(A) + ',\\quad [S] = ' + texMat(S)) + D('T' + texTuple(p) + ' = ' + texTuple(Tp) + ',\\qquad [S\\circ T] = ' + texMat(SA));
+    const q = R.vec(n, -4, 4);
+    const check = X.check([['[S][T] applied to a test vector equals S(T(x))', apply(SA, q).every((x, i) => x.eq(apply(S, apply(A, q))[i]))], ['T(p) agrees with the formula', Tp.every((x, i) => x.eq(A[i].reduce((s, a, j) => s.add(a.mul(p[j])), F0)))]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 3. From images of points: A = M′M⁻¹, other images, a preimage */
+LA.GEN['m4.points'] = {
+  module: 'm4', label: 'Representation matrix from images of points',
+  make(R) {
+    const n = R.chance(0.7) ? 2 : 3;
+    const Mm = randUnimodular(R, n, 3), A = X.randDetMatrix(R, n, R.pick(n === 2 ? [1, -1, 2, -2, 3, -3] : [1, -1, 2, -2]), 4);
+    if (!A) return null;
+    const Mp = mul(A, Mm), r = R.vec(n, -3, 3), s = R.vec(n, -3, 3), w = apply(A, s), Mi = inv(Mm);
+    if (LA.maxAbs(Mp) > 15) return null;
+    const pts = Array.from({ length: n }, (_, j) => colAt(Mm, j)), imgs = Array.from({ length: n }, (_, j) => colAt(Mp, j));
+    const prompt = '<p>A linear map ' + M('T:\\mathbb R^{' + n + '}\\to\\mathbb R^{' + n + '}') + ' has</p>' + D(pts.map((p, j) => 'T' + texTuple(p) + ' = ' + texTuple(imgs[j])).join(',\\qquad ')) +
+      '<p><strong>(a)</strong> Find its representation matrix ' + M('A') + '. <strong>(b)</strong> Find ' + M('T' + texTuple(r)) + '. <strong>(c)</strong> Find the point ' + M('\\mathbf x') + ' with ' + M('T(\\mathbf x) = ' + texTuple(w)) + '.</p>';
+    const steps = [
+      'Put the points in the columns of ' + M('M') + ' and their images in the columns of ' + M("M'") + '. Then ' + M("AM = M'") + ', so ' + M("A = M'M^{-1}") + '.' + D("M = " + texMat(Mm) + ",\\qquad M' = " + texMat(Mp)),
+      M('|M| = ' + tex(det(Mm))) + ', so' + D('M^{-1} = ' + texMat(Mi)) + (n === 2 ? '(the ' + M('2\\times2') + ' formula).' : '(by Gauss–Jordan; check ' + M('MM^{-1} = I') + ').'),
+      D("A = M'M^{-1} = " + X.exprMat(Mp, Mi) + ' = ' + texMat(A)) + 'Check: ' + M('AM = ' + texMat(mul(A, Mm))) + " is " + M("M'") + ' ✓',
+      D('T' + texTuple(r) + ' = ' + texMat(A) + texCol(r) + ' = ' + texCol(apply(A, r))),
+      'A preimage means solving ' + M('A\\mathbf x = \\mathbf w') + ' with ' + M('\\mathbf w = ' + texTuple(w)) + '. Since ' + M('|A| = ' + tex(det(A)) + ' \\ne 0') + ', ' + M('\\mathbf x = A^{-1}\\mathbf w') + ':' + D('A^{-1} = ' + X.factored(inv(A)) + ',\\qquad \\mathbf x = ' + texCol(s)) + 'Check: ' + M('A\\mathbf x = ' + texTuple(apply(A, s))) + ' ✓'
+    ];
+    const answer = D('A = ' + texMat(A)) + '<p>' + M('T' + texTuple(r) + ' = ' + texTuple(apply(A, r))) + ', ' + M('\\mathbf x = ' + texTuple(s)) + '.</p>';
+    const check = X.check([["AM = M′", eqM(mul(A, Mm), Mp)], ['M′M⁻¹ = A', eqM(mul(Mp, Mi), A)], ['The preimage maps to w', apply(A, s).every((x, i) => x.eq(w[i]))], ['Solving Ax = w by elimination gives the same point', (() => { const so = solve(A, w); return so.type === 'unique' && so.x.every((x, i) => x.eq(s[i])); })()]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 4. Images by linearity, without the matrix */
+LA.GEN['m4.linearity'] = {
+  module: 'm4', label: 'Images by linearity (no matrix needed)',
+  make(R) {
+    const para = R.chance(0.5);
+    const Mm = randUnimodular(R, 2, 3), A = R.mat(R.pick([2, 3]), 2, -3, 3, 0.15);
+    if (A.length === 2 && det(A).isZero()) return null;
+    const P = colAt(Mm, 0), Q = colAt(Mm, 1), Pp = apply(A, P), Qp = apply(A, Q);
+    if (para) {
+      const Rv = LA.vsub(Q, P), Rp = LA.vsub(Qp, Pp);
+      const area = det([P, Rv].map((v) => v)).abs(), ok2 = A.length === 2;
+      const prompt = '<p>' + M('OPQR') + ' is a parallelogram (vertices in this order, ' + M('O') + ' the origin) with ' + M('P' + texTuple(P)) + ' and ' + M('Q' + texTuple(Q)) + '. A linear map ' + M('T') + ' sends ' + M('P') + ' to ' + M("P'" + texTuple(Pp)) + ' and ' + M('Q') + ' to ' + M("Q'" + texTuple(Qp)) + '.</p><p><strong>(a)</strong> Find ' + M('R') + ' and its image ' + M("R'") + ' without finding the matrix of ' + M('T') + '.' + (ok2 ? ' <strong>(b)</strong> Find the area of ' + M('OPQR') + ' and of its image.' : '') + '</p>';
+      const areaImg = ok2 ? det([Pp, Rp]).abs() : null;
+      const steps = [
+        'In the parallelogram ' + M('OPQR') + ', ' + M('\\overrightarrow{OQ} = \\overrightarrow{OP} + \\overrightarrow{OR}') + ', so ' + M('R = Q - P = ' + texTuple(Rv)) + '.',
+        'Linearity carries this over: ' + M("R' = T(Q - P) = T(Q) - T(P) = Q' - P'") + '.' + D("R' = " + texTuple(Qp) + ' - ' + texTuple(Pp) + ' = ' + texTuple(Rp)),
+        "So the image is again a parallelogram, " + M("OP'Q'R'") + ': linear maps send parallelograms to parallelograms (possibly flat).'
+      ];
+      if (ok2) steps.push('The area of the parallelogram on ' + M('\\mathbf a, \\mathbf b') + ' is the absolute value of the determinant with rows ' + M('\\mathbf a, \\mathbf b') + ':' + D(LA.texDet([P, Rv]) + ' = ' + tex(det([P, Rv])) + ',\\qquad ' + LA.texDet([Pp, Rp]) + ' = ' + tex(det([Pp, Rp]))) + 'so the areas are ' + M(tex(area)) + ' and ' + M(tex(areaImg)) + '. The ratio ' + M(tex(areaImg.div(area))) + ' is the absolute value of the determinant of the matrix of ' + M('T') + ': every area is scaled by it.');
+      const answer = '<p>' + M('R = ' + texTuple(Rv)) + ', ' + M("R' = " + texTuple(Rp)) + (ok2 ? '; areas ' + M(tex(area)) + ' and ' + M(tex(areaImg)) : '') + '.</p>';
+      const check = X.check([["R′ = A·R with the real matrix", apply(A, Rv).every((x, i) => x.eq(Rp[i]))], ['Area ratio = |det A|', !ok2 || areaImg.eq(area.mul(det(A).abs()))]]);
+      return { prompt, answer, steps, check };
+    }
+    const a = R.nz(-3, 3), b = R.nz(-3, 3), Rv = LA.vadd(LA.vscale(F(a), P), LA.vscale(F(b), Q)), Rp = LA.vadd(LA.vscale(F(a), Pp), LA.vscale(F(b), Qp));
+    const prompt = '<p>A linear map ' + M('T') + ' has ' + M('T' + texTuple(P) + ' = ' + texTuple(Pp)) + ' and ' + M('T' + texTuple(Q) + ' = ' + texTuple(Qp)) + '. Find ' + M('T' + texTuple(Rv)) + ' without finding the matrix of ' + M('T') + '.</p>';
+    const steps = [
+      'Write ' + M(texTuple(Rv)) + ' as a combination ' + M('\\alpha' + texTuple(P) + ' + \\beta' + texTuple(Q)) + '. Componentwise:' + D('\\begin{aligned} ' + texLin([[P[0], '\\alpha'], [Q[0], '\\beta']]) + ' &= ' + tex(Rv[0]) + ' \\\\ ' + texLin([[P[1], '\\alpha'], [Q[1], '\\beta']]) + ' &= ' + tex(Rv[1]) + '\\end{aligned}') + 'which gives ' + M('\\alpha = ' + a + ',\\ \\beta = ' + b) + '.',
+      'Linearity: ' + M('T(\\alpha\\mathbf p + \\beta\\mathbf q) = \\alpha T(\\mathbf p) + \\beta T(\\mathbf q)') + ':' + D('T' + texTuple(Rv) + ' = ' + texTerm(F(a), texTuple(Pp), true) + texTerm(F(b), texTuple(Qp), false) + ' = ' + texTuple(Rp))
+    ];
+    const answer = D('T' + texTuple(Rv) + ' = ' + texTuple(Rp));
+    const check = X.check([['Agrees with the actual matrix', apply(A, Rv).every((x, i) => x.eq(Rp[i]))], ['α, β reproduce the vector', LA.vadd(LA.vscale(F(a), P), LA.vscale(F(b), Q)).every((x, i) => x.eq(Rv[i]))]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 5. Rotation, reflection, projection, composition */
+const SLOPES = [[0, 'the ' + M('x') + '-axis'], [null, 'the ' + M('y') + '-axis'], [1, 'the line ' + M('y = x')], [-1, 'the line ' + M('y = -x')], [2, 'the line ' + M('y = 2x')], [F(1, 2), 'the line ' + M('y = \\tfrac12 x')], [-2, 'the line ' + M('y = -2x')], [3, 'the line ' + M('y = 3x')], [F(1, 3), 'the line ' + M('y = \\tfrac13 x')]];
+function reflM(mv) { if (mv === null) return mat([[-1, 0], [0, 1]]); const m = F(mv), k = F1.add(m.mul(m)).inv(); return scale(k, [[F1.sub(m.mul(m)), F(2).mul(m)], [F(2).mul(m), m.mul(m).sub(F1)]]); }
+function projM(mv) { if (mv === null) return mat([[0, 0], [0, 1]]); const m = F(mv), k = F1.add(m.mul(m)).inv(); return scale(k, [[F1, m], [m, m.mul(m)]]); }
+X.reflM = reflM; X.projM = projM;
+LA.GEN['m4.geom'] = {
+  module: 'm4', label: 'Rotation, reflection, projection',
+  make(R) {
+    const v = R.pick(['rot', 'rot', 'refl', 'proj', 'comp']);
+    const p = R.vec(2, -4, 4); if (p.every((x) => x.isZero())) return null;
+    if (v === 'rot' || v === 'comp') {
+      const deg = R.pick([30, 45, 60, 90, 120, 135, 150, 180, -30, -45, -60, -90, 210, 240, 270, 300]);
+      const { cos, sin } = trigExact(deg), Rm = rot(deg);
+      if (v === 'rot') {
+        const Rp = apply(Rm, p);
+        const prompt = '<p><strong>(a)</strong> Write the matrix of the rotation through ' + M('\\theta = ' + radTeX(deg)) + ' (anticlockwise) about the origin. <strong>(b)</strong> Rotate the point ' + M('P' + texTuple(p)) + '. <strong>(c)</strong> Check that the length is unchanged, and write the matrix that undoes the rotation.</p>';
+        const steps = [
+          D('R_{\\theta} = \\begin{pmatrix}\\cos\\theta & -\\sin\\theta\\\\ \\sin\\theta & \\cos\\theta\\end{pmatrix},\\qquad \\cos' + radTeX(deg) + ' = ' + tex(cos) + ',\\ \\ \\sin' + radTeX(deg) + ' = ' + tex(sin)) + D('R = ' + texMat(Rm)),
+          D("P' = R" + texCol(p) + ' = ' + texMat(Apretty(Rm, p).map((x) => [x]), { cell: (x) => x }) + ' = ' + texCol(Rp)),
+          'Length: ' + M('\\|P\\|^{2} = ' + tex(norm2(p))) + ' and ' + M("\\|P'\\|^{2} = " + Rp.map((x) => texP(x) + '^{2}').join(' + ') + ' = ' + tex(simp(norm2(Rp))) + '') + ' ✓ (a rotation is orthogonal: ' + M('R^{T}R = I') + ').',
+          'Undo it by rotating through ' + M('-\\theta') + ': ' + M('R^{-1} = R_{-\\theta} = R^{T}') + '.' + D('R^{-1} = ' + texMat(T(Rm)))
+        ];
+        const answer = D('R = ' + texMat(Rm) + ",\\qquad P' = " + texTuple(Rp)) + '<p>' + M('R^{-1} = R^{T}') + '.</p>';
+        const check = X.check([['RᵀR = I and |R| = 1', isIdentity(mul(T(Rm), Rm)) && det(Rm).eq(F1)], ['Length kept', simp(norm2(Rp)).eq(norm2(p))], ['Matches floating-point rotation', Math.abs(Rp[0].toNumber() - (Math.cos(deg * Math.PI / 180) * p[0].toNumber() - Math.sin(deg * Math.PI / 180) * p[1].toNumber())) < 1e-9]]);
+        return { prompt, answer, steps, check };
+      }
+      const F2 = mat([[0, 1], [1, 0]]), C2 = mul(Rm, F2), Rp = apply(C2, p);
+      const prompt = '<p>First reflect in the line ' + M('y = x') + ', then rotate through ' + M(radTeX(deg)) + ' about the origin. <strong>(a)</strong> Find the matrix of the combined map. <strong>(b)</strong> Find the image of ' + M('P' + texTuple(p)) + '. <strong>(c)</strong> Is the combined map a rotation or a reflection?</p>';
+      const steps = [
+        'Reflection in ' + M('y = x') + ' swaps the coordinates: ' + M('F = ' + texMat(F2)) + '. Rotation: ' + M('R = ' + texMat(Rm)) + '.',
+        'The map applied first stands on the right: ' + M('RF') + ', not ' + M('FR') + '.' + D('RF = ' + texMat(Rm) + texMat(F2) + ' = ' + texMat(C2)),
+        D("P' = (RF)" + texCol(p) + ' = ' + texCol(Rp)),
+        M('|RF| = |R|\\,|F| = 1\\cdot(-1) = -1') + ', so the combination is a <strong>reflection</strong> (an orthogonal matrix with determinant ' + M('-1') + ').'
+      ];
+      const answer = D('RF = ' + texMat(C2) + ",\\qquad P' = " + texTuple(Rp)) + '<p>A reflection (determinant ' + M('-1') + ').</p>';
+      const check = X.check([['Doing the two steps one after the other gives the same point', apply(Rm, apply(F2, p)).every((x, i) => x.eq(Rp[i]))], ['|RF| = −1 and (RF)ᵀ(RF) = I', det(C2).eq(F(-1)) && isIdentity(mul(T(C2), C2))]]);
+      return { prompt, answer, steps, check };
+    }
+    const s = R.pick(SLOPES), Am = v === 'refl' ? reflM(s[0]) : projM(s[0]), Ap = apply(Am, p);
+    const general = v === 'refl' ? '\\frac{1}{1+m^{2}}\\begin{pmatrix}1-m^{2} & 2m\\\\ 2m & m^{2}-1\\end{pmatrix}' : '\\frac{1}{1+m^{2}}\\begin{pmatrix}1 & m\\\\ m & m^{2}\\end{pmatrix}';
+    const word = v === 'refl' ? 'reflection in' : 'orthogonal projection onto';
+    const prompt = '<p><strong>(a)</strong> Find the matrix of the ' + word + ' ' + s[1] + '. <strong>(b)</strong> Find the image of ' + M('P' + texTuple(p)) + '. <strong>(c)</strong> Check your matrix with a property every ' + (v === 'refl' ? 'reflection' : 'projection') + ' has.</p>';
+    const steps = [
+      (s[0] === null ? 'For the ' + M('y') + '-axis, ' + (v === 'refl' ? M('(x, y)\\mapsto(-x, y)') : M('(x, y)\\mapsto(0, y)')) + '.' : 'For the line ' + M('y = mx') + ' the matrix is ' + M(general) + '. Here ' + M('m = ' + tex(F(s[0]))) + '.') + D('A = ' + X.factored(Am)),
+      D("P' = A" + texCol(p) + ' = ' + texCol(Ap)),
+      v === 'refl'
+        ? 'Reflecting twice gives back every point: ' + M('A^{2} = ' + texMat(mul(Am, Am))) + ' ✓. Also ' + M('|A| = ' + tex(det(Am))) + ' and ' + M('A^{T}A = I') + ' (lengths kept).'
+        : 'Projecting twice changes nothing: ' + M('A^{2} = A') + ' ✓, and ' + M('|A| = ' + tex(det(Am))) + ' (it flattens the plane onto a line, so it has no inverse). The segment from ' + M('P') + ' to ' + M("P'") + ' is perpendicular to the line: ' + M('(P - P\')\\cdot(1, m)') + ' = 0.'
+    ];
+    const answer = D('A = ' + X.factored(Am) + ",\\qquad P' = " + texTuple(Ap));
+    const dir = s[0] === null ? vec([0, 1]) : vec([1, s[0]]);
+    const check = X.check(v === 'refl'
+      ? [['A² = I, |A| = −1, AᵀA = I', isIdentity(mul(Am, Am)) && det(Am).eq(F(-1)) && isIdentity(mul(T(Am), Am))], ['Points on the line stay put', apply(Am, dir).every((x, i) => x.eq(dir[i]))]]
+      : [['A² = A and |A| = 0', eqM(mul(Am, Am), Am) && det(Am).isZero()], ['P − P′ is perpendicular to the line', dot(LA.vsub(p, Ap), dir).isZero()]]);
+    return { prompt, answer, steps, check };
+  }
+};
+function Apretty(A, v) { // the entries of Av written out before adding, as strings
+  return A.map((r) => r.map((a, j) => (a.isZero() || v[j].isZero() ? null : texP(a) + '\\cdot ' + texP(v[j]))).filter(Boolean).join(' + ') || '0');
+}
+
+/* 6. Orthogonal maps keep lengths and angles */
+const ORTH = [[[1, 2, 2], [2, 1, -2], [2, -2, 1], 3], [[2, 3, 6], [3, -6, 2], [6, 2, -3], 7], [[3, -4], [4, 3], 5], [[5, 12], [12, -5], 13], [[8, -15], [15, 8], 17]];
+LA.GEN['m4.orth'] = {
+  module: 'm4', label: 'Orthogonal maps keep lengths',
+  make(R) {
+    const pick = R.pick(ORTH), k = pick[pick.length - 1], rows = pick.slice(0, -1), n = rows.length;
+    let Mx = mat(rows); const perm = R.shuffle([...Array(n).keys()]), signs = perm.map(() => (R.chance(0.5) ? -1 : 1));
+    Mx = Mx.map((r) => perm.map((j, c) => r[j].mul(F(signs[c]))));
+    const A = scale(F(1, k), Mx), x = R.vec(n, -3, 3), y = R.vec(n, -3, 3);
+    if (x.every((t) => t.isZero()) || y.every((t) => t.isZero())) return null;
+    const Ax = apply(A, x), Ay = apply(A, y);
+    const prompt = '<p>Let</p>' + D('A = \\frac{1}{' + k + '}' + texMat(Mx) + ',\\qquad \\mathbf x = ' + texTuple(x) + ',\\quad \\mathbf y = ' + texTuple(y)) +
+      '<p><strong>(a)</strong> Show that ' + M('A') + ' is orthogonal. <strong>(b)</strong> Compute ' + M('A\\mathbf x') + ' and compare ' + M('\\|A\\mathbf x\\|') + ' with ' + M('\\|\\mathbf x\\|') + '. <strong>(c)</strong> Compare ' + M('A\\mathbf x\\cdot A\\mathbf y') + ' with ' + M('\\mathbf x\\cdot\\mathbf y') + '.</p>';
+    const steps = [
+      'Pull out the factor: ' + M('A^{T}A = \\frac{1}{' + (k * k) + '}M^{T}M') + '.' + D('M^{T}M = ' + texMat(mul(T(Mx), Mx)) + ' = ' + (k * k) + 'I') + 'so ' + M('A^{T}A = I') + ': orthogonal (the columns are perpendicular and have length ' + M('1') + ').',
+      D('A\\mathbf x = ' + texCol(Ax)) + M('\\|A\\mathbf x\\|^{2} = ' + tex(norm2(Ax))) + ' and ' + M('\\|\\mathbf x\\|^{2} = ' + tex(norm2(x))) + ': equal, so ' + M('\\|A\\mathbf x\\| = \\|\\mathbf x\\| = ' + LA.texSqrt(norm2(x))) + '.',
+      'Why: ' + M('\\|A\\mathbf x\\|^{2} = (A\\mathbf x)^{T}(A\\mathbf x) = \\mathbf x^{T}A^{T}A\\mathbf x = \\mathbf x^{T}\\mathbf x') + '. The same computation gives ' + M('A\\mathbf x\\cdot A\\mathbf y = \\mathbf x\\cdot\\mathbf y') + ': here both are ' + M(tex(dot(x, y))) + ', so angles are kept too.',
+      (n === 2 ? M('|A| = ' + tex(det(A))) + ': ' + (det(A).eq(F1) ? 'a rotation.' : 'a reflection.') : M('|A| = ' + tex(det(A))) + ' (always ' + M('\\pm1') + ' for an orthogonal matrix).')
+    ];
+    const answer = '<p>' + M('A^{T}A = I') + '. ' + M('A\\mathbf x = ' + texTuple(Ax)) + ', ' + M('\\|A\\mathbf x\\| = \\|\\mathbf x\\| = ' + LA.texSqrt(norm2(x))) + '; ' + M('A\\mathbf x\\cdot A\\mathbf y = \\mathbf x\\cdot\\mathbf y = ' + tex(dot(x, y))) + '.</p>';
+    const check = X.check([['AᵀA = I', isIdentity(mul(T(A), A))], ['‖Ax‖² = ‖x‖² and Ax·Ay = x·y', norm2(Ax).eq(norm2(x)) && dot(Ax, Ay).eq(dot(x, y))], ['|A| = ±1', det(A).abs().isOne()]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* ---------- Worked example data ---------- */
+LA.WORKED.m4 = {
+  P: vec([1, 1]), Q: vec([1, 2]), Pp: vec([3, 1]), Qp: vec([5, -1]),
+  verify() {
+    const Mm = mat([[1, 1], [1, 2]]), Mp = mat([[3, 5], [1, -1]]), A = mat([[1, 2], [3, -2]]);
+    const R60 = X.rot(60), RA = mul(R60, A), img = apply(R60, this.Pp);
+    const s = (a, b) => LA.sq(a, b, 3);
+    return [
+      ['M⁻¹ = [[2, −1], [−1, 1]] and A = M′M⁻¹ = [[1, 2], [3, −2]]', eqM(inv(Mm), mat([[2, -1], [-1, 1]])) && eqM(mul(Mp, inv(Mm)), A)],
+      ['T(0,1) = (2, −2) and T(2,3) = (8, 0)', eqM([apply(A, vec([0, 1]))], [vec([2, -2])]) && eqM([apply(A, vec([2, 3]))], [vec([8, 0])])],
+      ['A sends the given points to their images', eqM([apply(A, this.P), apply(A, this.Q)], [this.Pp, this.Qp])],
+      ['|A| = −8', det(A).eq(F(-8))],
+      ['preimage of (4, 4) is (2, 1)', eqM([apply(A, vec([2, 1]))], [vec([4, 4])])],
+      ['R·A entries as written', RA[0][0].eq(s(F(1, 2), F(-3, 2))) && RA[0][1].eq(s(1, 1)) && RA[1][0].eq(s(F(3, 2), F(1, 2))) && RA[1][1].eq(s(-1, 1))],
+      ['image of (1, 1) after the rotation, and its length² = 10', img[0].eq(s(F(3, 2), F(-1, 2))) && img[1].eq(s(F(1, 2), F(3, 2))) && LA.simp(norm2(img)).eq(F(10))]
+    ];
+  }
+};
+
+/* ---------- Content ---------- */
+const C = LA.CONTENT;
+C.m4 = {};
+C.m4.intro = String.raw`Maps between vector spaces that respect sums and scalar multiples. Every one is multiplication by a matrix, the <strong>representation matrix</strong> (Anton: the <em>standard matrix</em>), so a few images decide everything.`;
+C.m4.bigIdea = String.raw`
+<p>A <strong>linear transformation</strong> $T$ respects the two vector operations: $T(\mathbf u + \mathbf v) = T(\mathbf u) + T(\mathbf v)$ and $T(c\mathbf u) = cT(\mathbf u)$. That single property has big consequences:</p>
+<ul>
+<li>$T$ is decided by what it does to the basis vectors $\mathbf e_1, \dots, \mathbf e_n$, so $T(\mathbf x) = A\mathbf x$ with $A = \bigl(T(\mathbf e_1)\ \cdots\ T(\mathbf e_n)\bigr)$. The exams call $A$ the <strong>representation matrix</strong> of $T$ (Anton: the <em>standard matrix</em> $[T]$).</li>
+<li>Images of any $n$ independent points are enough: every other point is a combination of them, and its image is the same combination of their images. In matrix form, $AM = M'$, so $A = M'M^{-1}$.</li>
+<li>Doing one map after another multiplies their matrices, the first map on the right.</li>
+</ul>
+<p>In the plane, rotations, reflections and projections are linear; a shift $\mathbf x \mapsto \mathbf x + \mathbf b$ is not ($\mathbf 0$ must go to $\mathbf 0$). Rotations and reflections are <strong>orthogonal</strong>: they keep lengths and angles. Any linear map multiplies areas by the absolute value of its determinant.</p>`;
+C.m4.rules = [
+  ['Linear', String.raw`$$T(\mathbf u + \mathbf v) = T(\mathbf u) + T(\mathbf v),\qquad T(c\mathbf u) = cT(\mathbf u)$$<p>Equivalently $T(a\mathbf u + b\mathbf v) = aT(\mathbf u) + bT(\mathbf v)$. Consequences: $T(\mathbf 0) = \mathbf 0$ and $T(-\mathbf u) = -T(\mathbf u)$. Given by a formula, $T$ is linear exactly when each component is a combination of the variables, with no constant, product, power or absolute value.</p>`],
+  ['Representation matrix (Anton: standard matrix)', String.raw`$$T(\mathbf x) = A\mathbf x,\qquad A = \bigl(T(\mathbf e_1)\ \ T(\mathbf e_2)\ \cdots\ T(\mathbf e_n)\bigr)$$<p>For $T:\mathbb R^{n}\to\mathbb R^{m}$, $A$ is $m\times n$: one row per component of the image, one column per variable.</p>`],
+  ['From images of points', String.raw`<p>If $T(\mathbf p_k) = \mathbf p_k'$ for $n$ independent points, put them in columns:</p>$$AM = M'\ \Longrightarrow\ A = M'M^{-1},\qquad M = (\mathbf p_1\ \cdots\ \mathbf p_n),\ \ M' = (\mathbf p_1'\ \cdots\ \mathbf p_n')$$`],
+  ['Images by linearity', String.raw`$$T(\alpha\mathbf p + \beta\mathbf q) = \alpha T(\mathbf p) + \beta T(\mathbf q)$$<p>Parallelogram $OPQR$: $R = Q - P$, so $R' = Q' - P'$. Lines go to lines (or points), parallelograms to parallelograms.</p>`],
+  ['Composition, inverse, preimage', String.raw`$$[S\circ T] = [S][T],\qquad [T^{-1}] = [T]^{-1}\ \ (\text{if } |[T]| \ne 0)$$<p>The map done first is on the right. The preimage of $\mathbf w$ is the root of $A\mathbf x = \mathbf w$.</p>`],
+  ['Rotation', String.raw`$$R_{\theta} = \begin{pmatrix}\cos\theta & -\sin\theta\\ \sin\theta & \cos\theta\end{pmatrix},\qquad R_{\alpha}R_{\beta} = R_{\alpha+\beta},\qquad R_{\theta}^{-1} = R_{-\theta} = R_{\theta}^{T}$$`],
+  ['Reflections', String.raw`$$\text{in } y = mx:\ \ \frac{1}{1+m^{2}}\begin{pmatrix}1-m^{2} & 2m\\ 2m & m^{2}-1\end{pmatrix}\qquad \text{in the line at angle }\theta:\ \ \begin{pmatrix}\cos2\theta & \sin2\theta\\ \sin2\theta & -\cos2\theta\end{pmatrix}$$<p>Special cases: $x$-axis $\begin{pmatrix}1&0\\0&-1\end{pmatrix}$, $y$-axis $\begin{pmatrix}-1&0\\0&1\end{pmatrix}$, $y = x$ $\begin{pmatrix}0&1\\1&0\end{pmatrix}$. Always $A^{2} = I$, $|A| = -1$.</p>`],
+  ['Projections', String.raw`$$\text{onto } y = mx:\ \ \frac{1}{1+m^{2}}\begin{pmatrix}1 & m\\ m & m^{2}\end{pmatrix}\qquad \text{onto the line at angle }\theta:\ \ \begin{pmatrix}\cos^{2}\theta & \sin\theta\cos\theta\\ \sin\theta\cos\theta & \sin^{2}\theta\end{pmatrix}$$<p>Always $P^{2} = P$ and $|P| = 0$ (no inverse).</p>`],
+  ['Orthogonal maps; areas', String.raw`$$A^{T}A = I\ \Longrightarrow\ \|A\mathbf x\| = \|\mathbf x\|,\quad A\mathbf x\cdot A\mathbf y = \mathbf x\cdot\mathbf y,\quad |A| = \pm 1$$<p>In the plane $|A| = 1$ is a rotation and $|A| = -1$ a reflection. Any linear map of the plane multiplies areas (of $\mathbb R^{3}$: volumes) by the absolute value of $|A|$.</p>`]
+];
+C.m4.types = [
+  { name: 'Linear or not?',
+    looks: String.raw`“Which of these maps are linear? $T(x,y) = (2x - y,\ 3y)$, $\ S(x,y) = (x + 1,\ y)$, $\ U(x,y) = (xy,\ x)$.”`,
+    steps: [String.raw`Look at each component: only terms like $ax$, $by$ allowed.`, String.raw`If linear, read off the matrix (that is the proof: $T(\mathbf x) = A\mathbf x$).`,
+      String.raw`If not, give one explicit counterexample: $T(\mathbf 0) \ne \mathbf 0$, or $T(2\mathbf u) \ne 2T(\mathbf u)$, or $T(-\mathbf u) \ne -T(\mathbf u)$.`],
+    tricks: [String.raw`A constant term: test $T(\mathbf 0)$. A product or square: test $c = 2$ (it grows by $4$). An absolute value: test $c = -1$.`, String.raw`$T(\mathbf 0) = \mathbf 0$ is necessary but not enough: $(x, y)\mapsto(xy, 0)$ passes it and is still not linear.`],
+    mistakes: [String.raw`Calling $x\mapsto x + 1$ linear because its graph is a line.`, String.raw`“Proving” linearity with one example instead of the general $\mathbf u, \mathbf v, c$ (or the matrix).`] },
+  { name: 'Representation matrix from a formula',
+    looks: String.raw`“$T(x,y,z) = (x - 2z,\ 3x + y)$. Find its representation matrix and $T(1, 2, -1)$.”`,
+    steps: [String.raw`Size: $m\times n$ for $T:\mathbb R^{n}\to\mathbb R^{m}$.`, String.raw`Row $i$ = coefficients of component $i$ (write $0$ for a missing variable).`, String.raw`Apply it: matrix times column vector.`, String.raw`For $S\circ T$: multiply $[S][T]$, first map on the right.`],
+    tricks: [String.raw`Check one column: column $j$ must be $T(\mathbf e_j)$.`, String.raw`Sizes catch an order mistake at once.`],
+    mistakes: [String.raw`Putting the coefficients in columns instead of rows.`, String.raw`$[S\circ T] = [T][S]$.`] },
+  { name: 'Representation matrix from images of points',
+    looks: String.raw`“$T(1,1) = (3,1)$ and $T(1,2) = (5,-1)$. Find the representation matrix, $T(2,-1)$, and the point mapped to $(4,4)$.”`,
+    steps: [String.raw`$M$: the points as columns. $M'$: their images as columns, in the same order.`, String.raw`$A = M'M^{-1}$ ($2\times2$ formula, or Gauss–Jordan for $3\times3$).`,
+      String.raw`Check $AM = M'$.`, String.raw`Other images: $A\mathbf r$. Preimage: solve $A\mathbf x = \mathbf w$.`],
+    tricks: [String.raw`If the given points are $\mathbf e_1, \mathbf e_2$, there is nothing to compute: their images <em>are</em> the columns.`, String.raw`For a single image you may skip $A$ entirely: use linearity (next type).`],
+    mistakes: [String.raw`$A = M^{-1}M'$ (wrong side).`, String.raw`Writing the points as rows.`] },
+  { name: 'Images by linearity, without the matrix',
+    looks: String.raw`“$OPQR$ is a parallelogram; given $P', Q'$ find $R'$.” Or: “given $T(\mathbf p)$ and $T(\mathbf q)$, find $T(2\mathbf p - \mathbf q)$.”`,
+    steps: [String.raw`Write the new point as $\alpha\mathbf p + \beta\mathbf q$ (solve two small equations if needed).`, String.raw`Its image is $\alpha T(\mathbf p) + \beta T(\mathbf q)$.`],
+    tricks: [String.raw`Parallelogram $OPQR$ (in order): $R = Q - P$, so $R' = Q' - P'$.`, String.raw`Midpoints go to midpoints; the image of a line through $\mathbf 0$ is a line through $\mathbf 0$.`],
+    mistakes: [String.raw`Applying linearity to a shifted figure that does not contain $O$ without writing points as vectors from $O$.`] },
+  { name: 'Rotation, reflection, projection',
+    looks: String.raw`“Write the matrix of the rotation through $\frac{\pi}{3}$ and find the image of $(3,1)$.” “Reflect in $y = 2x$.” “First reflect in $y = x$, then rotate through $\frac{\pi}{2}$.”`,
+    steps: [String.raw`Write the standard matrix with exact $\cos$ and $\sin$ values.`, String.raw`Multiply by the column vector.`, String.raw`For a combination, multiply the matrices with the first step on the right.`],
+    tricks: [String.raw`Columns are the images of $\mathbf e_1, \mathbf e_2$: picture where $(1,0)$ and $(0,1)$ go and write them down.`,
+      String.raw`Checks: rotation keeps lengths and has $|R| = 1$; reflection has $A^{2} = I$ and $|A| = -1$; projection has $P^{2} = P$.`,
+      String.raw`Rotations about the origin commute with each other: $R_{\alpha}R_{\beta} = R_{\alpha+\beta}$; a rotation and a reflection usually don't.`],
+    mistakes: [String.raw`The minus sign on the wrong $\sin$ (it goes in the top right for anticlockwise).`, String.raw`Decimals such as $0.866$ instead of $\frac{\sqrt3}{2}$.`] },
+  { name: 'Orthogonal maps keep lengths',
+    looks: String.raw`“Show that $A$ is orthogonal and that $\|A\mathbf x\| = \|\mathbf x\|$ for every $\mathbf x$.”`,
+    steps: [String.raw`Compute $A^{T}A$ (pull out any scalar factor first) and get $I$.`, String.raw`Then $\|A\mathbf x\|^{2} = \mathbf x^{T}A^{T}A\mathbf x = \mathbf x^{T}\mathbf x = \|\mathbf x\|^{2}$.`],
+    tricks: [String.raw`Orthogonal ⇔ columns orthonormal: check lengths $1$ and pairwise dot products $0$.`, String.raw`The same one-line proof gives $A\mathbf x\cdot A\mathbf y = \mathbf x\cdot\mathbf y$: angles are kept too.`],
+    mistakes: [String.raw`Forgetting to square the scalar factor in $A^{T}A$.`, String.raw`Checking only the lengths of the columns, not that they are perpendicular.`] }
+];
+C.m4.worked = function () {
+  const W = LA.WORKED.m4, Mm = mat([[1, 1], [1, 2]]), Mp = mat([[3, 5], [1, -1]]), Mi = inv(Mm), A = mul(Mp, Mi);
+  const R60 = X.rot(60), RA = mul(R60, A), img = apply(R60, W.Pp);
+  const question = String.raw`<p>A linear map $T:\mathbb R^{2}\to\mathbb R^{2}$ satisfies $T(1,1) = (3,1)$ and $T(1,2) = (5,-1)$.</p>
+<ol class="list-none pl-0 space-y-1.5">
+<li><strong>(1)</strong> Without finding a matrix, find $T(0,1)$ and $T(2,3)$.</li>
+<li><strong>(2)</strong> Find the representation matrix $A$ of $T$. By what factor does $T$ change areas?</li>
+<li><strong>(3)</strong> Find the point whose image is $(4,4)$.</li>
+<li><strong>(4)</strong> $S$ is $T$ followed by the rotation through $\frac{\pi}{3}$ about the origin. Find the matrix of $S$ and the image of $(1,1)$ under $S$.</li>
+</ol>`;
+  const steps = [
+    String.raw`<strong>(1)</strong> $(0,1) = (1,2) - (1,1)$ and $(2,3) = (1,1) + (1,2)$. By linearity$$T(0,1) = (5,-1) - (3,1) = (2,-2),\qquad T(2,3) = (3,1) + (5,-1) = (8,0).$$`,
+    String.raw`<strong>(2)</strong> Points as the columns of $M$, images as the columns of $M'$:$$M = ${texMat(Mm)},\quad M' = ${texMat(Mp)},\quad |M| = 1,\quad M^{-1} = ${texMat(Mi)}$$$$A = M'M^{-1} = ${X.exprMat(Mp, Mi)} = ${texMat(A)}$$`,
+    String.raw`Check: column 2 is $T(\mathbf e_2) = T(0,1) = (2,-2)$, as found in (1) ✓. $|A| = 1\cdot(-2) - 2\cdot 3 = -8$, so areas are multiplied by $8$ (the minus sign says orientation is reversed).`,
+    String.raw`<strong>(3)</strong> Solve $A\mathbf x = (4,4)$:$$\begin{aligned} x + 2y &= 4\\ 3x - 2y &= 4\end{aligned}$$<p>Adding gives $4x = 8$, so $x = 2$, $y = 1$. Check: $T(2,1) = (2 + 2,\ 6 - 2) = (4,4)$ ✓. The preimage is $(2,1)$.</p>`,
+    String.raw`<strong>(4)</strong> With $\cos\frac{\pi}{3} = \frac12$ and $\sin\frac{\pi}{3} = \frac{\sqrt3}{2}$:$$R = ${texMat(R60)}$$<p>$T$ comes first, so it stands on the right: $[S] = RA$.</p>$$RA = ${texMat(RA)}$$`,
+    String.raw`$S(1,1) = R\,T(1,1) = R\,(3,1)^{T}$:$$\begin{pmatrix}\frac12\cdot 3 - \frac{\sqrt3}{2}\cdot 1\\ \frac{\sqrt3}{2}\cdot 3 + \frac12\cdot 1\end{pmatrix} = ${LA.texCol(img)}$$<p>Check: the rotation keeps length, and indeed $\bigl(\frac{3-\sqrt3}{2}\bigr)^{2} + \bigl(\frac{1+3\sqrt3}{2}\bigr)^{2} = \frac{12 - 6\sqrt3 + 28 + 6\sqrt3}{4} = 10 = 3^{2} + 1^{2}$ ✓.</p>`
+  ];
+  const answer = String.raw`<p>(1) $T(0,1) = (2,-2)$, $T(2,3) = (8,0)$. (3) $(2,1)$.</p>$$\text{(2)}\ \ A = ${texMat(A)},\ \text{areas}\times 8\qquad \text{(4)}\ \ [S] = ${texMat(RA)},\ \ S(1,1) = ${LA.texTuple(img)}$$`;
+  return { question, steps, answer };
+};
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<!-- ===================================================================
      la-app: the user interface (sidebar, router, pages, practice, storage).
      =================================================================== -->
 <script id="la-app">
