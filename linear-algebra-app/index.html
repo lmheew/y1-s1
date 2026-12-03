@@ -2410,6 +2410,399 @@ C.m4.worked = function () {
 </script>
 
 <!-- ===================================================================
+     la-mod-m5: Module 5, determinants
+     =================================================================== -->
+<script id="la-mod-m5">
+(function (G) {
+'use strict';
+const LA = G.LA, X = LA.H_, { D, M } = X;
+const { F, F0, F1, simp, mat, vec, mul, add, sub, scale, T, eqM, det, detCofactor, inv, eye, zeros, minor, tex, texP, texMat, texDet, texTerm, texLin, texTuple, rowReduce, randUnimodular, maxAbs, Poly, polyOf } = LA;
+
+/* Cofactor expansion along a chosen row (or column) as TeX lines */
+function expandLine(A, line, k) { // line 'row' | 'col', index k
+  const n = A.length, terms = [];
+  for (let t = 0; t < n; t++) {
+    const [i, j] = line === 'row' ? [k, t] : [t, k], a = A[i][j];
+    terms.push({ i, j, a, sgn: (i + j) % 2 ? -1 : 1, Mij: minor(A, i, j) });
+  }
+  const nz = terms.filter((t) => !t.a.isZero());
+  const sg = (t, first) => (t.sgn < 0 ? (first ? '-' : ' - ') : (first ? '' : ' + '));
+  const l1 = nz.map((t, q) => sg(t, q === 0) + texP(t.a) + texDet(t.Mij)).join('') || '0';
+  const l2 = nz.map((t, q) => sg(t, q === 0) + texP(t.a) + '\\cdot ' + texP(det(t.Mij))).join('') || '0';
+  return { l1, l2, value: det(A), skipped: terms.length - nz.length };
+}
+X.expandLine = expandLine;
+function bestLine(A) {
+  let best = { line: 'row', k: 0, z: -1 };
+  for (let k = 0; k < A.length; k++) {
+    const zr = A[k].filter((x) => x.isZero()).length, zc = A.map((r) => r[k]).filter((x) => x.isZero()).length;
+    if (zr > best.z) best = { line: 'row', k, z: zr };
+    if (zc > best.z) best = { line: 'col', k, z: zc };
+  }
+  return best;
+}
+X.bestLine = bestLine;
+function sarrus(A) {
+  const p = (a, b, c) => texP(a) + '\\cdot ' + texP(b) + '\\cdot ' + texP(c);
+  const [[a, b, c], [d, e, f], [g, h, i]] = A;
+  const plus = [[a, e, i], [b, f, g], [c, d, h]], minus = [[c, e, g], [a, f, h], [b, d, i]];
+  const val = (t) => t[0].mul(t[1]).mul(t[2]);
+  const sp = plus.reduce((s, t) => s.add(val(t)), F0), sm = minus.reduce((s, t) => s.add(val(t)), F0);
+  return { tex: '\\bigl(' + plus.map((t) => p(...t)).join(' + ') + '\\bigr) - \\bigl(' + minus.map((t) => p(...t)).join(' + ') + '\\bigr) = ' + tex(sp) + ' - ' + texP(sm) + ' = ' + tex(sp.sub(sm)), value: sp.sub(sm) };
+}
+X.sarrus = sarrus;
+
+/* 1. 3×3 by cofactors along the best line, checked by Sarrus */
+LA.GEN['m5.det3'] = {
+  module: 'm5', label: '3×3: expand along the line with most zeros',
+  make(R) {
+    const A = R.mat(3, 3, -3, 4, 0);
+    const z = R.int(1, 2), line = R.pick(['row', 'col']), k = R.int(0, 2), cellsZ = R.shuffle([0, 1, 2]).slice(0, z);
+    for (const t of cellsZ) { if (line === 'row') A[k][t] = F0; else A[t][k] = F0; }
+    const b = bestLine(A), e = expandLine(A, b.line, b.k), s = sarrus(A);
+    const name = (b.line === 'row' ? 'row ' : 'column ') + (b.k + 1);
+    const prompt = '<p>Evaluate</p>' + D('|A| = ' + texDet(A));
+    const steps = [
+      'Pick the line with the most zeros: ' + name + ' (' + b.z + ' zero' + (b.z > 1 ? 's' : '') + '). Its signs come from the chessboard ' + M('\\begin{smallmatrix}+&-&+\\\\-&+&-\\\\+&-&+\\end{smallmatrix}') + '; terms with a zero entry vanish.',
+      D('\\begin{aligned}|A| &= ' + e.l1 + ' \\\\ &= ' + e.l2 + ' = ' + tex(e.value) + '\\end{aligned}'),
+      'Check with Sarrus (only for ' + M('3\\times3') + '): three “down” diagonals minus three “up” diagonals.' + D(s.tex)
+    ];
+    const answer = D('|A| = ' + tex(e.value));
+    const check = X.check([['Expansion = cofactor along row 1 = row reduction', e.value.eq(detCofactor(A)) && e.value.eq(det(A))], ['Sarrus agrees', s.value.eq(det(A))]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 2. 4×4 by row operations to triangular form */
+LA.GEN['m5.det4'] = {
+  module: 'm5', label: '4×4 by row operations',
+  make(R) {
+    const L = eye(4), U = eye(4);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < i; j++) { L[i][j] = F(R.int(-2, 2)); U[j][i] = F(R.int(-2, 2)); }
+    for (let i = 0; i < 3; i++) U[i][i] = F(R.pick([1, -1]));
+    U[3][3] = F(R.pick([2, -2, 3, -3, 4, 5, -1, 0]));
+    let A = mul(L, U);
+    if (maxAbs(A) > 8) return null;
+    const red = rowReduce(A, { mode: 'ref', unit: false }), swaps = red.ops.filter((o) => o.t === 'swap').length;
+    const Up = red.R, dprod = Up.reduce((p, r, i) => p.mul(r[i]), F1), d = swaps % 2 ? dprod.neg() : dprod;
+    const prompt = '<p>Evaluate the ' + M('4\\times4') + ' determinant by hand.</p>' + D('|A| = ' + texDet(A));
+    const steps = [
+      'Row additions (' + M('R_i \\leftarrow R_i + cR_j') + ') do not change a determinant, a swap changes its sign, and we never scale a row. Clear each column below its pivot:' + X.stepsHTML(red, null),
+      'Now the matrix is triangular, so the determinant is the product of the diagonal' + (swaps ? ', times ' + M('(-1)^{' + swaps + '}') + ' for the swaps' : '') + ':' + D('|A| = ' + (swaps % 2 ? '-' : '') + Up.map((r, i) => texP(r[i])).join('\\cdot ') + ' = ' + tex(d)),
+      d.isZero() ? 'A zero on the diagonal: ' + M('|A| = 0') + ', so ' + M('A') + ' is singular (its rows are dependent).' : 'Tip: once one column is cleared you may also expand along it, turning the ' + M('4\\times4') + ' into a ' + M('3\\times3') + '.'
+    ];
+    const answer = D('|A| = ' + tex(d));
+    const check = X.check([['Triangular product = cofactor expansion = row reduction', d.eq(detCofactor(A)) && d.eq(det(A))], ['The final matrix really is triangular', LA.isUpper(Up)]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 3. Rules: |cA|, |A⁻¹|, |AB|, |Aᵀ| */
+LA.GEN['m5.rules'] = {
+  module: 'm5', label: 'Rules: |cA|, |AB|, |Aᵀ|, |A⁻¹|',
+  make(R) {
+    const n = R.pick([2, 3, 3, 4]), a = R.pick([2, -2, 3, -3, 4, 5, -1]), b = R.pick([2, -1, 3, -2, 5]), c = R.pick([2, 3, -2, -1]);
+    const A = X.randDetMatrix(R, n, a, 6), B = X.randDetMatrix(R, n, b, 6);
+    if (!A || !B) return null;
+    const fa = F(a), fb = F(b), fc = F(c);
+    const items = [
+      ['|' + texTerm(fc, 'A', true) + '|', fc.pow(n).mul(fa), texP(fc) + '^{' + n + '}\\cdot ' + texP(fa), det(scale(fc, A))],
+      ['|A^{T}B|', fa.mul(fb), texP(fa) + '\\cdot ' + texP(fb), det(mul(T(A), B))],
+      ['|A^{-1}|', fa.inv(), '\\frac{1}{' + a + '}', det(inv(A))],
+      ['|A^{2}B^{-1}|', fa.pow(2).div(fb), '\\frac{' + texP(fa) + '^{2}}{' + b + '}', det(mul(mul(A, A), inv(B)))],
+      ['|B^{-1}AB|', fa, '\\frac{1}{' + b + '}\\cdot ' + texP(fa) + '\\cdot ' + texP(fb), det(mul(mul(inv(B), A), B))],
+      ['|' + texTerm(fc, 'A^{-1}', true) + '|', fc.pow(n).div(fa), '\\frac{' + texP(fc) + '^{' + n + '}}{' + a + '}', det(scale(fc, inv(A)))]
+    ];
+    const pick = R.shuffle(items).slice(0, 5);
+    const prompt = '<p>' + M('A') + ' and ' + M('B') + ' are ' + M(n + '\\times ' + n) + ' matrices with ' + M('|A| = ' + a) + ' and ' + M('|B| = ' + b) + '. Find</p>' + D(pick.map((t) => t[0]).join(',\\quad '));
+    const steps = [
+      'The rules: ' + M('|AB| = |A||B|') + ', ' + M('|A^{T}| = |A|') + ', ' + M('|A^{-1}| = 1/|A|') + ', and a scalar comes out once per row: ' + M('|cA| = c^{n}|A|') + ' with ' + M('n = ' + n) + '.',
+      ...pick.map((t) => D(t[0] + ' = ' + t[2] + ' = ' + tex(t[1])))
+    ];
+    const answer = D(pick.map((t) => t[0] + ' = ' + tex(t[1])).join(',\\quad '));
+    const check = X.check([['Built A and B with these determinants and computed each one directly', pick.every((t) => t[1].eq(t[3]))]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 4. Patterned n×n determinants */
+const dotsMat = (cell, env = 'vmatrix') => '\\begin{' + env + '} ' + [
+  [cell(1, 1), cell(1, 2), cell(1, 3), '\\cdots', cell(1, 'n')], [cell(2, 1), cell(2, 2), cell(2, 3), '\\cdots', cell(2, 'n')], [cell(3, 1), cell(3, 2), cell(3, 3), '\\cdots', cell(3, 'n')],
+  ['\\vdots', '\\vdots', '\\vdots', '\\ddots', '\\vdots'], [cell('n', 1), cell('n', 2), cell('n', 3), '\\cdots', cell('n', 'n')]].map((r) => r.join(' & ')).join(' \\\\ ') + ' \\end{' + env + '}';
+LA.GEN['m5.pattern'] = {
+  module: 'm5', label: 'Patterned n×n determinants',
+  make(R) {
+    const fam = R.pick(['ab', 'ab', 'x1', 'min', 'max', 'tri']);
+    let entry, formula, ftex, how, ask = R.pick([5, 6]);
+    if (fam === 'ab' || fam === 'x1') {
+      const a = fam === 'x1' ? null : R.int(-2, 4), b = fam === 'x1' ? 1 : R.nz(-2, 3);
+      if (a !== null && a === b) return null;
+      const A = a === null ? 'x' : tex(F(a));
+      entry = (i, j) => (i === j ? (a === null ? null : F(a)) : F(b));
+      formula = (n, x) => { const av = a === null ? x : F(a); return av.add(F((n - 1) * b)).mul(av.sub(F(b)).pow(n - 1)); };
+      const first = a === null ? 'x + n - 1' : texLin([[F(b), 'n']], F(a - b)), second = a === null ? 'x - 1' : tex(F(a - b));
+      ftex = a !== null && a - b === 1 ? first : '\\bigl(' + first + '\\bigr)' + (a === null ? '(x - 1)^{n-1}' : '\\cdot ' + texP(F(a - b)) + '^{n-1}');
+      how = [
+        'Every row has the same sum, ' + M(a === null ? 'x + (n-1)' : tex(F(a)) + ' + (n-1)\\cdot ' + texP(F(b))) + '. Add all rows to row 1 (no change to the determinant): row 1 becomes that sum in every place. Take it out as a factor, leaving a row of ' + M('1') + 's.',
+        'Subtract ' + M(tex(F(b))) + ' × (new row 1) from every other row: the off-diagonal ' + M(tex(F(b))) + 's become ' + M('0') + ' and the diagonal ' + M(A) + ' becomes ' + M(second) + '. The matrix is now triangular with diagonal ' + M('1, ' + second + ', \\dots, ' + second) + '.',
+        'So ' + M('D_n = \\bigl(' + (a === null ? 'x + n - 1' : tex(F(a)) + ' + (n-1)\\cdot ' + texP(F(b))) + '\\bigr)\\cdot\\bigl(' + second + '\\bigr)^{n-1}') + '.'
+      ];
+      const cell = (i, j) => (i === j ? A : tex(F(b)));
+      var shown = dotsMat(cell), desc = 'with ' + M(A) + ' on the diagonal and ' + M(tex(F(b))) + ' everywhere else';
+    } else if (fam === 'min' || fam === 'max') {
+      entry = (i, j) => F(fam === 'min' ? Math.min(i, j) : Math.max(i, j));
+      formula = fam === 'min' ? () => F1 : (n) => F(n % 2 ? n : -n);
+      ftex = fam === 'min' ? '1' : '(-1)^{n-1}\\,n';
+      var shown = dotsMat((i, j) => (typeof i === 'number' && typeof j === 'number' ? String(fam === 'min' ? Math.min(i, j) : Math.max(i, j)) : i === 'n' && j === 'n' ? 'n' : fam === 'min' ? (i === 'n' ? String(j) : String(i)) : 'n')),
+        desc = 'with entries ' + M('a_{ij} = ' + (fam === 'min' ? '\\min(i,j)' : '\\max(i,j)'));
+      how = fam === 'min' ? [
+        'Row ' + M('i') + ' is ' + M('(1, 2, \\dots, i, i, \\dots, i)') + '. Working from the bottom up, replace ' + M('R_i') + ' by ' + M('R_i - R_{i-1}') + ' (row additions: no change).',
+        'Row ' + M('i') + ' becomes ' + M('(0, \\dots, 0, 1, \\dots, 1)') + ' with the first ' + M('1') + ' in column ' + M('i') + ': an upper triangular matrix with ' + M('1') + 's on the diagonal.',
+        'So ' + M('D_n = 1') + ' for every ' + M('n') + '.'
+      ] : [
+        'Replace ' + M('R_i') + ' by ' + M('R_i - R_{i+1}') + ' for ' + M('i = 1, \\dots, n-1') + ', top down (each uses the original next row): row ' + M('i') + ' becomes ' + M('(-1, \\dots, -1, 0, \\dots, 0)') + ' with ' + M('i') + ' entries ' + M('-1') + '.',
+        'The last row is still ' + M('(n, n, \\dots, n)') + '. The matrix is now lower triangular with diagonal ' + M('-1, \\dots, -1, n') + ' (' + M('n-1') + ' times ' + M('-1') + ').',
+        'So ' + M('D_n = (-1)^{n-1}\\,n') + '.'
+      ];
+    } else {
+      entry = (i, j) => F(i === j ? 2 : Math.abs(i - j) === 1 ? -1 : 0);
+      formula = (n) => F(n + 1); ftex = 'n + 1';
+      var shown = '\\begin{vmatrix} 2 & -1 & & & \\\\ -1 & 2 & -1 & & \\\\ & \\ddots & \\ddots & \\ddots & \\\\ & & -1 & 2 & -1 \\\\ & & & -1 & 2 \\end{vmatrix}', desc = '(the ' + M('n\\times n') + ' tridiagonal matrix with ' + M('2') + ' on the diagonal and ' + M('-1') + ' next to it, ' + M('0') + ' elsewhere)';
+      how = [
+        'Expand along row 1: the ' + M('2') + ' gives ' + M('2D_{n-1}') + '; the ' + M('-1') + ' gives a minor whose first column has a single ' + M('-1') + ', which expands to ' + M('-D_{n-2}') + '. So ' + M('D_n = 2D_{n-1} - D_{n-2}') + '.',
+        M('D_1 = 2') + ', ' + M('D_2 = 4 - 1 = 3') + ', then ' + M('D_3 = 4') + ', ' + M('D_4 = 5') + ': each step adds ' + M('1') + ', since ' + M('D_n - D_{n-1} = D_{n-1} - D_{n-2}') + '.',
+        'So ' + M('D_n = n + 1') + ' (by induction).'
+      ];
+    }
+    const xs = fam === 'x1' ? [F(3), F(-2), F(1, 2)] : [null];
+    const build = (n, x) => Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => { const e = entry(i + 1, j + 1); return e === null ? x : e; }));
+    let ok = true;
+    for (let n = 1; n <= 7; n++) for (const x of xs) if (!det(build(n, x)).eq(formula(n, x))) ok = false;
+    const val = fam === 'x1' ? null : formula(ask, null);
+    const prompt = '<p>Find the ' + M('n\\times n') + ' determinant ' + desc + ' as a formula in ' + M('n') + (fam === 'x1' ? ', and the values of ' + M('x') + ' that make it ' + M('0') : ', and its value for ' + M('n = ' + ask)) + '.</p>' + D('D_n = ' + shown);
+    const steps = [...how, 'Check small cases: ' + [1, 2, 3].map((n) => M('D_{' + n + '}' + (fam === 'x1' ? '' : ' = ' + tex(formula(n, null))))).join(', ') + (fam === 'x1' ? ' by direct expansion agree with the formula (try ' + M('x = 3') + ').' : ' agree with the formula.')];
+    if (fam === 'x1') steps.push(M('D_n = 0') + ' exactly when ' + M('x = 1') + ' (for ' + M('n \\ge 2') + ') or ' + M('x = 1 - n') + '.');
+    else steps.push(D('D_{' + ask + '} = ' + tex(val)));
+    const answer = D('D_n = ' + ftex) + (fam === 'x1' ? '<p>' + M('D_n = 0 \\iff x = 1 \\text{ or } x = 1 - n') + ' (' + M('n \\ge 2') + ').</p>' : '<p>' + M('D_{' + ask + '} = ' + tex(val)) + '</p>');
+    const check = X.check([['The formula equals the exact determinant for n = 1, …, 7' + (fam === 'x1' ? ' at several x' : ''), ok]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 5. Block 6×6 equation |A B; B A| = 0 */
+LA.GEN['m5.block'] = {
+  module: 'm5', label: 'Block 6×6 equation via |A+B||A−B|',
+  make(R) {
+    const a = R.nz(-2, 2), b = R.int(-3, 3), c = R.pick([-2, -1, 0, 1, 2].filter((v) => v !== a && v !== -a));
+    const Ax = (x) => Array.from({ length: 3 }, (_, i) => Array.from({ length: 3 }, (_, j) => (i === j ? x : F(a))));
+    const Bm = Array.from({ length: 3 }, (_, i) => Array.from({ length: 3 }, (_, j) => F(i === j ? b : c)));
+    const big = (x) => { const A = Ax(x); return [...A.map((r, i) => r.concat(Bm[i])), ...Bm.map((r, i) => r.concat(A[i]))]; };
+    const P1 = polyOf((x) => det(add(Ax(x), Bm)), 3), P2 = polyOf((x) => det(sub(Ax(x), Bm)), 3);
+    const roots = [...new Set([...P1.rationalRoots().roots, ...P2.rationalRoots().roots].map((r) => r.r.toString()))].map((s) => LA.num(s)).sort((p, q) => p.cmp(q));
+    const sAB = a + c, dAB = a - c;
+    const cellA = (i, j) => (i === j ? 'x' : tex(F(a)));
+    const texA = '\\begin{pmatrix} ' + [0, 1, 2].map((i) => [0, 1, 2].map((j) => cellA(i, j)).join(' & ')).join(' \\\\ ') + ' \\end{pmatrix}';
+    const prompt = '<p>Let</p>' + D('A = ' + texA + ',\\qquad B = ' + texMat(Bm)) + '<p>Solve the ' + M('6\\times6') + ' equation</p>' + D('\\begin{vmatrix} A & B \\\\ B & A \\end{vmatrix} = 0.');
+    const steps = [
+      'Block trick: add the bottom block row to the top one, then subtract the left block column from the right one. Neither changes the determinant:' + D('\\begin{vmatrix} A & B\\\\ B & A\\end{vmatrix} = \\begin{vmatrix} A+B & A+B\\\\ B & A\\end{vmatrix} = \\begin{vmatrix} A+B & O\\\\ B & A-B\\end{vmatrix} = |A+B|\\,|A-B|'),
+      M('A+B') + ' has ' + M(b === 0 ? 'x' : texLin([[F1, 'x']], F(b))) + ' on the diagonal and ' + M(tex(F(sAB))) + ' elsewhere. All rows have the same sum, so add them into row 1, take the factor out, and subtract:' + D('|A+B| = ' + P1.factorTeX('x')),
+      M('A-B') + ' has ' + M(texLin([[F1, 'x']], F(-b))) + ' on the diagonal and ' + M(tex(F(dAB))) + ' elsewhere. The same way:' + D('|A-B| = ' + P2.factorTeX('x')),
+      'The product is ' + M('0') + ' when either factor is:' + D('x = ' + roots.map(tex).join(',\\ ')),
+      'Check one value in the original: at ' + M('x = ' + tex(roots[0])) + ' the ' + M('6\\times6') + ' determinant is ' + M(tex(det(big(roots[0])))) + ' ✓'
+    ];
+    const answer = D('|A+B| = ' + P1.factorTeX('x') + ',\\qquad |A-B| = ' + P2.factorTeX('x')) + D('x = ' + roots.map(tex).join(',\\ '));
+    let ok = roots.every((r) => det(big(r)).isZero());
+    for (const t of [F(7), F(-5), F(1, 3)]) if (!det(big(t)).eq(P1.eval(t).mul(P2.eval(t)))) ok = false;
+    const check = X.check([['The 6×6 determinant is 0 at every root', roots.every((r) => det(big(r)).isZero())], ['|M| = |A+B||A−B| at test values', ok], ['All roots are rational (no factor left over)', P1.rationalRoots().rest.deg() === 0 && P2.rationalRoots().rest.deg() === 0]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 6. Vandermonde */
+LA.GEN['m5.vander'] = {
+  module: 'm5', label: 'Vandermonde determinants',
+  make(R) {
+    const n = R.pick([3, 3, 4]), xs = R.shuffle([-3, -2, -1, 1, 2, 3, 4]).slice(0, n).map((x) => F(x));
+    const V = xs.map((x) => Array.from({ length: n }, (_, k) => x.pow(k)));
+    const pairs = []; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) pairs.push([i, j]);
+    const prod = pairs.reduce((p, [i, j]) => p.mul(xs[j].sub(xs[i])), F1);
+    const sym = n === 3 ? '\\begin{vmatrix} 1 & a & a^{2}\\\\ 1 & b & b^{2}\\\\ 1 & c & c^{2}\\end{vmatrix} = (b-a)(c-a)(c-b)' : '\\begin{vmatrix} 1 & x_1 & x_1^{2} & x_1^{3}\\\\ \\vdots & & & \\vdots\\\\ 1 & x_4 & x_4^{2} & x_4^{3}\\end{vmatrix} = \\prod_{i<j}(x_j - x_i)';
+    const prompt = '<p>Evaluate</p>' + D(texDet(V)) + '<p>without expanding it term by term.</p>';
+    const steps = [
+      'Each row is ' + M('(1, x, x^{2}' + (n === 4 ? ', x^{3}' : '') + ')') + ' for a different ' + M('x') + ': a Vandermonde determinant. Its value is the product of all differences “later minus earlier”:' + D(sym),
+      n === 3 ? 'Why: ' + M('R_2 - R_1') + ' and ' + M('R_3 - R_1') + ' give rows ' + M('(0,\\ b-a,\\ b^{2}-a^{2})') + ' and ' + M('(0,\\ c-a,\\ c^{2}-a^{2})') + '; take ' + M('b-a') + ' and ' + M('c-a') + ' out (since ' + M('b^{2}-a^{2} = (b-a)(b+a)') + ') and the ' + M('2\\times2') + ' left is ' + M('(c+a)-(b+a) = c-b') + '.' : 'It vanishes whenever two ' + M('x_i') + ' are equal (two equal rows), which is where the factors come from.',
+      'Here ' + M('(' + xs.map(tex).join(', ') + ')') + ':' + D(pairs.map(([i, j]) => '\\bigl(' + tex(xs[j]) + ' - ' + texP(xs[i]) + '\\bigr)').join('') + ' = ' + pairs.map(([i, j]) => texP(xs[j].sub(xs[i]))).join('\\cdot ') + ' = ' + tex(prod))
+    ];
+    const answer = D(tex(prod));
+    const check = X.check([['Product formula = exact determinant', prod.eq(det(V)) && prod.eq(detCofactor(V))]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 7. Cramer's rule */
+LA.GEN['m5.cramer'] = {
+  module: 'm5', label: "Cramer's rule",
+  make(R) {
+    const n = R.pick([2, 3, 3]), A = X.randDetMatrix(R, n, R.pick([1, -1, 2, -2, 3, 4, -5]), 5);
+    if (!A) return null;
+    const b = R.vec(n, -6, 8), dA = det(A), vars = ['x', 'y', 'z'].slice(0, n);
+    const Ai = vars.map((_, k) => A.map((r, i) => r.map((x, j) => (j === k ? b[i] : x))));
+    const xs = Ai.map((Mk) => det(Mk).div(dA));
+    const sys = '\\begin{aligned} ' + A.map((r, i) => texLin(r.map((a, j) => [a, vars[j]])) + ' &= ' + tex(b[i])).join(' \\\\ ') + ' \\end{aligned}';
+    const prompt = '<p>Solve by Cramer\'s rule:</p>' + D(sys);
+    const steps = [
+      'Cramer: ' + M('x_k = |A_k|/|A|') + ', where ' + M('A_k') + ' is ' + M('A') + ' with column ' + M('k') + ' replaced by the right-hand side. It needs ' + M('|A| \\ne 0') + '.' + D('|A| = ' + texDet(A) + ' = ' + tex(dA)),
+      ...vars.map((v, k) => D('|A_{' + (k + 1) + '}| = ' + texDet(Ai[k]) + ' = ' + tex(det(Ai[k])) + ',\\qquad ' + v + ' = \\frac{' + tex(det(Ai[k])) + '}{' + tex(dA) + '} = ' + tex(xs[k]))),
+      'Check in the first equation: ' + M(A[0].map((a, j) => texP(a) + '\\cdot ' + texP(xs[j])).join(' + ') + ' = ' + tex(A[0].reduce((s, a, j) => s.add(a.mul(xs[j])), F0))) + ' ✓'
+    ];
+    const answer = D(vars.map((v, k) => v + ' = ' + tex(xs[k])).join(',\\quad '));
+    const check = X.check([['Ax = b', A.every((r, i) => r.reduce((s, a, j) => s.add(a.mul(xs[j])), F0).eq(b[i]))], ['Same as elimination', (() => { const s = LA.solve(A, b); return s.type === 'unique' && s.x.every((x, i) => x.eq(xs[i])); })()]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 8. Area and volume */
+LA.GEN['m5.area'] = {
+  module: 'm5', label: 'Area and volume with determinants',
+  make(R) {
+    const v = R.pick(['tri', 'tri', 'image']);
+    const P = R.vec(2, -3, 4), Q = R.vec(2, -3, 4), S = R.vec(2, -3, 4);
+    const u = LA.vsub(Q, P), w = LA.vsub(S, P), d = det([u, w]);
+    if (d.isZero()) return null;
+    const shoelace = P[0].mul(Q[1].sub(S[1])).add(Q[0].mul(S[1].sub(P[1]))).add(S[0].mul(P[1].sub(Q[1]))).abs().div(F(2));
+    if (v === 'tri') {
+      const area = d.abs().div(F(2));
+      const prompt = '<p>Find the area of the triangle with vertices ' + M('P' + texTuple(P)) + ', ' + M('Q' + texTuple(Q)) + ', ' + M('S' + texTuple(S)) + '.</p>';
+      const steps = [
+        'Edge vectors from ' + M('P') + ': ' + M('\\overrightarrow{PQ} = ' + texTuple(u)) + ', ' + M('\\overrightarrow{PS} = ' + texTuple(w)) + '.',
+        'The parallelogram on them has area equal to the absolute value of' + D(texDet([u, w]) + ' = ' + X.det2Expr([u, w]) + ' = ' + tex(d)),
+        'The triangle is half of it:' + D('\\text{area} = \\tfrac12\\,|' + tex(d) + '| = ' + tex(area))
+      ];
+      const check = X.check([['Shoelace formula agrees', shoelace.eq(area)]]);
+      return { prompt, answer: D('\\text{area} = ' + tex(area)), steps, check };
+    }
+    const A = X.randDetMatrix(R, 2, R.pick([2, -2, 3, -3, 4, 5, -1]), 5);
+    if (!A) return null;
+    const area = d.abs().div(F(2)), img = [P, Q, S].map((p) => X.apply(A, p)), areaImg = area.mul(det(A).abs());
+    const prompt = '<p>The triangle ' + M('PQS') + ' has ' + M('P' + texTuple(P)) + ', ' + M('Q' + texTuple(Q)) + ', ' + M('S' + texTuple(S)) + '. Find its area, and the area of its image under the linear map with matrix</p>' + D('A = ' + texMat(A));
+    const steps = [
+      'Area of ' + M('PQS') + ': ' + M('\\tfrac12\\left|' + X.det2Expr([u, w]) + '\\right| = \\tfrac12\\,|' + tex(d) + '| = ' + tex(area)) + ', with edge vectors ' + M(texTuple(u)) + ' and ' + M(texTuple(w)) + '.',
+      'A linear map multiplies every area by the absolute value of its determinant: ' + M('|A| = ' + X.det2Expr(A) + ' = ' + tex(det(A))) + '.',
+      D('\\text{area of the image} = |' + tex(det(A)) + '|\\cdot ' + tex(area) + ' = ' + tex(areaImg)),
+      'Check directly: the image has vertices ' + img.map((p) => M(texTuple(p))).join(', ') + ', and half the absolute determinant of its edge vectors is ' + M(tex(det([LA.vsub(img[1], img[0]), LA.vsub(img[2], img[0])]).abs().div(F(2)))) + ' ✓'
+    ];
+    const check = X.check([['Image area computed from the image vertices', det([LA.vsub(img[1], img[0]), LA.vsub(img[2], img[0])]).abs().div(F(2)).eq(areaImg)], ['Shoelace agrees for PQS', shoelace.eq(area)]]);
+    return { prompt, answer: D('\\text{area} = ' + tex(area) + ',\\qquad \\text{image} = ' + tex(areaImg)), steps, check };
+  }
+};
+
+/* ---------- Worked example data ---------- */
+LA.WORKED.m5 = {
+  A: mat([[1, 2, 0, 1], [2, 5, 1, 3], [-1, 0, 3, 1], [3, 6, 1, 7]]),
+  verify() {
+    const A = this.A, red = rowReduce(A, { mode: 'ref', unit: false });
+    const s1 = mat([[1, 2, 0, 1], [0, 1, 1, 1], [0, 2, 3, 2], [0, 0, 1, 4]]), s2 = mat([[1, 2, 0, 1], [0, 1, 1, 1], [0, 0, 1, 0], [0, 0, 1, 4]]), s3 = mat([[1, 2, 0, 1], [0, 1, 1, 1], [0, 0, 1, 0], [0, 0, 0, 4]]);
+    const Dn = (n, x) => det(Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? x : F1))));
+    let patOk = true;
+    for (let n = 2; n <= 6; n++) for (const x of [F(3), F(-1), F(1, 2), F(1), F(1 - n)]) if (!Dn(n, x).eq(x.add(F(n - 1)).mul(x.sub(F1).pow(n - 1)))) patOk = false;
+    return [
+      ['the three elimination snapshots are as written', red.steps.length === 3 && eqM(red.steps[0].M, s1) && eqM(red.steps[1].M, s2) && eqM(red.steps[2].M, s3)],
+      ['|A| = 4 by both methods', det(A).eq(F(4)) && detCofactor(A).eq(F(4))],
+      ['D_n = (x + n − 1)(x − 1)^{n−1} for n = 2…6', patOk],
+      ['D_2 = x² − 1 and D_3 = (x + 2)(x − 1)²', Dn(2, F(5)).eq(F(24)) && Dn(3, F(4)).eq(F(6 * 9))],
+      ['|2A⁻¹Aᵀ| = 16', det(mul(mul(scale(F(2), inv(A)), eye(4)), T(A))).eq(F(16))]
+    ];
+  }
+};
+
+/* ---------- Content ---------- */
+const C = LA.CONTENT;
+C.m5 = {};
+C.m5.intro = String.raw`One number per square matrix: zero exactly when the matrix has no inverse, and in size the factor by which it scales areas and volumes. How to compute it fast by hand, and the patterns exams love.`;
+C.m5.bigIdea = String.raw`
+<p>The determinant $|A|$ packs three facts into one number:</p>
+<ul>
+<li><strong>Invertible or not</strong>: $|A| \ne 0$ exactly when $A^{-1}$ exists (and $A\mathbf x = \mathbf b$ has a unique root).</li>
+<li><strong>Size</strong>: the absolute value of $|A|$ is the factor by which $A$ scales areas ($2\times2$) or volumes ($3\times3$).</li>
+<li><strong>Orientation</strong>: its sign says whether $A$ keeps or flips orientation.</li>
+</ul>
+<p>Computing it by hand comes down to two moves. <strong>Expand</strong> along the row or column with the most zeros. Or <strong>row-reduce</strong> to a triangular matrix, whose determinant is the product of its diagonal: adding a multiple of one row to another changes nothing, a swap flips the sign, scaling a row scales $|A|$. Most exam tricks — patterned $n\times n$ matrices, block matrices — are clever row additions.</p>`;
+C.m5.rules = [
+  [String.raw`$2\times2$ and $3\times3$`, String.raw`$$\begin{vmatrix}a&b\\c&d\end{vmatrix} = ad - bc$$<p><strong>Sarrus</strong> (for $3\times3$ only): the three products down to the right minus the three products up to the right.</p>`],
+  ['Cofactor expansion', String.raw`$$|A| = \sum_{j} a_{ij}C_{ij}\ \ (\text{row } i) = \sum_{i} a_{ij}C_{ij}\ \ (\text{column } j),\qquad C_{ij} = (-1)^{i+j}M_{ij}$$<p>Any row or column gives the same value: choose the one with the most zeros. Signs follow the chessboard $\begin{smallmatrix}+&-&+\\-&+&-\\+&-&+\end{smallmatrix}$.</p>`],
+  ['Row (and column) operations', String.raw`<p>$R_i \leftrightarrow R_j$: $|A|$ changes sign. $\ R_i \leftarrow kR_i$: $|A|$ is multiplied by $k$. $\ R_i \leftarrow R_i + cR_j$: no change. The same holds for columns.</p>`],
+  ['Zero at a glance', String.raw`<p>$|A| = 0$ if $A$ has a zero row or column, two equal rows, or one row a multiple of another (more generally, a row that is a combination of others).</p>`],
+  ['Triangular matrices', String.raw`$$\begin{vmatrix} a_{11} & * & *\\ 0 & a_{22} & *\\ 0 & 0 & a_{33}\end{vmatrix} = a_{11}a_{22}a_{33}$$<p>Upper, lower or diagonal: the product of the diagonal.</p>`],
+  ['Products, transposes, scalars', String.raw`$$|AB| = |A||B|,\quad |A^{T}| = |A|,\quad |A^{-1}| = \frac{1}{|A|},\quad |A^{k}| = |A|^{k},\quad |cA| = c^{n}|A|,\quad |A^{*}| = \overline{|A|}$$<p>for $n\times n$ matrices. There is no rule for sums: $|A + B| \ne |A| + |B|$ in general.</p>`],
+  ['Block determinants', String.raw`$$\begin{vmatrix} A & O\\ C & D\end{vmatrix} = \begin{vmatrix} A & B\\ O & D\end{vmatrix} = |A|\,|D|,\qquad \begin{vmatrix} A & B\\ B & A\end{vmatrix} = |A+B|\,|A-B|$$<p>for square blocks of the same size.</p>`],
+  ['Vandermonde', String.raw`$$\begin{vmatrix} 1 & a & a^{2}\\ 1 & b & b^{2}\\ 1 & c & c^{2}\end{vmatrix} = (b-a)(c-a)(c-b),\qquad \text{in general } \prod_{i<j}(x_j - x_i)$$`],
+  ["Cramer's rule", String.raw`$$x_k = \frac{|A_k|}{|A|}\qquad (|A| \ne 0)$$<p>$A_k$ is $A$ with column $k$ replaced by $\mathbf b$. Good for $2\times2$, $3\times3$, or a single unknown.</p>`],
+  ['Area and volume', String.raw`<p>Parallelogram on $\mathbf u, \mathbf v\in\mathbb R^{2}$: area $=$ the absolute value of $\begin{vmatrix}u_1&u_2\\v_1&v_2\end{vmatrix}$; a triangle is half. In $\mathbb R^{3}$ the same with $3\times3$ gives the volume of a parallelepiped. A linear map multiplies areas (volumes) by the absolute value of its determinant.</p>`]
+];
+C.m5.types = [
+  { name: '2×2 and 3×3: expand where the zeros are',
+    looks: String.raw`“Evaluate $\begin{vmatrix} 2 & 0 & 1\\ 3 & 0 & -1\\ 1 & 4 & 2\end{vmatrix}$.”`,
+    steps: [String.raw`Find the row or column with the most zeros.`, String.raw`Expand along it with chessboard signs; zero entries drop out.`, String.raw`Evaluate the $2\times2$ minors.`, String.raw`For a $3\times3$, check with Sarrus.`],
+    tricks: [String.raw`No zeros? Make some: a row addition is free.`, String.raw`A row that is a multiple of another ⇒ $0$ at once.`],
+    mistakes: [String.raw`A wrong chessboard sign (it depends on the position, not on the entry).`, String.raw`Using Sarrus on a $4\times4$ — it only works for $3\times3$.`] },
+  { name: '4×4 (and larger) by row operations',
+    looks: String.raw`“Evaluate this $4\times4$ determinant.”`,
+    steps: [String.raw`Use a pivot of $\pm1$ if you can (swap it up and change the sign).`, String.raw`Clear below each pivot with $R_i \leftarrow R_i + cR_j$.`, String.raw`Multiply the diagonal; apply $(-1)^{\text{swaps}}$.`],
+    tricks: [String.raw`After clearing one column, expand along it: $4\times4 \to 3\times3$.`, String.raw`Column operations are allowed for determinants too.`, String.raw`If you scale a row to make life easier, divide the answer by that factor.`],
+    mistakes: [String.raw`Forgetting the sign of a swap.`, String.raw`Doing $R_i \leftarrow 2R_i - R_j$ (it doubles the determinant).`] },
+  { name: 'Rules: |cA|, |AB|, |Aᵀ|, |A⁻¹|',
+    looks: String.raw`“$A$ is $3\times3$ with $|A| = 2$. Find $|3A|$, $|A^{-1}|$, $|A^{T}A|$, $|2A^{-1}|$.” True/false statements.`,
+    steps: [String.raw`Split the expression into products, transposes and inverses.`, String.raw`Replace each by $|A|$, $1/|A|$, …; pull scalars out as $c^{n}$.`],
+    tricks: [String.raw`$|B^{-1}AB| = |A|$: similar matrices share their determinant.`, String.raw`For an orthogonal $A$, $|A|^{2} = |A^{T}A| = 1$, so $|A| = \pm1$.`],
+    mistakes: [String.raw`$|cA| = c|A|$.`, String.raw`$|A + B| = |A| + |B|$.`] },
+  { name: 'Patterned n×n determinants',
+    looks: String.raw`“Find $D_n$, the $n\times n$ determinant with $x$ on the diagonal and $1$ elsewhere”, or with entries $\min(i,j)$, or tridiagonal.`,
+    steps: [String.raw`Look for equal row sums, rows that differ by a simple pattern, or many zeros.`, String.raw`Equal row sums: add every row into row 1 and factor the sum out.`,
+      String.raw`Subtract neighbouring rows (or row 1 from the others) to reach a triangular matrix.`, String.raw`Tridiagonal: expand along row 1 to get a recurrence like $D_n = 2D_{n-1} - D_{n-2}$.`, String.raw`Check $n = 1, 2, 3$ against the formula.`],
+    tricks: [String.raw`$a$ on the diagonal, $b$ elsewhere: $D_n = \bigl(a + (n-1)b\bigr)(a-b)^{n-1}$.`, String.raw`$\min(i,j)$: subtract each row from the next, bottom up: $D_n = 1$.`],
+    mistakes: [String.raw`Forgetting the factor taken out of row 1.`, String.raw`A formula that fails for $n = 1$ or $2$ — always test small cases.`] },
+  { name: 'Block determinants',
+    looks: String.raw`“Solve $\begin{vmatrix} A & B\\ B & A\end{vmatrix} = 0$” with $3\times3$ blocks containing $x$ (a $6\times6$ equation).`,
+    steps: [String.raw`Add the bottom block row to the top; subtract the left block column from the right.`, String.raw`Read off $|A+B|\,|A-B|$.`, String.raw`Compute each $3\times3$ (look for patterns) and factor.`, String.raw`Set each factor to $0$.`],
+    tricks: [String.raw`$\begin{vmatrix} A & O\\ C & D\end{vmatrix} = |A||D|$: a zero block makes it a product at once.`, String.raw`Factor as you go; never expand a $6\times6$ into a polynomial.`],
+    mistakes: [String.raw`$\begin{vmatrix} A & B\\ C & D\end{vmatrix} = |A||D| - |B||C|$ — false in general.`] },
+  { name: 'Vandermonde and factoring a determinant',
+    looks: String.raw`“Show that $\begin{vmatrix} 1&a&a^{2}\\1&b&b^{2}\\1&c&c^{2}\end{vmatrix} = (b-a)(c-a)(c-b)$” or evaluate one with numbers.`,
+    steps: [String.raw`Subtract row 1 from the others.`, String.raw`Factor $b - a$ and $c - a$ out of the new rows.`, String.raw`What is left is a $2\times2$ equal to $c - b$.`],
+    tricks: [String.raw`A determinant that vanishes when $a = b$ has a factor $(b - a)$: guess the factors, then match one coefficient.`],
+    mistakes: [String.raw`Mixing up the order of the differences (it decides the sign).`] },
+  { name: "Cramer's rule",
+    looks: String.raw`“Solve by Cramer's rule”, or “find only $y$”.`,
+    steps: [String.raw`$|A|$; it must be non-zero.`, String.raw`$A_k$: replace column $k$ by $\mathbf b$; compute $|A_k|$.`, String.raw`$x_k = |A_k|/|A|$.`, String.raw`Substitute into one equation to check.`],
+    tricks: [String.raw`For one unknown only, Cramer beats elimination.`, String.raw`$|A| = 0$ ⇒ Cramer says nothing: use elimination (no roots or indeterminate).`],
+    mistakes: [String.raw`Replacing a row instead of a column.`] },
+  { name: 'Area and volume',
+    looks: String.raw`“Area of the triangle with vertices $P, Q, R$.” “Area of the image of a figure under $T$.” “Volume of a parallelepiped.”`,
+    steps: [String.raw`Edge vectors from one vertex.`, String.raw`Determinant of the edges; take its absolute value.`, String.raw`Triangle: half; tetrahedron: one sixth. Image under $T$: multiply by the absolute value of $|A|$.`],
+    tricks: [String.raw`Area $0$ ⇔ the points are collinear: a quick test.`],
+    mistakes: [String.raw`Using the vertices themselves instead of edge vectors.`, String.raw`A negative area.`] }
+];
+C.m5.worked = function () {
+  const A = LA.WORKED.m5.A, red = rowReduce(A, { mode: 'ref', unit: false });
+  const question = String.raw`<ol class="list-none pl-0 space-y-1.5">
+<li><strong>(1)</strong> Evaluate$$|A| = ${texDet(A)}$$</li>
+<li><strong>(2)</strong> Let $D_n$ be the $n\times n$ determinant with $x$ on the diagonal and $1$ everywhere else. Find $D_n$, and the values of $x$ for which $D_n = 0$.</li>
+<li><strong>(3)</strong> Use (1) to find $|2A^{-1}A^{T}|$.</li>
+</ol>`;
+  const steps = [
+    String.raw`<strong>(1)</strong> Column 1 has the pivot $1$ on top. Clear below it, then continue with the next pivots (row additions only, so $|A|$ never changes):${X.stepsHTML(red, null)}`,
+    String.raw`The result is upper triangular with diagonal $1, 1, 1, 4$, so $|A| = 1\cdot1\cdot1\cdot4 = 4$.`,
+    String.raw`<strong>(2)</strong> Every row sums to $x + (n-1)$. Add all rows into row 1 and take that factor out:$$D_n = \bigl(x + n - 1\bigr)\begin{vmatrix} 1 & 1 & \cdots & 1\\ 1 & x & \cdots & 1\\ \vdots & & \ddots & \vdots\\ 1 & 1 & \cdots & x\end{vmatrix}$$`,
+    String.raw`Subtract row 1 from every other row: each becomes $(0, \dots, 0, x - 1, 0, \dots, 0)$. The matrix is triangular with diagonal $1, x-1, \dots, x-1$:$$D_n = (x + n - 1)(x - 1)^{n-1}$$<p>Check: $n = 2$ gives $(x+1)(x-1) = x^{2} - 1$, which is $\begin{vmatrix}x&1\\1&x\end{vmatrix}$ ✓. So $D_n = 0$ exactly when $x = 1$ or $x = 1 - n$ (for $n \ge 2$).</p>`,
+    String.raw`<strong>(3)</strong> $A$ is $4\times4$, so the scalar comes out as $2^{4}$:$$|2A^{-1}A^{T}| = 2^{4}\cdot\frac{1}{|A|}\cdot|A| = 16$$<p>The $|A|$ cancels: no inverse needs computing.</p>`
+  ];
+  const answer = String.raw`<p>(1) $|A| = 4$. (2) $D_n = (x + n - 1)(x - 1)^{n-1}$; zero for $x = 1$ or $x = 1 - n$. (3) $16$.</p>`;
+  return { question, steps, answer };
+};
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<!-- ===================================================================
      la-app: the user interface (sidebar, router, pages, practice, storage).
      =================================================================== -->
 <script id="la-app">
