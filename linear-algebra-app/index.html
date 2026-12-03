@@ -2233,12 +2233,12 @@ LA.GEN['m4.geom'] = {
     const p = R.vec(2, -4, 4); if (p.every((x) => x.isZero())) return null;
     if (v === 'rot' || v === 'comp') {
       const deg = R.pick([30, 45, 60, 90, 120, 135, 150, 180, -30, -45, -60, -90, 210, 240, 270, 300]);
-      const { cos, sin } = trigExact(deg), Rm = rot(deg);
+      const { cos, sin } = trigExact(deg), Rm = rot(deg), arg = deg < 0 ? '\\left(' + radTeX(deg) + '\\right)' : radTeX(deg);
       if (v === 'rot') {
         const Rp = apply(Rm, p);
-        const prompt = '<p><strong>(a)</strong> Write the matrix of the rotation through ' + M('\\theta = ' + radTeX(deg)) + ' (anticlockwise) about the origin. <strong>(b)</strong> Rotate the point ' + M('P' + texTuple(p)) + '. <strong>(c)</strong> Check that the length is unchanged, and write the matrix that undoes the rotation.</p>';
+        const prompt = '<p><strong>(a)</strong> Write the matrix of the rotation through ' + M('\\theta = ' + radTeX(deg)) + ' about the origin (positive angles turn anticlockwise). <strong>(b)</strong> Rotate the point ' + M('P' + texTuple(p)) + '. <strong>(c)</strong> Check that the length is unchanged, and write the matrix that undoes the rotation.</p>';
         const steps = [
-          D('R_{\\theta} = \\begin{pmatrix}\\cos\\theta & -\\sin\\theta\\\\ \\sin\\theta & \\cos\\theta\\end{pmatrix},\\qquad \\cos' + radTeX(deg) + ' = ' + tex(cos) + ',\\ \\ \\sin' + radTeX(deg) + ' = ' + tex(sin)) + D('R = ' + texMat(Rm)),
+          D('R_{\\theta} = \\begin{pmatrix}\\cos\\theta & -\\sin\\theta\\\\ \\sin\\theta & \\cos\\theta\\end{pmatrix},\\qquad \\cos' + arg + ' = ' + tex(cos) + ',\\ \\ \\sin' + arg + ' = ' + tex(sin)) + D('R = ' + texMat(Rm)),
           D("P' = R" + texCol(p) + ' = ' + texMat(Apretty(Rm, p).map((x) => [x]), { cell: (x) => x }) + ' = ' + texCol(Rp)),
           'Length: ' + M('\\|P\\|^{2} = ' + tex(norm2(p))) + ' and ' + M("\\|P'\\|^{2} = " + Rp.map((x) => texP(x) + '^{2}').join(' + ') + ' = ' + tex(simp(norm2(Rp))) + '') + ' ✓ (a rotation is orthogonal: ' + M('R^{T}R = I') + ').',
           'Undo it by rotating through ' + M('-\\theta') + ': ' + M('R^{-1} = R_{-\\theta} = R^{T}') + '.' + D('R^{-1} = ' + texMat(T(Rm)))
