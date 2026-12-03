@@ -3219,6 +3219,214 @@ C.m6.worked = function () {
 </script>
 
 <!-- ===================================================================
+     la-mod-m7: Module 7, LDU decomposition
+     =================================================================== -->
+<script id="la-mod-m7">
+(function (G) {
+'use strict';
+const LA = G.LA, X = LA.H_, { D, M } = X;
+const { F, F0, F1, simp, mat, vec, mul, add, sub, scale, T, eqM, det, inv, eye, zeros, hstack, cols, tex, texP, texMat, texTerm, texLin, texTuple, ldu, isIdentity, isLower, isUpper, isDiagonal, minor } = LA;
+
+function randLDU(R, n = 3, sym = false) {
+  const L = eye(n), Dg = zeros(n, n), U = eye(n);
+  for (let i = 0; i < n; i++) { Dg[i][i] = F(R.pick([1, -1, 2, -2, 3, 1, 2, 4])); for (let j = 0; j < i; j++) { L[i][j] = F(R.int(-2, 2)); U[j][i] = F(R.int(-2, 2)); } }
+  const Uu = sym ? T(L) : U;
+  return { L, D: Dg, U: Uu, A: mul(mul(L, Dg), Uu) };
+}
+/* downward elimination on [A | I]: the right half ends as L⁻¹ */
+function downward(A) {
+  const n = A.length; let Mm = hstack(A, eye(n)); const steps = [];
+  for (let k = 0; k < n - 1; k++) {
+    const ops = [];
+    for (let i = k + 1; i < n; i++) {
+      const l = simp(Mm[i][k].div(Mm[k][k]));
+      if (l.isZero()) continue;
+      Mm = Mm.map((r, q) => (q === i ? r.map((x, j) => simp(x.sub(l.mul(Mm[k][j])))) : r));
+      ops.push(LA.addTeX(i, k, l.neg()));
+    }
+    if (ops.length) steps.push({ ops, M: Mm });
+  }
+  return { M: Mm, steps };
+}
+X.downward = downward;
+const lduSteps = (r) => '<ol class="list-none pl-0 m-0">' + r.steps.map((st) => '<li class="my-1.5"><p class="m-0">' + M(st.ops.join(',\\ \\ ')) + '</p>' + D(texMat(st.M)) + '</li>').join('') + '</ol>';
+const multTeX = (L) => { const out = []; for (let i = 1; i < L.length; i++) for (let j = 0; j < i; j++) out.push('l_{' + (i + 1) + (j + 1) + '} = ' + tex(L[i][j])); return out.join(',\\ \\ '); };
+
+/* 1. LDU of a 3×3 */
+LA.GEN['m7.ldu'] = {
+  module: 'm7', label: 'LDU decomposition of a 3×3',
+  make(R) {
+    const g = randLDU(R, 3);
+    if (LA.maxAbs(g.A) > 12) return null;
+    const r = ldu(g.A);
+    if (!r.ok) return null;
+    const prompt = '<p>Find the ' + M('LDU') + ' decomposition of</p>' + D('A = ' + texMat(g.A)) + '<p>(' + M('L') + ' unit lower triangular, ' + M('D') + ' diagonal, ' + M('U') + ' unit upper triangular).</p>';
+    const steps = [
+      'Eliminate downwards using only ' + M('R_i \\leftarrow R_i - l_{ij}R_j') + ' (no swaps, no scaling). Keep every multiplier ' + M('l_{ij}') + ':' + lduSteps(r),
+      'The multipliers fill ' + M('L') + ' below its diagonal of ' + M('1') + 's: ' + M(multTeX(r.L)) + '.' + D('L = ' + texMat(r.L)),
+      'The pivots (the diagonal of the echelon form) give ' + M('D') + ', and each echelon row divided by its pivot gives ' + M('U') + ':' + D('D = ' + texMat(r.D) + ',\\qquad U = ' + texMat(r.U)),
+      'Check: ' + M('LDU = ' + texMat(mul(mul(r.L, r.D), r.U))) + ' ' + M('= A') + ' ✓. Bonus: ' + M('|A| = ' + r.pivots.map(texP).join('\\cdot ') + ' = ' + tex(det(g.A))) + '.'
+    ];
+    const answer = D('L = ' + texMat(r.L) + ',\\quad D = ' + texMat(r.D) + ',\\quad U = ' + texMat(r.U));
+    const check = X.check([['L·D·U = A', eqM(mul(mul(r.L, r.D), r.U), g.A)], ['L unit lower, U unit upper, D diagonal', isLower(r.L) && isUpper(r.U) && isDiagonal(r.D) && r.L.every((row, i) => row[i].isOne()) && r.U.every((row, i) => row[i].isOne())], ['It is the one the matrix was built from (LDU is unique)', eqM(r.L, g.L) && eqM(r.D, g.D) && eqM(r.U, g.U)]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 2. Symmetric A: LDLᵀ and A⁻¹ = (L⁻¹)ᵀD⁻¹L⁻¹ */
+LA.GEN['m7.sym'] = {
+  module: 'm7', label: 'Symmetric A: LDLᵀ and the inverse',
+  make(R) {
+    const g = randLDU(R, 3, true);
+    if (LA.maxAbs(g.A) > 14) return null;
+    const r = ldu(g.A), dn = downward(g.A), Li = cols(dn.M, 3, 6), Di = r.D.map((row, i) => row.map((x, j) => (i === j ? x.inv() : F0)));
+    const Ai = mul(mul(T(Li), Di), Li);
+    const prompt = '<p>Let</p>' + D('A = ' + texMat(g.A)) + '<p><strong>(a)</strong> Find the ' + M('LDU') + ' decomposition of the symmetric matrix ' + M('A') + '. <strong>(b)</strong> Find ' + M('L^{-1}') + ' from ' + M('[A\\,|\\,I]') + ', then ' + M('A^{-1} = U^{-1}D^{-1}L^{-1}') + '.</p>';
+    const steps = [
+      'Eliminate on ' + M('[A\\,|\\,I]') + ' with downward row additions only. The left half becomes ' + M('DU') + ', the right half becomes ' + M('L^{-1}') + ' (it records exactly those operations):' + D(texMat(hstack(g.A, eye(3)), { aug: 3 })) + '<ol class="list-none pl-0 m-0">' + dn.steps.map((st) => '<li class="my-1.5"><p class="m-0">' + M(st.ops.join(',\\ \\ ')) + '</p>' + D(texMat(st.M, { aug: 3 })) + '</li>').join('') + '</ol>',
+      'From the multipliers and the pivots:' + D('L = ' + texMat(r.L) + ',\\quad D = ' + texMat(r.D) + ',\\quad U = ' + texMat(r.U)) + 'Because ' + M('A') + ' is symmetric, ' + M('U = L^{T}') + ' (so ' + M('A = LDL^{T}') + ').',
+      'Read ' + M('L^{-1}') + ' off the right half, and invert ' + M('D') + ' entry by entry:' + D('L^{-1} = ' + texMat(Li) + ',\\qquad D^{-1} = ' + texMat(Di)),
+      'With ' + M('U = L^{T}') + ', ' + M('U^{-1} = (L^{-1})^{T}') + ', so' + D('A^{-1} = (L^{-1})^{T}D^{-1}L^{-1} = ' + texMat(T(Li)) + texMat(Di) + texMat(Li)) + D('A^{-1} = ' + X.factored(Ai)),
+      'Check: ' + M('AA^{-1} = ' + texMat(mul(g.A, Ai))) + ' ✓'
+    ];
+    const answer = D('L = ' + texMat(r.L) + ',\\quad D = ' + texMat(r.D) + ',\\quad U = L^{T}') + D('L^{-1} = ' + texMat(Li) + ',\\qquad A^{-1} = ' + X.factored(Ai));
+    const check = X.check([['LDU = A and U = Lᵀ', eqM(mul(mul(r.L, r.D), r.U), g.A) && eqM(r.U, T(r.L))], ['Right half of [A|I] = L⁻¹', eqM(Li, inv(r.L))], ['Left half = DU', eqM(cols(dn.M, 0, 3), mul(r.D, r.U))], ['A·A⁻¹ = I', isIdentity(mul(g.A, Ai))]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 3. Solving Ax = b with LDU */
+LA.GEN['m7.solve'] = {
+  module: 'm7', label: 'Solve Ax = b with L, D and U',
+  make(R) {
+    const g = randLDU(R, 3);
+    if (LA.maxAbs(g.A) > 12) return null;
+    const x0 = R.vec(3, -3, 3), b = X.apply(g.A, x0), c = X.apply(inv(g.L), b), y = c.map((v, i) => v.div(g.D[i][i]));
+    const vars = ['x', 'y', 'z'];
+    const prompt = '<p>Given ' + M('A = LDU') + ' with</p>' + D('L = ' + texMat(g.L) + ',\\quad D = ' + texMat(g.D) + ',\\quad U = ' + texMat(g.U)) + '<p>solve ' + M('A\\mathbf x = ' + texTuple(b) + '^{T}') + ' without forming ' + M('A') + '.</p>';
+    const steps = [
+      'Split ' + M('LDU\\mathbf x = \\mathbf b') + ' into three triangular systems: ' + M('L\\mathbf c = \\mathbf b') + ', then ' + M('D\\mathbf y = \\mathbf c') + ', then ' + M('U\\mathbf x = \\mathbf y') + '.',
+      '<strong>Forward</strong> substitution for ' + M('L\\mathbf c = \\mathbf b') + ' (top row first):' + D('\\begin{aligned}' + c.map((ci, i) => { const t = g.L[i].slice(0, i).map((l, j) => texTerm(l.neg(), 'c_' + (j + 1), false)).join(''); return 'c_' + (i + 1) + ' &= ' + (t ? tex(b[i]) + t + ' = ' : '') + tex(ci); }).join(' \\\\ ') + '\\end{aligned}'),
+      M('D\\mathbf y = \\mathbf c') + ': divide by the pivots.' + D('\\mathbf y = ' + texTuple(y)),
+      '<strong>Back</strong> substitution for ' + M('U\\mathbf x = \\mathbf y') + ' (bottom row first):' + D('\\begin{aligned}' + [2, 1, 0].map((i) => { const t = g.U[i].slice(i + 1).map((u, j) => texTerm(u.neg(), vars[i + 1 + j], false)).join(''); return vars[i] + ' &= ' + (t ? tex(y[i]) + t + ' = ' : '') + tex(x0[i]); }).join(' \\\\ ') + '\\end{aligned}'),
+      'Check: ' + M('A\\mathbf x = ' + texTuple(X.apply(g.A, x0))) + ' ✓'
+    ];
+    const answer = D(vars.map((v, i) => v + ' = ' + tex(x0[i])).join(',\\quad '));
+    const check = X.check([['Lc = b, Dy = c, Ux = y', X.apply(g.L, c).every((v, i) => v.eq(b[i])) && X.apply(g.U, x0).every((v, i) => v.eq(y[i]))], ['Ax = b', X.apply(g.A, x0).every((v, i) => v.eq(b[i]))]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 4. Does an LDU exist? */
+LA.GEN['m7.exists'] = {
+  module: 'm7', label: 'Does an LDU decomposition exist?',
+  make(R) {
+    let A = R.mat(3, 3, -3, 4, 0.1);
+    const v = R.pick(['ok', 'ok', 'z1', 'z2']);
+    if (v === 'z1') A[0][0] = F0;
+    if (v === 'z2') { const t = F(R.nz(-2, 2)); A[1][0] = A[0][0].mul(t); A[1][1] = A[0][1].mul(t); }
+    if (A[0][0].isZero() && v !== 'z1') return null;
+    const d1 = A[0][0], d2 = det(A.slice(0, 2).map((r) => r.slice(0, 2))), d3 = det(A), r = ldu(A);
+    const exists = !d1.isZero() && !d2.isZero();
+    if (exists && d3.isZero()) return null;
+    if (v === 'z2' && (d1.isZero() || !d2.isZero())) return null;
+    const prompt = '<p>Does</p>' + D('A = ' + texMat(A)) + '<p>have an ' + M('LDU') + ' decomposition (without row exchanges)? If so, find the pivots ' + M('d_1, d_2, d_3') + ' without eliminating.</p>';
+    const steps = [
+      'Elimination without swaps works exactly when no pivot is ' + M('0') + ' before the last step. The pivots come from the <strong>leading principal minors</strong> ' + M('\\Delta_k') + ' (top-left ' + M('k\\times k') + ' determinants): ' + M('d_k = \\Delta_k/\\Delta_{k-1}') + ', ' + M('\\Delta_0 = 1') + '.',
+      D('\\Delta_1 = ' + tex(d1) + ',\\qquad \\Delta_2 = ' + LA.texDet(A.slice(0, 2).map((rw) => rw.slice(0, 2))) + ' = ' + tex(d2) + ',\\qquad \\Delta_3 = |A| = ' + tex(d3)),
+      exists
+        ? 'All non-zero, so the decomposition exists and is unique, with' + D('d_1 = ' + tex(d1) + ',\\quad d_2 = \\frac{' + tex(d2) + '}{' + tex(d1) + '} = ' + tex(d2.div(d1)) + ',\\quad d_3 = \\frac{' + tex(d3) + '}{' + tex(d2) + '} = ' + tex(d3.div(d2))) + 'Check: ' + M('d_1d_2d_3 = |A|') + ' ✓, and elimination gives the same pivots.'
+        : (d1.isZero() ? M('\\Delta_1 = a_{11} = 0') + ': the very first pivot is ' + M('0') : M('\\Delta_2 = 0') + ': the second pivot ' + M('\\Delta_2/\\Delta_1') + ' is ' + M('0')) + ', so elimination needs a row exchange. <strong>No</strong> ' + M('LDU') + ' decomposition of ' + M('A') + ' itself; one exists for ' + M('PA') + ', ' + M('A') + ' with its rows reordered by a permutation matrix ' + M('P') + '.'
+    ];
+    const answer = exists ? '<p>Yes: ' + M('d_1 = ' + tex(d1) + ',\\ d_2 = ' + tex(d2.div(d1)) + ',\\ d_3 = ' + tex(d3.div(d2))) + '.</p>' : '<p>No: ' + (d1.isZero() ? M('\\Delta_1 = 0') : M('\\Delta_2 = 0')) + ', a zero pivot appears; a row exchange is needed.</p>';
+    const check = X.check([['Minors predict exactly what elimination does', exists === r.ok], ['When it exists, dₖ = Δₖ/Δₖ₋₁ are the pivots', !exists || (r.pivots[0].eq(d1) && r.pivots[1].eq(d2.div(d1)) && r.pivots[2].eq(d3.div(d2)))]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* ---------- Worked example data ---------- */
+LA.WORKED.m7 = {
+  A: mat([[2, -2, 4], [-2, 5, -1], [4, -1, 12]]),
+  verify() {
+    const A = this.A, r = ldu(A), dn = downward(A);
+    const L = mat([[1, 0, 0], [-1, 1, 0], [2, 1, 1]]), Dg = mat([[2, 0, 0], [0, 3, 0], [0, 0, 1]]), Li = mat([[1, 0, 0], [1, 1, 0], [-3, -1, 1]]);
+    const Ai = scale(F(1, 6), mat([[59, 20, -18], [20, 8, -6], [-18, -6, 6]]));
+    return [
+      ['L, D, U = Lᵀ as written', r.ok && eqM(r.L, L) && eqM(r.D, Dg) && eqM(r.U, T(L))],
+      ['echelon rows (2, −2, 4), (0, 3, 3), (0, 0, 1)', eqM(r.Up, mat([[2, -2, 4], [0, 3, 3], [0, 0, 1]]))],
+      ['right half of [A|I] after downward additions = L⁻¹ as written', eqM(cols(dn.M, 3, 6), Li) && eqM(inv(L), Li)],
+      ['the 3×3 shortcut for L⁻¹: entry (3,1) = ac − b = (−1)(1) − 2 = −3', F(-1).mul(F1).sub(F(2)).eq(F(-3))],
+      ['A⁻¹ = (L⁻¹)ᵀD⁻¹L⁻¹ = (1/6)[[59, 20, −18], …]', eqM(mul(mul(T(Li), inv(Dg)), Li), Ai) && eqM(inv(A), Ai)],
+      ['|A| = 2·3·1 = 6', det(A).eq(F(6))]
+    ];
+  }
+};
+
+/* ---------- Content ---------- */
+const C = LA.CONTENT;
+C.m7 = {};
+C.m7.intro = String.raw`Gaussian elimination, written down as a factorisation $A = LDU$: the multipliers make $L$, the pivots make $D$, the scaled echelon rows make $U$. It gives determinants, inverses and fast solving almost for free.`;
+C.m7.bigIdea = String.raw`
+<p>When you eliminate downwards with operations $R_i \leftarrow R_i - l_{ij}R_j$ (no swaps needed), you are undoing $A$ one step at a time. Record what you did and you get a factorisation</p>
+$$A = LDU$$
+<ul>
+<li>$L$: unit lower triangular; below the diagonal sit the <strong>multipliers</strong> $l_{ij}$ you used.</li>
+<li>$D$: diagonal; the <strong>pivots</strong> $d_1, d_2, \dots$ of the echelon form.</li>
+<li>$U$: unit upper triangular; each echelon row <strong>divided by its pivot</strong>.</li>
+</ul>
+<p>Triangular and diagonal matrices are easy to invert and to solve with, so everything about $A$ follows: $|A| = d_1d_2\cdots d_n$, $A^{-1} = U^{-1}D^{-1}L^{-1}$, and $A\mathbf x = \mathbf b$ splits into three easy systems. For a symmetric $A$ the factorisation is symmetric too: $U = L^{T}$.</p>`;
+C.m7.rules = [
+  ['The factorisation', String.raw`$$A = LDU,\qquad L = \begin{pmatrix}1 & 0 & 0\\ l_{21} & 1 & 0\\ l_{31} & l_{32} & 1\end{pmatrix},\quad D = \begin{pmatrix}d_1 & & \\ & d_2 & \\ & & d_3\end{pmatrix},\quad U = \begin{pmatrix}1 & u_{12} & u_{13}\\ 0 & 1 & u_{23}\\ 0 & 0 & 1\end{pmatrix}$$<p>$l_{ij}$ is the multiplier in $R_i \leftarrow R_i - l_{ij}R_j$; $d_k$ is the $k$-th pivot; row $k$ of $U$ is row $k$ of the echelon form divided by $d_k$.</p>`],
+  ['When it exists', String.raw`<p>Without row exchanges, exactly when the leading principal minors $\Delta_1, \dots, \Delta_{n-1}$ (top-left $k\times k$ determinants) are non-zero. Then it is unique and</p>$$d_k = \frac{\Delta_k}{\Delta_{k-1}}\quad(\Delta_0 = 1),\qquad |A| = d_1d_2\cdots d_n.$$<p>Otherwise reorder the rows first: $PA = LDU$.</p>`],
+  ['Symmetric matrices', String.raw`$$A = A^{T}\ \Longrightarrow\ U = L^{T},\quad A = LDL^{T}$$<p>(The transpose $U^{T}D^{T}L^{T} = U^{T}DL^{T}$ is another such factorisation of $A^{T} = A$, and the factorisation is unique.)</p>`],
+  ['Inverses', String.raw`$$A^{-1} = U^{-1}D^{-1}L^{-1},\qquad \text{symmetric: } A^{-1} = (L^{-1})^{T}D^{-1}L^{-1}$$<p>$D^{-1} = \operatorname{diag}(1/d_1, \dots, 1/d_n)$.</p>`],
+  [String.raw`$L^{-1}$ from $[A\,|\,I]$`, String.raw`$$[\,A\,|\,I\,]\ \xrightarrow{\text{downward row additions only}}\ [\,DU\,|\,L^{-1}\,]$$<p>For $3\times3$ unit triangular matrices there is a shortcut:</p>$$\begin{pmatrix}1&0&0\\a&1&0\\b&c&1\end{pmatrix}^{-1} = \begin{pmatrix}1&0&0\\-a&1&0\\ac-b&-c&1\end{pmatrix},\qquad \begin{pmatrix}1&a&b\\0&1&c\\0&0&1\end{pmatrix}^{-1} = \begin{pmatrix}1&-a&ac-b\\0&1&-c\\0&0&1\end{pmatrix}$$`],
+  ['Solving with LDU', String.raw`$$A\mathbf x = \mathbf b:\qquad L\mathbf c = \mathbf b\ \ (\text{forward}),\qquad D\mathbf y = \mathbf c,\qquad U\mathbf x = \mathbf y\ \ (\text{backward})$$`]
+];
+C.m7.types = [
+  { name: 'LDU of a 3×3',
+    looks: String.raw`“Find the $LDU$ decomposition of $A$.”`,
+    steps: [String.raw`Eliminate downwards with $R_i \leftarrow R_i - l_{ij}R_j$ only.`, String.raw`Write every multiplier $l_{ij}$ into $L$ (with $1$s on the diagonal).`,
+      String.raw`The pivots form $D$.`, String.raw`Divide each echelon row by its pivot: that is $U$.`, String.raw`Check $LDU = A$ (at least one row).`],
+    tricks: [String.raw`The multiplier is $l_{ij} = \dfrac{\text{entry to clear}}{\text{pivot}}$, with the sign that makes $R_i - l_{ij}R_j$ clear it. If you wrote $R_2 \leftarrow R_2 + 3R_1$, then $l_{21} = -3$.`, String.raw`$|A|$ is the product of the pivots: a free check.`],
+    mistakes: [String.raw`Putting the multiplier into $L$ with the wrong sign.`, String.raw`Forgetting to divide the rows of $U$ by the pivots (that gives $DU$, not $U$).`] },
+  { name: 'Symmetric A: LDLᵀ and the inverse',
+    looks: String.raw`“$A$ is symmetric. Find its $LDU$ decomposition, then $A^{-1}$ using $L^{-1}$, $D^{-1}$ and $U^{-1}$.”`,
+    steps: [String.raw`Eliminate on $[A\,|\,I]$ downwards only: the left half gives $L$ and $D$, the right half <em>is</em> $L^{-1}$.`, String.raw`$U = L^{T}$, so $U^{-1} = (L^{-1})^{T}$.`,
+      String.raw`$D^{-1}$: reciprocals of the pivots.`, String.raw`$A^{-1} = (L^{-1})^{T}D^{-1}L^{-1}$; multiply $D^{-1}L^{-1}$ first (it just scales rows).`, String.raw`Check $AA^{-1} = I$, or at least that $A^{-1}$ is symmetric.`],
+    tricks: [String.raw`$A^{-1}$ of a symmetric matrix is symmetric: compute only the upper triangle and mirror it.`, String.raw`The $3\times3$ formula for $L^{-1}$ (with $ac - b$) is faster than elimination.`],
+    mistakes: [String.raw`$A^{-1} = L^{-1}D^{-1}U^{-1}$ (wrong order).`, String.raw`Taking $L^{-1}$ to be $L$ with the signs below the diagonal flipped — true for the $(2,1)$ and $(3,2)$ entries, false for $(3,1)$.`] },
+  { name: 'Solving Ax = b with L, D, U',
+    looks: String.raw`“Given $A = LDU$, solve $A\mathbf x = \mathbf b$.”`,
+    steps: [String.raw`$L\mathbf c = \mathbf b$ from the top down.`, String.raw`$\mathbf y = D^{-1}\mathbf c$.`, String.raw`$U\mathbf x = \mathbf y$ from the bottom up.`],
+    tricks: [String.raw`Each step is one line per unknown; no fractions until the division by the pivots.`],
+    mistakes: [String.raw`Solving $U\mathbf x = \mathbf y$ from the top.`] },
+  { name: 'Does an LDU decomposition exist?',
+    looks: String.raw`“Does $A$ have an $LDU$ decomposition? If so, find the pivots.”`,
+    steps: [String.raw`Compute the leading principal minors $\Delta_1 = a_{11}$, $\Delta_2$, $\Delta_3 = |A|$.`, String.raw`If $\Delta_1$ or $\Delta_2$ is $0$: no (a row exchange is needed).`, String.raw`Otherwise $d_k = \Delta_k/\Delta_{k-1}$.`],
+    tricks: [String.raw`$a_{11} = 0$ already rules it out.`, String.raw`A zero <em>last</em> pivot is allowed: then $D$ has a $0$ and $A$ is singular.`],
+    mistakes: [String.raw`Swapping rows silently and still calling it the $LDU$ of $A$.`] }
+];
+C.m7.worked = function () {
+  const A = LA.WORKED.m7.A, r = ldu(A), dn = downward(A), Li = cols(dn.M, 3, 6), Di = inv(r.D), Ai = mul(mul(T(Li), Di), Li);
+  const question = String.raw`<p>Let</p>$$A = ${texMat(A)}.$$
+<ol class="list-none pl-0 space-y-1.5">
+<li><strong>(1)</strong> Find the $LDU$ decomposition of $A$.</li>
+<li><strong>(2)</strong> Find $L^{-1}$, $D^{-1}$ and $U^{-1}$, and hence $A^{-1}$.</li>
+</ol>`;
+  const steps = [
+    String.raw`<strong>(1)</strong> Eliminate on $[A\,|\,I]$, downwards only (this gives $L^{-1}$ for part (2) at the same time):$$${texMat(hstack(A, eye(3)), { aug: 3 })}$$<ol class="list-none pl-0 m-0">${dn.steps.map((st) => '<li class="my-1.5"><p class="m-0">$' + st.ops.join(',\\ \\ ') + '$</p>$$' + texMat(st.M, { aug: 3 }) + '$$</li>').join('')}</ol>`,
+    String.raw`The operations were $R_2 \leftarrow R_2 + R_1$, $R_3 \leftarrow R_3 - 2R_1$, $R_3 \leftarrow R_3 - R_2$, so $l_{21} = -1$, $l_{31} = 2$, $l_{32} = 1$. The pivots are $2, 3, 1$, and the echelon rows $(2, -2, 4)$, $(0, 3, 3)$, $(0, 0, 1)$ divided by them give $U$:$$L = ${texMat(r.L)},\quad D = ${texMat(r.D)},\quad U = ${texMat(r.U)}$$<p>$U = L^{T}$, as it must be for a symmetric $A$. Check: $|A| = 2\cdot3\cdot1 = 6$.</p>`,
+    String.raw`<strong>(2)</strong> The right half of the last matrix is $L^{-1}$ (the shortcut agrees: the $(3,1)$ entry is $ac - b = (-1)(1) - 2 = -3$):$$L^{-1} = ${texMat(Li)},\qquad D^{-1} = ${texMat(Di)},\qquad U^{-1} = (L^{-1})^{T} = ${texMat(T(Li))}$$`,
+    String.raw`First $D^{-1}L^{-1}$ (scale the rows of $L^{-1}$ by $\frac12, \frac13, 1$), then multiply by $U^{-1}$ on the left:$$D^{-1}L^{-1} = ${texMat(mul(Di, Li))},\qquad A^{-1} = U^{-1}D^{-1}L^{-1} = ${texMat(Ai)} = ${X.factored(Ai)}$$<p>Check row 1 of $A$ against column 1 of $A^{-1}$: $2\cdot\frac{59}{6} - 2\cdot\frac{10}{3} + 4\cdot(-3) = \frac{59}{3} - \frac{20}{3} - 12 = 1$ ✓.</p>`
+  ];
+  const answer = String.raw`$$L = ${texMat(r.L)},\quad D = ${texMat(r.D)},\quad U = L^{T}$$$$A^{-1} = ${X.factored(Ai)}$$`;
+  return { question, steps, answer };
+};
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<!-- ===================================================================
      la-app: the user interface (sidebar, router, pages, practice, storage).
      =================================================================== -->
 <script id="la-app">
