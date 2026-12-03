@@ -792,6 +792,7 @@ class Poly {
     });
     if (rest.deg() > 0) parts.push('(' + rest.toTeX(v) + ')');
     const k = c.isOne() ? '' : c.eq(F1.neg()) ? '-' : c.toTeX();
+    if (parts.length === 1 && k === '' && parts[0].startsWith('(') && parts[0].endsWith(')') && parts[0].indexOf('(', 1) < 0) return parts[0].slice(1, -1);
     return k + parts.join('');
   }
 }
@@ -2797,6 +2798,421 @@ C.m5.worked = function () {
     String.raw`<strong>(3)</strong> $A$ is $4\times4$, so the scalar comes out as $2^{4}$:$$|2A^{-1}A^{T}| = 2^{4}\cdot\frac{1}{|A|}\cdot|A| = 16$$<p>The $|A|$ cancels: no inverse needs computing.</p>`
   ];
   const answer = String.raw`<p>(1) $|A| = 4$. (2) $D_n = (x + n - 1)(x - 1)^{n-1}$; zero for $x = 1$ or $x = 1 - n$. (3) $16$.</p>`;
+  return { question, steps, answer };
+};
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<!-- ===================================================================
+     la-mod-m6: Module 6, simultaneous linear equations
+     =================================================================== -->
+<script id="la-mod-m6">
+(function (G) {
+'use strict';
+const LA = G.LA, X = LA.H_, { D, M } = X;
+const { F, F0, F1, simp, mat, vec, mul, det, eye, zeros, tex, texP, texMat, texTerm, texLin, texTuple, rowReduce, solve, randUnimodular, maxAbs, Lin, Poly, polyOf } = LA;
+const VARS4 = ['x', 'y', 'z', 'w'], PARAMS = ['s', 't', 'u'];
+
+/* Shared helpers */
+X.sysTeX = (A, b, vars) => '\\left\\{\\begin{aligned} ' + A.map((r, i) => texLin(r.map((a, j) => [a, vars[j]])) + ' &= ' + tex(b[i])).join(' \\\\ ') + ' \\end{aligned}\\right.';
+X.affTeX = (c, terms) => { // constant first: "2 - 3t + s"
+  let out = c.isZero() ? '' : tex(c);
+  for (const [k, p] of terms) out += texTerm(k, p, out === '');
+  return out || '0';
+};
+X.paramRoots = (sol, vars) => { // roots of an indeterminate system as TeX lines, parameters named after the free variables' order
+  const ps = sol.free.length === 1 ? ['t'] : PARAMS.slice(0, sol.free.length);
+  const lines = vars.map((v, i) => v + ' = ' + X.affTeX(sol.x[i], sol.basis.map((bv, k) => [bv[i], ps[k]])));
+  const vecForm = '\\mathbf x = ' + LA.texCol(sol.x) + sol.basis.map((bv, k) => ' + ' + ps[k] + LA.texCol(bv)).join('');
+  return { lines, vecForm, ps };
+};
+function fromRREF(R, m, n, r, consistent) { // a random m×n system whose [A|b] reduces to a chosen RREF of rank r
+  for (let t = 0; t < 200; t++) {
+    const piv = R.shuffle([...Array(n).keys()]).slice(0, r).sort((p, q) => p - q);
+    if (piv[0] !== 0 && R.chance(0.7)) continue;
+    const Rm = zeros(m, n + 1);
+    piv.forEach((c, i) => {
+      Rm[i][c] = F1;
+      for (let j = c + 1; j < n; j++) if (!piv.includes(j)) Rm[i][j] = F(R.int(-3, 3));
+      Rm[i][n] = F(R.int(-4, 5));
+    });
+    if (!consistent) { if (r >= m) return null; Rm[r][n] = F1; }
+    const E = randUnimodular(R, m, 4), Ab = mul(E, Rm);
+    if (maxAbs(Ab) > 12) continue;
+    return { A: Ab.map((row) => row.slice(0, n)), b: Ab.map((row) => row[n]) };
+  }
+  return null;
+}
+X.fromRREF = fromRREF;
+const elimSteps = (A, b) => { const red = rowReduce(A.map((r, i) => r.concat([b[i]]))); return { red, html: X.stepsHTML(red, A[0].length) }; };
+
+/* 1. Unique roots */
+LA.GEN['m6.unique'] = {
+  module: 'm6', label: 'Unique roots by elimination',
+  make(R) {
+    const n = R.pick([3, 3, 4]), A = X.randDetMatrix(R, n, R.pick([1, -1, 1, 2, -2]), 5);
+    if (!A) return null;
+    const x0 = R.vec(n, -3, 4), b = X.apply(A, x0), vars = VARS4.slice(0, n), { red, html } = elimSteps(A, b);
+    if (red.steps.length > 12) return null;
+    const prompt = '<p>Solve the system.</p>' + D(X.sysTeX(A, b, vars));
+    const steps = [
+      'Write the augmented matrix ' + M('[A\\,|\\,\\mathbf b]') + ':' + D(texMat(A.map((r, i) => r.concat([b[i]])), { aug: n })),
+      'Gauss–Jordan elimination (leading ' + M('1') + 's, zeros below, then zeros above):' + html,
+      M('\\operatorname{rank}A = \\operatorname{rank}(A\\,|\\,\\mathbf b) = ' + n) + ' = the number of unknowns, so the roots are <strong>unique</strong>. Read them off the last column:' + D(vars.map((v, i) => v + ' = ' + tex(x0[i])).join(',\\quad ')),
+      'Check in every equation: ' + A.map((r, i) => M(r.map((a, j) => texP(a) + '\\cdot ' + texP(x0[j])).join(' + ') + ' = ' + tex(b[i]))).join('; ') + ' ✓'
+    ];
+    const answer = D(vars.map((v, i) => v + ' = ' + tex(x0[i])).join(',\\quad '));
+    const s = solve(A, b);
+    const check = X.check([['Substituting gives every right-hand side', X.apply(A, x0).every((x, i) => x.eq(b[i]))], ['Elimination finds exactly these roots', s.type === 'unique' && s.x.every((x, i) => x.eq(x0[i]))]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 2. Indeterminate: roots with parameters */
+LA.GEN['m6.indet'] = {
+  module: 'm6', label: 'Indeterminate: roots with parameters',
+  make(R) {
+    const [m, n, r] = R.pick([[4, 4, 3], [4, 4, 2], [3, 4, 2], [3, 4, 3], [3, 3, 2]]);
+    const sys = fromRREF(R, m, n, r, true);
+    if (!sys) return null;
+    const { A, b } = sys, vars = VARS4.slice(0, n), sol = solve(A, b), { red, html } = elimSteps(A, b);
+    if (sol.type !== 'indeterminate' || red.steps.length > 12) return null;
+    const pr = X.paramRoots(sol, vars), freeNames = sol.free.map((f) => vars[f]);
+    const prompt = '<p>Solve the system. If the roots are indeterminate, write them with parameters.</p>' + D(X.sysTeX(A, b, vars));
+    const steps = [
+      'Augmented matrix:' + D(texMat(A.map((row, i) => row.concat([b[i]])), { aug: n })),
+      'Row reduce to RREF:' + html,
+      M('\\operatorname{rank}A = \\operatorname{rank}(A\\,|\\,\\mathbf b) = ' + sol.rankA) + ' (no row ' + M('0 = c\\ne0') + '), but there are ' + M(String(n)) + ' unknowns: <strong>indeterminate</strong>, with ' + M(n + ' - ' + sol.rankA + ' = ' + (n - sol.rankA)) + ' parameter' + (n - sol.rankA > 1 ? 's' : '') + '.',
+      'The pivot columns belong to ' + sol.pivots.map((c) => M(vars[c])).join(', ') + '; the free variable' + (freeNames.length > 1 ? 's are ' : ' is ') + freeNames.map((v) => M(v)).join(', ') + '. Set ' + freeNames.map((v, k) => M(v + ' = ' + pr.ps[k])).join(', ') + ' and solve each pivot row for its pivot variable:' + D('\\begin{aligned}' + pr.lines.map((l) => l.replace(' = ', ' &= ')).join(' \\\\ ') + '\\end{aligned}'),
+      'As one vector (a particular root plus multiples of roots of ' + M('A\\mathbf x = \\mathbf 0') + '):' + D(pr.vecForm + ',\\qquad ' + pr.ps.join(', ') + '\\in\\mathbb R'),
+      'Check: the constant vector satisfies ' + M('A\\mathbf x = \\mathbf b') + ' and each direction vector satisfies ' + M('A\\mathbf v = \\mathbf 0') + ' ✓'
+    ];
+    const answer = '<p>Indeterminate (' + (n - sol.rankA) + ' parameter' + (n - sol.rankA > 1 ? 's' : '') + '):</p>' + D(pr.vecForm);
+    const ok = X.apply(A, sol.x).every((x, i) => x.eq(b[i])) && sol.basis.every((v) => X.apply(A, v).every((x) => x.isZero()));
+    let ok2 = true; for (let t = 0; t < 4; t++) { const ts = sol.basis.map(() => F(R.int(-5, 5))); const xv = sol.x.map((x, i) => sol.basis.reduce((s, v, k) => s.add(ts[k].mul(v[i])), x)); if (!X.apply(A, xv).every((y, i) => y.eq(b[i]))) ok2 = false; }
+    const check = X.check([['Particular root solves Ax = b; directions solve Av = 0', ok], ['Random parameter values give roots', ok2], ['Ranks equal; n − rank parameters', sol.rankA === sol.rankAb && sol.basis.length === n - sol.rankA]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 3. No roots */
+LA.GEN['m6.none'] = {
+  module: 'm6', label: 'No roots (inconsistent)',
+  make(R) {
+    const [m, n, r] = R.pick([[3, 3, 2], [4, 4, 3], [4, 3, 2], [3, 4, 2]]);
+    const sys = fromRREF(R, m, n, r, false);
+    if (!sys) return null;
+    const { A, b } = sys, vars = VARS4.slice(0, n), sol = solve(A, b), { red, html } = elimSteps(A, b);
+    if (sol.type !== 'none' || red.steps.length > 12) return null;
+    const bad = red.R.findIndex((row) => row.slice(0, n).every((x) => x.isZero()) && !row[n].isZero());
+    const prompt = '<p>Solve the system.</p>' + D(X.sysTeX(A, b, vars));
+    const steps = [
+      'Augmented matrix:' + D(texMat(A.map((row, i) => row.concat([b[i]])), { aug: n })),
+      'Row reduce:' + html,
+      'Row ' + (bad + 1) + ' now reads ' + M('0' + vars.map(() => '').join('') + ' = ' + tex(red.R[bad][n])) + ' (all coefficients zero, right side not): impossible.',
+      M('\\operatorname{rank}A = ' + sol.rankA + ' < \\operatorname{rank}(A\\,|\\,\\mathbf b) = ' + sol.rankAb) + ', so the system has <strong>no roots</strong> (it is inconsistent).'
+    ];
+    const answer = '<p>No roots: ' + M('\\operatorname{rank}A = ' + sol.rankA + ' < ' + sol.rankAb + ' = \\operatorname{rank}(A\\,|\\,\\mathbf b)') + '.</p>';
+    const check = X.check([['rank A < rank(A|b)', sol.rankA < sol.rankAb], ['A row 0 = c ≠ 0 appears', bad >= 0]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 4. Constants a (in A) and k (in b): unique, none, indeterminate */
+function linElim(Mx, pivCols, maxRow = Infinity) { // forward elimination when every pivot used is a constant; Mx entries are Lin
+  const Mm = Mx.map((r) => r.slice()), steps = [], m = Mm.length;
+  let r = 0;
+  for (const c of pivCols) {
+    let p = -1;
+    const top = Math.min(m, maxRow);
+    for (let i = r; i < top; i++) if (Mm[i][c].isConst() && LA.isPm1(Mm[i][c].c)) { p = i; break; }
+    if (p < 0) for (let i = r; i < top; i++) if (Mm[i][c].isConst() && !Mm[i][c].c.isZero()) { p = i; break; }
+    if (p < 0) return null;
+    if (p !== r) { [Mm[p], Mm[r]] = [Mm[r], Mm[p]]; steps.push({ ops: [LA.swapTeX(r, p)], M: Mm.map((row) => row.slice()) }); }
+    const ops = [];
+    for (let i = r + 1; i < m; i++) {
+      if (Mm[i][c].isZero()) continue;
+      if (!Mm[i][c].isConst()) return null;
+      const f = Mm[i][c].c.div(Mm[r][c].c);
+      Mm[i] = Mm[i].map((e, j) => e.sub(Mm[r][j].scale(f)));
+      ops.push(LA.addTeX(i, r, f.neg()));
+    }
+    if (ops.length) steps.push({ ops, M: Mm.map((row) => row.slice()) });
+    r++;
+  }
+  return { M: Mm, steps };
+}
+X.linElim = linElim;
+LA.GEN['m6.ak'] = {
+  module: 'm6', label: 'Constants a and k: unique, none, indeterminate',
+  make(R) {
+    const E = randUnimodular(R, 2, 3);
+    if (!LA.isPm1(E[0][0]) && !LA.isPm1(E[1][0])) return null;
+    const s1 = F(R.int(-2, 3)), s2 = F(R.int(-2, 3)), b1 = F(R.int(-3, 4)), b2 = F(R.int(-3, 4));
+    const p = F(R.nz(-2, 2)), q = F(R.nz(-2, 2));
+    const r3 = [p.mul(E[0][0]).add(q.mul(E[1][0])), p.mul(E[0][1]).add(q.mul(E[1][1]))];
+    if (r3.some((x) => x.abs().gt(F(6)))) return null;
+    const a0 = p.mul(s1).add(q.mul(s2)), k0 = p.mul(b1).add(q.mul(b2));
+    const Anum = [[E[0][0], E[0][1], s1], [E[1][0], E[1][1], s2]];
+    const L = (x) => Lin.of(x);
+    const Mx = [[...Anum[0].map(L), L(b1)], [...Anum[1].map(L), L(b2)], [L(r3[0]), L(r3[1]), Lin.v('a'), Lin.v('k')]];
+    const el = linElim(Mx, [0, 1], 2);
+    if (!el) return null;
+    const REF = el.M, last = REF[2];
+    if (!last[0].isZero() || !last[1].isZero()) return null;
+    const cA = last[2].coef('a'), cK = last[3].coef('k');
+    if (!cA.eq(cK) || cA.isZero()) return null;
+    const vars = ['x', 'y', 'z'], cell = (e) => e.toTeX(['a', 'k']);
+    const Aof = (a) => [Anum[0], Anum[1], [r3[0], r3[1], F(a)]];
+    const dPoly = polyOf((a) => det(Aof(a)), 1);
+    // back substitution in terms of Z = (k − k0)/(a − a0): z = Z, then y and x affine in Z
+    const r2 = REF[1], r1 = REF[0];
+    const yOf = (z) => r2[3].c.sub(r2[2].c.mul(z)).div(r2[1].c);
+    const xOf = (y, z) => r1[3].c.sub(r1[1].c.mul(y)).sub(r1[2].c.mul(z)).div(r1[0].c);
+    const y0 = yOf(F0), y1 = yOf(F1).sub(y0), x0 = xOf(y0, F0), x1 = xOf(yOf(F1), F1).sub(x0);
+    const den = texLin([[F1, 'a']], a0.neg()), num = (c0, c1) => new Lin({ a: c0, k: c1 }, c0.mul(a0).neg().sub(c1.mul(k0))).toTeX(['a', 'k']);
+    const frac = (c0, c1) => { const nt = num(c0, c1); return nt === '0' ? '0' : '\\dfrac{' + nt + '}{' + den + '}'; };
+    const zT = frac(F0, F1), yT = frac(y0, y1), xT = frac(x0, x1);
+    const Abk = Mx.map((r) => r.map(cell));
+    const prompt = '<p>Consider the system</p>' + D('\\left\\{\\begin{aligned} ' + Mx.map((r) => texLin(r.slice(0, 3).map((e, j) => (e.isConst() ? [e.c, vars[j]] : [F1, cell(e) + vars[j]]))) + ' &= ' + cell(r[3])).join(' \\\\ ') + ' \\end{aligned}\\right.') +
+      '<p><strong>(a)</strong> Write it as ' + M('A\\mathbf x = \\mathbf b') + ' and find ' + M('|A|') + '. <strong>(b)</strong> For which ' + M('a, k') + ' are the roots unique, and what are they? <strong>(c)</strong> For which ' + M('a, k') + ' are there no roots? <strong>(d)</strong> For which are they indeterminate? Give them.</p>';
+    const steps = [
+      D('A = ' + texMat(Abk.map((r) => r.slice(0, 3)), { cell: (s) => s }) + ',\\qquad \\mathbf x = \\begin{pmatrix} x\\\\ y\\\\ z\\end{pmatrix},\\qquad \\mathbf b = ' + texMat(Abk.map((r) => [r[3]]), { cell: (s) => s })) +
+        'Only the ' + M('(3,3)') + ' entry contains ' + M('a') + '. Expanding along row 3 (or row reducing) gives' + D('|A| = ' + dPoly.factorTeX('a')),
+      M('|A| \\ne 0 \\iff a \\ne ' + tex(a0)) + ': then ' + M('A^{-1}') + ' exists and the roots are <strong>unique</strong> for every ' + M('k') + '. To get them and to see the other cases, eliminate with ' + M('a, k') + ' kept as letters:' +
+        D(texMat(Mx, { aug: 3, cell })) + '<ol class="list-none pl-0 m-0">' + el.steps.map((st) => '<li class="my-1.5"><p class="m-0">' + M(st.ops.join(',\\ \\ ')) + '</p>' + D(texMat(st.M, { aug: 3, cell })) + '</li>').join('') + '</ol>',
+      'The last row says ' + M('(' + cell(last[2]) + ')\\,z = ' + cell(last[3])) + '. <strong>Unique case</strong> (' + M('a \\ne ' + tex(a0)) + '): divide, then substitute upwards:' + D('\\begin{aligned} z &= ' + zT + ' \\\\ y &= ' + yT + ' \\\\ x &= ' + xT + '\\end{aligned}'),
+      '<strong>' + M('a = ' + tex(a0)) + ', ' + M('k \\ne ' + tex(k0)) + '</strong>: the last row is ' + M('0 = ' + texLin([[F1, 'k']], k0.neg()) + ' \\ne 0') + ': <strong>no roots</strong> (' + M('\\operatorname{rank}A = 2 < 3 = \\operatorname{rank}(A\\,|\\,\\mathbf b)') + ').',
+      '<strong>' + M('a = ' + tex(a0) + ',\\ k = ' + tex(k0)) + '</strong>: the last row is ' + M('0 = 0') + ', so ' + M('\\operatorname{rank}A = \\operatorname{rank}(A\\,|\\,\\mathbf b) = 2 < 3') + ': <strong>indeterminate</strong>. With ' + M('z = t') + ':' + D('x = ' + X.affTeX(x0, [[x1, 't']]) + ',\\quad y = ' + X.affTeX(y0, [[y1, 't']]) + ',\\quad z = t\\qquad (t\\in\\mathbb R)')
+    ];
+    const answer = '<p>' + M('|A| = ' + dPoly.factorTeX('a')) + '.</p><ul><li>Unique for ' + M('a \\ne ' + tex(a0)) + ': ' + M('x = ' + xT + ',\\ y = ' + yT + ',\\ z = ' + zT) + '</li><li>No roots for ' + M('a = ' + tex(a0) + ',\\ k \\ne ' + tex(k0)) + '</li><li>Indeterminate for ' + M('a = ' + tex(a0) + ',\\ k = ' + tex(k0)) + ': ' + M('(x,y,z) = ' + texTuple([x0, y0, F0]) + ' + t' + texTuple([x1, y1, F1])) + '</li></ul>';
+    // checks
+    let uniqueOk = true;
+    for (const [av, kv] of [[3, 1], [-2, 5], [7, -3], [1, 0]]) {
+      const a = F(av), k = F(kv); if (a.eq(a0)) continue;
+      const s = solve(Aof(a), [b1, b2, k]), Z = k.sub(k0).div(a.sub(a0));
+      if (s.type !== 'unique' || !s.x[2].eq(Z) || !s.x[1].eq(y0.add(y1.mul(Z))) || !s.x[0].eq(x0.add(x1.mul(Z)))) uniqueOk = false;
+    }
+    const sNone = solve(Aof(a0), [b1, b2, k0.add(F1)]), sInd = solve(Aof(a0), [b1, b2, k0]);
+    let indOk = sInd.type === 'indeterminate';
+    for (const t of [F0, F1, F(-3)]) { const xv = [x0.add(x1.mul(t)), y0.add(y1.mul(t)), t]; if (!X.apply(Aof(a0), xv).every((v, i) => v.eq([b1, b2, k0][i]))) indOk = false; }
+    const check = X.check([['Unique-case formulas agree with elimination at several (a, k)', uniqueOk], ['a = a₀, k ≠ k₀ has no roots', sNone.type === 'none'], ['a = a₀, k = k₀: the parameter roots solve the system', indOk], ['|A| = 0 exactly at a = a₀', dPoly.eval(a0).isZero() && dPoly.deg() === 1]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 5. One constant k in A (and maybe b): |A| as a polynomial in k */
+const kP = Poly.x(), PC = (x) => Poly.of(F(x));
+const evalM = (A, k) => A.map((r) => r.map((p) => p.eval(k)));
+const polyTeXP = (p) => { const t = p.toTeX('k'); return p.c.filter((c) => !c.isZero()).length > 1 || t.startsWith('-') ? '(' + t + ')' : t; };
+function kFamily(R) {
+  const f = R.pick(['sym', 'anti', 'rand', 'rand']);
+  if (f === 'sym' || f === 'anti') {
+    const A = f === 'sym' ? [[kP, PC(1), PC(1)], [PC(1), kP, PC(1)], [PC(1), PC(1), kP]] : [[PC(1), PC(1), kP], [PC(1), kP, PC(1)], [kP, PC(1), PC(1)]];
+    const b = R.pick([[PC(1), PC(1), PC(1)], [PC(1), kP, kP.mul(kP)], [PC(1), PC(1), PC(-2)], [PC(-2), PC(1), PC(1)], [PC(2), PC(-1), PC(-1)]]);
+    return { A, b };
+  }
+  const E = randUnimodular(R, 2, 3), c = R.int(-2, 2), z1 = R.int(-2, 2), z2 = R.int(-2, 2), p = R.nz(-2, 2), q = R.nz(-2, 2);
+  const r3 = [p * Number(E[0][0].n) + q * Number(E[1][0].n), p * Number(E[0][1].n) + q * Number(E[1][1].n)];
+  if (r3.some((x) => Math.abs(x) > 6)) return null;
+  const A = [[PC(E[0][0]), PC(E[0][1]), PC(z1)], [PC(E[1][0]), PC(E[1][1]), PC(z2)], [PC(r3[0]), PC(r3[1]), kP.add(PC(c))]];
+  const b1 = R.int(-3, 3), b2 = R.int(-3, 3), b3 = R.pick([kP, kP.add(PC(R.nz(-2, 2))), PC(p * b1 + q * b2), PC(R.int(-3, 3))]);
+  return { A, b: [PC(b1), PC(b2), b3] };
+}
+LA.GEN['m6.k'] = {
+  module: 'm6', label: 'A constant k: when unique, none, indeterminate',
+  make(R) {
+    const fam = kFamily(R);
+    if (!fam) return null;
+    const { A, b } = fam, vars = ['x', 'y', 'z'];
+    const Dp = polyOf((k) => det(evalM(A, k)), 3);
+    const { roots, rest } = Dp.rationalRoots();
+    if (Dp.deg() < 1 || rest.deg() > 0 || !roots.length || roots.some((r) => !r.r.isInt() || r.r.abs().gt(F(6)))) return null;
+    const Ni = [0, 1, 2].map((i) => polyOf((k) => det(evalM(A, k).map((r, j) => r.map((x, c) => (c === i ? b[j].eval(k) : x)))), 6));
+    const forms = Ni.map((N) => {
+      if (N.isZero()) return { tex: '0', num: N, den: Poly.of(F1) };
+      const g = N.gcd(Dp); let num = N.divmod(g).q, den = Dp.divmod(g).q;
+      if (den.lead().sign() < 0) { num = num.neg(); den = den.neg(); }
+      if (den.deg() === 0) { num = num.scale(den.c[0].inv()); den = Poly.of(F1); }
+      const neg = num.lead().sign() < 0 && den.deg() > 0, nt = (neg ? num.neg() : num).factorTeX('k');
+      const t = den.deg() === 0 ? num.factorTeX('k') : (neg ? '-' : '') + '\\dfrac{' + nt + '}{' + den.factorTeX('k') + '}';
+      return { tex: t, num, den };
+    });
+    if (forms.some((f) => f.num.deg() > 3 || f.den.deg() > 2 || f.num.c.concat(f.den.c).some((c) => c.abs().gt(F(30)) || !c.isInt()))) return null;
+    const special = roots.map(({ r }) => {
+      const Ar = evalM(A, r), br = b.map((p) => p.eval(r)), s = solve(Ar, br);
+      return { r, s, Ab: Ar.map((row, i) => row.concat([br[i]])) };
+    });
+    // the expansion of |A| along row 1
+    const minors = [0, 1, 2].map((j) => polyOf((k) => det(LA.minor(evalM(A, k), 0, j)), 2));
+    const exp = [0, 1, 2].filter((j) => !A[0][j].isZero()).map((j, q) => (j === 1 ? ' - ' : q === 0 ? '' : ' + ') + polyTeXP(A[0][j]) + '\\bigl(' + minors[j].toTeX('k') + '\\bigr)').join('');
+    const sysT = '\\left\\{\\begin{aligned} ' + A.map((r, i) => texLin(r.map((p, j) => (p.deg() <= 0 ? [p.c[0], vars[j]] : [F1, polyTeXP(p) + vars[j]]))) + ' &= ' + b[i].toTeX('k')).join(' \\\\ ') + ' \\end{aligned}\\right.';
+    const prompt = '<p>For which values of the constant ' + M('k') + ' does the system have a unique root, no roots, or indeterminate roots? Give the roots in each case.</p>' + D(sysT);
+    const rootsT = roots.map((r) => tex(r.r));
+    const steps = [
+      'Start with the coefficient determinant (expand along row 1):' + D('\\begin{aligned}|A| &= ' + exp + ' \\\\ &= ' + Dp.toTeX('k') + (Dp.factorTeX('k') === Dp.toTeX('k') ? '' : ' = ' + Dp.factorTeX('k')) + '\\end{aligned}'),
+      M('|A| \\ne 0') + ' exactly when ' + M('k \\ne ' + rootsT.join(',\\ ')) + '. Then the roots are <strong>unique</strong>; by Cramer, ' + M('x = |A_1|/|A|') + ' and so on, cancelling common factors:' + D('x = ' + forms[0].tex + ',\\qquad y = ' + forms[1].tex + ',\\qquad z = ' + forms[2].tex),
+      ...special.map(({ r, s, Ab }) => {
+        const red = rowReduce(Ab);
+        let out = '<strong>' + M('k = ' + tex(r)) + '</strong>: substitute and row reduce:' + D(texMat(Ab, { aug: 3 }) + '\\ \\longrightarrow\\ ' + texMat(red.R, { aug: 3 })) + M('\\operatorname{rank}A = ' + s.rankA + ',\\ \\operatorname{rank}(A\\,|\\,\\mathbf b) = ' + s.rankAb) + '. ';
+        if (s.type === 'none') out += '<strong>No roots.</strong>';
+        else { const pr = X.paramRoots(s, vars); out += '<strong>Indeterminate</strong> (' + s.basis.length + ' parameter' + (s.basis.length > 1 ? 's' : '') + '):' + D(pr.vecForm); }
+        return out;
+      })
+    ];
+    const answer = '<ul><li>Unique for ' + M('k \\ne ' + rootsT.join(',\\ ')) + ': ' + M('x = ' + forms[0].tex + ',\\ y = ' + forms[1].tex + ',\\ z = ' + forms[2].tex) + '</li>' +
+      special.map(({ r, s }) => '<li>' + M('k = ' + tex(r)) + ': ' + (s.type === 'none' ? 'no roots' : 'indeterminate, ' + M(X.paramRoots(s, vars).vecForm)) + '</li>').join('') + '</ul>';
+    let uniq = true;
+    for (const kv of [F(7), F(-5), F(1, 2), F(10)]) {
+      if (roots.some((r) => r.r.eq(kv))) continue;
+      const s = solve(evalM(A, kv), b.map((p) => p.eval(kv)));
+      if (s.type !== 'unique' || !s.x.every((x, i) => x.eq(forms[i].num.eval(kv).div(forms[i].den.eval(kv))))) uniq = false;
+    }
+    const specOk = special.every(({ r, s }) => s.type !== 'unique' && (s.type === 'none' || s.basis.every((v) => X.apply(evalM(A, r), v).every((x) => x.isZero()))));
+    const check = X.check([['Unique-case formulas match elimination at several k', uniq], ['Each special k is not unique; parameter directions solve Av = 0', specOk], ['The expansion along row 1 equals |A|', [F(2), F(-3), F(5)].every((k) => [0, 1, 2].reduce((s, j) => s.add((j === 1 ? F(-1) : F1).mul(A[0][j].eval(k)).mul(minors[j].eval(k))), F0).eq(Dp.eval(k)))]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 6. Homogeneous systems */
+LA.GEN['m6.homog'] = {
+  module: 'm6', label: 'Homogeneous systems',
+  make(R) {
+    if (R.chance(0.5)) {
+      const sys = fromRREF(R, 3, 4, R.pick([2, 3]), true);
+      if (!sys) return null;
+      const A = sys.A, vars = VARS4, zero = [F0, F0, F0], s = solve(A, zero), red = rowReduce(A);
+      const pr = X.paramRoots(s, vars);
+      const prompt = '<p>Find all roots of the homogeneous system</p>' + D(X.sysTeX(A, zero, vars));
+      const steps = [
+        'A homogeneous system always has the trivial root ' + M('\\mathbf x = \\mathbf 0') + '. With ' + M('4') + ' unknowns and only ' + M('3') + ' equations, ' + M('\\operatorname{rank}A \\le 3 < 4') + ', so there are non-trivial roots too.',
+        'The right-hand side stays ' + M('0') + ' under every row operation, so reduce ' + M('A') + ' alone:' + X.stepsHTML(red, null),
+        M('\\operatorname{rank}A = ' + s.rankA) + ': ' + (4 - s.rankA) + ' parameter' + (4 - s.rankA > 1 ? 's' : '') + '. Free variable' + (s.free.length > 1 ? 's ' : ' ') + s.free.map((f, k) => M(vars[f] + ' = ' + pr.ps[k])).join(', ') + ':' + D('\\begin{aligned}' + pr.lines.map((l) => l.replace(' = ', ' &= ')).join(' \\\\ ') + '\\end{aligned}')
+      ];
+      const answer = D(pr.vecForm.replace(LA.texCol([F0, F0, F0, F0]) + ' + ', '') + ',\\qquad ' + pr.ps.join(', ') + '\\in\\mathbb R');
+      const check = X.check([['Every direction vector solves Av = 0', s.basis.every((v) => X.apply(A, v).every((x) => x.isZero()))], ['4 − rank parameters', s.basis.length === 4 - s.rankA]]);
+      return { prompt, answer, steps, check };
+    }
+    const fam = kFamily(R);
+    if (!fam) return null;
+    const A = fam.A, vars = ['x', 'y', 'z'];
+    const Dp = polyOf((k) => det(evalM(A, k)), 3), { roots, rest } = Dp.rationalRoots();
+    if (Dp.deg() < 1 || rest.deg() > 0 || !roots.length || roots.some((r) => !r.r.isInt() || r.r.abs().gt(F(6)))) return null;
+    const zero = [F0, F0, F0];
+    const sysT = '\\left\\{\\begin{aligned} ' + A.map((r) => texLin(r.map((p, j) => (p.deg() <= 0 ? [p.c[0], vars[j]] : [F1, polyTeXP(p) + vars[j]]))) + ' &= 0').join(' \\\\ ') + ' \\end{aligned}\\right.';
+    const special = roots.map(({ r }) => { const Ar = evalM(A, r); return { r, Ar, s: solve(Ar, zero) }; });
+    const prompt = '<p>For which ' + M('k') + ' does this homogeneous system have roots other than ' + M('x = y = z = 0') + '? Find them.</p>' + D(sysT);
+    const steps = [
+      'Non-trivial roots exist exactly when ' + M('\\operatorname{rank}A < 3') + ', i.e. ' + M('|A| = 0') + ':' + D('|A| = ' + Dp.toTeX('k') + ' = ' + Dp.factorTeX('k')) + 'so ' + M('k = ' + roots.map((r) => tex(r.r)).join(' \\text{ or } ')) + '. For any other ' + M('k') + ' only the trivial root.',
+      ...special.map(({ r, Ar, s }) => { const pr = X.paramRoots(s, vars); return '<strong>' + M('k = ' + tex(r)) + '</strong>:' + D(texMat(Ar) + '\\ \\longrightarrow\\ ' + texMat(rowReduce(Ar).R)) + M('\\operatorname{rank}A = ' + s.rankA) + ', so ' + (3 - s.rankA) + ' parameter' + (3 - s.rankA > 1 ? 's' : '') + ':' + D(pr.vecForm.replace(LA.texCol(zero) + ' + ', '')); })
+    ];
+    const answer = '<ul>' + special.map(({ r, s }) => '<li>' + M('k = ' + tex(r)) + ': ' + M(X.paramRoots(s, vars).vecForm.replace(LA.texCol(zero) + ' + ', '')) + '</li>').join('') + '</ul><p>Otherwise only ' + M('\\mathbf x = \\mathbf 0') + '.</p>';
+    const check = X.check([['At each root the directions solve Av = 0 and are 3 − rank in number', special.every(({ Ar, s }) => s.type === 'indeterminate' && s.basis.length === 3 - s.rankA && s.basis.every((v) => X.apply(Ar, v).every((x) => x.isZero())))], ['At other k only the trivial root', [F(7), F(-5)].every((k) => roots.some((r) => r.r.eq(k)) || solve(evalM(A, k), zero).type === 'unique')]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* ---------- Worked example data ---------- */
+LA.WORKED.m6 = {
+  rows: [[1, 2, 1, 1], [2, 5, 3, 3]],
+  verify() {
+    const Aof = (a) => mat([[1, 2, 1], [2, 5, 3], [1, 3, a]]), bOf = (k) => vec([1, 3, k]);
+    const Dp = polyOf((a) => det(Aof(a)), 1);
+    const L = (x) => Lin.of(F(x));
+    const Mx = [[L(1), L(2), L(1), L(1)], [L(2), L(5), L(3), L(3)], [L(1), L(3), Lin.v('a'), Lin.v('k')]];
+    const el = X.linElim(Mx, [0, 1], 2), last = el && el.M[2];
+    let uniq = true;
+    for (const [a, k] of [[3, 1], [0, 5], [-1, 2], [5, 5], [7, -4]]) {
+      const s = solve(Aof(F(a)), bOf(F(k))), d = F(a - 2);
+      if (s.type !== 'unique' || !s.x[0].eq(F(k - a).div(d)) || !s.x[1].eq(F(a - k).div(d)) || !s.x[2].eq(F(k - 2).div(d))) uniq = false;
+    }
+    let ind = solve(Aof(F(2)), bOf(F(2))).type === 'indeterminate';
+    for (const t of [F0, F(3), F(-2, 3)]) if (!X.apply(Aof(F(2)), [F(-1).add(t), F1.sub(t), t]).every((v, i) => v.eq(bOf(F(2))[i]))) ind = false;
+    return [
+      ['|A| = a − 2, from minors 5a − 9, 2a − 3, 1', Dp.eq(new Poly([-2, 1])) && [F(0), F(4)].every((a) => det(LA.minor(Aof(a), 0, 0)).eq(F(5).mul(a).sub(F(9))) && det(LA.minor(Aof(a), 0, 1)).eq(F(2).mul(a).sub(F(3)))) && det(LA.minor(Aof(F0), 0, 2)).eq(F1)],
+      ['elimination ends with the row (0, 0, a − 2 | k − 2)', !!el && el.steps.length === 2 && last[2].eq(Lin.v('a').sub(F(2))) && last[3].eq(Lin.v('k').sub(F(2)))],
+      ['unique-case formulas', uniq],
+      ['a = 2, k ≠ 2 has no roots', solve(Aof(F(2)), bOf(F(5))).type === 'none'],
+      ['a = 2, k = 2: (−1 + t, 1 − t, t)', ind]
+    ];
+  }
+};
+
+/* ---------- Content ---------- */
+const C = LA.CONTENT;
+C.m6 = {};
+C.m6.intro = String.raw`Solving systems by elimination. The exams say <strong>roots</strong> for the solutions (Anton: solutions), <strong>indeterminate</strong> for infinitely many (Anton: infinitely many solutions) and <strong>no roots</strong> for an inconsistent system. Rank decides which happens.`;
+C.m6.bigIdea = String.raw`
+<p>A system of linear equations is stored as its <strong>augmented matrix</strong> $[A\,|\,\mathbf b]$. Three row operations — swap two rows, multiply a row by a non-zero number, add a multiple of one row to another — never change the roots (Anton: solutions), so we use them to reach a staircase shape (echelon form) where the roots can be read off.</p>
+<p>Only three things can happen, and the <strong>rank</strong> (the number of pivots) tells which:</p>
+<ul>
+<li>a row $0 = c$ with $c \ne 0$ appears, i.e. $\operatorname{rank}A < \operatorname{rank}(A\,|\,\mathbf b)$: <strong>no roots</strong>;</li>
+<li>every unknown gets a pivot, $\operatorname{rank}A = \operatorname{rank}(A\,|\,\mathbf b) = n$: a <strong>unique</strong> root;</li>
+<li>consistent but fewer pivots than unknowns: <strong>indeterminate</strong> (Anton: infinitely many solutions). The unknowns without a pivot are free: they become parameters.</li>
+</ul>
+<p>For a square system, $|A| \ne 0$ is the quick test for “unique”. That is why questions with a constant $a$ or $k$ start with $|A|$: it shows which special values need a closer look with elimination.</p>`;
+C.m6.rules = [
+  ['Augmented matrix and row operations', String.raw`$$\begin{aligned} a_{11}x + a_{12}y &= b_1\\ a_{21}x + a_{22}y &= b_2\end{aligned}\qquad\longleftrightarrow\qquad \left(\begin{array}{cc|c} a_{11} & a_{12} & b_1\\ a_{21} & a_{22} & b_2\end{array}\right)$$<p>Swapping rows, scaling a row by $c \ne 0$, and adding a multiple of a row to another do not change the roots.</p>`],
+  ['Echelon forms', String.raw`<p><strong>REF</strong> (row echelon form): zero rows at the bottom; each row's leading entry (pivot) is to the right of the one above (Anton also makes each pivot $1$). <strong>RREF</strong>: in addition every pivot is $1$ and is the only non-zero entry in its column. The RREF of a matrix is unique.</p><p>Gaussian elimination stops at REF and back-substitutes; Gauss–Jordan goes on to RREF.</p>`],
+  ['Rank and the three cases', String.raw`$$\begin{aligned}\operatorname{rank}A < \operatorname{rank}(A\,|\,\mathbf b) &\ \Rightarrow\ \text{no roots}\\ \operatorname{rank}A = \operatorname{rank}(A\,|\,\mathbf b) = n &\ \Rightarrow\ \text{unique}\\ \operatorname{rank}A = \operatorname{rank}(A\,|\,\mathbf b) = r < n &\ \Rightarrow\ \text{indeterminate, } n - r \text{ parameters}\end{aligned}$$<p>$\operatorname{rank}$ = number of pivots = number of non-zero rows in an echelon form; $n$ = number of unknowns.</p>`],
+  ['Square systems', String.raw`$$|A| \ne 0 \iff \operatorname{rank}A = n \iff \text{a unique root for every } \mathbf b \iff \mathbf x = A^{-1}\mathbf b$$<p>If $|A| = 0$ the system has no roots or is indeterminate, depending on $\mathbf b$: elimination decides.</p>`],
+  ['Roots with parameters', String.raw`<p>Unknowns in pivot columns are solved for; the others are free and become parameters $s, t, \dots$:</p>$$\mathbf x = \mathbf x_p + t_1\mathbf v_1 + \dots + t_{n-r}\mathbf v_{n-r},\qquad A\mathbf x_p = \mathbf b,\quad A\mathbf v_i = \mathbf 0$$<p>(a particular root plus the general root of the homogeneous system).</p>`],
+  ['Homogeneous systems', String.raw`<p>$A\mathbf x = \mathbf 0$ always has the trivial root $\mathbf x = \mathbf 0$. Non-trivial roots exist exactly when $\operatorname{rank}A < n$; for a square $A$ that means $|A| = 0$. More unknowns than equations always gives non-trivial roots.</p>`],
+  ['Systems with a constant', String.raw`<ol><li>Find $|A|$ as an expression in the constant and factor it.</li><li>Where $|A| \ne 0$: unique (Cramer or elimination gives the roots as formulas).</li><li>At each value with $|A| = 0$: substitute it and eliminate; compare $\operatorname{rank}A$ with $\operatorname{rank}(A\,|\,\mathbf b)$.</li></ol>`]
+];
+C.m6.types = [
+  { name: 'Unique roots by elimination',
+    looks: String.raw`“Solve: $x + y + 2z = 9,\ 2x + 4y - 3z = 1,\ 3x + 6y - 5z = 0$” (three or four equations).`,
+    steps: [String.raw`Write $[A\,|\,\mathbf b]$.`, String.raw`Get zeros below each pivot (REF), then either back-substitute or clear above the pivots too (RREF).`,
+      String.raw`Read the roots off.`, String.raw`Substitute them into every original equation.`],
+    tricks: [String.raw`Start with an equation whose first coefficient is $\pm1$ (swap it to the top).`, String.raw`Delay fractions: clear with integer multiples, divide at the end.`, String.raw`Write the operation next to each matrix, e.g. $R_2 \leftarrow R_2 - 2R_1$: mistakes are easy to find later.`],
+    mistakes: [String.raw`Forgetting to apply the operation to the right-hand side.`, String.raw`Checking only one equation.`] },
+  { name: 'Indeterminate: roots with parameters',
+    looks: String.raw`“Solve the system of four equations in $x, y, z, w$; if the roots are indeterminate, give them with parameters.”`,
+    steps: [String.raw`Reduce $[A\,|\,\mathbf b]$ to RREF.`, String.raw`Pivot columns → pivot variables; the others are free.`, String.raw`Set each free variable to a parameter ($t$, or $s, t$).`,
+      String.raw`Solve each non-zero row for its pivot variable.`, String.raw`Write $\mathbf x = \mathbf x_p + t\mathbf v$ and check $A\mathbf x_p = \mathbf b$, $A\mathbf v = \mathbf 0$.`],
+    tricks: [String.raw`Number of parameters = $n - \operatorname{rank}A$: count before you write.`, String.raw`Different choices of free variables give different-looking but equal answers.`],
+    mistakes: [String.raw`Calling a pivot variable free.`, String.raw`Dropping the zero rows' meaning: $0 = 0$ is fine, $0 = 3$ is not.`] },
+  { name: 'No roots (inconsistent)',
+    looks: String.raw`“Show that the system has no roots”, or a system that turns out to be inconsistent.`,
+    steps: [String.raw`Eliminate until a row $(0\ \cdots\ 0\,|\,c)$ with $c \ne 0$ appears.`, String.raw`State $\operatorname{rank}A < \operatorname{rank}(A\,|\,\mathbf b)$ and conclude: no roots.`],
+    tricks: [String.raw`Two equations with the same left side and different right sides already contradict.`],
+    mistakes: [String.raw`Reading $0 = 0$ as “no roots”.`] },
+  { name: 'Constants a and k: unique, none, indeterminate',
+    looks: String.raw`“$x + 2y + z = 1,\ 2x + 5y + 3z = 3,\ x + 3y + az = k$. Write it as $A\mathbf x = \mathbf b$, find $|A|$, and find when the roots are unique, none or indeterminate; give the roots in each case.”`,
+    steps: [String.raw`Write $A$ and $\mathbf b$; compute $|A|$ (it contains only $a$).`, String.raw`$|A| \ne 0$: unique for every $k$.`,
+      String.raw`Eliminate with $a$ and $k$ as letters; the last row becomes $(0\ 0\ \ast\,|\,\ast)$.`, String.raw`Unique case: back-substitute (the roots are fractions in $a$ and $k$).`,
+      String.raw`$|A| = 0$: the last row is $0 = (\text{something in } k)$: no roots if it is non-zero, indeterminate if it is zero.`],
+    tricks: [String.raw`Never divide by an expression that might be $0$ (like $a - 2$) without saying “for $a \ne 2$”.`, String.raw`Check the formulas with one easy pair, e.g. $a = 3$, $k = 0$.`],
+    mistakes: [String.raw`Forgetting a case.`, String.raw`Answering only “unique when $|A| \ne 0$” without the roots.`] },
+  { name: 'A constant k inside A',
+    looks: String.raw`“For which $k$ does $kx + y + z = 1,\ x + ky + z = 1,\ x + y + kz = 1$ have a unique root, no roots, infinitely many?”`,
+    steps: [String.raw`$|A|$ as a polynomial in $k$; factor it.`, String.raw`For $k$ not a root: unique; Cramer gives the roots (cancel common factors).`, String.raw`For each root: substitute, reduce, compare ranks.`],
+    tricks: [String.raw`Equal row sums: add all equations — e.g. $(k+2)(x+y+z) = 3$ shows at once what happens at $k = -2$.`, String.raw`A double root of $|A|$ (like $(k-1)^{2}$) often means rank drops by $2$: two parameters.`],
+    mistakes: [String.raw`Dividing by $k - 1$ before treating $k = 1$ separately.`] },
+  { name: 'Homogeneous systems',
+    looks: String.raw`“For which $k$ does $A\mathbf x = \mathbf 0$ have non-trivial roots? Find them.” Or a system with more unknowns than equations.`,
+    steps: [String.raw`Non-trivial roots ⇔ $\operatorname{rank}A < n$ (square: $|A| = 0$).`, String.raw`Reduce $A$ alone (the zero column never changes).`, String.raw`Write the roots with parameters.`],
+    tricks: [String.raw`More unknowns than equations ⇒ non-trivial roots, without any computing.`, String.raw`Any multiple of a root is a root: answers like $t(1, -2, 1)$ are complete.`],
+    mistakes: [String.raw`Answering “no roots” — a homogeneous system always has $\mathbf 0$.`] }
+];
+C.m6.worked = function () {
+  const L = (x) => Lin.of(F(x)), cell = (e) => e.toTeX(['a', 'k']);
+  const Mx = [[L(1), L(2), L(1), L(1)], [L(2), L(5), L(3), L(3)], [L(1), L(3), Lin.v('a'), Lin.v('k')]], el = X.linElim(Mx, [0, 1], 2);
+  const question = String.raw`<p>Consider</p>$$\left\{\begin{aligned} x + 2y + z &= 1\\ 2x + 5y + 3z &= 3\\ x + 3y + az &= k\end{aligned}\right.$$
+<ol class="list-none pl-0 space-y-1.5">
+<li><strong>(1)</strong> Write the system as $A\mathbf x = \mathbf b$ and find $|A|$.</li>
+<li><strong>(2)</strong> For which $a, k$ is the root unique? Find it.</li>
+<li><strong>(3)</strong> For which $a, k$ are there no roots, and for which are they indeterminate? Give the roots in the indeterminate case.</li>
+</ol>`;
+  const steps = [
+    String.raw`<strong>(1)</strong>$$A = \begin{pmatrix} 1 & 2 & 1\\ 2 & 5 & 3\\ 1 & 3 & a\end{pmatrix},\qquad \mathbf x = \begin{pmatrix} x\\ y\\ z\end{pmatrix},\qquad \mathbf b = \begin{pmatrix} 1\\ 3\\ k\end{pmatrix}$$$$|A| = 1\cdot(5a - 9) - 2\cdot(2a - 3) + 1\cdot(6 - 5) = a - 2$$`,
+    String.raw`<strong>(2)</strong> $|A| \ne 0 \iff a \ne 2$: then the root is unique, whatever $k$ is. Eliminate with $a, k$ kept as letters:$$${texMat(Mx, { aug: 3, cell })}$$<ol class="list-none pl-0 m-0">${el.steps.map((st) => '<li class="my-1.5"><p class="m-0">$' + st.ops.join(',\\ \\ ') + '$</p>$$' + texMat(st.M, { aug: 3, cell }) + '$$</li>').join('')}</ol>`,
+    String.raw`The last row is $(a - 2)z = k - 2$. For $a \ne 2$, back-substitute:$$\begin{aligned} z &= \frac{k-2}{a-2}\\ y &= 1 - z = \frac{a - k}{a - 2}\\ x &= 1 - 2y - z = -1 + z = \frac{k - a}{a - 2}\end{aligned}$$<p>Check in equation 3: $x + 3y + az = \dfrac{(k - a) + 3(a - k) + a(k - 2)}{a - 2} = \dfrac{ak - 2k}{a - 2} = k$ ✓.</p>`,
+    String.raw`<strong>(3)</strong> For $a = 2$ the last row reads $0 = k - 2$.<ul><li>$k \ne 2$: a contradiction. <strong>No roots</strong> ($\operatorname{rank}A = 2 < 3 = \operatorname{rank}(A\,|\,\mathbf b)$).</li><li>$k = 2$: the row is $0 = 0$, so $\operatorname{rank}A = \operatorname{rank}(A\,|\,\mathbf b) = 2 < 3$: <strong>indeterminate</strong>, one parameter.</li></ul>`,
+    String.raw`For $a = k = 2$: $z$ is free; put $z = t$. Row 2 gives $y + z = 1$, row 1 gives $x + 2y + z = 1$:$$z = t,\qquad y = 1 - t,\qquad x = 1 - 2(1 - t) - t = -1 + t$$$$\begin{pmatrix}x\\ y\\ z\end{pmatrix} = \begin{pmatrix}-1\\ 1\\ 0\end{pmatrix} + t\begin{pmatrix}1\\ -1\\ 1\end{pmatrix}\qquad(t\in\mathbb R)$$`
+  ];
+  const answer = String.raw`<p>$|A| = a - 2$.</p><ul><li>$a \ne 2$: unique, $x = \dfrac{k-a}{a-2},\ y = \dfrac{a-k}{a-2},\ z = \dfrac{k-2}{a-2}$.</li><li>$a = 2,\ k \ne 2$: no roots.</li><li>$a = 2,\ k = 2$: indeterminate, $(x, y, z) = (-1 + t,\ 1 - t,\ t)$.</li></ul>`;
   return { question, steps, answer };
 };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -334,6 +334,7 @@ test('Polynomials: arithmetic, division, gcd, interpolation, rational roots, fac
   ok(Poly.fromRoots([F(1, 2), 3], 4).factorTeX('x') === '2(2x - 1)(x - 3)', Poly.fromRoots([F(1, 2), 3], 4).factorTeX('x'));
   ok(Poly.fromRoots([0, 0, 2], -1).factorTeX('a') === '-a^{2}(a - 2)', Poly.fromRoots([0, 0, 2], -1).factorTeX('a'));
   ok(new Poly([1, 0, 1]).mul(Poly.fromRoots([3])).factorTeX('x') === '(x - 3)(x^{2} + 1)', new Poly([1, 0, 1]).mul(Poly.fromRoots([3])).factorTeX('x'));
+  ok(Poly.fromRoots([4]).factorTeX('k') === 'k - 4' && Poly.fromRoots([4], -1).factorTeX('k') === '-(k - 4)', 'single factor: ' + Poly.fromRoots([4]).factorTeX('k'));
   const { q, r } = p.divmod(Poly.fromRoots([1])); ok(r.isZero() && q.eq(Poly.fromRoots([1, -2])));
   ok(p.gcd(Poly.fromRoots([1, 5])).eq(Poly.fromRoots([1])), 'gcd');
   for (let k = 0; k < 100; k++) {
@@ -402,7 +403,7 @@ function splitMath(text) {
 function checkMarkup(s, where) {
   ok(typeof s === 'string' && s.length > 0, where + ': empty');
   ok(!/undefined|NaN|\[object|Infinity/.test(s), where + ': bad text in ' + s.slice(0, 200));
-  const chunks = s.replace(/<script[\s\S]*?<\/script>/g, ' ').split(/<[^>]*>/); // math never spans a tag
+  const chunks = s.replace(/<script[\s\S]*?<\/script>/g, ' ').split(/<\/?[A-Za-z][^>]*>/); // math never spans a tag ("< " is plain text)
   for (const chunk of chunks) for (const part of splitMath(chunk)) {
     if (!part.math) { ok(!part.data.includes('$'), where + ': a $ is left over in the text near "' + part.data.slice(0, 80) + '"'); continue; }
     const m = part.data;
