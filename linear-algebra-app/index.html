@@ -1,0 +1,1607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CLA1 Linear Algebra · Study app</title>
+<meta name="description" content="Unofficial exam-prep app for the Linear Algebra half of CLA1: rules, question types, worked examples and practice with exact answers.">
+<script>
+  // Set light/dark before the first paint, so the page never flashes.
+  (function () {
+    var t = null;
+    try { t = (JSON.parse(localStorage.getItem('cla1-la-app') || '{}') || {}).theme || null; } catch (e) { t = null; }
+    var dark = t ? t === 'dark' : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    if (dark) document.documentElement.classList.add('dark');
+  })();
+</script>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  if (window.tailwind) {
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Hiragino Sans', 'Noto Sans JP', 'Helvetica Neue', 'Arial', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  }
+</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+<style>
+  :root { color-scheme: light; --accent: #059669; --accent-soft: rgba(16, 185, 129, .14); }
+  html.dark { color-scheme: dark; --accent: #34d399; --accent-soft: rgba(52, 211, 153, .14); }
+  html { -webkit-text-size-adjust: 100%; }
+  body { background: #eef3f8; overflow-x: hidden; }
+  html.dark body { background: #070b16; }
+
+  /* The soft wash behind everything */
+  #bg { position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(42rem 32rem at 8% -6%, rgba(16, 185, 129, .20), transparent 62%),
+      radial-gradient(38rem 30rem at 100% 4%, rgba(56, 189, 248, .20), transparent 62%),
+      radial-gradient(44rem 34rem at 70% 105%, rgba(139, 92, 246, .16), transparent 62%),
+      linear-gradient(180deg, #f3f7fb, #ecf1f7); }
+  html.dark #bg { background:
+      radial-gradient(42rem 32rem at 8% -6%, rgba(16, 185, 129, .16), transparent 62%),
+      radial-gradient(38rem 30rem at 100% 4%, rgba(56, 189, 248, .12), transparent 62%),
+      radial-gradient(44rem 34rem at 70% 105%, rgba(139, 92, 246, .14), transparent 62%),
+      linear-gradient(180deg, #0a1020, #060912); }
+
+  /* Glass panels */
+  .glass { background: rgba(255, 255, 255, .62); border: 1px solid rgba(255, 255, 255, .75);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 12px 32px -16px rgba(15, 23, 42, .22);
+    -webkit-backdrop-filter: blur(16px) saturate(150%); backdrop-filter: blur(16px) saturate(150%); }
+  html.dark .glass { background: rgba(17, 24, 39, .58); border-color: rgba(148, 163, 184, .16);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 12px 32px -16px rgba(0, 0, 0, .7); }
+  .glass-bar { background: rgba(248, 250, 252, .72); border-color: rgba(148, 163, 184, .25);
+    -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); }
+  html.dark .glass-bar { background: rgba(10, 15, 28, .72); border-color: rgba(148, 163, 184, .14); }
+  .inset { background: rgba(255, 255, 255, .55); border: 1px solid rgba(148, 163, 184, .22); }
+  html.dark .inset { background: rgba(2, 6, 23, .35); border-color: rgba(148, 163, 184, .14); }
+  .tint { background: var(--accent-soft); border: 1px solid rgba(16, 185, 129, .28); }
+  .warn { background: rgba(245, 158, 11, .12); border: 1px solid rgba(245, 158, 11, .32); }
+  .bad { background: rgba(244, 63, 94, .10); border: 1px solid rgba(244, 63, 94, .28); }
+
+  /* Maths never widens the page: wide formulas scroll in their own box */
+  .katex-display { overflow-x: auto; overflow-y: hidden; padding: .35rem .1rem; margin: .55rem 0; }
+  .katex-display > .katex { text-align: left; }
+  .scroll-x { overflow-x: auto; overflow-y: hidden; max-width: 100%; }
+  .step { overflow-x: auto; overflow-y: hidden; }
+  /* KaTeX's hidden MathML copy is absolutely positioned: keep it inside the box that scrolls */
+  .katex-display, .scroll-x, .step { position: relative; }
+  .katex { font-size: 1.06em; }
+  .katex-display::-webkit-scrollbar, .scroll-x::-webkit-scrollbar { height: 6px; }
+  .katex-display::-webkit-scrollbar-thumb, .scroll-x::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, .35); border-radius: 99px; }
+
+  /* Running text. :where() keeps these weaker than any Tailwind utility on the same element. */
+  :where(.prose-la) p { margin: .5rem 0; line-height: 1.65; }
+  :where(.prose-la) ul { list-style: disc; padding-left: 1.25rem; margin: .4rem 0; }
+  :where(.prose-la) ol { list-style: decimal; padding-left: 1.4rem; margin: .4rem 0; }
+  :where(.prose-la) li { margin: .28rem 0; line-height: 1.6; padding-left: .1rem; }
+  :where(.prose-la) li::marker { color: rgba(100, 116, 139, .9); }
+  :where(.prose-la) strong { font-weight: 650; }
+  :where(.prose-la) code, code.inl { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em;
+    background: rgba(148, 163, 184, .18); padding: .05rem .3rem; border-radius: .35rem; }
+
+  /* Collapsibles */
+  details > summary { cursor: pointer; list-style: none; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary .chev { transition: transform .2s ease; }
+  details[open] > summary .chev { transform: rotate(90deg); }
+
+  /* Numbered solution steps */
+  ol.steps { counter-reset: st; list-style: none; padding: 0; margin: 0; }
+  ol.steps > li { counter-increment: st; position: relative; padding: .55rem .75rem .55rem 2.6rem; border-radius: .85rem; margin: .45rem 0; }
+  ol.steps > li::before { content: counter(st); position: absolute; left: .7rem; top: .62rem; width: 1.45rem; height: 1.45rem;
+    border-radius: 99px; display: grid; place-items: center; font-size: .75rem; font-weight: 700;
+    background: var(--accent); color: #fff; }
+  html.dark ol.steps > li::before { color: #052e1f; }
+
+  #main:focus { outline: none; }
+  #sidebar { transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
+  .nav-link[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .ring-accent:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px; }
+  .fade-in { animation: fade .25s ease both; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .fade-in { animation: none; } #sidebar { transition: none; } details > summary .chev { transition: none; } }
+  @media print { #sidebar, #topbar, #scrim, .no-print { display: none !important; } .lg\:pl-72 { padding-left: 0 !important; } .glass { box-shadow: none; backdrop-filter: none; } }
+</style>
+</head>
+<body class="min-h-screen font-sans text-slate-800 dark:text-slate-100 antialiased">
+<div id="bg" aria-hidden="true"></div>
+
+<!-- Phone top bar -->
+<header id="topbar" class="lg:hidden sticky top-0 z-30 flex items-center gap-3 px-3 h-14 border-b glass-bar">
+  <button id="menu-btn" type="button" class="p-2 -ml-1 rounded-xl hover:bg-slate-500/10" aria-label="Open the menu" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  </button>
+  <a href="#/" class="font-semibold tracking-tight truncate">CLA1 · Linear Algebra</a>
+  <span id="top-progress" class="ml-auto text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap"></span>
+</header>
+<div id="scrim" class="fixed inset-0 z-40 bg-slate-900/40 hidden lg:hidden" aria-hidden="true"></div>
+
+<!-- Sidebar (fixed on desktop, a drawer on phones) -->
+<aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-72 max-w-[86vw] -translate-x-full lg:translate-x-0 border-r glass-bar flex flex-col" aria-label="Contents"></aside>
+
+<div class="lg:pl-72 min-w-0">
+  <main id="main" class="max-w-4xl mx-auto px-4 sm:px-6 pt-5 pb-16 lg:pt-10 min-w-0" tabindex="-1"></main>
+  <footer class="max-w-4xl mx-auto px-4 sm:px-6 pb-10 text-xs text-slate-500 dark:text-slate-400">
+    Unofficial study notes for CLA1 (Linear Algebra). Follows the terminology of Anton, <em>Elementary Linear Algebra</em>, in the course's exam notation. Every answer is exact: fractions and surds, never decimals.
+  </footer>
+</div>
+
+<!-- ===================================================================
+     la-core: exact arithmetic, matrices, row reduction, TeX, random numbers.
+     No DOM here: tests.mjs runs every <script id="la-…"> block except la-app in Node.
+     =================================================================== -->
+<script id="la-core">
+(function (G) {
+'use strict';
+
+/* ---------- BigInt helpers ---------- */
+const babs = (a) => (a < 0n ? -a : a);
+function bgcd(a, b) { a = babs(a); b = babs(b); while (b) { const t = a % b; a = b; b = t; } return a; }
+function bisqrt(n) { // floor(sqrt(n)) for BigInt n >= 0
+  if (n < 0n) throw new RangeError('Square root of a negative number');
+  if (n < 2n) return n;
+  let x = BigInt(Math.floor(Math.sqrt(Number(n))));
+  while (x * x > n) x--;
+  while ((x + 1n) * (x + 1n) <= n) x++;
+  return x;
+}
+
+/* ---------- Fraction ---------- */
+class Frac {
+  constructor(n, d = 1n) {
+    n = BigInt(n); d = BigInt(d);
+    if (d === 0n) throw new RangeError('Division by zero');
+    if (d < 0n) { n = -n; d = -d; }
+    const g = bgcd(n, d) || 1n;
+    this.n = n / g; this.d = d / g;
+    Object.freeze(this);
+  }
+  static from(x) {
+    if (x instanceof Frac) return x;
+    if (typeof x === 'bigint') return new Frac(x, 1n);
+    if (typeof x === 'number') {
+      if (!Number.isFinite(x)) throw new TypeError('Not a finite number');
+      return Number.isInteger(x) ? new Frac(BigInt(x), 1n) : Frac.parse(String(x));
+    }
+    if (typeof x === 'string') return Frac.parse(x);
+    if (x && x.constructor && x.constructor.name === 'Cx') throw new TypeError('Expected a real number, got a complex one');
+    throw new TypeError('Cannot make a fraction from ' + x);
+  }
+  static parse(s) {
+    s = String(s).trim().replace(/[−–]/g, '-').replace(/\s+/g, '');
+    if (s === '') throw new SyntaxError('Empty entry');
+    const slash = s.split('/');
+    if (slash.length === 2) {
+      const a = Frac.parse(slash[0]), b = Frac.parse(slash[1]);
+      if (b.isZero()) throw new RangeError('Zero denominator in ' + s);
+      return a.div(b);
+    }
+    if (slash.length > 2) throw new SyntaxError('Not a number: ' + s);
+    const m = s.match(/^([+-]?)(\d*)\.?(\d*)(?:[eE]([+-]?\d+))?$/);
+    if (!m || (!m[2] && !m[3])) throw new SyntaxError('Not a number: ' + s);
+    const sign = m[1] === '-' ? -1n : 1n;
+    const frac = m[3] || '';
+    let n = BigInt((m[2] || '0') + frac) * sign, d = 10n ** BigInt(frac.length);
+    const e = m[4] ? parseInt(m[4], 10) : 0;
+    if (Math.abs(e) > 40) throw new RangeError('Exponent too large: ' + s);
+    if (e > 0) n *= 10n ** BigInt(e); else if (e < 0) d *= 10n ** BigInt(-e);
+    return new Frac(n, d);
+  }
+  add(b) { if (b instanceof Cx) return Cx.from(this).add(b); b = Frac.from(b); return new Frac(this.n * b.d + b.n * this.d, this.d * b.d); }
+  sub(b) { if (b instanceof Cx) return Cx.from(this).sub(b); b = Frac.from(b); return new Frac(this.n * b.d - b.n * this.d, this.d * b.d); }
+  mul(b) { if (b instanceof Cx) return Cx.from(this).mul(b); b = Frac.from(b); return new Frac(this.n * b.n, this.d * b.d); }
+  div(b) {
+    if (b instanceof Cx) return Cx.from(this).div(b);
+    b = Frac.from(b); if (b.n === 0n) throw new RangeError('Division by zero');
+    return new Frac(this.n * b.d, this.d * b.n);
+  }
+  neg() { return new Frac(-this.n, this.d); }
+  inv() { if (this.n === 0n) throw new RangeError('Division by zero'); return new Frac(this.d, this.n); }
+  abs() { return this.n < 0n ? this.neg() : this; }
+  pow(k) {
+    k = Number(k); if (!Number.isInteger(k)) throw new TypeError('Integer powers only');
+    if (k < 0) return this.inv().pow(-k);
+    return new Frac(this.n ** BigInt(k), this.d ** BigInt(k));
+  }
+  sign() { return this.n > 0n ? 1 : this.n < 0n ? -1 : 0; }
+  isZero() { return this.n === 0n; }
+  isOne() { return this.n === 1n && this.d === 1n; }
+  isInt() { return this.d === 1n; }
+  isReal() { return true; }
+  conj() { return this; }
+  get re() { return this; }
+  get im() { return F0; }
+  eq(b) { if (b instanceof Cx) return b.eq(this); b = Frac.from(b); return this.n === b.n && this.d === b.d; }
+  cmp(b) { b = Frac.from(b); const x = this.n * b.d - b.n * this.d; return x > 0n ? 1 : x < 0n ? -1 : 0; }
+  lt(b) { return this.cmp(b) < 0; } le(b) { return this.cmp(b) <= 0; }
+  gt(b) { return this.cmp(b) > 0; } ge(b) { return this.cmp(b) >= 0; }
+  sqrtExact() { if (this.n < 0n) return null; const a = bisqrt(this.n), b = bisqrt(this.d); return (a * a === this.n && b * b === this.d) ? new Frac(a, b) : null; }
+  toNumber() { return Number(this.n) / Number(this.d); }
+  toString() { return this.d === 1n ? this.n.toString() : this.n + '/' + this.d; }
+  toTeX() { if (this.d === 1n) return this.n.toString(); return (this.n < 0n ? '-' : '') + '\\frac{' + babs(this.n) + '}{' + this.d + '}'; }
+}
+const F0 = new Frac(0n), F1 = new Frac(1n);
+const F = (x, d) => (d === undefined ? Frac.from(x) : new Frac(BigInt(x), BigInt(d)));
+
+/* ---------- Complex numbers with fraction parts ---------- */
+class Cx {
+  constructor(re, im = F0) { this.re = Frac.from(re); this.im = Frac.from(im); Object.freeze(this); }
+  static from(x) {
+    if (x instanceof Cx) return x;
+    if (x instanceof Frac) return new Cx(x, F0);
+    if (typeof x === 'string') return Cx.parse(x);
+    return new Cx(Frac.from(x), F0);
+  }
+  static parse(s) {
+    s = String(s).trim().replace(/[−–]/g, '-').replace(/\s+/g, '').replace(/\*/g, '').replace(/j/g, 'i');
+    if (s === '') throw new SyntaxError('Empty entry');
+    if (s.startsWith('(') && s.endsWith(')') && s.indexOf('(', 1) < 0) s = s.slice(1, -1);
+    if (!s.includes('i')) return new Cx(Frac.parse(s), F0);
+    let k = -1; // split at the last + or - that is not the first character and does not follow e or /
+    for (let i = s.length - 1; i > 0; i--) if ((s[i] === '+' || s[i] === '-') && !/[eE/]/.test(s[i - 1])) { k = i; break; }
+    const reStr = k > 0 ? s.slice(0, k) : '', imStr = k > 0 ? s.slice(k) : s;
+    if (reStr.includes('i') || (imStr.match(/i/g) || []).length !== 1) throw new SyntaxError('Not a complex number: ' + s);
+    const coef = imStr.replace('i', '');
+    let im;
+    if (coef === '' || coef === '+') im = F1;
+    else if (coef === '-') im = F1.neg();
+    else if (/^[+-]?\//.test(coef)) im = Frac.parse(coef.replace(/^([+-]?)\//, '$11/')); // "i/2" means 1/2 i
+    else im = Frac.parse(coef);
+    return new Cx(reStr ? Frac.parse(reStr) : F0, im);
+  }
+  add(b) { b = Cx.from(b); return new Cx(this.re.add(b.re), this.im.add(b.im)); }
+  sub(b) { b = Cx.from(b); return new Cx(this.re.sub(b.re), this.im.sub(b.im)); }
+  mul(b) { b = Cx.from(b); return new Cx(this.re.mul(b.re).sub(this.im.mul(b.im)), this.re.mul(b.im).add(this.im.mul(b.re))); }
+  div(b) {
+    b = Cx.from(b); const d = b.abs2(); if (d.isZero()) throw new RangeError('Division by zero');
+    const t = this.mul(b.conj()); return new Cx(t.re.div(d), t.im.div(d));
+  }
+  neg() { return new Cx(this.re.neg(), this.im.neg()); }
+  inv() { return Cx.from(F1).div(this); }
+  conj() { return new Cx(this.re, this.im.neg()); }
+  abs2() { return this.re.mul(this.re).add(this.im.mul(this.im)); }
+  pow(k) { k = Number(k); if (k < 0) return this.inv().pow(-k); let r = Cx.from(F1); for (let i = 0; i < k; i++) r = r.mul(this); return r; }
+  isZero() { return this.re.isZero() && this.im.isZero(); }
+  isOne() { return this.re.isOne() && this.im.isZero(); }
+  isReal() { return this.im.isZero(); }
+  isInt() { return this.im.isZero() && this.re.isInt(); }
+  eq(b) { b = Cx.from(b); return this.re.eq(b.re) && this.im.eq(b.im); }
+  toString() { return this.isReal() ? this.re.toString() : this.re.isZero() ? imPlain(this.im) : this.re + (this.im.sign() > 0 ? '+' : '-') + imPlain(this.im.abs()); }
+  toTeX() {
+    if (this.im.isZero()) return this.re.toTeX();
+    if (this.re.isZero()) return imTeX(this.im);
+    return this.re.toTeX() + (this.im.sign() > 0 ? '+' : '-') + imTeX(this.im.abs());
+  }
+}
+function imPlain(c) { return c.isOne() ? 'i' : c.eq(F1.neg()) ? '-i' : c.toString() + 'i'; }
+function imTeX(c) { // c times i
+  if (c.isOne()) return 'i';
+  if (c.eq(F1.neg())) return '-i';
+  if (c.isInt()) return c.toTeX() + 'i';
+  return (c.sign() < 0 ? '-' : '') + '\\frac{' + babs(c.n) + '}{' + c.d + '}i';
+}
+const I = new Cx(F0, F1);
+const isCx = (x) => x instanceof Cx;
+const simp = (x) => (x instanceof Cx && x.im.isZero() ? x.re : x);
+function num(x) {
+  if (x instanceof Frac || x instanceof Cx) return x;
+  if (typeof x === 'string' && /[ij]/.test(x)) return simp(Cx.parse(x));
+  return Frac.from(x);
+}
+const isPm1 = (x) => x.eq(F1) || x.eq(F1.neg());
+
+/* ---------- Matrices (arrays of rows) ---------- */
+class SizeError extends Error { constructor(msg) { super(msg); this.name = 'SizeError'; } }
+const mat = (rows) => rows.map((r) => r.map(num));
+const vec = (xs) => xs.map(num);
+const dims = (A) => [A.length, A.length ? A[0].length : 0];
+const sizeStr = (A) => dims(A).join('×');
+const zeros = (m, n) => Array.from({ length: m }, () => Array(n).fill(F0));
+const eye = (n) => Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? F1 : F0)));
+const clone = (A) => A.map((r) => r.slice());
+const mapM = (A, f) => A.map((r, i) => r.map((x, j) => f(x, i, j)));
+function checkRect(A) {
+  if (!Array.isArray(A) || !A.length || !Array.isArray(A[0]) || !A[0].length) throw new SizeError('Empty matrix');
+  const n = A[0].length; if (A.some((r) => r.length !== n)) throw new SizeError('Rows have different lengths');
+}
+function sameSize(A, B, what) { const [m, n] = dims(A), [p, q] = dims(B); if (m !== p || n !== q) throw new SizeError(`Can't ${what} a ${m}×${n} and a ${p}×${q} matrix`); }
+function add(A, B) { sameSize(A, B, 'add'); return A.map((r, i) => r.map((x, j) => simp(x.add(B[i][j])))); }
+function sub(A, B) { sameSize(A, B, 'subtract'); return A.map((r, i) => r.map((x, j) => simp(x.sub(B[i][j])))); }
+function scale(c, A) { c = num(c); return A.map((r) => r.map((x) => simp(c.mul(x)))); }
+function neg(A) { return A.map((r) => r.map((x) => x.neg())); }
+function canMul(A, B) { return dims(A)[1] === dims(B)[0]; }
+function mul(A, B) {
+  const [m, n] = dims(A), [n2, p] = dims(B);
+  if (n !== n2) throw new SizeError(`A ${m}×${n} matrix times a ${n2}×${p} matrix is not defined (${n} ≠ ${n2})`);
+  const C = zeros(m, p);
+  for (let i = 0; i < m; i++) for (let j = 0; j < p; j++) {
+    let s = F0; for (let k = 0; k < n; k++) s = s.add(A[i][k].mul(B[k][j]));
+    C[i][j] = simp(s);
+  }
+  return C;
+}
+const T = (A) => A[0].map((_, j) => A.map((r) => r[j]));
+const conjM = (A) => A.map((r) => r.map((x) => x.conj()));
+const H = (A) => conjM(T(A)); // A^* (Hermitian conjugate)
+function eqM(A, B) { const [m, n] = dims(A), [p, q] = dims(B); if (m !== p || n !== q) return false; return A.every((r, i) => r.every((x, j) => x.eq(B[i][j]))); }
+const isSquare = (A) => A.length > 0 && A.length === A[0].length;
+const isZeroM = (A) => A.every((r) => r.every((x) => x.isZero()));
+const isIdentity = (A) => isSquare(A) && eqM(A, eye(A.length));
+const isSymmetric = (A) => isSquare(A) && eqM(A, T(A));
+const isHermitian = (A) => isSquare(A) && eqM(A, H(A));
+const isUnitary = (A) => isSquare(A) && isIdentity(mul(H(A), A));
+const isOrthogonal = (A) => isSquare(A) && A.every((r) => r.every((x) => x.isReal())) && isIdentity(mul(T(A), A));
+const isDiagonal = (A) => isSquare(A) && A.every((r, i) => r.every((x, j) => i === j || x.isZero()));
+const isUpper = (A) => isSquare(A) && A.every((r, i) => r.every((x, j) => j >= i || x.isZero()));
+const isLower = (A) => isSquare(A) && A.every((r, i) => r.every((x, j) => j <= i || x.isZero()));
+function trace(A) { if (!isSquare(A)) throw new SizeError('Trace needs a square matrix'); return simp(A.reduce((s, r, i) => s.add(r[i]), F0)); }
+function pow(A, k) {
+  if (!isSquare(A)) throw new SizeError('Powers need a square matrix');
+  if (k < 0) { const Ai = inv(A); if (!Ai) throw new RangeError('Singular matrix: no negative powers'); return pow(Ai, -k); }
+  let R = eye(A.length); for (let i = 0; i < k; i++) R = mul(R, A); return R;
+}
+function minor(A, i, j) { return A.filter((_, r) => r !== i).map((r) => r.filter((_, c) => c !== j)); }
+function hstack(A, B) { return A.map((r, i) => r.concat(B[i])); }
+function cols(A, from, to) { return A.map((r) => r.slice(from, to)); }
+
+/* Determinant by row reduction (exact). */
+function det(A) {
+  if (Array.isArray(A) && A.length === 0) return F1; // the 0×0 minor of a 1×1 matrix
+  if (!isSquare(A)) throw new SizeError('A determinant needs a square matrix');
+  const n = A.length, M = clone(A); let d = F1;
+  for (let c = 0; c < n; c++) {
+    let p = c; while (p < n && M[p][c].isZero()) p++;
+    if (p === n) return F0;
+    if (p !== c) { const t = M[p]; M[p] = M[c]; M[c] = t; d = d.neg(); }
+    const piv = M[c][c]; d = d.mul(piv);
+    for (let i = c + 1; i < n; i++) {
+      if (M[i][c].isZero()) continue;
+      const f = M[i][c].div(piv);
+      for (let j = c; j < n; j++) M[i][j] = M[i][j].sub(f.mul(M[c][j]));
+    }
+  }
+  return simp(d);
+}
+/* Determinant by cofactor expansion along the first row (independent of det()). */
+function detCofactor(A) {
+  if (Array.isArray(A) && A.length === 0) return F1;
+  if (!isSquare(A)) throw new SizeError('A determinant needs a square matrix');
+  const n = A.length;
+  if (n === 1) return A[0][0];
+  if (n === 2) return simp(A[0][0].mul(A[1][1]).sub(A[0][1].mul(A[1][0])));
+  let s = F0;
+  for (let j = 0; j < n; j++) {
+    if (A[0][j].isZero()) continue;
+    const t = A[0][j].mul(detCofactor(minor(A, 0, j)));
+    s = j % 2 ? s.sub(t) : s.add(t);
+  }
+  return simp(s);
+}
+const cofactor = (A, i, j) => { const m = det(minor(A, i, j)); return (i + j) % 2 ? m.neg() : m; };
+const cofactorMatrix = (A) => mapM(A, (_, i, j) => cofactor(A, i, j));
+const adj = (A) => T(cofactorMatrix(A));
+function invAdj(A) { const d = det(A); if (d.isZero()) return null; return scale(num(1).div(d), adj(A)); }
+function inv(A) {
+  if (!isSquare(A)) throw new SizeError('Only square matrices have inverses');
+  const n = A.length, red = rowReduce(hstack(A, eye(n)), { cols: n });
+  if (red.rank < n) return null;
+  return cols(red.R, n, 2 * n);
+}
+function inv2(A) { // 2x2 formula
+  const d = det(A); if (d.isZero()) return null;
+  return scale(num(1).div(d), [[A[1][1], A[0][1].neg()], [A[1][0].neg(), A[0][0]]]);
+}
+
+/* ---------- Row reduction with recorded steps ---------- */
+function coefTeX(c) { // -> { neg, body }: c times something = (neg ? '-' : '+') body something
+  c = simp(c);
+  if (c instanceof Frac) { const a = c.abs(); return { neg: c.sign() < 0, body: a.isOne() ? '' : a.toTeX() }; }
+  if (c.re.isZero()) { const a = c.im.abs(); return { neg: c.im.sign() < 0, body: (a.isOne() ? '' : a.isInt() ? a.toTeX() : a.toTeX()) + 'i' }; }
+  return { neg: false, body: '(' + c.toTeX() + ')' };
+}
+const R_ = (i) => 'R_{' + (i + 1) + '}';
+function addTeX(i, j, c) { const k = coefTeX(c); return R_(i) + ' \\leftarrow ' + R_(i) + (k.neg ? ' - ' : ' + ') + k.body + R_(j); }
+function swapTeX(i, j) { return R_(i) + ' \\leftrightarrow ' + R_(j); }
+function scaleTeX(i, piv) {
+  piv = simp(piv);
+  if (piv instanceof Frac) { const m = piv.inv(); const k = coefTeX(m); return R_(i) + ' \\leftarrow ' + (k.neg ? '-' : '') + k.body + R_(i); }
+  return R_(i) + ' \\leftarrow \\frac{1}{' + piv.toTeX() + '}' + R_(i);
+}
+function rowReduce(A0, opts = {}) {
+  checkRect(A0);
+  const M = clone(A0), m = M.length, n = M[0].length;
+  const nc = Math.min(opts.cols == null ? n : opts.cols, n);
+  const mode = opts.mode || 'rref', unit = mode === 'rref' ? true : opts.unit !== false;
+  const steps = [], ops = [], pivots = [];
+  const snap = (list, phase) => steps.push({ ops: list, M: M.map((r) => r.map(simp)), phase });
+  let r = 0;
+  for (let c = 0; c < nc && r < m; c++) {
+    let p = -1;
+    if (!M[r][c].isZero() && isPm1(M[r][c])) p = r;
+    else {
+      for (let i = r; i < m; i++) if (isPm1(M[i][c])) { p = i; break; }
+      if (p < 0) for (let i = r; i < m; i++) if (!M[i][c].isZero()) { p = i; break; }
+    }
+    if (p < 0) continue;
+    if (p !== r) { const t = M[p]; M[p] = M[r]; M[r] = t; ops.push({ t: 'swap', i: r, j: p }); snap([swapTeX(r, p)], 'forward'); }
+    if (unit && !M[r][c].isOne()) {
+      const piv = M[r][c], k = num(1).div(piv);
+      M[r] = M[r].map((x) => simp(x.mul(k)));
+      ops.push({ t: 'scale', i: r, c: k }); snap([scaleTeX(r, piv)], 'forward');
+    }
+    const list = [];
+    for (let i = r + 1; i < m; i++) {
+      if (M[i][c].isZero()) continue;
+      const f = M[i][c].div(M[r][c]);
+      M[i] = M[i].map((x, j) => simp(x.sub(f.mul(M[r][j]))));
+      ops.push({ t: 'add', i, j: r, c: simp(f.neg()) }); list.push(addTeX(i, r, f.neg()));
+    }
+    if (list.length) snap(list, 'forward');
+    pivots.push(c); r++;
+  }
+  const refIndex = steps.length;
+  const REF = M.map((row) => row.map(simp));
+  if (mode === 'rref') {
+    for (let k = pivots.length - 1; k >= 0; k--) {
+      const c = pivots[k], list = [];
+      for (let i = k - 1; i >= 0; i--) {
+        if (M[i][c].isZero()) continue;
+        const f = M[i][c].div(M[k][c]);
+        M[i] = M[i].map((x, j) => simp(x.sub(f.mul(M[k][j]))));
+        ops.push({ t: 'add', i, j: k, c: simp(f.neg()) }); list.push(addTeX(i, k, f.neg()));
+      }
+      if (list.length) snap(list, 'backward');
+    }
+  }
+  return { R: M.map((row) => row.map(simp)), REF, pivots, rank: pivots.length, steps, ops, refIndex };
+}
+function applyOps(A, ops) {
+  const M = clone(A);
+  for (const o of ops) {
+    if (o.t === 'swap') { const t = M[o.i]; M[o.i] = M[o.j]; M[o.j] = t; }
+    else if (o.t === 'scale') M[o.i] = M[o.i].map((x) => simp(x.mul(o.c)));
+    else M[o.i] = M[o.i].map((x, j) => simp(x.add(o.c.mul(M[o.j][j]))));
+  }
+  return M;
+}
+const rref = (A) => rowReduce(A).R;
+const rank = (A) => rowReduce(A).rank;
+
+/* Solve Ax = b: type 'none' | 'unique' | 'indeterminate', with x = particular + sum t_k basis_k. */
+function solve(A, b) {
+  checkRect(A);
+  const m = A.length, n = A[0].length;
+  if (b.length !== m) throw new SizeError('b must have one entry per equation');
+  const Ab = A.map((r, i) => r.concat([num(b[i])]));
+  const red = rowReduce(Ab);
+  const rankAb = red.rank, rankA = red.pivots.filter((c) => c < n).length;
+  if (rankA < rankAb) return { type: 'none', rankA, rankAb, red, n };
+  const R = red.R, piv = red.pivots;
+  const free = []; for (let c = 0; c < n; c++) if (!piv.includes(c)) free.push(c);
+  const x = Array(n).fill(F0); piv.forEach((c, row) => { x[c] = R[row][n]; });
+  const basis = free.map((f) => { const v = Array(n).fill(F0); v[f] = F1; piv.forEach((c, row) => { v[c] = simp(R[row][f].neg()); }); return v; });
+  return { type: free.length ? 'indeterminate' : 'unique', rankA, rankAb, x, free, basis, pivots: piv, red, n };
+}
+
+/* LDU without row exchanges. */
+function ldu(A) {
+  if (!isSquare(A)) throw new SizeError('LDU needs a square matrix');
+  const n = A.length, Up = clone(A), L = eye(n), steps = [];
+  for (let k = 0; k < n; k++) {
+    if (Up[k][k].isZero() && k < n - 1) {
+      return { ok: false, k, reason: `Pivot ${k + 1} is 0, so A has no LDU decomposition without a row exchange.`, L, Up };
+    }
+    const list = [];
+    for (let i = k + 1; i < n; i++) {
+      const l = simp(Up[i][k].div(Up[k][k])); L[i][k] = l;
+      if (!l.isZero()) { Up[i] = Up[i].map((x, j) => simp(x.sub(l.mul(Up[k][j])))); list.push(addTeX(i, k, l.neg())); }
+    }
+    if (list.length) steps.push({ ops: list, M: clone(Up) });
+  }
+  const piv = Up.map((r, k) => r[k]);
+  const D = mapM(zeros(n, n), (_, i, j) => (i === j ? piv[i] : F0));
+  const U = Up.map((row, k) => (piv[k].isZero() ? row.map((_, j) => (j === k ? F1 : F0)) : row.map((x) => simp(x.div(piv[k])))));
+  return { ok: true, L, D, U, Up, pivots: piv, steps, singular: piv.some((p) => p.isZero()) };
+}
+
+/* ---------- Vectors ---------- */
+function dot(u, v) { if (u.length !== v.length) throw new SizeError('Vectors of different lengths'); return simp(u.reduce((s, x, i) => s.add(x.mul(v[i])), F0)); }
+function cross(u, v) {
+  if (u.length !== 3 || v.length !== 3) throw new SizeError('The cross product is for vectors in R^3');
+  return [u[1].mul(v[2]).sub(u[2].mul(v[1])), u[2].mul(v[0]).sub(u[0].mul(v[2])), u[0].mul(v[1]).sub(u[1].mul(v[0]))].map(simp);
+}
+const triple = (u, v, w) => dot(u, cross(v, w));
+const norm2 = (u) => dot(u, u);
+const vsub = (u, v) => u.map((x, i) => simp(x.sub(v[i])));
+const vadd = (u, v) => u.map((x, i) => simp(x.add(v[i])));
+const vscale = (c, u) => u.map((x) => simp(num(c).mul(x)));
+const colOf = (v) => v.map((x) => [x]);
+const colAt = (A, j) => A.map((r) => r[j]);
+
+/* ---------- TeX helpers ---------- */
+function tex(x) { return (typeof x === 'number' || typeof x === 'bigint' || typeof x === 'string') ? num(x).toTeX() : simp(x).toTeX(); }
+function texP(x) { // parenthesised when it starts with a sign or has two parts
+  x = simp(typeof x === 'object' ? x : num(x));
+  if (x instanceof Frac) return x.sign() < 0 ? '(' + x.toTeX() + ')' : x.toTeX();
+  if (x.re.isZero() && x.im.sign() > 0) return x.toTeX();
+  return '(' + x.toTeX() + ')';
+}
+function texMat(A, o = {}) {
+  const cell = o.cell || tex;
+  const body = A.map((r) => r.map(cell).join(' & ')).join(' \\\\ ');
+  if (o.aug != null) {
+    const n = A[0].length, spec = 'c'.repeat(o.aug) + '|' + 'c'.repeat(n - o.aug);
+    return '\\left(\\begin{array}{' + spec + '} ' + body + ' \\end{array}\\right)';
+  }
+  const env = o.env || 'pmatrix';
+  return '\\begin{' + env + '} ' + body + ' \\end{' + env + '}';
+}
+const texDet = (A) => texMat(A, { env: 'vmatrix' });
+const texCol = (v) => texMat(v.map((x) => [x]));
+const texTuple = (v) => '(' + v.map(tex).join(',\\ ') + ')';
+function texTerm(c, v, first) { // c·v as a term of a sum
+  c = simp(num(c)); if (c.isZero()) return '';
+  const k = coefTeX(c);
+  const s = first ? (k.neg ? '-' : '') : (k.neg ? ' - ' : ' + ');
+  return s + (k.body || (v ? '' : '1')) + v;
+}
+function texLin(terms, constant) { // terms: [[coef, 'x'], …]
+  let out = '';
+  for (const [c, v] of terms) { const t = texTerm(c, v, out === ''); out += t; }
+  if (constant != null && !num(constant).isZero()) out += texTerm(constant, '', out === '');
+  return out === '' ? '0' : out;
+}
+function surd(q) { // sqrt(q) = c * sqrt(m), m square-free integer
+  q = Frac.from(q); if (q.sign() < 0) throw new RangeError('Square root of a negative number');
+  let a = q.n * q.d, out = 1n; const b = q.d;
+  if (a === 0n) return { c: F0, m: 1n };
+  for (let p = 2n; p * p <= a && p < 100000n; p++) while (a % (p * p) === 0n) { a /= p * p; out *= p; }
+  return { c: new Frac(out, b), m: a };
+}
+function texCoefSurd(c, m) { // c * sqrt(m)
+  c = Frac.from(c); m = BigInt(m);
+  if (c.isZero()) return '0';
+  if (m === 1n) return c.toTeX();
+  const s = c.sign() < 0 ? '-' : '', a = babs(c.n), r = '\\sqrt{' + m + '}';
+  const top = (a === 1n ? '' : a.toString()) + r;
+  return s + (c.d === 1n ? top : '\\frac{' + top + '}{' + c.d + '}');
+}
+const texSqrt = (q) => { const s = surd(q); return texCoefSurd(s.c, s.m); };
+function texOverSqrt(p, N) { // p / sqrt(N), rationalised
+  const s = surd(N); if (s.c.isZero()) throw new RangeError('Division by zero');
+  return texCoefSurd(Frac.from(p).div(s.c.mul(new Frac(s.m))), s.m);
+}
+function texRowCol(A, B, i, j) { // "a·b + c·d + …" for entry (i, j) of AB
+  return A[i].map((x, k) => texP(x) + '\\cdot ' + texP(B[k][j])).join(' + ');
+}
+
+/* ---------- Seeded random numbers ---------- */
+function rng(seed) {
+  let a = (seed >>> 0) || 1;
+  const next = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const R = {
+    seed, next,
+    int: (lo, hi) => lo + Math.floor(next() * (hi - lo + 1)),
+    nz: (lo, hi) => { let x; do x = R.int(lo, hi); while (x === 0); return x; },
+    pick: (arr) => arr[Math.floor(next() * arr.length)],
+    chance: (p) => next() < p,
+    shuffle: (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(next() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; },
+    mat: (m, n, lo, hi, zeroChance = 0) => Array.from({ length: m }, () => Array.from({ length: n }, () => F(R.chance(zeroChance) ? 0 : R.int(lo, hi)))),
+    vec: (n, lo, hi) => Array.from({ length: n }, () => F(R.int(lo, hi)))
+  };
+  return R;
+}
+const maxAbs = (A) => A.flat().reduce((m, x) => Math.max(m, Math.abs(simp(x).re.toNumber()), Math.abs(simp(x).im.toNumber())), 0);
+/* An integer matrix with determinant ±1 (or detTarget), entries at most `bound`. */
+function randUnimodular(R, n, bound = 6, detSign = 0) {
+  for (let tries = 0; tries < 400; tries++) {
+    const L = eye(n), U = eye(n);
+    for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) { L[i][j] = F(R.int(-2, 2)); U[j][i] = F(R.int(-2, 2)); }
+    let A = mul(L, U);
+    if (R.chance(0.5)) A = R.shuffle(A);
+    if (detSign && det(A).sign() !== detSign) { A = A.slice(); A[0] = A[0].map((x) => x.neg()); }
+    if (maxAbs(A) <= bound && A.flat().filter((x) => x.isZero()).length <= Math.floor(n * n / 3)) return A;
+  }
+  return eye(n);
+}
+
+G.LA = {
+  Frac, Cx, F, F0, F1, I, num, simp, isCx, isPm1, bgcd, bisqrt,
+  SizeError, mat, vec, dims, sizeStr, zeros, eye, clone, mapM, checkRect, add, sub, scale, neg, canMul, mul, T, conjM, H, eqM,
+  isSquare, isZeroM, isIdentity, isSymmetric, isHermitian, isUnitary, isOrthogonal, isDiagonal, isUpper, isLower,
+  trace, pow, minor, hstack, cols, det, detCofactor, cofactor, cofactorMatrix, adj, invAdj, inv, inv2,
+  coefTeX, addTeX, swapTeX, scaleTeX, rowReduce, applyOps, rref, rank, solve, ldu,
+  dot, cross, triple, norm2, vsub, vadd, vscale, colOf, colAt,
+  tex, texP, texMat, texDet, texCol, texTuple, texTerm, texLin, surd, texCoefSurd, texSqrt, texOverSqrt, texRowCol,
+  rng, maxAbs, randUnimodular,
+  GEN: {}, WORKED: {}
+};
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<!-- ===================================================================
+     la-gen-m1: Module 1 practice generators. Each make(R) returns
+     { prompt, answer, steps, check: { ok, notes } } built from its own numbers,
+     or null for a degenerate draw (the app then draws again).
+     =================================================================== -->
+<script id="la-gen-m1">
+(function (G) {
+'use strict';
+const LA = G.LA;
+const { F, F0, F1, num, simp, mat, vec, mul, add, scale, T, eqM, det, trace, pow, dot, cross, norm2, vsub, minor,
+  tex, texP, texMat, texDet, texTuple, texTerm, texLin, texCoefSurd, texSqrt, texOverSqrt, texRowCol, surd,
+  dims, zeros, isSymmetric, isZeroM } = LA;
+
+/* Shared helpers for every generator block */
+const H = LA.H_ = LA.H_ || {};
+H.D = (t) => '$$' + t + '$$';
+H.M = (t) => '$' + t + '$';
+H.raw = (s) => (s2) => s2; // identity cell
+H.exprMat = (X, Y) => {
+  const m = dims(X)[0], p = dims(Y)[1];
+  return texMat(Array.from({ length: m }, (_, i) => Array.from({ length: p }, (_, j) => texRowCol(X, Y, i, j))), { cell: (s) => s });
+};
+H.colMethod = (X, Y) => { // product built column by column: column j of XY = sum_k y_kj (column k of X)
+  const [m, n] = dims(X), p = dims(Y)[1], C = zeros(m, p);
+  for (let j = 0; j < p; j++) for (let k = 0; k < n; k++) for (let i = 0; i < m; i++) C[i][j] = simp(C[i][j].add(Y[k][j].mul(X[i][k])));
+  return C;
+};
+H.check = (items) => ({ ok: items.every((c) => !!c[1]), notes: items.map((c) => c[0]), failed: items.filter((c) => !c[1]).map((c) => c[0]) });
+H.det2Expr = (m) => texP(m[0][0]) + '\\cdot ' + texP(m[1][1]) + ' - ' + texP(m[0][1]) + '\\cdot ' + texP(m[1][0]);
+H.expand3 = (A) => { // cofactor expansion of a 3x3 along the first row, as two TeX lines
+  const ms = [0, 1, 2].map((j) => minor(A, 0, j));
+  const sgn = ['', ' - ', ' + '];
+  const l1 = texDet(A) + ' = ' + [0, 1, 2].map((j) => (j ? sgn[j] : '') + texP(A[0][j]) + texDet(ms[j])).join('');
+  const l2 = [0, 1, 2].map((j) => (j ? sgn[j] : '') + texP(A[0][j]) + '\\bigl(' + H.det2Expr(ms[j]) + '\\bigr)').join('');
+  const l3 = [0, 1, 2].map((j) => (j ? sgn[j] : '') + texP(A[0][j]) + '\\cdot ' + texP(det(ms[j]))).join('');
+  return '\\begin{aligned}' + l1 + ' \\\\ &= ' + l2 + ' \\\\ &= ' + l3 + ' = ' + tex(det(A)) + '\\end{aligned}';
+};
+H.ul = (items) => '<ul>' + items.map((x) => '<li>' + x + '</li>').join('') + '</ul>';
+H.chip = (s, ok) => '<div class="inset rounded-lg px-2.5 py-1.5 text-sm">' + s + (ok === undefined ? '' : ok ? ' <span class="text-emerald-600 dark:text-emerald-400 font-semibold">✓</span>' : ' <span class="text-rose-600 dark:text-rose-400 font-semibold">✗</span>') + '</div>';
+const { D, M } = H;
+const sz = (A) => dims(A)[0] + '\\times ' + dims(A)[1];
+
+/* 1. Which products are defined? */
+LA.GEN['m1.defined'] = {
+  module: 'm1', label: 'Which products are defined?',
+  make(R) {
+    const names = ['A', 'B', 'C', 'D'];
+    let sizes, defined, pairs;
+    for (let t = 0; ; t++) {
+      if (t > 500) return null;
+      sizes = names.map(() => [R.int(1, 3), R.int(1, 3)]);
+      if (sizes.some(([a, b]) => a === 1 && b === 1)) continue;
+      if (new Set(sizes.map((s) => s.join('x'))).size < 3) continue;
+      pairs = [];
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if (i !== j) pairs.push([i, j]);
+      defined = pairs.filter(([i, j]) => sizes[i][1] === sizes[j][0]);
+      const mid = defined.filter(([i, j]) => { const k = sizes[i][0] * sizes[j][1]; return k >= 2 && k <= 9; });
+      if (defined.length < 3 || defined.length > 7 || mid.length < 2) continue;
+      break;
+    }
+    const Ms = sizes.map(([a, b]) => R.mat(a, b, -3, 4, 0.15));
+    const ask = R.shuffle(defined.filter(([i, j]) => { const k = sizes[i][0] * sizes[j][1]; return k >= 2 && k <= 9; })).slice(0, 2);
+    const nm = ([i, j]) => names[i] + names[j];
+    const prods = ask.map(([i, j]) => mul(Ms[i], Ms[j]));
+    const show = (i) => names[i] + ' = ' + texMat(Ms[i]);
+    const prompt = '<p>Let</p>' + D(show(0) + ',\\qquad ' + show(1)) + D(show(2) + ',\\qquad ' + show(3)) +
+      '<p><strong>(a)</strong> Which of the twelve products ' + M('XY') + ' with ' + M('X \\ne Y') + ' (' + M('AB, BA, AC, \\dots, DC') + ') are defined? Give the size of each defined one.</p>' +
+      '<p><strong>(b)</strong> Compute ' + M(nm(ask[0])) + ' and ' + M(nm(ask[1])) + '.</p>';
+    const table = '<div class="grid sm:grid-cols-2 gap-1.5 mt-2">' + pairs.map(([i, j]) => {
+      const ok = sizes[i][1] === sizes[j][0];
+      return H.chip(M(names[i] + names[j]) + ': ' + M('(' + sz(Ms[i]) + ')(' + sz(Ms[j]) + ')') + ' → ' +
+        (ok ? 'defined, ' + M(sizes[i][0] + '\\times ' + sizes[j][1]) : 'not defined (' + M(sizes[i][1] + ' \\ne ' + sizes[j][0]) + ')'), ok);
+    }).join('') + '</div>';
+    const steps = [
+      'Write each size first: ' + names.map((n, i) => M(n) + ' is ' + M(sz(Ms[i]))).join(', ') + '.',
+      M('XY') + ' is defined exactly when (columns of ' + M('X') + ') = (rows of ' + M('Y') + '), and then ' + M('XY') + ' has size (rows of ' + M('X') + ') × (columns of ' + M('Y') + '). Check the inner numbers for all twelve:' + table,
+      ...ask.map((pq, k) => 'Entry ' + M('(i,j)') + ' of ' + M(nm(pq)) + ' is row ' + M('i') + ' of ' + M(names[pq[0]]) + ' times column ' + M('j') + ' of ' + M(names[pq[1]]) + ':' +
+        D(nm(pq) + ' = ' + H.exprMat(Ms[pq[0]], Ms[pq[1]]) + ' = ' + texMat(prods[k]))),
+      'Check one product another way, e.g. ' + M('(' + nm(ask[0]) + ')^{T} = ' + names[ask[0][1]] + '^{T}' + names[ask[0][0]] + '^{T}') + ', or build a column as a combination of the columns of the left matrix.'
+    ];
+    const answer = '<p><strong>Defined:</strong> ' + defined.map(([i, j]) => M(names[i] + names[j] + '\\ (' + sizes[i][0] + '\\times ' + sizes[j][1] + ')')).join(', ') +
+      '. The other ' + (12 - defined.length) + ' are not defined.</p>' + D(ask.map((pq, k) => nm(pq) + ' = ' + texMat(prods[k])).join(',\\qquad '));
+    let classOk = true;
+    for (const [i, j] of pairs) { let ok = true; try { mul(Ms[i], Ms[j]); } catch (e) { ok = false; } if (ok !== (sizes[i][1] === sizes[j][0])) classOk = false; }
+    const check = H.check([
+      ['Defined / not defined agrees with actually multiplying', classOk],
+      ['Both products agree with the column-by-column method', ask.every((pq, k) => eqM(prods[k], H.colMethod(Ms[pq[0]], Ms[pq[1]])))],
+      ['(XY)ᵀ = YᵀXᵀ holds for both', ask.every((pq, k) => eqM(T(prods[k]), mul(T(Ms[pq[1]]), T(Ms[pq[0]]))))]
+    ]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 2. Linear combinations and transposes */
+LA.GEN['m1.lincomb'] = {
+  module: 'm1', label: 'Sums, scalar multiples, transposes',
+  make(R) {
+    const [m, n] = R.pick([[2, 3], [3, 2], [2, 2], [3, 3]]);
+    const A = R.mat(m, n, -3, 5, 0.1), B = R.mat(n, m, -3, 5, 0.1);
+    const p = R.pick([2, 3, -2, 4]), q = R.pick([-3, -2, 2, 3, -1]);
+    const BT = T(B), pA = scale(p, A), qBT = scale(q, BT), S = add(pA, qBT);
+    const name = texLin([[p, 'A'], [q, 'B^{T}']]);
+    const nameT = texLin([[p, 'A^{T}'], [q, 'B']]);
+    const prompt = '<p>Let</p>' + D('A = ' + texMat(A) + ',\\qquad B = ' + texMat(B)) +
+      '<p><strong>(a)</strong> Compute ' + M(name) + '. <strong>(b)</strong> Compute ' + M('\\left(' + name + '\\right)^{T}') + ' and compare it with ' + M(nameT) + '.</p>';
+    const sumExpr = texMat(A.map((r, i) => r.map((x, j) => tex(pA[i][j]) + (qBT[i][j].sign() < 0 ? ' - ' + tex(qBT[i][j].neg()) : ' + ' + tex(qBT[i][j])))), { cell: (s) => s });
+    const steps = [
+      'Sizes: ' + M('A') + ' is ' + M(sz(A)) + ' and ' + M('B') + ' is ' + M(sz(B)) + ', so ' + M('B^{T}') + ' is ' + M(sz(BT)) + ': the same size as ' + M('A') + ', so the sum is defined.',
+      'Transpose first: the rows of ' + M('B') + ' become the columns of ' + M('B^{T}') + '.' + D('B^{T} = ' + texMat(BT)),
+      'Multiply every entry by the scalar:' + D(texTerm(p, 'A', true) + ' = ' + texMat(pA) + ',\\qquad ' + texTerm(q, 'B^{T}', true) + ' = ' + texMat(qBT)),
+      'Add entry by entry:' + D(name + ' = ' + sumExpr + ' = ' + texMat(S)),
+      'For (b), transpose the answer (rows ↔ columns). Because ' + M('(X+Y)^{T} = X^{T} + Y^{T}') + ', ' + M('(cX)^{T} = cX^{T}') + ' and ' + M('(B^{T})^{T} = B') + ', it equals ' + M(nameT) + ':' +
+        D('\\left(' + name + '\\right)^{T} = ' + texMat(T(S)) + ' = ' + nameT)
+    ];
+    const answer = D(name + ' = ' + texMat(S)) + D('\\left(' + name + '\\right)^{T} = ' + nameT + ' = ' + texMat(T(S)));
+    const other = add(scale(p, T(A)), scale(q, B));
+    const check = H.check([
+      ['(pA + qBᵀ)ᵀ recomputed as pAᵀ + qB', eqM(T(S), other)],
+      ['Entry-by-entry recomputation agrees', S.every((r, i) => r.every((x, j) => x.eq(F(p).mul(A[i][j]).add(F(q).mul(B[j][i])))))]
+    ]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 3. Products, AB ≠ BA */
+LA.GEN['m1.commute'] = {
+  module: 'm1', label: 'Products and AB ≠ BA',
+  make(R) {
+    if (R.chance(0.3)) { // a diagonal matrix on the left and on the right
+      const d = R.shuffle([-1, 2, 3, -2, 4]).slice(0, 3);
+      const Dg = mat([[d[0], 0, 0], [0, d[1], 0], [0, 0, d[2]]]);
+      const B = R.mat(3, 3, -3, 4, 0.1);
+      if (B.every((r, i) => r.every((x, j) => i === j || x.isZero()))) return null;
+      const DB = mul(Dg, B), BD = mul(B, Dg);
+      if (eqM(DB, BD)) return null;
+      const prompt = '<p>Let</p>' + D('D = ' + texMat(Dg) + ',\\qquad B = ' + texMat(B)) +
+        '<p>Compute ' + M('DB') + ' and ' + M('BD') + ' without writing out every row-times-column sum. Do ' + M('D') + ' and ' + M('B') + ' commute?</p>';
+      const steps = [
+        'A diagonal matrix on the <strong>left</strong> multiplies each <strong>row</strong>: row ' + M('i') + ' of ' + M('DB') + ' is ' + M('d_i') + ' times row ' + M('i') + ' of ' + M('B') + '.' +
+          D('DB = ' + texMat(B.map((r, i) => r.map((x) => texP(d[i]) + '\\cdot ' + texP(x))), { cell: (s) => s }) + ' = ' + texMat(DB)),
+        'On the <strong>right</strong> it multiplies each <strong>column</strong>: column ' + M('j') + ' of ' + M('BD') + ' is ' + M('d_j') + ' times column ' + M('j') + ' of ' + M('B') + '.' +
+          D('BD = ' + texMat(B.map((r) => r.map((x, j) => texP(x) + '\\cdot ' + texP(d[j]))), { cell: (s) => s }) + ' = ' + texMat(BD)),
+        'Compare: entry ' + M('(i,j)') + ' is ' + M('d_i b_{ij}') + ' in ' + M('DB') + ' but ' + M('b_{ij} d_j') + ' in ' + M('BD') + '. With different ' + M('d') + "'s these differ wherever " + M('b_{ij} \\ne 0') + ' off the diagonal, so ' + M('DB \\ne BD') + '.'
+      ];
+      const answer = D('DB = ' + texMat(DB) + ',\\qquad BD = ' + texMat(BD)) + '<p>' + M('DB \\ne BD') + ': they do not commute.</p>';
+      const check = H.check([
+        ['Row/column scaling agrees with full multiplication', eqM(DB, H.colMethod(Dg, B)) && eqM(BD, H.colMethod(B, Dg))],
+        ['tr(DB) = tr(BD)', trace(DB).eq(trace(BD))]
+      ]);
+      return { prompt, answer, steps, check };
+    }
+    const n = R.pick([2, 2, 3]);
+    const A = n === 2 ? R.mat(2, 2, -3, 4, 0.1) : R.mat(3, 3, -2, 3, 0.2);
+    const B = n === 2 ? R.mat(2, 2, -3, 4, 0.1) : R.mat(3, 3, -2, 3, 0.2);
+    const AB = mul(A, B), BA = mul(B, A);
+    if (eqM(AB, BA) || isZeroM(AB)) return null;
+    const C = LA.sub(AB, BA);
+    const prompt = '<p>Let</p>' + D('A = ' + texMat(A) + ',\\qquad B = ' + texMat(B)) +
+      '<p><strong>(a)</strong> Compute ' + M('AB') + ' and ' + M('BA') + '. <strong>(b)</strong> Find ' + M('AB - BA') + '. Do ' + M('A') + ' and ' + M('B') + ' commute? <strong>(c)</strong> Check your work with the traces.</p>';
+    const steps = [
+      'Both are ' + M(n + '\\times ' + n) + ', so both products are defined and ' + M(n + '\\times ' + n) + '. Entry ' + M('(i,j)') + ' of ' + M('AB') + ' = row ' + M('i') + ' of ' + M('A') + ' · column ' + M('j') + ' of ' + M('B') + ':' +
+        D('AB = ' + H.exprMat(A, B) + ' = ' + texMat(AB)),
+      'Now the other order: rows of ' + M('B') + ' with columns of ' + M('A') + '.' + D('BA = ' + H.exprMat(B, A) + ' = ' + texMat(BA)),
+      'Subtract entry by entry:' + D('AB - BA = ' + texMat(C)) + 'This is not the zero matrix, so ' + M('AB \\ne BA') + ': ' + M('A') + ' and ' + M('B') + ' do not commute.',
+      'Check: ' + M('\\operatorname{tr}(AB) = \\operatorname{tr}(BA)') + ' always holds, even when ' + M('AB \\ne BA') + '. Here both equal ' + M(tex(trace(AB))) + ' ✓ (so ' + M('AB - BA') + ' must have trace ' + M('0') + ').'
+    ];
+    const answer = D('AB = ' + texMat(AB) + ',\\qquad BA = ' + texMat(BA)) + D('AB - BA = ' + texMat(C) + ' \\ne O') + '<p>They do not commute; ' + M('\\operatorname{tr}(AB) = \\operatorname{tr}(BA) = ' + tex(trace(AB))) + '.</p>';
+    const check = H.check([
+      ['Column method gives the same AB and BA', eqM(AB, H.colMethod(A, B)) && eqM(BA, H.colMethod(B, A))],
+      ['(AB)ᵀ = BᵀAᵀ', eqM(T(AB), mul(T(B), T(A)))],
+      ['tr(AB) = tr(BA) and tr(AB − BA) = 0', trace(AB).eq(trace(BA)) && trace(C).isZero()]
+    ]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 4. Powers and A^n */
+LA.GEN['m1.power'] = {
+  module: 'm1', label: 'Powers and a formula for Aⁿ',
+  make(R) {
+    const v = R.pick(['shear', 'diag', 'nil', 'uni', 'jordan']);
+    const cells = (rows) => texMat(rows, { cell: (s) => s });
+    const pw = (a) => (a < 0 ? '(' + a + ')' : '' + a);
+    let A, f, gen, N, why;
+    if (v === 'shear') {
+      const k = R.nz(-3, 4), up = R.chance(0.6);
+      A = up ? mat([[1, k], [0, 1]]) : mat([[1, 0], [k, 1]]);
+      f = (n) => (up ? mat([[1, k * n], [0, 1]]) : mat([[1, 0], [k * n, 1]]));
+      const kn = texTerm(k, 'n', true);
+      gen = up ? cells([['1', kn], ['0', '1']]) : cells([['1', '0'], [kn, '1']]);
+      N = R.pick([10, 20, 50]);
+      why = 'Each extra factor of ' + M('A') + ' adds ' + M(tex(F(k))) + ' once more to the off-diagonal entry, so after ' + M('n') + ' factors it is ' + M(kn) + '.';
+    } else if (v === 'diag') {
+      const ds = R.shuffle([-1, 2, -2, 3]).slice(0, R.pick([2, 3]));
+      A = ds.map((d, i) => ds.map((_, j) => F(i === j ? d : 0)));
+      f = (n) => ds.map((d, i) => ds.map((_, j) => (i === j ? F(d).pow(n) : F0)));
+      gen = cells(ds.map((d, i) => ds.map((_, j) => (i === j ? pw(d) + '^{n}' : '0'))));
+      N = 5;
+      why = 'For a diagonal matrix the diagonal entries never mix: ' + M('A^n') + ' just raises each diagonal entry to the power ' + M('n') + '.';
+    } else if (v === 'nil') {
+      const a = R.nz(-3, 3), b = R.int(-3, 3), c = R.nz(-3, 3);
+      A = mat([[0, a, b], [0, 0, c], [0, 0, 0]]);
+      const A2 = mul(A, A);
+      f = (n) => (n === 1 ? A : n === 2 ? A2 : zeros(3, 3));
+      gen = 'O\\ \\ (n \\ge 3)';
+      N = 10;
+      why = 'The zeros on and below the diagonal move one step further up with each factor: ' + M('A^2') + ' has one non-zero entry left in the corner and ' + M('A^3 = O') + '. Then ' + M('A^n = A^3 A^{n-3} = O') + ' for every ' + M('n \\ge 3') + '.';
+    } else if (v === 'uni') {
+      const a = R.nz(-2, 3), b = R.int(-2, 3), c = R.nz(-2, 3), ac = a * c;
+      A = mat([[1, a, b], [0, 1, c], [0, 0, 1]]);
+      f = (n) => mat([[1, n * a, n * b + (n * (n - 1) / 2) * ac], [0, 1, n * c], [0, 0, 1]]);
+      let corner = b ? texTerm(b, 'n', true) : '';
+      const half = F(ac, 2);
+      if (half.isInt()) corner += texTerm(half, 'n(n-1)', corner === '');
+      else corner += (ac < 0 ? (corner ? ' - ' : '-') : (corner ? ' + ' : '')) + '\\frac{' + (Math.abs(ac) === 1 ? '' : Math.abs(ac)) + 'n(n-1)}{2}';
+      gen = cells([['1', texTerm(a, 'n', true), corner], ['0', '1', texTerm(c, 'n', true)], ['0', '0', '1']]);
+      N = 10;
+      why = 'Write ' + M('A = I + N') + ' with ' + M('N') + ' the part above the diagonal. Then ' + M('N^3 = O') + ' and ' + M('IN = NI') +
+        ', so the binomial theorem is allowed: ' + M('A^n = I + nN + \\tfrac{n(n-1)}{2}N^2') + ', where ' + M('N^2') + ' has the single entry ' + M(tex(F(ac))) + ' in the corner.';
+    } else {
+      const a = R.pick([-1, 2, 3, -2]), b = R.pick([1, 2, -1]);
+      A = mat([[a, b], [0, a]]);
+      f = (n) => [[F(a).pow(n), F(n * b).mul(F(a).pow(n - 1))], [F0, F(a).pow(n)]];
+      gen = cells([[pw(a) + '^{n}', texTerm(b, 'n', true) + '\\cdot ' + pw(a) + '^{n-1}'], ['0', pw(a) + '^{n}']]);
+      N = a === 3 ? 4 : a === -1 ? 9 : 5;
+      why = 'Write ' + M('A = ' + a + 'I + N') + ' with ' + M('N = ' + texMat(mat([[0, b], [0, 0]]))) + '. Since ' + M('N^2 = O') + ' and ' + M('I') + ' commutes with ' + M('N') +
+        ', ' + M('A^n = ' + pw(a) + '^{n} I + n\\,' + pw(a) + '^{n-1} N') + '.';
+    }
+    const A2 = mul(A, A), A3 = mul(A2, A), AN = f(N);
+    const prompt = '<p>Let</p>' + D('A = ' + texMat(A)) + '<p><strong>(a)</strong> Compute ' + M('A^2') + ' and ' + M('A^3') + '. <strong>(b)</strong> Find a formula for ' + M('A^n') + ' (' + M('n \\ge 1') + '). <strong>(c)</strong> Use it to write down ' + M('A^{' + N + '}') + '.</p>';
+    const steps = [
+      D('A^2 = AA = ' + H.exprMat(A, A) + ' = ' + texMat(A2)),
+      D('A^3 = A^2A = ' + H.exprMat(A2, A) + ' = ' + texMat(A3)),
+      'Spot the pattern. ' + why + D('A^n = ' + gen),
+      'Check the formula: ' + M('n = 1, 2, 3') + ' give back ' + M('A, A^2, A^3') + ' ✓. (To prove it, show ' + M('A^{n}A') + ' has the same form with ' + M('n+1') + '.)',
+      'Substitute ' + M('n = ' + N) + ':' + D('A^{' + N + '} = ' + texMat(AN))
+    ];
+    const answer = D('A^2 = ' + texMat(A2) + ',\\quad A^3 = ' + texMat(A3)) + D('A^n = ' + gen + ',\\qquad A^{' + N + '} = ' + texMat(AN));
+    let formulaOk = true;
+    for (let n = 1; n <= 8; n++) if (!eqM(pow(A, n), f(n))) formulaOk = false;
+    const check = H.check([
+      ['Formula equals repeated multiplication for n = 1, …, 8', formulaOk],
+      ['A^' + N + ' from the formula equals A multiplied ' + N + ' times', eqM(pow(A, N), AN)]
+    ]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 5. Unknowns that make a matrix symmetric */
+LA.GEN['m1.symmetric'] = {
+  module: 'm1', label: 'Symmetric matrices with unknowns',
+  make(R) {
+    const lf = (x, y, z, c) => ({ x: F(x), y: F(y), z: F(z), c: F(c) });
+    const lfTeX = (e) => texLin([[e.x, 'x'], [e.y, 'y'], [e.z, 'z']], e.c);
+    const sol = { x: F(R.nz(-4, 5)), y: F(R.int(-4, 5)), z: F(R.int(-4, 5)) };
+    const ev = (e) => e.x.mul(sol.x).add(e.y.mul(sol.y)).add(e.z.mul(sol.z)).add(e.c);
+    const x0 = Number(sol.x.n), y0 = Number(sol.y.n), z0 = Number(sol.z.n);
+    let a1 = R.pick([1, 2, 3, -1]), c1 = R.pick([1, 2, 3, -1, -2]); if (a1 === c1) c1 = a1 + 2;
+    const b1 = R.int(-5, 5), d1 = (a1 - c1) * x0 + b1;
+    const al = R.pick([1, 2, -1]), be = R.pick([1, -1, 2]), ga = R.int(-3, 3), ka = al * y0 + be * x0 + ga;
+    let a3 = R.pick([1, 2, 3]), c3 = R.pick([-1, 1, 2, 4]); if (a3 === c3) c3 = -1;
+    const b3 = R.int(-4, 4), d3 = (a3 - c3) * z0 + b3;
+    const E = [[null, null, null], [null, null, null], [null, null, null]];
+    const put = (i, j, p, q) => { if (R.chance(0.5)) { E[i][j] = p; E[j][i] = q; } else { E[i][j] = q; E[j][i] = p; } };
+    put(0, 1, lf(a1, 0, 0, b1), lf(c1, 0, 0, d1));
+    put(0, 2, lf(be, al, 0, ga), lf(0, 0, 0, ka));
+    put(1, 2, lf(0, 0, a3, b3), lf(0, 0, c3, d3));
+    E[0][0] = lf(0, 0, 0, R.int(-3, 5)); E[1][1] = lf(1, 1, 0, 0); E[2][2] = lf(0, 0, 0, R.int(-3, 5));
+    const S = E.map((r) => r.map(ev));
+    const prompt = '<p>Find ' + M('x') + ', ' + M('y') + ', ' + M('z') + ' so that ' + M('A') + ' is symmetric, then write out ' + M('A') + '.</p>' + D('A = ' + texMat(E, { cell: lfTeX }));
+    const known = {};
+    const solveStep = (i, j, v) => {
+      const L = E[i][j], Rr = E[j][i];
+      const diff = { x: L.x.sub(Rr.x), y: L.y.sub(Rr.y), z: L.z.sub(Rr.z), c: L.c.sub(Rr.c) };
+      let coef = diff[v], rhs = diff.c.neg();
+      const subs = [];
+      for (const w of ['x', 'y', 'z']) if (w !== v && !diff[w].isZero()) { rhs = rhs.sub(diff[w].mul(known[w])); subs.push(M(w + ' = ' + tex(known[w]))); }
+      const val = rhs.div(coef); known[v] = val;
+      return 'Entries ' + M('(' + (i + 1) + ',' + (j + 1) + ')') + ' and ' + M('(' + (j + 1) + ',' + (i + 1) + ')') + ' must be equal:' +
+        D(lfTeX(L) + ' = ' + lfTeX(Rr)) + (subs.length ? 'Put in ' + subs.join(', ') + ' (found above). ' : '') +
+        'Collect ' + M(v) + ' on one side: ' + M(texTerm(coef, v, true) + ' = ' + tex(rhs)) + ', so ' + M(v + ' = ' + tex(val)) + '.';
+    };
+    const steps = [
+      'Symmetric means ' + M('A^{T} = A') + ', i.e. ' + M('a_{ij} = a_{ji}') + ': the matrix is a mirror image across the main diagonal. A ' + M('3\\times 3') + ' matrix has three pairs above/below the diagonal, so three equations. The diagonal entries (here ' + M('x + y') + ' in the middle) give <em>no</em> condition.',
+      solveStep(0, 1, 'x'), solveStep(0, 2, 'y'), solveStep(1, 2, 'z'),
+      'Substitute back (the middle entry is ' + M('x + y = ' + tex(S[1][1])) + '):' + D('A = ' + texMat(S)) + 'Check: each entry equals its mirror image across the diagonal ✓.'
+    ];
+    const answer = '<p>' + M('x = ' + tex(sol.x) + ',\\ y = ' + tex(sol.y) + ',\\ z = ' + tex(sol.z)) + '</p>' + D('A = ' + texMat(S));
+    const check = H.check([
+      ['Substituting x, y, z gives Aᵀ = A', isSymmetric(S)],
+      ['The step-by-step values are the chosen solution', known.x.eq(sol.x) && known.y.eq(sol.y) && known.z.eq(sol.z)],
+      ['Each equation has exactly one solution (non-zero coefficient)', a1 !== c1 && al !== 0 && a3 !== c3]
+    ]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 6. Dot and cross product, angle, area */
+LA.GEN['m1.dotcross'] = {
+  module: 'm1', label: 'Dot product, cross product, angle, area',
+  make(R) {
+    const u = R.vec(3, -3, 4), v = R.vec(3, -3, 4);
+    const c = cross(u, v);
+    if (u.every((x) => x.isZero()) || v.every((x) => x.isZero()) || c.every((x) => x.isZero())) return null;
+    const d = dot(u, v), nu = norm2(u), nv = norm2(v), nc = norm2(c);
+    const [u1, u2, u3] = u, [v1, v2, v3] = v;
+    const P = texP;
+    const prompt = '<p>Let ' + M('\\mathbf u = ' + texTuple(u)) + ' and ' + M('\\mathbf v = ' + texTuple(v)) + '.</p>' +
+      '<p><strong>(a)</strong> ' + M('\\mathbf u\\cdot\\mathbf v') + ' and ' + M('\\cos\\theta') + ', where ' + M('\\theta') + ' is the angle between them. <strong>(b)</strong> ' + M('\\mathbf u\\times\\mathbf v') +
+      '. <strong>(c)</strong> The area of the parallelogram spanned by ' + M('\\mathbf u') + ' and ' + M('\\mathbf v') + ', and of the triangle with sides ' + M('\\mathbf u') + ', ' + M('\\mathbf v') + '.</p>';
+    const cosTeX = d.isZero() ? '0' : texOverSqrt(d, nu.mul(nv));
+    const areaS = surd(nc);
+    const steps = [
+      'Dot product: multiply matching components and add.' + D('\\mathbf u\\cdot\\mathbf v = ' + P(u1) + '\\cdot ' + P(v1) + ' + ' + P(u2) + '\\cdot ' + P(v2) + ' + ' + P(u3) + '\\cdot ' + P(v3) + ' = ' + tex(d)),
+      'Lengths: ' + M('\\|\\mathbf u\\| = \\sqrt{' + tex(nu) + '}') + ', ' + M('\\|\\mathbf v\\| = \\sqrt{' + tex(nv) + '}') + '. Then' +
+        D('\\cos\\theta = \\frac{\\mathbf u\\cdot\\mathbf v}{\\|\\mathbf u\\|\\,\\|\\mathbf v\\|} = \\frac{' + tex(d) + '}{\\sqrt{' + tex(nu) + '}\\sqrt{' + tex(nv) + '}} = ' + cosTeX) +
+        (d.isZero() ? 'So ' + M('\\theta = \\pi/2') + ': the vectors are orthogonal.' : 'Leave it exact: simplify the root and rationalise, no decimals.'),
+      'Cross product: expand the symbolic determinant along its first row (signs ' + M('+,\\,-,\\,+') + ').' +
+        D('\\begin{aligned}\\mathbf u\\times\\mathbf v &= ' + '\\begin{vmatrix} \\mathbf i & \\mathbf j & \\mathbf k \\\\ ' + [u1, u2, u3].map(tex).join(' & ') + ' \\\\ ' + [v1, v2, v3].map(tex).join(' & ') + ' \\end{vmatrix} \\\\ ' +
+          '&= \\bigl(' + P(u2) + '\\cdot ' + P(v3) + ' - ' + P(u3) + '\\cdot ' + P(v2) + '\\bigr)\\mathbf i - \\bigl(' + P(u1) + '\\cdot ' + P(v3) + ' - ' + P(u3) + '\\cdot ' + P(v1) + '\\bigr)\\mathbf j + \\bigl(' + P(u1) + '\\cdot ' + P(v2) + ' - ' + P(u2) + '\\cdot ' + P(v1) + '\\bigr)\\mathbf k \\\\ ' +
+          '&= ' + texTuple(c) + '\\end{aligned}'),
+      'Check: ' + M('\\mathbf u\\times\\mathbf v') + ' must be orthogonal to both: ' + M('(\\mathbf u\\times\\mathbf v)\\cdot\\mathbf u = ' + tex(dot(c, u))) + ' and ' + M('(\\mathbf u\\times\\mathbf v)\\cdot\\mathbf v = ' + tex(dot(c, v))) + ' ✓',
+      'Area of the parallelogram ' + M('= \\|\\mathbf u\\times\\mathbf v\\|') + ':' + D('\\|\\mathbf u\\times\\mathbf v\\| = \\sqrt{' + c.map((x) => P(x) + '^2').join(' + ') + '} = \\sqrt{' + tex(nc) + '} = ' + texCoefSurd(areaS.c, areaS.m)) +
+        'The triangle is half of it: ' + M(texCoefSurd(areaS.c.div(F(2)), areaS.m)) + '.'
+    ];
+    const answer = '<p>' + M('\\mathbf u\\cdot\\mathbf v = ' + tex(d)) + ', ' + M('\\cos\\theta = ' + cosTeX) + ', ' + M('\\mathbf u\\times\\mathbf v = ' + texTuple(c)) + '</p><p>Parallelogram: ' +
+      M(texCoefSurd(areaS.c, areaS.m)) + ', triangle: ' + M(texCoefSurd(areaS.c.div(F(2)), areaS.m)) + '</p>';
+    const viaMinors = [det(mat([[u2, u3], [v2, v3]])), det(mat([[u1, u3], [v1, v3]])).neg(), det(mat([[u1, u2], [v1, v2]]))];
+    const check = H.check([
+      ['u×v is orthogonal to u and to v', dot(c, u).isZero() && dot(c, v).isZero()],
+      ['u×v agrees with the 2×2 minors (cofactor expansion)', viaMinors.every((x, i) => x.eq(c[i]))],
+      ['Lagrange identity ‖u×v‖² = ‖u‖²‖v‖² − (u·v)²', nc.eq(nu.mul(nv).sub(d.mul(d)))],
+      ['Area squared equals ‖u×v‖²', areaS.c.mul(areaS.c).mul(F(areaS.m)).eq(nc)]
+    ]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 7. Scalar triple product and volume */
+LA.GEN['m1.triple'] = {
+  module: 'm1', label: 'Triple product, volume, coplanarity',
+  make(R) {
+    const v = R.pick(['volume', 'coplanar', 'tetra']);
+    if (v === 'volume') {
+      const u = R.vec(3, -2, 3), w1 = R.vec(3, -2, 3), w2 = R.vec(3, -2, 3);
+      const A = [u, w1, w2], d = det(A);
+      if (d.isZero()) return null;
+      const prompt = '<p>Find the volume of the parallelepiped spanned by ' + M('\\mathbf a = ' + texTuple(u)) + ', ' + M('\\mathbf b = ' + texTuple(w1)) + ' and ' + M('\\mathbf c = ' + texTuple(w2)) + '.</p>';
+      const steps = [
+        'The scalar triple product ' + M('\\mathbf a\\cdot(\\mathbf b\\times\\mathbf c)') + ' is the determinant with ' + M('\\mathbf a, \\mathbf b, \\mathbf c') + ' as its rows.',
+        'Expand along the first row (signs ' + M('+,\\,-,\\,+') + '):' + D(H.expand3(A)),
+        'Volume is the absolute value: ' + M('V = |' + tex(d) + '| = ' + tex(d.abs())) + '.' + (d.sign() < 0 ? ' (The minus sign only says the three vectors form a left-handed system.)' : '')
+      ];
+      const answer = '<p>' + M('\\mathbf a\\cdot(\\mathbf b\\times\\mathbf c) = ' + tex(d)) + ', so ' + M('V = ' + tex(d.abs())) + '.</p>';
+      const check = H.check([
+        ['Determinant (row reduction) = a·(b×c) (cross then dot)', d.eq(LA.triple(u, w1, w2))],
+        ['Cofactor expansion agrees', LA.detCofactor(A).eq(d)]
+      ]);
+      return { prompt, answer, steps, check };
+    }
+    if (v === 'coplanar') {
+      const a = R.vec(3, -2, 3), b = R.vec(3, -2, 3);
+      const n = cross(a, b);
+      if (n.every((x) => x.isZero())) return null;
+      const k = R.int(0, 2), m = R.pick([1, 1, 2, -1]);
+      const c0 = R.vec(3, -2, 3); c0[k] = F0;
+      const c1 = [F0, F0, F0]; c1[k] = F(m);
+      const lin = dot(n, c1), cst = dot(n, c0);
+      if (lin.isZero()) return null;
+      const t = cst.neg().div(lin);
+      const cT = c0.map((x, i) => (i === k ? texLin([[m, 't']], x) : tex(x)));
+      const cAt = c0.map((x, i) => (i === k ? simp(x.add(F(m).mul(t))) : x));
+      const prompt = '<p>For which value of ' + M('t') + ' are the vectors ' + M('\\mathbf a = ' + texTuple(a)) + ', ' + M('\\mathbf b = ' + texTuple(b)) + ', ' + M('\\mathbf c = (' + cT.join(',\\ ') + ')') + ' coplanar? For that ' + M('t') + ', what is the volume of the parallelepiped they span?</p>';
+      const steps = [
+        'Coplanar ⇔ the parallelepiped is flat ⇔ ' + M('\\mathbf a\\cdot(\\mathbf b\\times\\mathbf c) = 0') + '. Since ' + M('t') + ' sits only in ' + M('\\mathbf c') + ', reorder: ' + M('\\mathbf a\\cdot(\\mathbf b\\times\\mathbf c) = (\\mathbf a\\times\\mathbf b)\\cdot\\mathbf c') + ' (a cyclic shift does not change the triple product), so the work is one cross product of numbers.',
+        D('\\mathbf a\\times\\mathbf b = ' + texTuple(n)),
+        'Dot with ' + M('\\mathbf c') + ':' + D('(\\mathbf a\\times\\mathbf b)\\cdot\\mathbf c = ' + n.map((x, i) => texP(x) + '\\cdot ' + (i === k ? '\\bigl(' + cT[i] + '\\bigr)' : texP(c0[i]))).join(' + ') + ' = ' + texLin([[lin, 't']], cst)),
+        'Set it to zero: ' + M(texLin([[lin, 't']], cst) + ' = 0') + ', so ' + M('t = ' + tex(t)) + '.',
+        'Then ' + M('\\mathbf c = ' + texTuple(cAt)) + ' and the volume is ' + M('0') + ' (that is what coplanar means). Check: ' + M('(\\mathbf a\\times\\mathbf b)\\cdot\\mathbf c = ' + tex(dot(n, cAt))) + ' ✓'
+      ];
+      const answer = '<p>' + M('t = ' + tex(t)) + '; the volume is then ' + M('0') + '.</p>';
+      const check = H.check([
+        ['Substituting t makes the determinant 0', det([a, b, cAt]).isZero()],
+        ['a·(b×c) = (a×b)·c for this t', LA.triple(a, b, cAt).eq(dot(cross(a, b), cAt))],
+        ['The condition is not empty (coefficient of t ≠ 0)', !lin.isZero()]
+      ]);
+      return { prompt, answer, steps, check };
+    }
+    const P = R.vec(3, -2, 3), Q = R.vec(3, -2, 4), Rr = R.vec(3, -2, 4), S = R.vec(3, -2, 4);
+    const e1 = vsub(Q, P), e2 = vsub(Rr, P), e3 = vsub(S, P), A = [e1, e2, e3], d = det(A);
+    if (d.isZero()) return null;
+    const V = d.abs().div(F(6));
+    const prompt = '<p>Find the volume of the tetrahedron with vertices ' + M('P' + texTuple(P)) + ', ' + M('Q' + texTuple(Q)) + ', ' + M('R' + texTuple(Rr)) + ', ' + M('S' + texTuple(S)) + '.</p>';
+    const steps = [
+      'Use edge vectors from one vertex, not the points themselves:' + D('\\overrightarrow{PQ} = ' + texTuple(e1) + ',\\quad \\overrightarrow{PR} = ' + texTuple(e2) + ',\\quad \\overrightarrow{PS} = ' + texTuple(e3)),
+      'Their triple product is the determinant with these rows. Expand along the first row:' + D(H.expand3(A)),
+      'The tetrahedron is ' + M('\\tfrac16') + ' of the parallelepiped on the same three edges:' + D('V = \\frac{1}{6}\\,\\bigl|' + tex(d) + '\\bigr| = ' + tex(V))
+    ];
+    const answer = '<p>' + M('V = \\tfrac16\\,|' + tex(d) + '| = ' + tex(V)) + '</p>';
+    const check = H.check([
+      ['Determinant = PQ·(PR×PS)', d.eq(LA.triple(e1, e2, e3))],
+      ['Cofactor expansion agrees', LA.detCofactor(A).eq(d)]
+    ]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* Worked example data for Module 1: the hand-written answers that tests.mjs checks */
+LA.WORKED.m1 = {
+  A: mat([[1, -2, 0], [3, 1, 2]]), B: mat([[2, 1], [0, -1], [1, 3]]), C: mat([[1, 1], [0, 2]]),
+  u: vec([1, 2, 0]), v: vec([0, 1, 3]), w: vec([2, 0, 1]),
+  expect: {
+    defined: { AB: [2, 2], BA: [3, 3], AC: null, CA: [2, 3], BC: [3, 2], CB: null, AA: null, CC: [2, 2] },
+    AB: [[2, 3], [8, 8]], BA: [[5, -3, 2], [-3, -1, -2], [10, 1, 6]], trace: 10,
+    ABT: [[2, 8], [3, 8]],
+    C2: [[1, 3], [0, 4]], C3: [[1, 7], [0, 8]], Cn: (n) => [[1, 2 ** n - 1], [0, 2 ** n]],
+    vxw: [1, 6, -2], triple: 13, volume: 13
+  }
+};
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<!-- ===================================================================
+     la-content: the module list and the written content of each module.
+     =================================================================== -->
+<script id="la-content">
+(function (G) {
+'use strict';
+const LA = G.LA;
+const C = LA.CONTENT = {};
+
+C.blocks = {
+  intro: { name: 'Introduction to matrices', when: '24 Nov – 3 Dec' },
+  det: { name: 'Determinants', when: '4 – 14 Dec' },
+  sle: { name: 'Simultaneous linear equations', when: '15 – 24 Dec' },
+  app: { name: 'Application', when: '4 – 15 Jan' },
+  tools: { name: 'Tools', when: '' }
+};
+
+C.modules = [
+  { id: 'm1', n: 1, block: 'intro', title: 'Matrices & vectors', phase: 'a',
+    anton: 'Anton 1.3, 1.4, 1.7, 3.2, 3.5',
+    topics: ['Sums, scalar multiples, transpose', 'Products: size rule, row × column, AB ≠ BA, powers', 'Diagonal, triangular and symmetric matrices', 'Dot product, cross product, scalar triple product and volume'] },
+  { id: 'm2', n: 2, block: 'intro', title: 'Complex matrices', phase: 'b', anton: 'Anton 7.5 (Hermitian, unitary)',
+    topics: ['Conjugate and Hermitian conjugate A*', 'AᵀA versus A*A', 'Hermitian, unitary and orthogonal matrices', 'Unknown parameters that make a matrix Hermitian'] },
+  { id: 'm3', n: 3, block: 'intro', title: 'Inverses', phase: 'b', anton: 'Anton 1.4, 1.5, 2.3',
+    topics: ['The 2×2 formula, the adjugate method, Gauss–Jordan on [A | I]', 'Rules for inverses', 'AX = B versus XA = B', 'Inverses from a matrix polynomial'] },
+  { id: 'm4', n: 4, block: 'intro', title: 'Linear transformations', phase: 'b', anton: 'Anton 1.8, 1.9',
+    topics: ['Linear or not', 'Representation matrix from a formula or from images of points (A = M′M⁻¹)', 'Images by linearity (R = Q − P ⇒ R′ = Q′ − P′)', 'Rotation, reflection, projection; orthogonal maps keep lengths'] },
+  { id: 'm5', n: 5, block: 'det', title: 'Determinants', phase: 'b', anton: 'Anton 2.1–2.3',
+    topics: ['2×2, 3×3 (Sarrus), cofactor expansion', 'Row operations and |A|; triangular matrices', '|AB|, |Aᵀ|, |A*|, |cA|', 'Patterned n×n, block determinants, Vandermonde, Cramer’s rule, area and volume'] },
+  { id: 'm6', n: 6, block: 'sle', title: 'Simultaneous linear equations', phase: 'b', anton: 'Anton 1.1, 1.2, 4.8',
+    topics: ['Augmented matrix, Gaussian elimination, REF and RREF', 'rank(A) vs rank(A | b): no roots, unique, indeterminate', 'Roots with parameters', 'Systems with a constant a or k; homogeneous systems'] },
+  { id: 'm7', n: 7, block: 'sle', title: 'LDU decomposition', phase: 'b', anton: 'Anton 9.1',
+    topics: ['L from the multipliers, D from the pivots, U = rows ÷ pivot', 'Symmetric A ⇒ U = Lᵀ', 'A⁻¹ = U⁻¹D⁻¹L⁻¹', 'L⁻¹ from [A | I] after downward row additions'] },
+  { id: 'm8', n: 8, block: 'app', title: 'Application (starter)', phase: 'd', anton: 'Anton 5.1–5.2, 6.3–6.4',
+    topics: ['Eigenvalues and diagonalization', 'Orthogonality and least squares', 'May or may not be in this course: update after the Application classes'] },
+  { id: 'm9', n: 9, block: 'tools', title: 'MATLAB corner', phase: 'd', anton: '',
+    topics: ['det, inv, rref, rank, hilb', 'sym(...) for exact fractions, double(...) at the end', 'Why ill-conditioned (Hilbert) matrices break plain det'] }
+];
+
+C.labs = [
+  { id: 'transform', title: '2D transformation visualizer', phase: 'c', desc: 'Watch a 2×2 matrix act on the plane: grid, unit square, T(e₁), T(e₂), eigenvector lines, |A| and trace.' },
+  { id: 'rref', title: 'RREF / system solver', phase: 'c', desc: 'Every row operation, in exact fractions, up to 4×5; ranks, solution type and roots with parameters.' },
+  { id: 'det', title: 'Determinant & inverse stepper', phase: 'c', desc: 'Cofactor expansion along any row or column, the row-reduction method, and the inverse via [A | I] and the adjugate.' }
+];
+
+C.phaseName = { a: 'phase (a)', b: 'phase (b)', c: 'phase (c)', d: 'phase (d)' };
+
+/* ---------------- Module 1 ---------------- */
+C.m1 = {};
+C.m1.intro = String.raw`The language of the whole course: how matrices add, multiply and transpose, which special shapes to recognise, and the three vector products that turn into determinants later.`;
+
+C.m1.bigIdea = String.raw`
+<p>A matrix is a rectangular table of numbers. <strong>Adding</strong> and <strong>scaling</strong> work entry by entry, exactly like ordinary numbers. <strong>Multiplying</strong> is different: entry $(i,j)$ of $AB$ is <em>row $i$ of $A$ times column $j$ of $B$</em>. That one rule explains everything surprising about products:</p>
+<ul>
+<li>the inner sizes must match, so $AB$ can exist while $BA$ doesn't;</li>
+<li>even when both exist, $AB$ and $BA$ are usually different, because rows and columns swap roles;</li>
+<li>transposing turns rows into columns, so it reverses the order: $(AB)^{T} = B^{T}A^{T}$.</li>
+</ul>
+$$\underbrace{\ A\ }_{m\times\textcolor{#10b981}{n}}\ \underbrace{\ B\ }_{\textcolor{#10b981}{n}\times p} \;=\; \underbrace{\ AB\ }_{m\times p}$$
+<p class="text-sm text-slate-500 dark:text-slate-400 -mt-1">The inner sizes must be equal; the outer sizes give the size of the product.</p>
+<p>Vectors are matrices with one column. The <strong>dot product</strong> measures how much two vectors point the same way; the <strong>cross product</strong> gives a vector perpendicular to both whose length is the area of their parallelogram; the <strong>scalar triple product</strong> is a $3\times3$ determinant whose absolute value is the volume of the box (parallelepiped) the three vectors span.</p>`;
+
+C.m1.rules = [
+  ['Size and entries', String.raw`<p>An $m\times n$ matrix has $m$ rows and $n$ columns; $a_{ij}$ sits in row $i$, column $j$. $A = B$ means the same size <em>and</em> $a_{ij} = b_{ij}$ for every $i,j$.</p>`],
+  ['Sum and scalar multiple', String.raw`$$(A\pm B)_{ij} = a_{ij}\pm b_{ij},\qquad (cA)_{ij} = c\,a_{ij}$$<p>Only for matrices of the same size. $A+B = B+A$, $\ (A+B)+C = A+(B+C)$, $\ c(A+B) = cA+cB$.</p>`],
+  ['Transpose', String.raw`$$(A^{T})_{ij} = a_{ji}\qquad (m\times n \;\to\; n\times m)$$$$(A^{T})^{T} = A,\quad (A+B)^{T} = A^{T}+B^{T},\quad (cA)^{T} = cA^{T},\quad (AB)^{T} = B^{T}A^{T}$$`],
+  ['Product (row–column rule)', String.raw`$$(AB)_{ij} = \sum_{k=1}^{n} a_{ik}b_{kj} = a_{i1}b_{1j} + a_{i2}b_{2j} + \dots + a_{in}b_{nj}$$<p>Defined only when (columns of $A$) = (rows of $B$). Column $j$ of $AB$ is $A\,(\text{column } j \text{ of } B)$; row $i$ of $AB$ is $(\text{row } i \text{ of } A)\,B$.</p>`],
+  ['Laws that hold — and ones that don’t', String.raw`<p>Always: $A(BC) = (AB)C$, $\ A(B+C) = AB+AC$, $\ (A+B)C = AC+BC$, $\ c(AB) = (cA)B = A(cB)$, $\ AI = IA = A$.</p><p>Not in general: $AB = BA$; $\ AB = O \Rightarrow A = O$ or $B = O$; $\ AB = AC \Rightarrow B = C$. For example</p>$$\begin{pmatrix}0&1\\0&0\end{pmatrix}^{2} = \begin{pmatrix}0&0\\0&0\end{pmatrix}.$$`],
+  ['Powers (square matrices only)', String.raw`$$A^{0} = I,\qquad A^{n} = \underbrace{A\,A\cdots A}_{n},\qquad A^{r}A^{s} = A^{r+s},\qquad (A^{r})^{s} = A^{rs}$$$$(A+B)^{2} = A^{2} + AB + BA + B^{2}$$<p>This is $A^2 + 2AB + B^2$ exactly when $AB = BA$. Likewise $(AB)^2 = ABAB$, which is $A^2B^2$ when $A$ and $B$ commute, but not in general.</p>`],
+  ['Diagonal and triangular', String.raw`<p><strong>Diagonal</strong>: $a_{ij} = 0$ for $i\ne j$. Then $D^{k} = \operatorname{diag}(d_1^{k},\dots,d_n^{k})$; $DA$ multiplies the rows of $A$ by the $d_i$, $AD$ multiplies the columns.</p><p><strong>Upper triangular</strong>: zeros below the diagonal ($a_{ij} = 0$ for $i>j$); <strong>lower triangular</strong>: zeros above. A product of upper (lower) triangular matrices is upper (lower) triangular, and its diagonal is the product of the diagonals.</p>`],
+  ['Symmetric matrices and the trace', String.raw`<p><strong>Symmetric</strong>: $A^{T} = A$ (so $A$ is square and $a_{ij} = a_{ji}$). For any $A$, the matrices $AA^{T}$, $A^{T}A$ and (square $A$) $A + A^{T}$ are symmetric: $(AA^{T})^{T} = (A^{T})^{T}A^{T} = AA^{T}$.</p>$$\operatorname{tr}A = a_{11}+a_{22}+\dots+a_{nn},\qquad \operatorname{tr}(AB) = \operatorname{tr}(BA)$$`],
+  ['Dot product and length', String.raw`$$\mathbf u\cdot\mathbf v = u_1v_1+u_2v_2+u_3v_3 = \mathbf u^{T}\mathbf v,\qquad \|\mathbf u\| = \sqrt{\mathbf u\cdot\mathbf u}$$$$\mathbf u\cdot\mathbf v = \|\mathbf u\|\,\|\mathbf v\|\cos\theta,\qquad \mathbf u\perp\mathbf v \iff \mathbf u\cdot\mathbf v = 0$$`],
+  ['Cross product (vectors in $\mathbb R^{3}$)', String.raw`$$\mathbf u\times\mathbf v = \begin{vmatrix}\mathbf i&\mathbf j&\mathbf k\\ u_1&u_2&u_3\\ v_1&v_2&v_3\end{vmatrix} = (u_2v_3-u_3v_2,\ u_3v_1-u_1v_3,\ u_1v_2-u_2v_1)$$<p>It is orthogonal to $\mathbf u$ and $\mathbf v$; $\ \mathbf v\times\mathbf u = -\,\mathbf u\times\mathbf v$; $\ \|\mathbf u\times\mathbf v\| = \|\mathbf u\|\,\|\mathbf v\|\sin\theta$ is the area of the parallelogram; $\ \mathbf u\times\mathbf v = \mathbf 0 \iff$ parallel.</p>`],
+  ['Scalar triple product and volume', String.raw`$$\mathbf u\cdot(\mathbf v\times\mathbf w) = \begin{vmatrix}u_1&u_2&u_3\\ v_1&v_2&v_3\\ w_1&w_2&w_3\end{vmatrix}$$<p>Volume of the parallelepiped $=$ the absolute value of this determinant; tetrahedron $= \tfrac16$ of it; it is $0$ exactly when the vectors are coplanar. Cyclic shifts keep the value: $\mathbf u\cdot(\mathbf v\times\mathbf w) = \mathbf v\cdot(\mathbf w\times\mathbf u) = (\mathbf u\times\mathbf v)\cdot\mathbf w$.</p>`]
+];
+
+C.m1.types = [
+  { name: 'Which products are defined?',
+    looks: String.raw`“Let $A$ be $2\times3$, $B$ be $3\times3$, $C$ be $3\times1$, … Which of $AB$, $BA$, $AC$, $CA$, $BC$, $C^{T}B$, … are defined? Give their sizes and compute them.”`,
+    steps: [String.raw`Write the size under every matrix before anything else.`,
+      String.raw`For $XY$ compare the <em>inner</em> numbers: columns of $X$ = rows of $Y$? If not, write “not defined” and move on.`,
+      String.raw`The <em>outer</em> numbers give the size of $XY$.`,
+      String.raw`For a chain $XYZ$ check left to right: first $XY$, then $(XY)Z$.`,
+      String.raw`Only now multiply the defined ones.`],
+    tricks: [String.raw`Transposing flips the size, so $A^{T}A$ ($n\times n$) and $AA^{T}$ ($m\times m$) are always defined — and have different sizes.`,
+      String.raw`$X^{2}$ is defined only for square $X$.`,
+      String.raw`(row) × (column) is a $1\times1$ number; (column) × (row) is a whole $n\times n$ matrix.`],
+    mistakes: [String.raw`Assuming $BA$ is defined because $AB$ is.`, String.raw`Writing the size of $XY$ with the inner numbers.`, String.raw`Multiplying before checking sizes, then running out of entries halfway.`] },
+  { name: 'Sums, scalar multiples and transposes',
+    looks: String.raw`“Compute $2A - 3B^{T}$” or “$(A + B)^{T}$” or “Find $X$ with $2X + A = B^{T}$.”`,
+    steps: [String.raw`Transpose first: row $i$ becomes column $i$.`,
+      String.raw`Check that the terms have the same size.`,
+      String.raw`Multiply <em>every</em> entry by its scalar.`,
+      String.raw`Add or subtract entry by entry. For an equation like $2X + A = B^{T}$, solve as with numbers: $X = \tfrac12(B^{T} - A)$.`],
+    tricks: [String.raw`Do the scalar and the sum in one go per entry: $2a_{ij} - 3b_{ji}$.`, String.raw`Check one entry with $(2A - 3B^{T})^{T} = 2A^{T} - 3B$.`],
+    mistakes: [String.raw`Changing the sign of only the first entry when subtracting.`, String.raw`Transposing a $2\times3$ into another $2\times3$.`] },
+  { name: 'Products, and AB ≠ BA',
+    looks: String.raw`“Compute $AB$ and $BA$. Do $A$ and $B$ commute?” or “Find all $B$ that commute with $A$.”`,
+    steps: [String.raw`Check the sizes.`,
+      String.raw`Entry $(i,j)$ = row $i$ of the left matrix · column $j$ of the right one: multiply in pairs, then add.`,
+      String.raw`Fill in one row at a time.`,
+      String.raw`Compare $AB$ and $BA$ entry by entry (or note that their sizes differ). For “all $B$ that commute”, write $B$ with unknown entries, set $AB = BA$ and solve the equations.`],
+    tricks: [String.raw`A row of $AB$ is (that row of $A$)$\,B$; a column is $A\,$(that column of $B$). Use this when only one row or column is asked for.`,
+      String.raw`A diagonal matrix on the left scales rows, on the right scales columns.`,
+      String.raw`Check: $\operatorname{tr}(AB) = \operatorname{tr}(BA)$ even when $AB\ne BA$, and $(AB)^{T} = B^{T}A^{T}$.`,
+      String.raw`A zero row in $A$ gives a zero row in $AB$.`],
+    mistakes: [String.raw`Multiplying entry by entry.`, String.raw`“$AB = O$, so $A = O$ or $B = O$” — false for matrices.`, String.raw`$(AB)^{T} = A^{T}B^{T}$ — the order must reverse.`] },
+  { name: 'Powers and a formula for Aⁿ',
+    looks: String.raw`“Find $A^{2}$, $A^{3}$ and guess $A^{n}$. Compute $A^{10}$.”`,
+    steps: [String.raw`Compute $A^{2} = AA$ and $A^{3} = A^{2}A$ carefully.`,
+      String.raw`Watch each entry as a function of $n$: constant, $kn$, $2^{n}$, $2^{n}-1$, …`,
+      String.raw`State $A^{n}$ and check it against $n = 1, 2, 3$.`,
+      String.raw`If a proof is asked for: assume the formula for $n$ and show $A^{n}A$ has the same form with $n+1$ (induction).`],
+    tricks: [String.raw`Diagonal: raise each diagonal entry to the power. $\begin{pmatrix}1&k\\0&1\end{pmatrix}^{n} = \begin{pmatrix}1&nk\\0&1\end{pmatrix}$.`,
+      String.raw`Zeros on and below the diagonal (strictly triangular, $n\times n$): $A^{n} = O$.`,
+      String.raw`$A = aI + N$ with $N^{2} = O$: since $I$ commutes with everything, $A^{n} = a^{n}I + na^{n-1}N$.`,
+      String.raw`$A^{4} = (A^{2})^{2}$, $A^{8} = (A^{4})^{2}$: square repeatedly.`],
+    mistakes: [String.raw`Raising each entry to the power (only right for diagonal matrices).`, String.raw`Using $(A+B)^{2} = A^{2} + 2AB + B^{2}$ without checking $AB = BA$.`] },
+  { name: 'Diagonal, triangular and symmetric matrices',
+    looks: String.raw`“Find $x, y, z$ so that $A$ is symmetric.” “Show that $AA^{T}$ is symmetric.” “Is the product of two upper triangular matrices upper triangular?”`,
+    steps: [String.raw`Symmetric means $A^{T} = A$, i.e. $a_{ij} = a_{ji}$.`,
+      String.raw`Write one equation per pair of mirror entries ($3$ pairs for $3\times3$).`,
+      String.raw`Solve them (use earlier answers in later equations).`,
+      String.raw`Substitute back and check the matrix is a mirror image across the diagonal.`],
+    tricks: [String.raw`Diagonal entries are free: they never give an equation.`,
+      String.raw`One-line proofs with the transpose rules: $(AA^{T})^{T} = (A^{T})^{T}A^{T} = AA^{T}$; $(A + A^{T})^{T} = A^{T} + A$.`,
+      String.raw`Two symmetric matrices have a symmetric product exactly when they commute: $(AB)^{T} = B^{T}A^{T} = BA$.`],
+    mistakes: [String.raw`Asking the diagonal entries to equal something.`, String.raw`Forgetting that only square matrices can be symmetric.`] },
+  { name: 'Dot and cross products, angles and areas',
+    looks: String.raw`“Find $\mathbf u\cdot\mathbf v$, the angle between them, $\mathbf u\times\mathbf v$ and the area of the triangle with sides $\mathbf u$, $\mathbf v$.”`,
+    steps: [String.raw`$\mathbf u\cdot\mathbf v = u_1v_1 + u_2v_2 + u_3v_3$.`,
+      String.raw`$\cos\theta = \dfrac{\mathbf u\cdot\mathbf v}{\|\mathbf u\|\,\|\mathbf v\|}$, kept exact with surds.`,
+      String.raw`$\mathbf u\times\mathbf v$ from the symbolic determinant, expanded along the first row: $+\mathbf i$, $-\mathbf j$, $+\mathbf k$.`,
+      String.raw`Area of the parallelogram $= \|\mathbf u\times\mathbf v\|$; the triangle is half.`],
+    tricks: [String.raw`Check $\mathbf u\times\mathbf v$ by dotting it with $\mathbf u$ and with $\mathbf v$: both must be $0$.`,
+      String.raw`Components cycle: first uses indices $2,3$, second $3,1$, third $1,2$.`,
+      String.raw`$\mathbf u\cdot\mathbf v = 0$ ⇔ perpendicular; $\mathbf u\times\mathbf v = \mathbf 0$ ⇔ parallel.`],
+    mistakes: [String.raw`Dropping the minus sign on the $\mathbf j$ component.`, String.raw`Giving $\cos\theta$ as a decimal.`, String.raw`Writing $\mathbf v\times\mathbf u = \mathbf u\times\mathbf v$ (it is the negative).`] },
+  { name: 'Scalar triple product and volume',
+    looks: String.raw`“Find the volume of the parallelepiped spanned by $\mathbf a, \mathbf b, \mathbf c$.” “For which $t$ are they coplanar?” “Volume of the tetrahedron $PQRS$.”`,
+    steps: [String.raw`Put the three vectors in the rows of a $3\times3$ matrix.`,
+      String.raw`Its determinant is $\mathbf a\cdot(\mathbf b\times\mathbf c)$: expand along the row with the most zeros (or use Sarrus).`,
+      String.raw`Volume = absolute value of the determinant.`,
+      String.raw`Coplanar ⇔ determinant $= 0$: solve for $t$.`,
+      String.raw`Tetrahedron: edge vectors from one vertex, then $V = \tfrac16\,|\text{det}|$.`],
+    tricks: [String.raw`Swapping two vectors only changes the sign, so the order doesn't matter for a volume.`,
+      String.raw`If $t$ appears in one vector only, compute the cross product of the other two first: the condition is then linear in $t$.`,
+      String.raw`A vector that is a combination of the other two ⇒ volume $0$ at once.`],
+    mistakes: [String.raw`A negative “volume” (forgot the absolute value).`, String.raw`Using the points themselves instead of edge vectors for a tetrahedron.`, String.raw`Forgetting the $\tfrac16$.`] }
+];
+
+/* The worked example: every matrix is computed with the library, and tests.mjs checks the expected values in LA.WORKED.m1. */
+C.m1.worked = function () {
+  const W = LA.WORKED.m1, { A, B, C: Cm, u, v, w } = W;
+  const { mul, T, texMat, tex, texTuple, cross, dot, trace, H_: H } = LA;
+  const D = H.D, M = H.M;
+  const AB = mul(A, B), BA = mul(B, A), C2 = mul(Cm, Cm), C3 = mul(C2, Cm), vxw = cross(v, w), tp = dot(u, vxw);
+  const chips = [['AB', A, B], ['BA', B, A], ['AC', A, Cm], ['CA', Cm, A], ['BC', B, Cm], ['CB', Cm, B], ['A^2', A, A], ['C^2', Cm, Cm]].map(([n, X, Y]) => {
+    const ok = X[0].length === Y.length;
+    return H.chip(M(n) + ': ' + M('(' + X.length + '\\times ' + X[0].length + ')(' + Y.length + '\\times ' + Y[0].length + ')') + ' → ' + (ok ? M(X.length + '\\times ' + Y[0].length) : 'not defined'), ok);
+  }).join('');
+  const question = String.raw`<p>Let</p>$$A = ${texMat(A)},\qquad B = ${texMat(B)},\qquad C = ${texMat(Cm)}.$$
+<ol class="list-none pl-0 space-y-1.5">
+<li><strong>(1)</strong> Which of $AB,\ BA,\ AC,\ CA,\ BC,\ CB,\ A^{2},\ C^{2}$ are defined? Give their sizes.</li>
+<li><strong>(2)</strong> Compute $AB$ and $BA$. Is $AB = BA$? Verify that $(AB)^{T} = B^{T}A^{T}$.</li>
+<li><strong>(3)</strong> Find $C^{n}$ for every integer $n\ge 1$.</li>
+<li><strong>(4)</strong> Find the volume of the parallelepiped spanned by $\mathbf u = ${texTuple(u)}$, $\mathbf v = ${texTuple(v)}$, $\mathbf w = ${texTuple(w)}$.</li>
+</ol>`;
+  const steps = [
+    String.raw`<strong>(1) Sizes first.</strong> $A$ is $2\times3$, $B$ is $3\times2$, $C$ is $2\times2$. A product is defined when the inner numbers agree, and its size is given by the outer ones:<div class="grid sm:grid-cols-2 gap-1.5 mt-2">${chips}</div><p class="mt-2">$A^{2}$ fails because $A$ is not square.</p>`,
+    String.raw`<strong>(2) Compute $AB$</strong> ($2\times2$): row $i$ of $A$ times column $j$ of $B$.$$AB = ${H.exprMat(A, B)} = ${texMat(AB)}$$`,
+    String.raw`<strong>Compute $BA$</strong> ($3\times3$):$$BA = ${H.exprMat(B, A)} = ${texMat(BA)}$$<p>$AB$ is $2\times2$ and $BA$ is $3\times3$, so $AB\ne BA$ — they cannot even be compared. Still, $\operatorname{tr}(AB) = 2 + 8 = ${tex(trace(AB))}$ and $\operatorname{tr}(BA) = 5 + (-1) + 6 = ${tex(trace(BA))}$: equal, as they must be. A free check on all your arithmetic.</p>`,
+    String.raw`<strong>Verify $(AB)^{T} = B^{T}A^{T}$.</strong>$$B^{T}A^{T} = ${texMat(T(B))}${texMat(T(A))} = ${H.exprMat(T(B), T(A))} = ${texMat(mul(T(B), T(A)))}$$<p>This is $${texMat(AB)}^{T}$ ✓ — the order reverses. (Note that $A^{T}B^{T}$ would be $3\times3$: the wrong size altogether.)</p>`,
+    String.raw`<strong>(3) Powers of $C$.</strong>$$C^{2} = ${H.exprMat(Cm, Cm)} = ${texMat(C2)},\qquad C^{3} = C^{2}C = ${texMat(C3)}$$<p>The diagonal gives $1$ and $2^{n}$ (triangular matrix: powers of the diagonal entries). The corner runs $1, 3, 7, \dots$, one less than $2, 4, 8$: guess $2^{n} - 1$.</p>$$C^{n} = \begin{pmatrix}1 & 2^{n}-1\\ 0 & 2^{n}\end{pmatrix}$$`,
+    String.raw`<strong>Prove it by induction.</strong> It holds for $n = 1$. If it holds for $n$, then$$C^{n+1} = C^{n}C = \begin{pmatrix}1 & 2^{n}-1\\ 0 & 2^{n}\end{pmatrix}\begin{pmatrix}1 & 1\\ 0 & 2\end{pmatrix} = \begin{pmatrix}1 & 1 + 2(2^{n}-1)\\ 0 & 2\cdot 2^{n}\end{pmatrix} = \begin{pmatrix}1 & 2^{n+1}-1\\ 0 & 2^{n+1}\end{pmatrix},$$<p>which is the formula for $n+1$ ✓.</p>`,
+    String.raw`<strong>(4) Volume.</strong> Put $\mathbf u, \mathbf v, \mathbf w$ in the rows and expand along the first row (its $0$ saves one minor):$$${H.expand3([u, v, w])}$$`,
+    String.raw`<strong>Check another way:</strong> $\mathbf v\times\mathbf w = ${texTuple(vxw)}$ and $\mathbf u\cdot(\mathbf v\times\mathbf w) = 1\cdot1 + 2\cdot6 + 0\cdot(-2) = ${tex(tp)}$ ✓. The volume is $|${tex(tp)}| = ${tex(tp.abs())}$.`
+  ];
+  const answer = String.raw`<p>(1) Defined: $AB\ (2\times2)$, $BA\ (3\times3)$, $CA\ (2\times3)$, $BC\ (3\times2)$, $C^{2}\ (2\times2)$; not defined: $AC$, $CB$, $A^{2}$.</p>
+$$\text{(2)}\quad AB = ${texMat(AB)},\qquad BA = ${texMat(BA)},\qquad AB\ne BA$$
+$$\text{(3)}\quad C^{n} = \begin{pmatrix}1 & 2^{n}-1\\ 0 & 2^{n}\end{pmatrix}\qquad\qquad \text{(4)}\quad V = ${tex(tp.abs())}$$`;
+  return { question, steps, answer };
+};
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<!-- ===================================================================
+     la-app: the user interface (sidebar, router, pages, practice, storage).
+     =================================================================== -->
+<script id="la-app">
+(function () {
+'use strict';
+const LA = window.LA, C = LA.CONTENT;
+const MODS = C.modules, LABS = C.labs;
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ---------- Storage (never throws) ---------- */
+const KEY = 'cla1-la-app';
+const store = (() => {
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { s = {}; }
+  if (!s || typeof s !== 'object' || Array.isArray(s)) s = {};
+  if (!s.done || typeof s.done !== 'object') s.done = {};
+  return s;
+})();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* storage blocked or full: keep the state for this visit */ } }
+
+/* ---------- KaTeX ---------- */
+const MACROS = { '\\R': '\\mathbb{R}', '\\C': '\\mathbb{C}' };
+function typeset(el) {
+  if (!el || typeof window.renderMathInElement !== 'function') return;
+  window.renderMathInElement(el, {
+    delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+    throwOnError: false, strict: 'ignore', macros: MACROS
+  });
+}
+
+/* ---------- Icons ---------- */
+const svg = (d, cls = 'w-5 h-5') => '<svg viewBox="0 0 24 24" class="' + cls + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+const IC = {
+  logo: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 8v8M16 8v8M8 8h1.5M8 16h1.5M16 8h-1.5M16 16h-1.5"/><circle cx="12" cy="10" r=".6" fill="currentColor"/><circle cx="12" cy="14" r=".6" fill="currentColor"/>',
+  bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',
+  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M20 17v4H6.5A2.5 2.5 0 0 1 4 18.5"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6l.01 0M4.5 12l.01 0M4.5 18l.01 0" stroke-width="2.6"/>',
+  pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor"/>',
+  check: '<path d="M5 12.5l4.2 4.2L19 7"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  flask: '<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  home: '<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/>',
+  star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  chev: '<path d="M9 6l6 6-6 6"/>',
+  refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>'
+};
+
+/* ---------- Small components ---------- */
+const btnPrimary = 'inline-flex items-center gap-2 rounded-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:text-emerald-950 px-4 py-2 text-sm font-semibold shadow-sm shadow-emerald-900/10 transition';
+const btnGlass = 'inline-flex items-center gap-2 rounded-full inset hover:bg-white/80 dark:hover:bg-slate-800/70 px-3.5 py-1.5 text-sm font-medium transition';
+function card(id, icon, title, body, tone = 'emerald') {
+  const tones = { emerald: 'from-emerald-500 to-teal-400', sky: 'from-sky-500 to-indigo-400', violet: 'from-violet-500 to-fuchsia-400', amber: 'from-amber-500 to-orange-400', rose: 'from-rose-500 to-pink-400' };
+  return '<section id="' + id + '" class="glass rounded-3xl p-4 sm:p-6 mt-5 scroll-mt-20 fade-in min-w-0">' +
+    '<h2 class="flex items-center gap-3 text-lg font-semibold tracking-tight"><span class="grid place-items-center w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br ' + tones[tone] + ' text-white shadow-sm">' + svg(IC[icon], 'w-5 h-5') + '</span><span>' + title + '</span></h2>' +
+    '<div class="prose-la mt-3 text-[15px] leading-relaxed min-w-0">' + body + '</div></section>';
+}
+const pill = (text, cls = '') => '<span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ' + cls + '">' + text + '</span>';
+const doneCount = () => MODS.filter((m) => store.done[m.id]).length;
+
+/* ---------- Sidebar ---------- */
+function navLink(href, label, opts = {}) {
+  const lead = opts.num != null
+    ? '<span class="grid place-items-center w-6 h-6 shrink-0 rounded-lg text-[11px] font-bold ' + (opts.done ? 'bg-emerald-500 text-white dark:text-emerald-950' : 'bg-slate-500/10 text-slate-600 dark:text-slate-300') + '">' + (opts.done ? svg(IC.check, 'w-3.5 h-3.5') : opts.num) + '</span>'
+    : '<span class="grid place-items-center w-6 h-6 shrink-0 text-slate-500 dark:text-slate-400">' + svg(IC[opts.icon || 'chev'], 'w-[18px] h-[18px]') + '</span>';
+  const tag = opts.soon ? '<span class="ml-auto shrink-0 text-[10px] font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">soon</span>' : '';
+  return '<a href="' + href + '" data-nav="' + href + '" class="nav-link flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[14px] text-slate-700 dark:text-slate-200 hover:bg-slate-500/10 transition">' + lead + '<span class="truncate">' + label + '</span>' + tag + '</a>';
+}
+const navHead = (t, sub) => '<div class="mt-4 mb-1 px-2.5 flex items-baseline justify-between gap-2"><span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">' + t + '</span>' + (sub ? '<span class="text-[10px] text-slate-400 dark:text-slate-500 whitespace-nowrap">' + sub + '</span>' : '') + '</div>';
+function renderSidebar() {
+  const n = doneCount(), pct = Math.round((100 * n) / MODS.length);
+  const modLink = (m) => navLink('#/' + m.id, m.title, { num: m.n, done: !!store.done[m.id], soon: m.phase !== 'a' });
+  const byBlock = (b) => MODS.filter((m) => m.block === b).map(modLink).join('');
+  const dark = document.documentElement.classList.contains('dark');
+  $('#sidebar').innerHTML =
+    '<div class="px-4 pt-5 pb-3">' +
+      '<a href="#/" class="flex items-center gap-3 rounded-xl"><span class="grid place-items-center w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 via-teal-500 to-sky-500 text-white shadow-md shadow-emerald-900/20">' + svg(IC.logo, 'w-6 h-6') + '</span>' +
+        '<span class="min-w-0"><span class="block font-semibold tracking-tight leading-tight">CLA1 · Linear Algebra</span><span class="block text-xs text-slate-500 dark:text-slate-400">Exam-prep study app</span></span></a>' +
+      '<div class="mt-4 rounded-2xl inset px-3 py-2.5">' +
+        '<div class="flex items-center justify-between text-xs"><span class="font-medium text-slate-600 dark:text-slate-300">Progress</span><span id="prog-text" class="font-semibold text-emerald-700 dark:text-emerald-400">' + n + '/' + MODS.length + ' modules done</span></div>' +
+        '<div class="mt-2 h-2 rounded-full bg-slate-500/15 overflow-hidden" role="progressbar" aria-label="Modules done" aria-valuemin="0" aria-valuemax="' + MODS.length + '" aria-valuenow="' + n + '"><div class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all" style="width:' + pct + '%"></div></div>' +
+      '</div>' +
+    '</div>' +
+    '<nav class="flex-1 overflow-y-auto px-2.5 pb-4" aria-label="Modules, labs and exam">' +
+      navLink('#/', 'Overview', { icon: 'home' }) +
+      navHead('Block 1 · ' + C.blocks.intro.name) + byBlock('intro') +
+      navHead('Block 2 · ' + C.blocks.det.name) + byBlock('det') +
+      navHead('Block 3 · Simultaneous equations') + byBlock('sle') +
+      '<div class="mx-2.5 mt-3 rounded-xl warn px-2.5 py-1.5 text-[12px] text-amber-800 dark:text-amber-200 flex items-center gap-2">' + svg(IC.star, 'w-4 h-4 shrink-0') + '<span>Christmas exam: Modules 1–6</span></div>' +
+      navHead('Block 4 · ' + C.blocks.app.name) + byBlock('app') +
+      navHead('Tools') + byBlock('tools') +
+      navHead('Interactive labs') + LABS.map((l) => navLink('#/lab/' + l.id, l.title, { icon: 'flask', soon: l.phase !== 'a' })).join('') +
+      navHead('Exam') + navLink('#/exam', 'Exam-style practice', { icon: 'clock', soon: true }) +
+    '</nav>' +
+    '<div class="p-3 border-t border-slate-500/15">' +
+      '<button type="button" data-action="theme" class="w-full ' + btnGlass + ' justify-center">' + svg(dark ? IC.sun : IC.moon, 'w-4 h-4') + '<span>' + (dark ? 'Light mode' : 'Dark mode') + '</span></button>' +
+    '</div>';
+  $('#top-progress').textContent = n + '/' + MODS.length + ' done';
+  markCurrent();
+}
+function markCurrent() {
+  const h = location.hash || '#/';
+  document.querySelectorAll('#sidebar [data-nav]').forEach((a) => {
+    if (a.getAttribute('data-nav') === (h === '#' ? '#/' : h)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+}
+
+/* ---------- Drawer (phones) ---------- */
+const sidebar = $('#sidebar'), scrim = $('#scrim'), menuBtn = $('#menu-btn');
+const isDesktop = () => window.matchMedia('(min-width: 1024px)').matches;
+function openDrawer() {
+  sidebar.classList.remove('-translate-x-full'); scrim.classList.remove('hidden');
+  menuBtn.setAttribute('aria-expanded', 'true'); document.body.classList.add('overflow-hidden');
+  const first = sidebar.querySelector('a, button'); if (first) first.focus({ preventScroll: true });
+}
+function closeDrawer(focusBtn) {
+  if (sidebar.classList.contains('-translate-x-full')) return;
+  sidebar.classList.add('-translate-x-full'); scrim.classList.add('hidden');
+  menuBtn.setAttribute('aria-expanded', 'false'); document.body.classList.remove('overflow-hidden');
+  if (focusBtn && !isDesktop()) menuBtn.focus({ preventScroll: true });
+}
+menuBtn.addEventListener('click', () => (sidebar.classList.contains('-translate-x-full') ? openDrawer() : closeDrawer(true)));
+scrim.addEventListener('click', () => closeDrawer(true));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(true); });
+window.matchMedia('(min-width: 1024px)').addEventListener('change', (e) => { if (e.matches) closeDrawer(false); });
+
+/* ---------- Pages ---------- */
+function pageHead(kicker, title, lede, right = '') {
+  return '<header class="fade-in"><div class="flex flex-wrap items-start justify-between gap-3"><div class="min-w-0">' +
+    '<p class="text-sm font-medium text-emerald-700 dark:text-emerald-400">' + kicker + '</p>' +
+    '<h1 class="mt-1 text-[1.75rem] sm:text-4xl font-bold tracking-tight leading-tight">' + title + '</h1></div>' + right + '</div>' +
+    (lede ? '<p class="mt-3 text-[15px] sm:text-base text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">' + lede + '</p>' : '') + '</header>';
+}
+
+function homePage() {
+  const n = doneCount();
+  const road = [
+    ['intro', 'Modules 1–4', 'Matrices & vectors, complex matrices, inverses, linear transformations'],
+    ['det', 'Module 5', 'Cofactors, row operations, patterned and block determinants, Cramer'],
+    ['sle', 'Modules 6–7', 'Elimination, rank, roots with parameters, LDU decomposition'],
+    ['xmas', '', ''],
+    ['app', 'Module 8', 'Eigenvalues & diagonalization, orthogonality & least squares (to be confirmed)'],
+    ['final', '', '']
+  ].map(([b, mods, what], i) => {
+    if (b === 'xmas' || b === 'final') {
+      const t = b === 'xmas' ? ['Christmas exam (midterm)', '25 Dec · covers Blocks 1–3 (Modules 1–6)'] : ['Final exam', 'After the wrap-up class · covers everything'];
+      return '<li class="relative pl-9 py-2"><span class="absolute left-0 top-2 grid place-items-center w-7 h-7 rounded-full bg-amber-500 text-white">' + svg(IC.star, 'w-4 h-4') + '</span><p class="font-semibold">' + t[0] + '</p><p class="text-sm text-slate-600 dark:text-slate-300">' + t[1] + '</p></li>';
+    }
+    const k = ['intro', 'det', 'sle', 'app'].indexOf(b) + 1;
+    return '<li class="relative pl-9 py-2"><span class="absolute left-0 top-2 grid place-items-center w-7 h-7 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-bold">' + k + '</span><p class="font-semibold">' + C.blocks[b].name + ' <span class="font-normal text-sm text-slate-500 dark:text-slate-400">· ' + C.blocks[b].when + '</span></p><p class="text-sm text-slate-600 dark:text-slate-300">' + mods + ': ' + what + '</p></li>';
+  }).join('');
+  const grid = MODS.map((m) => {
+    const done = !!store.done[m.id], ready = m.phase === 'a';
+    return '<a href="#/' + m.id + '" class="group inset rounded-2xl p-3.5 hover:shadow-md hover:-translate-y-0.5 transition block min-w-0">' +
+      '<div class="flex items-center gap-2"><span class="grid place-items-center w-7 h-7 rounded-lg text-xs font-bold ' + (done ? 'bg-emerald-500 text-white dark:text-emerald-950' : 'bg-slate-500/10') + '">' + (done ? svg(IC.check, 'w-4 h-4') : m.n) + '</span>' +
+      '<span class="font-semibold truncate">' + m.title + '</span></div>' +
+      '<p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">' + (ready ? (done ? 'Done · review any time' : 'Ready to study') : 'Arrives in ' + C.phaseName[m.phase]) + '</p></a>';
+  }).join('');
+  const notation = [
+    [String.raw`$|A|$, $\begin{vmatrix}a&b\\c&d\end{vmatrix}$`, String.raw`$\det(A)$`, 'determinant'],
+    [String.raw`$A^{T}$`, 'transpose', String.raw`$(A^{T})_{ij} = a_{ji}$`],
+    [String.raw`$\bar a$, $A^{*}$`, 'complex conjugate; conjugate transpose', String.raw`$A^{*} = \bar A^{T}$ (Hermitian conjugate)`],
+    [String.raw`$A^{-1}$`, 'inverse', String.raw`$AA^{-1} = A^{-1}A = I$`],
+    ['representation matrix', 'standard matrix (of a linear transformation)', String.raw`$T(\mathbf x) = A\mathbf x$`],
+    ['roots (of a system)', 'solutions', 'values that satisfy every equation'],
+    ['indeterminate', 'infinitely many solutions', 'roots written with parameters'],
+    ['no roots', 'inconsistent', String.raw`$\operatorname{rank}A < \operatorname{rank}(A\,|\,\mathbf b)$`]
+  ].map((r) => '<tr class="border-t border-slate-500/15"><td class="py-2 pr-3 align-top font-medium">' + r[0] + '</td><td class="py-2 pr-3 align-top">' + r[1] + '</td><td class="py-2 align-top text-slate-600 dark:text-slate-300">' + r[2] + '</td></tr>').join('');
+  return pageHead('CLA1 · Calculus & Linear Algebra 1 — the Linear Algebra half', 'Linear Algebra study app',
+      'Rules, the standard question types with their methods and tricks, full worked examples, and endless practice with exact answers that work out by hand. Built for paper exams: no calculator, no decimals.',
+      '') +
+    '<div class="mt-5 flex flex-wrap gap-2"><a href="#/m1" class="' + btnPrimary + '">Start with Module 1 ' + svg(IC.arrow, 'w-4 h-4') + '</a>' +
+      '<span class="' + btnGlass + ' cursor-default">' + n + '/' + MODS.length + ' modules done</span></div>' +
+    card('roadmap', 'list', 'Course roadmap', '<ol class="list-none pl-0 m-0">' + road + '</ol>', 'sky') +
+    card('modules', 'book', 'Modules', '<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5 not-prose">' + grid + '</div>', 'emerald') +
+    card('notation', 'pencil', 'Course notation', '<p>Exams use the course words; the textbook (Anton) uses the words in the middle column. Matrices are written with round brackets.</p>' +
+      '<div class="scroll-x"><table class="w-full text-sm mt-2 min-w-[30rem]"><thead><tr class="text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400"><th class="pb-1.5 pr-3 font-semibold">Course / exam</th><th class="pb-1.5 pr-3 font-semibold">Anton</th><th class="pb-1.5 font-semibold">Meaning</th></tr></thead><tbody>' + notation + '</tbody></table></div>' +
+      '<div class="mt-4 rounded-2xl tint p-3"><p class="m-0 font-semibold text-emerald-800 dark:text-emerald-300">Three rules to get right every time</p>$$(AB)^{T} = B^{T}A^{T},\qquad (AB)^{-1} = B^{-1}A^{-1},\qquad |cA| = c^{n}|A|\ \ (A\ \text{is}\ n\times n)$$</div>', 'violet') +
+    card('how', 'bulb', 'How each module page works', '<ol><li><strong>Big idea</strong>: the intuition in a few lines.</li><li><strong>Key definitions & rules</strong>: compact, with formulas.</li><li><strong>Common question types</strong>: what each looks like, the method step by step, shortcuts, and the usual mistakes. The most important card.</li><li><strong>Worked example</strong>: one exam-style question with every step.</li><li><strong>Practice generator</strong>: new numbers every time, built so the answer comes out clean, with a step-by-step solution that checks itself.</li></ol><p>Tick <strong>Mark module complete</strong> at the top of a module to fill the progress bar. Progress and the theme stay on this device.</p>', 'amber');
+}
+
+function placeholderPage(title, kicker, lede, items, phase) {
+  return pageHead(kicker, title, lede) +
+    card('soon', 'clock', 'Coming in ' + C.phaseName[phase], '<p>This page is part of the next build phase. It will cover:</p><ul>' + items.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul><p><a class="' + btnPrimary + ' no-underline mt-2" href="#/m1">Study Module 1 meanwhile ' + svg(IC.arrow, 'w-4 h-4') + '</a></p>', 'sky');
+}
+
+function moduleHead(m) {
+  const done = !!store.done[m.id];
+  const btn = '<button type="button" data-action="toggle-done" data-mod="' + m.id + '" aria-pressed="' + done + '" class="' + (done ? btnPrimary : btnGlass) + ' shrink-0">' + svg(IC.check, 'w-4 h-4') + '<span>' + (done ? 'Completed' : 'Mark module complete') + '</span></button>';
+  return pageHead('Module ' + m.n + ' · ' + C.blocks[m.block].name + (m.anton ? ' · <span class="text-slate-500 dark:text-slate-400 font-normal">' + m.anton + '</span>' : ''), m.title, C[m.id] && C[m.id].intro, btn);
+}
+function jumpBar() {
+  const items = [['big', 'Big idea'], ['rules', 'Rules'], ['types', 'Question types'], ['worked', 'Worked example'], ['practice', 'Practice']];
+  return '<div class="mt-4 -mx-1 flex gap-1.5 overflow-x-auto pb-1 no-print">' + items.map(([id, t]) => '<button type="button" data-jump="' + id + '" class="' + btnGlass + ' whitespace-nowrap !py-1 !px-3 text-[13px]">' + t + '</button>').join('') + '</div>';
+}
+function typesCard(types) {
+  const body = '<div class="flex justify-end -mt-1 mb-2 no-print"><button type="button" data-action="expand-all" class="' + btnGlass + ' !py-1 text-[13px]">Expand all</button></div>' +
+    types.map((t, i) => '<details class="inset rounded-2xl mt-2.5 overflow-hidden"' + (i === 0 ? ' open' : '') + '>' +
+      '<summary class="flex items-center gap-3 px-4 py-3 font-semibold"><span class="grid place-items-center w-7 h-7 shrink-0 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-bold">' + (i + 1) + '</span><span class="flex-1 min-w-0">' + t.name + '</span><span class="chev text-slate-400">' + svg(IC.chev, 'w-4 h-4') + '</span></summary>' +
+      '<div class="px-4 pb-4 text-[15px]">' +
+        '<p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mt-1">What it looks like</p><p class="mt-1 italic text-slate-700 dark:text-slate-200">' + t.looks + '</p>' +
+        '<p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mt-3">Method</p><ol>' + t.steps.map((s) => '<li>' + s + '</li>').join('') + '</ol>' +
+        '<div class="grid md:grid-cols-2 gap-2.5 mt-3">' +
+          '<div class="rounded-xl tint p-3"><p class="m-0 text-xs font-semibold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">Shortcuts & tricks</p><ul>' + t.tricks.map((s) => '<li>' + s + '</li>').join('') + '</ul></div>' +
+          '<div class="rounded-xl bad p-3"><p class="m-0 text-xs font-semibold uppercase tracking-wide text-rose-700 dark:text-rose-300">Common mistakes</p><ul>' + t.mistakes.map((s) => '<li>' + s + '</li>').join('') + '</ul></div>' +
+        '</div></div></details>').join('');
+  return card('types', 'list', 'Common question types & how to solve them', body, 'sky');
+}
+function rulesCard(rules) {
+  return card('rules', 'book', 'Key definitions & rules', '<div class="grid md:grid-cols-2 gap-2.5">' +
+    rules.map(([t, b]) => '<div class="inset rounded-2xl p-3.5 min-w-0"><p class="m-0 font-semibold text-[15px]">' + t + '</p>' + b + '</div>').join('') + '</div>', 'violet');
+}
+function workedCard(w) {
+  return card('worked', 'pencil', 'Worked example', '<div class="inset rounded-2xl p-4">' + w.question + '</div>' +
+    '<p class="mt-4 mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Solution</p><ol class="steps">' + w.steps.map((s) => '<li class="step inset">' + s + '</li>').join('') + '</ol>' +
+    '<div class="mt-3 rounded-2xl tint p-4"><p class="m-0 text-xs font-semibold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">Answer</p>' + w.answer + '</div>', 'amber');
+}
+const gensOf = (mid) => Object.keys(LA.GEN).filter((k) => LA.GEN[k].module === mid);
+function practiceCard(mid) {
+  const keys = gensOf(mid);
+  const sel = store.ptype && store.ptype[mid] && keys.includes(store.ptype[mid]) ? store.ptype[mid] : '';
+  const opts = '<option value="">Any question type</option>' + keys.map((k) => '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + esc(LA.GEN[k].label) + '</option>').join('');
+  return card('practice', 'dice', 'Practice generator',
+    '<p class="mt-0">Fresh numbers every time, chosen so the answer works out by hand. Try it on paper first, then open the answer and the steps.</p>' +
+    '<div class="flex flex-wrap items-center gap-2 no-print"><label class="sr-only" for="ptype-' + mid + '">Question type</label>' +
+      '<select id="ptype-' + mid + '" data-action="ptype" data-mod="' + mid + '" class="inset rounded-full pl-3.5 pr-8 py-2 text-sm font-medium max-w-full">' + opts + '</select>' +
+      '<button type="button" data-action="new-problem" data-mod="' + mid + '" class="' + btnPrimary + '">' + svg(IC.refresh, 'w-4 h-4') + 'New problem</button></div>' +
+    '<div id="prob-' + mid + '" class="mt-4" aria-live="polite"></div>', 'rose');
+}
+
+/* ---------- Practice problems ---------- */
+const current = {}, lastKey = {};
+function makeProblem(mid, only) {
+  const keys = only ? [only] : gensOf(mid);
+  for (let t = 0; t < 60; t++) {
+    let pool = keys;
+    if (!only && keys.length > 1 && lastKey[mid]) pool = keys.filter((k) => k !== lastKey[mid]);
+    const key = pool[Math.floor(Math.random() * pool.length)];
+    const seed = (Math.random() * 4294967296) >>> 0;
+    try {
+      const p = LA.GEN[key].make(LA.rng(seed));
+      if (!p) continue;
+      if (!p.check.ok) { console.warn('Self-check failed, drawing again:', key, seed, p.check.failed); continue; }
+      lastKey[mid] = key;
+      return Object.assign(p, { key, seed, label: LA.GEN[key].label });
+    } catch (e) { console.warn('Generator error, drawing again:', key, seed, e); }
+  }
+  return null;
+}
+function renderProblem(mid) {
+  const box = document.getElementById('prob-' + mid); if (!box) return;
+  const p = current[mid];
+  if (!p) { box.innerHTML = '<div class="rounded-2xl warn p-4 text-sm">Could not make a problem just now. Press <strong>New problem</strong> again.</div>'; return; }
+  box.innerHTML = '<div class="fade-in">' +
+    '<div class="inset rounded-2xl p-4"><div class="flex flex-wrap items-center gap-2 mb-1">' + pill(esc(p.label), 'bg-rose-500/10 text-rose-700 dark:text-rose-300') + '<span class="text-[11px] text-slate-400 dark:text-slate-500">#' + p.seed.toString(36) + '</span></div>' + p.prompt + '</div>' +
+    '<details class="mt-3 rounded-2xl tint overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Answer</summary><div class="px-4 pb-4">' + p.answer + '</div></details>' +
+    '<details class="mt-2 rounded-2xl inset overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3"><ol class="steps">' + p.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' +
+    '<p class="mt-2.5 text-xs text-slate-500 dark:text-slate-400 flex gap-1.5"><span class="text-emerald-600 dark:text-emerald-400 font-bold">✓</span><span>Self-checked from its own numbers: ' + p.check.notes.map(esc).join(' · ') + '.</span></p></div>';
+  typeset(box);
+}
+function newProblem(mid) {
+  const only = store.ptype && store.ptype[mid] ? store.ptype[mid] : '';
+  current[mid] = makeProblem(mid, gensOf(mid).includes(only) ? only : '');
+  renderProblem(mid);
+}
+
+function modulePage(id) {
+  const m = MODS.find((x) => x.id === id);
+  const c = C[id];
+  if (!c) return moduleHead(m) + card('soon', 'clock', 'Coming in ' + C.phaseName[m.phase], '<p>This module is part of the next build phase. It will cover:</p><ul>' + m.topics.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>', 'sky');
+  return moduleHead(m) + jumpBar() +
+    card('big', 'bulb', 'Big idea', c.bigIdea, 'emerald') +
+    rulesCard(c.rules) + typesCard(c.types) + workedCard(c.worked()) + practiceCard(id) +
+    '<div class="mt-6 flex flex-wrap justify-between gap-2 no-print">' + navButtons(m) + '</div>';
+}
+function navButtons(m) {
+  const i = MODS.indexOf(m), prev = MODS[i - 1], next = MODS[i + 1];
+  return (prev ? '<a href="#/' + prev.id + '" class="' + btnGlass + '">← ' + prev.n + '. ' + prev.title + '</a>' : '<span></span>') +
+    (next ? '<a href="#/' + next.id + '" class="' + btnGlass + '">' + next.n + '. ' + next.title + ' →</a>' : '');
+}
+
+/* ---------- Router ---------- */
+function parse() {
+  const parts = (location.hash || '').replace(/^#\/?/, '').split('/').filter(Boolean);
+  if (!parts.length) return { page: 'home' };
+  if (MODS.some((m) => m.id === parts[0])) return { page: 'module', id: parts[0] };
+  if (parts[0] === 'lab' && LABS.some((l) => l.id === parts[1])) return { page: 'lab', id: parts[1] };
+  if (parts[0] === 'exam') return { page: 'exam' };
+  return { page: 'missing' };
+}
+function render() {
+  const r = parse(), main = $('#main');
+  let html, title = 'CLA1 Linear Algebra · Study app';
+  if (r.page === 'home') html = homePage();
+  else if (r.page === 'module') { const m = MODS.find((x) => x.id === r.id); html = modulePage(r.id); title = m.n + '. ' + m.title + ' · CLA1 Linear Algebra'; }
+  else if (r.page === 'lab') { const l = LABS.find((x) => x.id === r.id); html = placeholderPage(l.title, 'Interactive lab', l.desc, [l.desc], l.phase); title = l.title + ' · CLA1 Linear Algebra'; }
+  else if (r.page === 'exam') {
+    html = placeholderPage('Exam-style practice', 'Exam', 'Full questions in the style of past Christmas exams and finals, with new numbers.',
+      ['Products, Hermitian conjugates, determinants and inverses of 3–4 matrices', 'A linear transformation from images of points; rotation', 'A 4-equation system with parameters', 'A 4×4 determinant and a patterned n×n one', 'A system with constants a, k', 'Hermitian parameters; true/false on determinants and unitary matrices', 'A block 6×6 determinant', 'LDU of a symmetric 3×3 and its inverse', 'Christmas exam mode (Modules 1–6), Final mode (everything), optional 60/90-minute timer'], 'd');
+    title = 'Exam-style practice · CLA1 Linear Algebra';
+  } else html = pageHead('Not found', 'No such page', 'That address doesn’t match a page of this app.') + '<p class="mt-4"><a class="' + btnPrimary + '" href="#/">Go to the overview</a></p>';
+  main.innerHTML = html;
+  document.title = title;
+  if (r.page === 'module' && C[r.id]) { if (!current[r.id]) newProblem(r.id); else renderProblem(r.id); }
+  typeset(main);
+  markCurrent();
+  closeDrawer(false);
+  window.scrollTo(0, 0);
+  main.focus({ preventScroll: true });
+}
+
+/* ---------- Events ---------- */
+document.addEventListener('click', (e) => {
+  const jump = e.target.closest('[data-jump]');
+  if (jump) { const t = document.getElementById(jump.getAttribute('data-jump')); if (t) t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); return; }
+  const el = e.target.closest('[data-action]'); if (!el) return;
+  const a = el.getAttribute('data-action'), mid = el.getAttribute('data-mod');
+  if (a === 'theme') {
+    const dark = !document.documentElement.classList.contains('dark');
+    document.documentElement.classList.toggle('dark', dark);
+    store.theme = dark ? 'dark' : 'light'; save(); renderSidebar();
+    const b = sidebar.querySelector('[data-action="theme"]'); if (b) b.focus({ preventScroll: true });
+  } else if (a === 'toggle-done') {
+    store.done[mid] = !store.done[mid]; if (!store.done[mid]) delete store.done[mid];
+    save(); renderSidebar();
+    const m = MODS.find((x) => x.id === mid), head = $('#main header');
+    if (head) { const tmp = document.createElement('div'); tmp.innerHTML = moduleHead(m); head.replaceWith(tmp.firstChild); typeset($('#main header')); }
+    const nb = document.querySelector('[data-action="toggle-done"]'); if (nb) nb.focus({ preventScroll: true });
+  } else if (a === 'new-problem') {
+    newProblem(mid);
+  } else if (a === 'expand-all') {
+    const ds = el.closest('section').querySelectorAll('details');
+    const open = Array.from(ds).some((d) => !d.open);
+    ds.forEach((d) => { d.open = open; });
+    el.textContent = open ? 'Collapse all' : 'Expand all';
+  }
+});
+document.addEventListener('change', (e) => {
+  const el = e.target.closest('[data-action="ptype"]'); if (!el) return;
+  const mid = el.getAttribute('data-mod');
+  store.ptype = store.ptype || {}; store.ptype[mid] = el.value; save();
+  newProblem(mid);
+});
+window.addEventListener('hashchange', render);
+
+function start() {
+  renderSidebar();
+  render();
+  if (typeof window.renderMathInElement !== 'function') {
+    const n = document.createElement('div');
+    n.className = 'max-w-4xl mx-auto px-4 sm:px-6 pt-4';
+    n.innerHTML = '<div class="rounded-2xl warn p-3 text-sm">The maths renderer (KaTeX) did not load, so formulas show as raw TeX. Check the internet connection and reload.</div>';
+    $('#main').before(n);
+  }
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+</body>
+</html>

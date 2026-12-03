@@ -310,6 +310,15 @@ Since 21 Nov 2026 (at the user's request), Calculus midterm 2's four mocks and i
 - To use a new picture, run `python3 src/app_icon.py picture.jpg left top right bottom`. The four numbers are the crop box in pixels; without them it takes the largest square from the top. Then bump `CACHE` in `sw.js`, because images are served from the saved copy first. An iPhone keeps its Home Screen icon until the site is added to the Home Screen again.
 - `check_features.py` checks the tab icon of every page, the files and sizes the manifest names, and the logo.
 
+## The Linear Algebra study app (linear-algebra-app/)
+
+A standalone, single-file study app (`linear-algebra-app/index.html`), separate from the built site: nothing in `src/` builds it and it is not linked from the site. Started 3 Dec 2026 at the user's request from a written spec, built in phases: (a) layout, the exact maths library and Module 1; (b) Modules 2–7; (c) the labs; (d) the exam section, Module 8 and the MATLAB corner. It loads Tailwind (Play CDN, `darkMode: 'class'`) and KaTeX 0.16.11 from CDNs, as the spec asks.
+
+- The `<script id="la-…">` blocks other than `la-app` hold no DOM code: `la-core` (Fraction with BigInt, complex numbers with fraction parts, matrices, row reduction with recorded steps, LDU, TeX helpers, a seeded random generator), `la-gen-<module>` (practice generators: `make(R)` returns prompt, answer, steps and a self-check) and `la-content` (the written text and worked examples). `la-app` is the interface.
+- `node linear-algebra-app/tests.mjs` runs those blocks in Node: the library, 300 draws of every generator (each must pass its own check) and the worked examples' hand-written answers, and parses every formula with the vendored KaTeX.
+- `node linear-algebra-app/check-page.mjs` opens every page in Chromium (KaTeX errors, console errors, sideways scroll at 360 and 390 px, drawer, theme, progress, blocked storage). The cloud container can't reach the CDNs: pass `--assets DIR` with KaTeX's `dist` as `DIR/katex` and a Tailwind v3 build of the page as `DIR/tailwind.css`.
+- Storage key `cla1-la-app` (progress, theme, chosen practice type).
+
 ## A private, unlocked copy
 
 `node src/math/build.mjs artifact out.html` writes one self-contained page with the in-class sheets in plain view. It needs `private/`, or `SITE_PASSWORD`. Never commit that page.
