@@ -199,11 +199,12 @@ class Frac {
     if (e > 0) n *= 10n ** BigInt(e); else if (e < 0) d *= 10n ** BigInt(-e);
     return new Frac(n, d);
   }
-  add(b) { if (b instanceof Cx) return Cx.from(this).add(b); b = Frac.from(b); return new Frac(this.n * b.d + b.n * this.d, this.d * b.d); }
-  sub(b) { if (b instanceof Cx) return Cx.from(this).sub(b); b = Frac.from(b); return new Frac(this.n * b.d - b.n * this.d, this.d * b.d); }
-  mul(b) { if (b instanceof Cx) return Cx.from(this).mul(b); b = Frac.from(b); return new Frac(this.n * b.n, this.d * b.d); }
+  add(b) { if (b instanceof Cx) return Cx.from(this).add(b); if (b instanceof Sq) return toSq(this, b.d).add(b); b = Frac.from(b); return new Frac(this.n * b.d + b.n * this.d, this.d * b.d); }
+  sub(b) { if (b instanceof Cx) return Cx.from(this).sub(b); if (b instanceof Sq) return toSq(this, b.d).sub(b); b = Frac.from(b); return new Frac(this.n * b.d - b.n * this.d, this.d * b.d); }
+  mul(b) { if (b instanceof Cx) return Cx.from(this).mul(b); if (b instanceof Sq) return toSq(this, b.d).mul(b); b = Frac.from(b); return new Frac(this.n * b.n, this.d * b.d); }
   div(b) {
     if (b instanceof Cx) return Cx.from(this).div(b);
+    if (b instanceof Sq) return toSq(this, b.d).div(b);
     b = Frac.from(b); if (b.n === 0n) throw new RangeError('Division by zero');
     return new Frac(this.n * b.d, this.d * b.n);
   }
@@ -223,7 +224,7 @@ class Frac {
   conj() { return this; }
   get re() { return this; }
   get im() { return F0; }
-  eq(b) { if (b instanceof Cx) return b.eq(this); b = Frac.from(b); return this.n === b.n && this.d === b.d; }
+  eq(b) { if (b instanceof Cx || b instanceof Sq) return b.eq(this); b = Frac.from(b); return this.n === b.n && this.d === b.d; }
   cmp(b) { b = Frac.from(b); const x = this.n * b.d - b.n * this.d; return x > 0n ? 1 : x < 0n ? -1 : 0; }
   lt(b) { return this.cmp(b) < 0; } le(b) { return this.cmp(b) <= 0; }
   gt(b) { return this.cmp(b) > 0; } ge(b) { return this.cmp(b) >= 0; }
@@ -294,7 +295,7 @@ function imTeX(c) { // c times i
 }
 const I = new Cx(F0, F1);
 const isCx = (x) => x instanceof Cx;
-const simp = (x) => (x instanceof Cx && x.im.isZero() ? x.re : x);
+const simp = (x) => (x instanceof Cx && x.im.isZero() ? x.re : x instanceof Sq && x.b.isZero() ? x.a : x);
 function num(x) {
   if (x instanceof Frac || x instanceof Cx) return x;
   if (typeof x === 'string' && /[ij]/.test(x)) return simp(Cx.parse(x));
@@ -407,6 +408,7 @@ function inv2(A) { // 2x2 formula
 /* ---------- Row reduction with recorded steps ---------- */
 function coefTeX(c) { // -> { neg, body }: c times something = (neg ? '-' : '+') body something
   c = simp(c);
+  if (c instanceof Sq) return c.a.isZero() ? { neg: c.b.sign() < 0, body: texCoefSurd(c.b.abs(), c.d) } : { neg: false, body: '(' + c.toTeX() + ')' };
   if (c instanceof Frac) { const a = c.abs(); return { neg: c.sign() < 0, body: a.isOne() ? '' : a.toTeX() }; }
   if (c.re.isZero()) { const a = c.im.abs(); return { neg: c.im.sign() < 0, body: (a.isOne() ? '' : a.isInt() ? a.toTeX() : a.toTeX()) + 'i' }; }
   return { neg: false, body: '(' + c.toTeX() + ')' };
@@ -535,6 +537,7 @@ function tex(x) { return (typeof x === 'number' || typeof x === 'bigint' || type
 function texP(x) { // parenthesised when it starts with a sign or has two parts
   x = simp(typeof x === 'object' ? x : num(x));
   if (x instanceof Frac) return x.sign() < 0 ? '(' + x.toTeX() + ')' : x.toTeX();
+  if (x instanceof Sq) return x.a.isZero() && x.b.sign() > 0 ? x.toTeX() : '(' + x.toTeX() + ')';
   if (x.re.isZero() && x.im.sign() > 0) return x.toTeX();
   return '(' + x.toTeX() + ')';
 }
@@ -617,6 +620,188 @@ function randUnimodular(R, n, bound = 6, detSign = 0) {
   return eye(n);
 }
 
+/* ---------- Numbers a + b√d (exact rotations, normalised vectors) ---------- */
+class Sq {
+  constructor(a, b, d) {
+    this.a = Frac.from(a); this.b = Frac.from(b); this.d = BigInt(d);
+    if (this.d < 2n) throw new RangeError('√d needs d ≥ 2');
+    Object.freeze(this);
+  }
+  add(o) { const [x, y] = sqPair(this, o); return new Sq(x.a.add(y.a), x.b.add(y.b), x.d); }
+  sub(o) { const [x, y] = sqPair(this, o); return new Sq(x.a.sub(y.a), x.b.sub(y.b), x.d); }
+  mul(o) { const [x, y] = sqPair(this, o); const d = new Frac(x.d); return new Sq(x.a.mul(y.a).add(x.b.mul(y.b).mul(d)), x.a.mul(y.b).add(x.b.mul(y.a)), x.d); }
+  div(o) {
+    const [x, y] = sqPair(this, o);
+    const n = y.a.mul(y.a).sub(y.b.mul(y.b).mul(new Frac(y.d)));
+    if (n.isZero()) throw new RangeError('Division by zero');
+    const t = x.mul(new Sq(y.a, y.b.neg(), y.d));
+    return new Sq(t.a.div(n), t.b.div(n), x.d);
+  }
+  neg() { return new Sq(this.a.neg(), this.b.neg(), this.d); }
+  inv() { return new Sq(F1, F0, this.d).div(this); }
+  conj() { return this; }
+  abs() { return this.sign() < 0 ? this.neg() : this; }
+  pow(k) { let r = new Sq(F1, F0, this.d); for (let i = 0; i < k; i++) r = r.mul(this); return k < 0 ? this.inv().pow(-k) : r; }
+  sign() {
+    const sa = this.a.sign(), sb = this.b.sign();
+    if (!sb) return sa; if (!sa || sa === sb) return sb;
+    return this.a.mul(this.a).cmp(this.b.mul(this.b).mul(new Frac(this.d))) > 0 ? sa : sb;
+  }
+  isZero() { return this.a.isZero() && this.b.isZero(); }
+  isOne() { return this.a.isOne() && this.b.isZero(); }
+  isReal() { return true; }
+  isInt() { return this.b.isZero() && this.a.isInt(); }
+  eq(o) { if (o instanceof Cx) return o.isReal() && this.sub(o.re).isZero(); return this.sub(o).isZero(); }
+  get re() { return this; }
+  get im() { return F0; }
+  toNumber() { return this.a.toNumber() + this.b.toNumber() * Math.sqrt(Number(this.d)); }
+  toString() { return this.b.isZero() ? this.a.toString() : this.a + (this.b.sign() < 0 ? '-' : '+') + this.b.abs() + '√' + this.d; }
+  toTeX() {
+    if (this.b.isZero()) return this.a.toTeX();
+    if (this.a.isZero()) return texCoefSurd(this.b, this.d);
+    const D = this.a.d * this.b.d / bgcd(this.a.d, this.b.d);
+    const A = this.a.n * (D / this.a.d), B = this.b.n * (D / this.b.d), aB = babs(B);
+    const top = A + (B < 0n ? ' - ' : ' + ') + (aB === 1n ? '' : aB) + '\\sqrt{' + this.d + '}';
+    return D === 1n ? top : '\\frac{' + top + '}{' + D + '}';
+  }
+}
+function toSq(x, d) { if (x instanceof Sq) return x.d === d ? x : new Sq(x.a, x.b, d); return new Sq(Frac.from(x), F0, d); }
+function sqPair(x, y) {
+  if (y instanceof Cx) throw new TypeError('Surds and complex numbers are not mixed here');
+  const dx = x instanceof Sq && !x.b.isZero() ? x.d : null, dy = y instanceof Sq && !y.b.isZero() ? y.d : null;
+  if (dx && dy && dx !== dy) throw new RangeError('Cannot mix √' + dx + ' and √' + dy);
+  const d = dx || dy || (x instanceof Sq ? x.d : y.d);
+  return [toSq(x, d), toSq(y, d)];
+}
+const sq = (a, b, d) => simp(new Sq(Frac.from(a), Frac.from(b), d));
+/* cos and sin of a multiple of 30° or 45°, exactly */
+function trigExact(deg) {
+  deg = ((deg % 360) + 360) % 360;
+  const q = Math.floor(deg / 90), r = deg % 90;
+  const base = { 0: [F1, F0], 30: [sq(0, F(1, 2), 3), F(1, 2)], 45: [sq(0, F(1, 2), 2), sq(0, F(1, 2), 2)], 60: [F(1, 2), sq(0, F(1, 2), 3)] }[r];
+  if (!base) throw new RangeError('Only multiples of 30° and 45° are exact here');
+  let [c, s] = base;
+  for (let k = 0; k < q; k++) [c, s] = [simp(s.neg()), c];
+  return { cos: simp(c), sin: simp(s) };
+}
+
+/* ---------- Affine forms c + Σ a_v v (symbolic entries such as a − 5 or 2k + 1) ---------- */
+class Lin {
+  constructor(t = {}, c = F0) {
+    const o = {}; for (const k of Object.keys(t)) { const v = Frac.from(t[k]); if (!v.isZero()) o[k] = v; }
+    this.t = o; this.c = Frac.from(c); Object.freeze(this);
+  }
+  static of(x) { return x instanceof Lin ? x : new Lin({}, x); }
+  static v(name, coef = 1) { return new Lin({ [name]: coef }, F0); }
+  add(o) { o = Lin.of(o); const t = { ...this.t }; for (const k in o.t) t[k] = (t[k] || F0).add(o.t[k]); return new Lin(t, this.c.add(o.c)); }
+  sub(o) { return this.add(Lin.of(o).neg()); }
+  scale(k) { k = Frac.from(k); const t = {}; for (const v in this.t) t[v] = this.t[v].mul(k); return new Lin(t, this.c.mul(k)); }
+  mul(k) { return this.scale(k); }
+  neg() { return this.scale(F1.neg()); }
+  vars() { return Object.keys(this.t); }
+  isConst() { return this.vars().length === 0; }
+  isZero() { return this.isConst() && this.c.isZero(); }
+  eq(o) { return this.sub(o).isZero(); }
+  eval(vals) { let s = this.c; for (const v in this.t) s = s.add(this.t[v].mul(Frac.from(vals[v]))); return s; }
+  coef(v) { return this.t[v] || F0; }
+  toTeX(order) { const vs = order || this.vars().sort(); return texLin(vs.filter((v) => this.t[v]).map((v) => [this.t[v], v]), this.c); }
+}
+
+/* ---------- Polynomials with fraction coefficients (c[0] + c[1]x + …) ---------- */
+class Poly {
+  constructor(c) {
+    let a = (c && c.length ? c : [F0]).map((x) => Frac.from(x));
+    while (a.length > 1 && a[a.length - 1].isZero()) a = a.slice(0, -1);
+    this.c = a; Object.freeze(this);
+  }
+  static x() { return new Poly([F0, F1]); }
+  static of(x) { return x instanceof Poly ? x : new Poly([Frac.from(x)]); }
+  static fromRoots(roots, lead = F1) { return roots.reduce((p, r) => p.mul(new Poly([Frac.from(r).neg(), F1])), new Poly([Frac.from(lead)])); }
+  deg() { return this.isZero() ? -1 : this.c.length - 1; }
+  isZero() { return this.c.length === 1 && this.c[0].isZero(); }
+  lead() { return this.c[this.c.length - 1]; }
+  add(o) { o = Poly.of(o); const n = Math.max(this.c.length, o.c.length); return new Poly(Array.from({ length: n }, (_, i) => (this.c[i] || F0).add(o.c[i] || F0))); }
+  sub(o) { return this.add(Poly.of(o).neg()); }
+  neg() { return new Poly(this.c.map((x) => x.neg())); }
+  scale(k) { k = Frac.from(k); return new Poly(this.c.map((x) => x.mul(k))); }
+  mul(o) {
+    o = Poly.of(o); const r = Array(this.c.length + o.c.length - 1).fill(F0);
+    this.c.forEach((a, i) => o.c.forEach((b, j) => { r[i + j] = r[i + j].add(a.mul(b)); }));
+    return new Poly(r);
+  }
+  pow(k) { let r = new Poly([F1]); for (let i = 0; i < k; i++) r = r.mul(this); return r; }
+  eval(x) { let s = F0; for (let i = this.c.length - 1; i >= 0; i--) s = s.mul(x).add(this.c[i]); return simp(s); }
+  eq(o) { return this.sub(o).isZero(); }
+  divmod(d) {
+    d = Poly.of(d); if (d.isZero()) throw new RangeError('Division by the zero polynomial');
+    let r = this; const q = Array(Math.max(1, this.c.length - d.c.length + 1)).fill(F0);
+    while (!r.isZero() && r.deg() >= d.deg()) {
+      const k = r.deg() - d.deg(), f = r.lead().div(d.lead());
+      q[k] = q[k].add(f);
+      r = r.sub(new Poly(Array(k).fill(F0).concat([f])).mul(d));
+    }
+    return { q: new Poly(q), r };
+  }
+  monic() { return this.isZero() ? this : this.scale(this.lead().inv()); }
+  gcd(o) { let a = this, b = Poly.of(o); while (!b.isZero()) { const r = a.divmod(b).r; a = b; b = r; } return a.monic(); }
+  static interpolate(xs, ys) {
+    let p = new Poly([F0]);
+    xs.forEach((xi, i) => {
+      let t = new Poly([Frac.from(ys[i])]);
+      xs.forEach((xj, j) => { if (i !== j) t = t.mul(new Poly([Frac.from(xj).neg(), F1])).scale(Frac.from(xi).sub(xj).inv()); });
+      p = p.add(t);
+    });
+    return p;
+  }
+  /* rational roots with multiplicities, and what is left (no rational roots) */
+  rationalRoots() {
+    let p = this; const roots = [];
+    if (p.isZero()) return { roots, rest: p };
+    let m0 = 0; while (p.deg() > 0 && p.c[0].isZero()) { p = new Poly(p.c.slice(1)); m0++; }
+    if (m0) roots.push({ r: F0, m: m0 });
+    for (let guard = 0; guard < 20 && p.deg() > 0; guard++) {
+      const L = p.c.reduce((l, x) => l * x.d / bgcd(l, x.d), 1n);
+      const ints = p.c.map((x) => x.n * (L / x.d));
+      const divs = (n) => { n = babs(n); const out = []; for (let k = 1n; k * k <= n && k < 100000n; k++) if (n % k === 0n) { out.push(k); out.push(n / k); } return out; };
+      let found = null;
+      outer: for (const u of divs(ints[0])) for (const v of divs(ints[ints.length - 1])) for (const s of [1n, -1n]) {
+        const c = new Frac(s * u, v); if (p.eval(c).isZero()) { found = c; break outer; }
+      }
+      if (!found) break;
+      let m = 0; while (p.deg() > 0 && p.eval(found).isZero()) { p = p.divmod(new Poly([found.neg(), F1])).q; m++; }
+      roots.push({ r: found, m });
+    }
+    roots.sort((a, b) => a.r.cmp(b.r));
+    return { roots, rest: p };
+  }
+  toTeX(v = 'x') {
+    const terms = [];
+    for (let k = this.c.length - 1; k >= 1; k--) terms.push([this.c[k], k === 1 ? v : v + '^{' + k + '}']);
+    return texLin(terms, this.c[0]);
+  }
+  factorTeX(v = 'x') {
+    if (this.deg() < 1) return this.c[0].toTeX();
+    const { roots, rest } = this.rationalRoots();
+    let c = rest.deg() === 0 ? rest.c[0] : F1;
+    const parts = roots.map(({ r, m }) => {
+      const q = new Frac(r.d), p = new Frac(r.n);
+      c = c.div(q.pow(m));
+      const inner = r.isZero() ? v : texLin([[q, v]], p.neg());
+      const f = r.isZero() ? v : '(' + inner + ')';
+      return m === 1 ? f : (r.isZero() ? v + '^{' + m + '}' : f + '^{' + m + '}');
+    });
+    if (rest.deg() > 0) parts.push('(' + rest.toTeX(v) + ')');
+    const k = c.isOne() ? '' : c.eq(F1.neg()) ? '-' : c.toTeX();
+    return k + parts.join('');
+  }
+}
+/* A polynomial known to have degree ≤ deg, from its values at 0, 1, …, deg (checked at two more points) */
+function polyOf(fn, deg) {
+  const xs = Array.from({ length: deg + 1 }, (_, i) => F(i)), p = Poly.interpolate(xs, xs.map((x) => fn(x)));
+  for (const t of [F(deg + 1), F(-1)]) if (!p.eval(t).eq(fn(t))) throw new Error('polyOf: degree bound too small');
+  return p;
+}
+
 G.LA = {
   Frac, Cx, F, F0, F1, I, num, simp, isCx, isPm1, bgcd, bisqrt,
   SizeError, mat, vec, dims, sizeStr, zeros, eye, clone, mapM, checkRect, add, sub, scale, neg, canMul, mul, T, conjM, H, eqM,
@@ -626,6 +811,7 @@ G.LA = {
   dot, cross, triple, norm2, vsub, vadd, vscale, colOf, colAt,
   tex, texP, texMat, texDet, texCol, texTuple, texTerm, texLin, surd, texCoefSurd, texSqrt, texOverSqrt, texRowCol,
   rng, maxAbs, randUnimodular,
+  Sq, sq, toSq, trigExact, Lin, Poly, polyOf,
   GEN: {}, WORKED: {}
 };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -1074,7 +1260,7 @@ C.modules = [
   { id: 'm1', n: 1, block: 'intro', title: 'Matrices & vectors', phase: 'a',
     anton: 'Anton 1.3, 1.4, 1.7, 3.2, 3.5',
     topics: ['Sums, scalar multiples, transpose', 'Products: size rule, row × column, AB ≠ BA, powers', 'Diagonal, triangular and symmetric matrices', 'Dot product, cross product, scalar triple product and volume'] },
-  { id: 'm2', n: 2, block: 'intro', title: 'Complex matrices', phase: 'b', anton: 'Anton 7.5 (Hermitian, unitary)',
+  { id: 'm2', n: 2, block: 'intro', title: 'Complex matrices', phase: 'b', anton: 'Anton 5.3, 7.1, 7.5',
     topics: ['Conjugate and Hermitian conjugate A*', 'AᵀA versus A*A', 'Hermitian, unitary and orthogonal matrices', 'Unknown parameters that make a matrix Hermitian'] },
   { id: 'm3', n: 3, block: 'intro', title: 'Inverses', phase: 'b', anton: 'Anton 1.4, 1.5, 2.3',
     topics: ['The 2×2 formula, the adjugate method, Gauss–Jordan on [A | I]', 'Rules for inverses', 'AX = B versus XA = B', 'Inverses from a matrix polynomial'] },
@@ -1240,6 +1426,341 @@ $$\text{(3)}\quad C^{n} = \begin{pmatrix}1 & 2^{n}-1\\ 0 & 2^{n}\end{pmatrix}\qq
 </script>
 
 <!-- ===================================================================
+     la-mod-m2: Module 2, complex matrices (generators, worked example, content)
+     =================================================================== -->
+<script id="la-mod-m2">
+(function (G) {
+'use strict';
+const LA = G.LA, X = LA.H_, { D, M } = X;
+const { F, F0, F1, Cx, simp, mat, mul, add, T, conjM, eqM, det, isHermitian, isIdentity, isSymmetric, tex, texP, texMat, texTerm, Lin, eye, scale, inv, surd } = LA;
+const Hs = LA.H; // A*
+const gi = (R, lo, hi) => simp(new Cx(F(R.int(lo, hi)), F(R.int(lo, hi))));
+const abs2 = (z) => (z instanceof Cx ? z.abs2() : z.mul(z));
+const nonReal = (A) => A.flat().filter((x) => !x.isReal()).length;
+
+/* A complex entry whose real and imaginary parts are affine forms: { re: Lin, im: Lin } */
+function cxTeX(e, order) {
+  const reT = e.re.isZero() ? '' : e.re.toTeX(order);
+  if (e.im.isZero()) return reT || '0';
+  let imT;
+  if (e.im.isConst()) imT = tex(new Cx(F0, e.im.c));
+  else if (e.im.vars().length === 1 && e.im.c.isZero()) { const v = e.im.vars()[0]; imT = texTerm(e.im.t[v], v + 'i', true); }
+  else imT = '(' + e.im.toTeX(order) + ')i';
+  if (!reT) return imT;
+  return imT.startsWith('-') ? reT + ' - ' + imT.slice(1) : reT + ' + ' + imT;
+}
+const cxConst = (z) => { z = LA.num(z); return { re: Lin.of(z.re), im: Lin.of(z.im) }; };
+const cxEval = (e, vals) => simp(new Cx(e.re.eval(vals), e.im.eval(vals)));
+X.cxTeX = cxTeX;
+
+/* 1. Conjugate, transpose, A*, AᵀA versus A*A */
+LA.GEN['m2.star'] = {
+  module: 'm2', label: 'Conjugate, A*, AᵀA versus A*A',
+  make(R) {
+    const [m, n] = R.pick([[2, 2], [2, 3], [3, 2]]);
+    const A = Array.from({ length: m }, () => Array.from({ length: n }, () => gi(R, -2, 2)));
+    if (nonReal(A) < 2 || A.some((r) => r.every((x) => x.isZero()))) return null;
+    const Ab = conjM(A), AT = T(A), As = Hs(A), ATA = mul(AT, A), AsA = mul(As, A);
+    const hermATA = isHermitian(ATA);
+    const prompt = '<p>Let</p>' + D('A = ' + texMat(A)) + '<p><strong>(a)</strong> Find ' + M('\\bar A') + ', ' + M('A^{T}') + ' and ' + M('A^{*}') +
+      '. <strong>(b)</strong> Compute ' + M('A^{T}A') + ' and ' + M('A^{*}A') + '. <strong>(c)</strong> Which of the two is Hermitian? Why is the diagonal of ' + M('A^{*}A') + ' real?</p>';
+    const colLens = AsA.map((_, j) => A.map((r) => r[j]).map((z) => '|' + tex(z) + '|^{2}').join(' + ') + ' = ' + tex(AsA[j][j]));
+    const steps = [
+      M('\\bar A') + ': change the sign of every imaginary part.' + D('\\bar A = ' + texMat(Ab)),
+      M('A^{T}') + ': rows become columns. ' + M('A^{*} = \\bar A^{T}') + ': conjugate and transpose (either order).' + D('A^{T} = ' + texMat(AT) + ',\\qquad A^{*} = ' + texMat(As)),
+      M('A^{T}A') + ' is ' + M(n + '\\times ' + n) + ':' + D('A^{T}A = ' + X.exprMat(AT, A) + ' = ' + texMat(ATA)),
+      'Now with the conjugate on the left:' + D('A^{*}A = ' + X.exprMat(As, A) + ' = ' + texMat(AsA)),
+      'Compare. ' + M('(A^{*}A)^{*} = A^{*}(A^{*})^{*} = A^{*}A') + ', so ' + M('A^{*}A') + ' is always Hermitian. Its diagonal entries are the squared lengths of the columns of ' + M('A') + ', real and ' + M('\\ge 0') + ':' +
+        D('\\begin{aligned}' + colLens.map((c, j) => '(A^{*}A)_{' + (j + 1) + (j + 1) + '} &= ' + c).join(' \\\\ ') + '\\end{aligned}') +
+        M('A^{T}A') + ' is only symmetric (' + M('(A^{T}A)^{T} = A^{T}A') + '); with complex entries ' + (hermATA ? 'it happens to be Hermitian here, but that is luck.' : 'it is <strong>not</strong> Hermitian: its diagonal is not even real in general.')
+    ];
+    const answer = D('A^{*} = ' + texMat(As)) + D('A^{T}A = ' + texMat(ATA) + ',\\qquad A^{*}A = ' + texMat(AsA)) +
+      '<p>' + M('A^{*}A') + ' is Hermitian (real diagonal: squared column lengths). ' + M('A^{T}A') + ' is symmetric' + (hermATA ? ' (and here also Hermitian).' : ' but not Hermitian.') + '</p>';
+    const check = X.check([
+      ['A* = (Ā)ᵀ = conj(Aᵀ)', eqM(As, T(Ab)) && eqM(As, conjM(AT))],
+      ['A*A is Hermitian and AᵀA symmetric', isHermitian(AsA) && isSymmetric(ATA)],
+      ['diag(A*A) = squared column lengths', AsA.every((r, j) => r[j].eq(A.reduce((s, row) => s.add(abs2(row[j])), F0)))]
+    ]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 2. Real parameters that make a 3×3 matrix Hermitian */
+LA.GEN['m2.params'] = {
+  module: 'm2', label: 'Parameters that make a matrix Hermitian',
+  make(R) {
+    const H = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    for (let i = 0; i < 3; i++) { H[i][i] = F(R.int(-3, 5)); for (let j = i + 1; j < 3; j++) { H[i][j] = simp(new Cx(F(R.int(-3, 4)), F(R.nz(-3, 3)))); H[j][i] = H[i][j].conj(); } }
+    const quad = R.chance(0.3);
+    const sol = { x: F(R.nz(-4, 5)), y: F(R.int(-4, 5)), z: F(R.int(-4, 5)) };
+    if (quad && sol.x.sign() < 0) sol.x = sol.x.neg();
+    const vals = { x: sol.x, y: sol.y, z: sol.z, 'x^{2}': sol.x.mul(sol.x) };
+    const E = H.map((r) => r.map(cxConst));
+    const [p1, p2, p3] = R.shuffle([[0, 1], [0, 2], [1, 2]]);
+    const aff = (v, target, coefs) => { const a = F(R.pick(coefs)); return new Lin({ [v]: a }, Frac(target).sub(a.mul(vals[v]))); };
+    const Frac = (x) => LA.num(x);
+    // x: in a real part of an off-diagonal entry (or x² in the quadratic version), or in the imaginary part of a diagonal entry
+    if (quad) { const [i, j] = p1; E[i][j] = { re: new Lin({ 'x^{2}': F1 }, H[i][j].re.sub(vals['x^{2}'])), im: E[i][j].im }; }
+    else if (R.chance(0.35)) { const k = p1[R.int(0, 1)]; E[k][k] = { re: E[k][k].re, im: aff('x', F0, [1, 2, -1]) }; }
+    else { const [i, j] = R.chance(0.5) ? p1 : [p1[1], p1[0]]; E[i][j] = { re: aff('x', H[i][j].re, [1, 2, -1, 3]), im: E[i][j].im }; }
+    // y: in an imaginary part
+    { const [i, j] = R.chance(0.5) ? p2 : [p2[1], p2[0]]; E[i][j] = { re: E[i][j].re, im: aff('y', H[i][j].im, [1, -1, 2]) }; }
+    // z: in the last pair, sometimes together with x
+    {
+      const [i, j] = R.chance(0.5) ? p3 : [p3[1], p3[0]], part = R.pick(['re', 'im']);
+      let e = aff('z', H[i][j][part], [1, 2, -1]);
+      if (!quad && R.chance(0.4)) { const c = F(R.pick([1, -1])); e = new Lin({ z: e.t.z, x: c }, e.c.sub(c.mul(sol.x))); }
+      E[i][j] = { ...E[i][j], [part]: e };
+    }
+    const order = ['x^{2}', 'x', 'y', 'z'];
+    // equations: Im(diagonal) = 0; Re(a_ij) − Re(a_ji) = 0; Im(a_ij) + Im(a_ji) = 0
+    const eqs = [];
+    for (let i = 0; i < 3; i++) if (!E[i][i].im.isConst()) eqs.push({ kind: 'diag', i, L: E[i][i].im, R: Lin.of(F0) });
+    for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) {
+      const a = E[i][j], b = E[j][i];
+      if (!a.re.sub(b.re).isConst()) eqs.push({ kind: 're', i, j, L: a.re, R: b.re });
+      if (!a.im.add(b.im).isConst()) eqs.push({ kind: 'im', i, j, L: a.im.neg(), R: b.im });
+    }
+    const known = {}, steps = [];
+    steps.push(M('A') + ' is Hermitian when ' + M('A^{*} = A') + ', i.e. ' + M('a_{ji} = \\overline{a_{ij}}') + ': the diagonal is real, and mirror entries are conjugates (same real part, opposite imaginary part). Since ' + M('x, y, z') + ' are real, compare real and imaginary parts separately.');
+    const pending = eqs.slice();
+    for (let round = 0; round < 6 && pending.length; round++) {
+      for (let k = 0; k < pending.length; k++) {
+        const e = pending[k], diff = e.L.sub(e.R);
+        const unknown = diff.vars().filter((v) => !(v in known) && !(v === 'x^{2}' && 'x' in known));
+        if (unknown.length !== 1) continue;
+        const v = unknown[0];
+        let rest = diff.c; const subs = [];
+        for (const w of diff.vars()) if (w !== v) { rest = rest.add(diff.t[w].mul(known[w])); subs.push(M(w + ' = ' + tex(known[w]))); }
+        const val = rest.neg().div(diff.t[v]);
+        let head, out;
+        if (e.kind === 'diag') head = 'The diagonal entry ' + M('a_{' + (e.i + 1) + (e.i + 1) + '} = ' + cxTeX(E[e.i][e.i], order)) + ' must be real: its imaginary part is ' + M('0') + ':' + D(e.L.toTeX(order) + ' = 0');
+        else {
+          const a = E[e.i][e.j], b = E[e.j][e.i], nm = (p, q) => 'a_{' + (p + 1) + (q + 1) + '}';
+          head = M('\\overline{' + nm(e.i, e.j) + '} = ' + cxTeX({ re: a.re, im: a.im.neg() }, order)) + ' must equal ' + M(nm(e.j, e.i) + ' = ' + cxTeX(b, order)) + '. ' + (e.kind === 're' ? 'Real' : 'Imaginary') + ' parts:' +
+            D(e.L.toTeX(order) + ' = ' + e.R.toTeX(order));
+        }
+        if (v === 'x^{2}') {
+          known['x^{2}'] = val; const r = val.sqrtExact(); if (!r || r.isZero()) return null;
+          known.x = r; known.xNeg = r.neg();
+          out = (subs.length ? 'With ' + subs.join(', ') + ': ' : '') + M('x^{2} = ' + tex(val)) + ', so ' + M('x = \\pm ' + tex(r)) + ': <strong>two cases</strong>, and nothing else involves ' + M('x') + '.';
+        } else {
+          known[v] = val;
+          let a = diff.t[v], rhs = rest.neg(); if (a.sign() < 0) { a = a.neg(); rhs = rhs.neg(); }
+          out = (subs.length ? 'Put in ' + subs.join(', ') + '. ' : '') + (a.isOne() ? 'So ' + M(v + ' = ' + tex(val)) + '.' : 'So ' + M(texTerm(a, v, true) + ' = ' + tex(rhs)) + ', i.e. ' + M(v + ' = ' + tex(val)) + '.');
+        }
+        steps.push(head + out);
+        pending.splice(k, 1); k--;
+      }
+    }
+    if (pending.length || !('x' in known) || !('y' in known) || !('z' in known)) return null;
+    const S = E.map((r) => r.map((e) => cxEval(e, vals)));
+    const valsNeg = { ...vals, x: sol.x.neg() };
+    const S2 = quad ? E.map((r) => r.map((e) => cxEval(e, valsNeg))) : null;
+    const xAns = quad ? 'x = \\pm ' + tex(sol.x) : 'x = ' + tex(sol.x);
+    steps.push('Substitute back' + (quad ? ' (either sign of ' + M('x') + ' gives the same matrix, since only ' + M('x^{2}') + ' appears)' : '') + ':' + D('A = ' + texMat(S)) + 'Check: real diagonal, and each entry is the conjugate of its mirror image ✓.');
+    const prompt = '<p>Find the real numbers ' + M('x, y, z') + ' for which ' + M('A') + ' is Hermitian.</p>' + D('A = ' + texMat(E, { cell: (e) => cxTeX(e, order) }));
+    const answer = '<p>' + M(xAns + ',\\ y = ' + tex(sol.y) + ',\\ z = ' + tex(sol.z)) + '</p>' + D('A = ' + texMat(S));
+    const check = X.check([
+      ['Substituting the values gives A* = A', isHermitian(S) && (!quad || isHermitian(S2))],
+      ['The step-by-step values equal the chosen ones', known.y.eq(sol.y) && known.z.eq(sol.z) && (quad ? known.x.abs().eq(sol.x.abs()) : known.x.eq(sol.x))],
+      ['Every condition holds at the answer', eqs.every((e) => e.L.sub(e.R).eval(vals).isZero())]
+    ]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 3. Hermitian? unitary? orthogonal? */
+function scalarTeX(k) { const s = F(k).sqrtExact(); return s ? (s.isOne() ? '' : '\\frac{1}{' + tex(s) + '}') : '\\frac{1}{\\sqrt{' + k + '}}'; }
+LA.GEN['m2.classify'] = {
+  module: 'm2', label: 'Hermitian, unitary or orthogonal?',
+  make(R) {
+    const kind = R.pick(['su2', 'pauli', 'rot', 'perm', 'herm', 'near']);
+    let Mx, k;
+    if (kind === 'su2' || kind === 'near') {
+      const a = gi(R, -2, 2), b = gi(R, -2, 2);
+      if (a.isZero() || b.isZero() || (a.isReal() && b.isReal())) return null;
+      k = Number(abs2(a).add(abs2(b)).n);
+      Mx = kind === 'su2' ? [[a, b], [b.conj().neg(), a.conj()]] : [[a, b], [b.conj(), a.conj()]];
+    } else if (kind === 'pauli') {
+      const a = F(R.int(-2, 2)), b = gi(R, -2, 2);
+      if (b.isZero() || b.isReal()) return null;
+      k = Number(abs2(a).add(abs2(b)).n); Mx = [[a, b], [b.conj(), a.neg()]];
+    } else if (kind === 'rot') {
+      const [p, q, r] = R.pick([[3, 4, 5], [4, 3, 5], [5, 12, 13], [12, 5, 13], [6, 8, 10], [8, 15, 17]]);
+      const refl = R.chance(0.4);
+      k = r * r; Mx = refl ? LA.mat([[p, q], [q, -p]]) : LA.mat([[p, -q], [q, p]]);
+    } else if (kind === 'perm') {
+      const units = [F1, F1.neg(), LA.I, LA.I.neg()], perm = R.shuffle([0, 1, 2]);
+      k = 1; Mx = [0, 1, 2].map((i) => [0, 1, 2].map((j) => (j === perm[i] ? R.pick(units) : F0)));
+      if (nonReal(Mx) === 0 && R.chance(0.5)) return null;
+    } else {
+      const a = F(R.int(-2, 3)), d = F(R.int(-2, 3)), b = gi(R, -2, 2);
+      if (b.isReal()) return null;
+      k = 1; Mx = [[a, b], [b.conj(), d]];
+    }
+    const n = Mx.length, c = scalarTeX(k), kk = F(k);
+    const MsM = mul(Hs(Mx), Mx), unitary = eqM(MsM, scale(kk, eye(n))), herm = isHermitian(Mx), real = nonReal(Mx) === 0, orth = real && unitary;
+    const U = 'U = ' + c + texMat(Mx);
+    const prompt = '<p>Let</p>' + D(U) + '<p><strong>(a)</strong> Find ' + M('U^{*}') + '. <strong>(b)</strong> Is ' + M('U') + ' Hermitian? <strong>(c)</strong> Is it unitary? <strong>(d)</strong> Is it orthogonal? <strong>(e)</strong> If ' + M('U') + ' is unitary, write down ' + M('U^{-1}') + ' without any elimination.</p>';
+    const yes = (b) => (b ? '<strong>yes</strong>' : '<strong>no</strong>');
+    const steps = [
+      (k === 1 ? '' : 'The factor ' + M(c) + ' is real, so it is unchanged by conjugation. ') + 'Conjugate each entry and transpose:' + D('U^{*} = ' + c + texMat(Hs(Mx))),
+      'Hermitian means ' + M('U^{*} = U') + '. Compare entry by entry: ' + (herm ? 'they agree, so ' + M('U') + ' is Hermitian.' : 'they differ (e.g. entry ' + (() => { for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (!Hs(Mx)[i][j].eq(Mx[i][j])) return M('(' + (i + 1) + ',' + (j + 1) + ')') + ': ' + M(tex(Hs(Mx)[i][j]) + ' \\ne ' + tex(Mx[i][j])); return ''; })() + '), so it is not Hermitian.'),
+      'Unitary means ' + M('U^{*}U = I') + '.' + (k === 1 ? '' : ' Pull the scalars out: ' + M('U^{*}U = \\frac{1}{' + k + '}\\,M^{*}M') + ' where ' + M('M') + ' is the matrix without the factor.') +
+        D((k === 1 ? 'U^{*}U' : 'M^{*}M') + ' = ' + X.exprMat(Hs(Mx), Mx) + ' = ' + texMat(MsM)) +
+        (unitary ? 'This is ' + M((k === 1 ? '' : k) + 'I') + ', so ' + M('U^{*}U = I') + ': unitary ✓ (the columns are orthonormal).' : 'This is not ' + M((k === 1 ? '' : k) + 'I') + ', so ' + M('U') + ' is <strong>not</strong> unitary.'),
+      'Orthogonal means real with ' + M('U^{T}U = I') + '. ' + (real ? (orth ? 'Here ' + M('U') + ' is real and unitary, so ' + M('U^{T}U = U^{*}U = I') + ': orthogonal ✓.' : M('U') + ' is real but ' + M('U^{T}U \\ne I') + ', so not orthogonal.') : M('U') + ' has non-real entries, so it is not orthogonal (orthogonal matrices are real).'),
+      unitary ? 'For a unitary matrix the inverse is free: ' + M('U^{-1} = U^{*}') + '.' + D('U^{-1} = ' + c + texMat(Hs(Mx))) : 'Not unitary, so ' + M('U^{-1} \\ne U^{*}') + ' and the shortcut does not apply.'
+    ];
+    const answer = '<p>Hermitian: ' + yes(herm) + '. Unitary: ' + yes(unitary) + '. Orthogonal: ' + yes(orth) + '.</p>' + D('U^{*} = ' + c + texMat(Hs(Mx))) + (unitary ? '<p>' + M('U^{-1} = U^{*}') + '.</p>' : '');
+    const check = X.check([
+      ['U*U computed exactly decides unitary', unitary === eqM(mul(Hs(Mx), Mx), scale(kk, eye(n)))],
+      ['If unitary, |det U|² = 1', !unitary || abs2(det(Mx)).eq(kk.pow(n))],
+      ['If unitary, U* really is the inverse (M*/k = M⁻¹)', !unitary || eqM(scale(kk.inv(), Hs(Mx)), inv(Mx))],
+      ['Expected kind', kind === 'near' ? !unitary : kind === 'herm' ? herm : unitary]
+    ]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 4. Determinant rules with conjugates */
+LA.GEN['m2.detrules'] = {
+  module: 'm2', label: 'Determinants of Ā, Aᵀ, A*, cA',
+  make(R) {
+    const n = R.pick([2, 3, 3, 4]);
+    const d = simp(new Cx(F(R.int(-3, 3)), F(R.nz(-3, 3))));
+    const c = R.pick([LA.I, F(2), F(-1), simp(new Cx(F1, F1)), simp(new Cx(F0, F(2)))]);
+    const P = LA.randUnimodular(R, n, 3, 1);
+    const A = P.map((r, i) => (i === 0 ? r.map((x) => simp(x.mul(d))) : r));
+    if (!det(A).eq(d)) return null;
+    const cn = c instanceof Cx ? c.pow(n) : c.pow(n);
+    const ans = {
+      bar: d.conj(), T: d, star: d.conj(), cA: simp(cn.mul(d)), starA: abs2(d), inv: simp(LA.num(1).div(d)), cStar: simp(cn.mul(d.conj()))
+    };
+    const cT = c.eq(LA.I) || (c instanceof LA.Frac && c.sign() > 0) ? tex(c) : '(' + tex(c) + ')';
+    const prompt = '<p>' + M('A') + ' is a ' + M(n + '\\times ' + n) + ' matrix with ' + M('|A| = ' + tex(d)) + '. Find</p>' + D('|\\bar A|,\\quad |A^{T}|,\\quad |A^{*}|,\\quad |' + (c.isReal() && c.sign() < 0 ? '-A' : texP(c) + 'A') + '|,\\quad |A^{*}A|,\\quad |A^{-1}|.');
+    const steps = [
+      'Conjugating every entry conjugates every product in the expansion, so ' + M('|\\bar A| = \\overline{|A|} = ' + tex(ans.bar)) + '.',
+      'Transposing does not change a determinant: ' + M('|A^{T}| = |A| = ' + tex(ans.T)) + '. Together: ' + M('|A^{*}| = |\\bar A^{T}| = \\overline{|A|} = ' + tex(ans.star)) + '.',
+      'A scalar comes out once per row: ' + M('|cA| = c^{n}|A|') + ' with ' + M('n = ' + n) + ':' + D('|' + (c.isReal() && c.sign() < 0 ? '-A' : texP(c) + 'A') + '| = ' + cT + '^{' + n + '}\\cdot ' + texP(d) + ' = ' + texP(cn) + '\\cdot ' + texP(d) + ' = ' + tex(ans.cA)),
+      M('|A^{*}A| = |A^{*}|\\,|A| = \\overline{|A|}\\,|A| = \\bigl||A|\\bigr|^{2}') + ': ' + M(texP(d.conj()) + texP(d) + ' = ' + tex(ans.starA)) + ' (real and positive, as it must be).',
+      M('|A^{-1}| = \\dfrac{1}{|A|} = \\dfrac{1}{' + tex(d) + '} = \\dfrac{' + tex(d.conj()) + '}{' + tex(abs2(d)) + '} = ' + tex(ans.inv)) + ' (multiply top and bottom by the conjugate).'
+    ];
+    const answer = D('|\\bar A| = ' + tex(ans.bar) + ',\\quad |A^{T}| = ' + tex(ans.T) + ',\\quad |A^{*}| = ' + tex(ans.star)) +
+      D('|' + (c.isReal() && c.sign() < 0 ? '-A' : texP(c) + 'A') + '| = ' + tex(ans.cA) + ',\\quad |A^{*}A| = ' + tex(ans.starA) + ',\\quad |A^{-1}| = ' + tex(ans.inv));
+    const check = X.check([
+      ['Built a matrix with this |A| and computed every determinant directly', det(conjM(A)).eq(ans.bar) && det(T(A)).eq(ans.T) && det(Hs(A)).eq(ans.star) && det(scale(c, A)).eq(ans.cA) && det(mul(Hs(A), A)).eq(ans.starA) && det(inv(A)).eq(ans.inv)]
+    ]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* ---------- Worked example data (checked by tests.mjs through verify) ---------- */
+const WA = LA.mat([[1, 'i'], ['i', 1]]);
+const WH = LA.mat([[2, '3+i', '1-2i'], ['3-i', 5, '4i'], ['1+2i', '-4i', -1]]);
+LA.WORKED.m2 = {
+  A: WA, H: WH,
+  verify() {
+    const c = (s) => LA.num(s), m = LA.mat;
+    const xyz = { x: 3, y: 2, z: -4 };
+    const Hxyz = m([[2, new Cx(F(xyz.x), F1), new Cx(F1, F(-xyz.y))], ['3-i', 5, '4i'], ['1+2i', new Cx(F0, F(xyz.z)), -1]].map((r) => r.map((x) => (typeof x === 'object' ? simp(x) : x))));
+    const M11 = det(m([[5, '4i'], ['-4i', -1]])), M12 = det(m([['3-i', '4i'], ['1+2i', -1]])), M13 = det(m([['3-i', 5], ['1+2i', '-4i']]));
+    return [
+      ['AᵀA = [[0, 2i], [2i, 0]]', eqM(mul(T(WA), WA), m([[0, '2i'], ['2i', 0]]))],
+      ['A*A = 2I', eqM(mul(Hs(WA), WA), m([[2, 0], [0, 2]]))],
+      ['1 + i² = 0 and |1|² + |i|² = 2', F1.add(c('i').mul(c('i'))).isZero() && F1.add(abs2(c('i'))).eq(F(2))],
+      ['x = 3, y = 2, z = −4 make H Hermitian, and H is the matrix shown', isHermitian(Hxyz) && eqM(Hxyz, WH)],
+      ['minors −21, 5 − 3i, −9 − 22i', M11.eq(F(-21)) && M12.eq(c('5-3i')) && M13.eq(c('-9-22i'))],
+      ['(3 + i)(5 − 3i) = 18 − 4i and (1 − 2i)(−9 − 22i) = −53 − 4i', c('3+i').mul(c('5-3i')).eq(c('18-4i')) && c('1-2i').mul(c('-9-22i')).eq(c('-53-4i'))],
+      ['|H| = −113 by both methods', det(WH).eq(F(-113)) && LA.detCofactor(WH).eq(F(-113))],
+      ['U = A/√2 is unitary: ½A*A = I', isIdentity(scale(F(1, 2), mul(Hs(WA), WA)))]
+    ];
+  }
+};
+
+/* ---------- Content ---------- */
+const C = LA.CONTENT;
+C.m2 = {};
+C.m2.intro = String.raw`Matrices with complex entries. The transpose is replaced by the conjugate transpose $A^{*}$, which gives the complex partners of symmetric and orthogonal matrices: Hermitian and unitary.`;
+C.m2.bigIdea = String.raw`
+<p>For a real vector, $\mathbf x^{T}\mathbf x = x_1^2 + \dots + x_n^2$ is its squared length. For complex numbers that breaks: $i^2 = -1$, so a non-zero vector like $(1, i)$ would get “length” $1 + i^2 = 0$. The fix is to conjugate first, since $\bar z z = |z|^2 \ge 0$.</p>
+<p>So complex linear algebra pairs every transpose with a conjugation: the <strong>Hermitian conjugate</strong> $A^{*} = \bar A^{T}$. With it, the real ideas carry over:</p>
+<ul>
+<li><strong>Hermitian</strong> ($A^{*} = A$) is the complex version of symmetric: mirror entries are conjugates, the diagonal is real.</li>
+<li><strong>Unitary</strong> ($A^{*}A = I$) is the complex version of orthogonal: the columns are orthonormal, lengths are kept, and the inverse is free, $A^{-1} = A^{*}$.</li>
+</ul>
+<p>A real matrix has $\bar A = A$, so for real matrices $A^{*} = A^{T}$: Hermitian means symmetric and unitary means orthogonal.</p>`;
+C.m2.rules = [
+  ['Complex numbers', String.raw`$$z = a + bi,\qquad \bar z = a - bi,\qquad z\bar z = |z|^{2} = a^{2} + b^{2}$$$$\overline{z + w} = \bar z + \bar w,\qquad \overline{zw} = \bar z\,\bar w,\qquad \frac{1}{z} = \frac{\bar z}{|z|^{2}}$$`],
+  ['Conjugate and Hermitian conjugate', String.raw`$$(\bar A)_{ij} = \overline{a_{ij}},\qquad A^{*} = \bar A^{T} = \overline{A^{T}}$$$$(A^{*})^{*} = A,\quad (A+B)^{*} = A^{*} + B^{*},\quad (cA)^{*} = \bar c\,A^{*},\quad (AB)^{*} = B^{*}A^{*}$$`],
+  [String.raw`$A^{T}A$ versus $A^{*}A$`, String.raw`<p>$(A^{*}A)_{jj} = |a_{1j}|^2 + \dots + |a_{mj}|^2$ is the squared length of column $j$: real and $\ge 0$. $A^{*}A$ and $AA^{*}$ are always Hermitian. $A^{T}A$ is only symmetric, and its diagonal can be complex or even $0$:</p>$$A = \begin{pmatrix}1 & i\\ i & 1\end{pmatrix}:\quad A^{T}A = \begin{pmatrix}0 & 2i\\ 2i & 0\end{pmatrix},\quad A^{*}A = \begin{pmatrix}2 & 0\\ 0 & 2\end{pmatrix}.$$`],
+  ['Hermitian matrices', String.raw`<p>$A^{*} = A$, i.e. $a_{ji} = \overline{a_{ij}}$: the diagonal is real and mirror entries have the same real part and opposite imaginary parts. A real Hermitian matrix is symmetric. <strong>Skew-Hermitian</strong>: $A^{*} = -A$ (purely imaginary diagonal).</p><p>The determinant of a Hermitian matrix is real: $|A| = |A^{*}| = \overline{|A|}$.</p>`],
+  ['Unitary matrices', String.raw`$$U^{*}U = I \iff U^{-1} = U^{*} \iff \text{the columns are orthonormal}$$<p>Columns: $\mathbf c_i^{*}\mathbf c_i = 1$ and $\mathbf c_i^{*}\mathbf c_j = 0$ for $i\ne j$. Unitary matrices keep lengths ($\|U\mathbf x\| = \|\mathbf x\|$), products and inverses of unitary matrices are unitary, and the determinant has modulus $1$.</p>`],
+  ['Orthogonal matrices', String.raw`<p>A <em>real</em> matrix with $A^{T}A = I$, i.e. $A^{-1} = A^{T}$; its columns are orthonormal and $|A| = \pm 1$. A real unitary matrix is orthogonal. Rotations ($|A| = 1$) and reflections ($|A| = -1$) of the plane are the examples to know.</p>`],
+  ['Determinants with conjugates', String.raw`$$|\bar A| = \overline{|A|},\qquad |A^{T}| = |A|,\qquad |A^{*}| = \overline{|A|}$$$$|cA| = c^{n}|A|\ \ (\text{any complex } c),\qquad |A^{*}A| = \overline{|A|}\,|A| = \bigl||A|\bigr|^{2} \ge 0$$`]
+];
+C.m2.types = [
+  { name: 'Conjugates, A* and products',
+    looks: String.raw`“For $A = \dots$ find $\bar A$, $A^{T}$, $A^{*}$, $A^{T}A$ and $A^{*}A$.”`,
+    steps: [String.raw`$\bar A$: flip the sign of every imaginary part.`, String.raw`$A^{T}$: rows become columns. $A^{*}$: both (in either order).`,
+      String.raw`Multiply row by column with $i^{2} = -1$.`, String.raw`Check: $A^{*}A$ must be Hermitian with a real, non-negative diagonal.`],
+    tricks: [String.raw`Do the diagonal of $A^{*}A$ first: $(A^{*}A)_{jj}$ is the sum of $|a_{kj}|^2$ down column $j$ — a free check.`,
+      String.raw`Entry $(i,j)$ of $A^{*}$ is the conjugate of entry $(j,i)$ of $A$: write it down in one pass.`,
+      String.raw`$(a+bi)(a-bi) = a^2+b^2$; $\ i\cdot i = -1$; $\ (-i)\cdot i = 1$.`],
+    mistakes: [String.raw`Using $A^{T}$ where $A^{*}$ is meant (forgetting to conjugate).`, String.raw`$(AB)^{*} = A^{*}B^{*}$ — the order must reverse.`, String.raw`Sign slips with $i^{2}$ and $-i\cdot i$.`] },
+  { name: 'Parameters that make a matrix Hermitian',
+    looks: String.raw`“Find the real numbers $x, y, z$ such that $H = H^{*}$.”`,
+    steps: [String.raw`Diagonal entries must be real: set their imaginary parts to $0$.`,
+      String.raw`For each mirror pair, write $\overline{a_{ij}}$ next to $a_{ji}$: real parts equal, imaginary parts equal.`,
+      String.raw`Solve, putting earlier answers into later equations.`,
+      String.raw`If an unknown appears squared, keep both roots: two cases.`,
+      String.raw`Substitute back and check $H^{*} = H$.`],
+    tricks: [String.raw`A $3\times3$ matrix gives at most $3$ diagonal conditions and $3$ pairs $\times$ $2$ real equations.`,
+      String.raw`A complex unknown $w = p + qi$ is two real unknowns: split it first.`,
+      String.raw`An entry that is already numeric on both sides gives no information — skip it.`],
+    mistakes: [String.raw`Asking mirror entries to be <em>equal</em> (that is symmetric, not Hermitian).`, String.raw`Forgetting that the diagonal must be real.`, String.raw`Dropping $x = -2$ after $x^{2} = 4$.`] },
+  { name: 'Hermitian, unitary or orthogonal?',
+    looks: String.raw`“Is $U = \frac{1}{\sqrt2}\begin{pmatrix}1 & i\\ i & 1\end{pmatrix}$ unitary? Hermitian? Find $U^{-1}$.” Or a list of true/false statements.`,
+    steps: [String.raw`Write $U^{*}$.`, String.raw`Hermitian: is $U^{*} = U$?`, String.raw`Unitary: is $U^{*}U = I$?`,
+      String.raw`Orthogonal: real entries and $U^{T}U = I$.`, String.raw`If unitary: $U^{-1} = U^{*}$, no elimination needed.`],
+    tricks: [String.raw`Pull out a real factor: $(cM)^{*}(cM) = c^{2}M^{*}M$, so $\frac{1}{\sqrt2}$ becomes $\frac12$.`,
+      String.raw`Fast rejections: a Hermitian matrix has a real diagonal; a unitary one has columns of length $1$ and a determinant of modulus $1$.`,
+      String.raw`Columns orthonormal ⇔ unitary: check $\mathbf c_1^{*}\mathbf c_2 = 0$ and each $\|\mathbf c_j\| = 1$.`],
+    mistakes: [String.raw`Testing $U^{T}U$ instead of $U^{*}U$ for a complex matrix.`, String.raw`Forgetting to square the scalar factor.`, String.raw`Calling a matrix with complex entries orthogonal.`] },
+  { name: 'Determinants with conjugates and scalars',
+    looks: String.raw`“$A$ is $3\times3$ with $|A| = 2 - i$. Find $|A^{*}|$, $|2A|$, $|iA^{T}|$, $|A^{*}A|$, $|A^{-1}|$.” True/false: “$|A^{*}| = |A|$.”`,
+    steps: [String.raw`$|A^{T}| = |A|$; conjugating conjugates the determinant, so $|A^{*}| = \overline{|A|}$.`,
+      String.raw`$|cA| = c^{n}|A|$ with $n$ the size, also for complex $c$.`,
+      String.raw`Products: $|AB| = |A||B|$, so $|A^{*}A| = \overline{|A|}\,|A|$ and $|A^{-1}| = 1/|A|$.`],
+    tricks: [String.raw`Powers of $i$ repeat: $i, -1, -i, 1$.`, String.raw`$|A^{*}A|$ is always real and $\ge 0$; a Hermitian matrix always has a real determinant.`,
+      String.raw`Rationalise $1/(a+bi)$ by multiplying by $\overline{a+bi}$.`],
+    mistakes: [String.raw`$|cA| = c|A|$ (the power $n$ is missing).`, String.raw`$|A^{*}| = |A|$ for complex matrices — it is the conjugate.`] }
+];
+C.m2.worked = function () {
+  const W = LA.WORKED.m2, A = W.A, Hm = W.H;
+  const ATA = mul(T(A), A), AsA = mul(Hs(A), A);
+  const question = String.raw`<ol class="list-none pl-0 space-y-1.5">
+<li><strong>(1)</strong> For $\mathord{A = ${texMat(A)}}$ compute $A^{T}A$ and $A^{*}A$. What does the difference show?</li>
+<li><strong>(2)</strong> Find the real numbers $x, y, z$ for which $H$ is Hermitian:$$H = \begin{pmatrix} 2 & x + i & 1 - yi\\ 3 - i & 5 & 4i\\ 1 + 2i & zi & -1\end{pmatrix}$$</li>
+<li><strong>(3)</strong> Is $U = \frac{1}{\sqrt2}A$ unitary? Is it Hermitian? Find $U^{-1}$.</li>
+<li><strong>(4)</strong> Explain why $|H|$ must be real, then compute it.</li>
+</ol>`;
+  const steps = [
+    String.raw`<strong>(1)</strong> Here $A^{T} = A$, and $A^{*} = \bar A^{T} = \begin{pmatrix}1 & -i\\ -i & 1\end{pmatrix}$.$$A^{T}A = ${X.exprMat(T(A), A)} = ${texMat(ATA)}$$$$A^{*}A = ${X.exprMat(Hs(A), A)} = ${texMat(AsA)}$$`,
+    String.raw`The column $(1, i)$ has $1^{2} + i^{2} = 0$ on the diagonal of $A^{T}A$, but $|1|^{2} + |i|^{2} = 2$ on the diagonal of $A^{*}A$. Only $A^{*}A$ measures length: it is Hermitian with a real, positive diagonal.`,
+    String.raw`<strong>(2)</strong> Hermitian means $h_{ji} = \overline{h_{ij}}$. The diagonal $2, 5, -1$ is already real. Then each mirror pair:$$\overline{h_{12}} = x - i = h_{21} = 3 - i \;\Rightarrow\; x = 3$$$$\overline{h_{13}} = 1 + yi = h_{31} = 1 + 2i \;\Rightarrow\; y = 2$$$$\overline{h_{23}} = -4i = h_{32} = zi \;\Rightarrow\; z = -4$$<p>So</p>$$H = ${texMat(Hm)}$$`,
+    String.raw`<strong>(3)</strong> The factor $\frac{1}{\sqrt2}$ is real, so $U^{*}U = \frac12 A^{*}A = \frac12\cdot 2I = I$: $U$ is <strong>unitary</strong>. But $U^{*} = \frac{1}{\sqrt2}\begin{pmatrix}1 & -i\\ -i & 1\end{pmatrix} \ne U$, so it is <strong>not Hermitian</strong>. (Nor orthogonal: its entries are not real.) The inverse is free:$$U^{-1} = U^{*} = \frac{1}{\sqrt2}\begin{pmatrix}1 & -i\\ -i & 1\end{pmatrix}$$`,
+    String.raw`<strong>(4)</strong> $|H| = |H^{*}| = |\bar H^{T}| = |\bar H| = \overline{|H|}$: a number equal to its own conjugate is real. Expand along row 1, starting with the three minors:$$\begin{aligned}M_{11} &= 5\cdot(-1) - (4i)(-4i) = -5 - 16 = -21\\ M_{12} &= (3-i)(-1) - (4i)(1+2i) = -3 + i - 4i + 8 = 5 - 3i\\ M_{13} &= (3-i)(-4i) - 5(1+2i) = -12i - 4 - 5 - 10i = -9 - 22i\end{aligned}$$`,
+    String.raw`Then$$\begin{aligned}|H| &= 2M_{11} - (3+i)M_{12} + (1-2i)M_{13}\\ &= -42 - (18 - 4i) + (-53 - 4i) = ${tex(det(Hm))}\end{aligned}$$<p>Real, as promised: the imaginary parts $+4i$ and $-4i$ cancel.</p>`
+  ];
+  const answer = String.raw`$$\text{(1)}\ \ A^{T}A = ${texMat(ATA)},\quad A^{*}A = ${texMat(AsA)}\qquad \text{(2)}\ \ x = 3,\ y = 2,\ z = -4$$<p>(3) Unitary, not Hermitian, $U^{-1} = U^{*}$. (4) $|H| = ${tex(det(Hm))}$.</p>`;
+  return { question, steps, answer };
+};
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<!-- ===================================================================
      la-app: the user interface (sidebar, router, pages, practice, storage).
      =================================================================== -->
 <script id="la-app">
@@ -1316,7 +1837,7 @@ function navLink(href, label, opts = {}) {
 const navHead = (t, sub) => '<div class="mt-4 mb-1 px-2.5 flex items-baseline justify-between gap-2"><span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">' + t + '</span>' + (sub ? '<span class="text-[10px] text-slate-400 dark:text-slate-500 whitespace-nowrap">' + sub + '</span>' : '') + '</div>';
 function renderSidebar() {
   const n = doneCount(), pct = Math.round((100 * n) / MODS.length);
-  const modLink = (m) => navLink('#/' + m.id, m.title, { num: m.n, done: !!store.done[m.id], soon: m.phase !== 'a' });
+  const modLink = (m) => navLink('#/' + m.id, m.title, { num: m.n, done: !!store.done[m.id], soon: !C[m.id] });
   const byBlock = (b) => MODS.filter((m) => m.block === b).map(modLink).join('');
   const dark = document.documentElement.classList.contains('dark');
   $('#sidebar').innerHTML =
@@ -1397,7 +1918,7 @@ function homePage() {
     return '<li class="relative pl-9 py-2"><span class="absolute left-0 top-2 grid place-items-center w-7 h-7 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-bold">' + k + '</span><p class="font-semibold">' + C.blocks[b].name + ' <span class="font-normal text-sm text-slate-500 dark:text-slate-400">· ' + C.blocks[b].when + '</span></p><p class="text-sm text-slate-600 dark:text-slate-300">' + mods + ': ' + what + '</p></li>';
   }).join('');
   const grid = MODS.map((m) => {
-    const done = !!store.done[m.id], ready = m.phase === 'a';
+    const done = !!store.done[m.id], ready = !!C[m.id];
     return '<a href="#/' + m.id + '" class="group inset rounded-2xl p-3.5 hover:shadow-md hover:-translate-y-0.5 transition block min-w-0">' +
       '<div class="flex items-center gap-2"><span class="grid place-items-center w-7 h-7 rounded-lg text-xs font-bold ' + (done ? 'bg-emerald-500 text-white dark:text-emerald-950' : 'bg-slate-500/10') + '">' + (done ? svg(IC.check, 'w-4 h-4') : m.n) + '</span>' +
       '<span class="font-semibold truncate">' + m.title + '</span></div>' +

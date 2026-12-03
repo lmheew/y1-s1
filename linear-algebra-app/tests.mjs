@@ -293,6 +293,61 @@ test('Vectors: cross and triple products', () => {
   }
 });
 
+/* ---------- Surds, affine forms, polynomials ---------- */
+test('Surds a + b√d: arithmetic, sign, TeX, exact trig', () => {
+  const { Sq, sq, trigExact } = LA;
+  const r3 = sq(0, 1, 3), h = F(1, 2);
+  ok(r3.mul(r3).eq(F(3)), '√3·√3 = 3');
+  ok(sq(1, 1, 2).mul(sq(1, -1, 2)).eq(F(-1)), '(1+√2)(1−√2) = −1');
+  ok(sq(1, 1, 2).div(sq(1, -1, 2)).eq(sq(-3, -2, 2)), 'division');
+  ok(F(2).mul(r3).eq(sq(0, 2, 3)) && F(1).add(r3).eq(sq(1, 1, 3)), 'Frac with Sq');
+  ok(sq(1, -1, 2).sign() < 0 && sq(-1, 1, 2).sign() > 0 && sq(3, -2, 2).sign() > 0 && sq(2, -2, 3).sign() < 0, 'signs');
+  ok(sq(0, h, 3).toTeX() === '\\frac{\\sqrt{3}}{2}' && sq(1, h, 3).toTeX() === '\\frac{2 + \\sqrt{3}}{2}' && sq(-1, -1, 2).toTeX() === '-1 - \\sqrt{2}', sq(1, h, 3).toTeX());
+  ok(LA.simp(sq(2, 0, 3)) instanceof Frac, 'simp');
+  throws(() => sq(0, 1, 2).add(sq(0, 1, 3)), 'RangeError');
+  for (let deg = 0; deg < 360; deg += 15) {
+    if (deg % 30 && deg % 45) continue;
+    const { cos, sin } = trigExact(deg), rad = deg * Math.PI / 180;
+    ok(Math.abs(cos.toNumber() - Math.cos(rad)) < 1e-12 && Math.abs(sin.toNumber() - Math.sin(rad)) < 1e-12, 'trig ' + deg);
+    ok(cos.mul(cos).add(sin.mul(sin)).eq(F1), 'cos² + sin² = 1 at ' + deg);
+    const Rm = [[cos, sin.neg()], [sin, cos]];
+    ok(isIdentity(mul(T(Rm), Rm)) && det(Rm).eq(F1), 'rotation is orthogonal, det 1');
+  }
+  const R30 = (() => { const { cos, sin } = trigExact(30); return [[cos, sin.neg()], [sin, cos]]; })();
+  const R60 = (() => { const { cos, sin } = trigExact(60); return [[cos, sin.neg()], [sin, cos]]; })();
+  const R90 = (() => { const { cos, sin } = trigExact(90); return [[cos, sin.neg()], [sin, cos]]; })();
+  eqMat(mul(R30, R60), R90, 'R30·R60 = R90');
+  eqMat(inv(R30), T(R30), 'inverse of a rotation is its transpose');
+});
+test('Affine forms', () => {
+  const { Lin } = LA;
+  const e = Lin.v('a', 2).add(F(-3)).sub(Lin.v('k'));
+  ok(e.toTeX() === '2a - k - 3', e.toTeX());
+  ok(e.eval({ a: 2, k: 1 }).eq(F0) && e.scale(F(-1, 2)).eval({ a: 0, k: 0 }).eq(F(3, 2)));
+  ok(Lin.of(F(5)).isConst() && e.sub(e).isZero() && e.coef('a').eq(F(2)));
+});
+test('Polynomials: arithmetic, division, gcd, interpolation, rational roots, factorised TeX', () => {
+  const { Poly, polyOf } = LA;
+  const p = Poly.fromRoots([1, 1, -2]);
+  ok(p.toTeX('k') === 'k^{3} - 3k + 2', p.toTeX('k'));
+  ok(p.factorTeX('k') === '(k + 2)(k - 1)^{2}', p.factorTeX('k'));
+  ok(Poly.fromRoots([F(1, 2), 3], 4).factorTeX('x') === '2(2x - 1)(x - 3)', Poly.fromRoots([F(1, 2), 3], 4).factorTeX('x'));
+  ok(Poly.fromRoots([0, 0, 2], -1).factorTeX('a') === '-a^{2}(a - 2)', Poly.fromRoots([0, 0, 2], -1).factorTeX('a'));
+  ok(new Poly([1, 0, 1]).mul(Poly.fromRoots([3])).factorTeX('x') === '(x - 3)(x^{2} + 1)', new Poly([1, 0, 1]).mul(Poly.fromRoots([3])).factorTeX('x'));
+  const { q, r } = p.divmod(Poly.fromRoots([1])); ok(r.isZero() && q.eq(Poly.fromRoots([1, -2])));
+  ok(p.gcd(Poly.fromRoots([1, 5])).eq(Poly.fromRoots([1])), 'gcd');
+  for (let k = 0; k < 100; k++) {
+    const roots = Array.from({ length: R0.int(1, 4) }, () => F(R0.int(-5, 5), R0.pick([1, 1, 2, 3])));
+    const P = Poly.fromRoots(roots, F(R0.nz(-3, 3)));
+    const found = P.rationalRoots();
+    ok(found.rest.deg() === 0 && found.roots.reduce((s, x) => s + x.m, 0) === roots.length, 'all rational roots found');
+    for (const x of [F(7, 3), F(-2), F0]) ok(P.eval(x).eq(roots.reduce((v, rr) => v.mul(x.sub(rr)), P.lead())), 'factor form');
+  }
+  const D = polyOf((k) => det(mat([[k, 1, 1], [1, k, 1], [1, 1, k]].map((r) => r.map((x) => (typeof x === 'number' ? x : 0))).map((r, i) => r.map((x, j) => (i === j ? k : F(x)))))), 3);
+  ok(D.factorTeX('k') === '(k + 2)(k - 1)^{2}', 'det of the k-pattern: ' + D.factorTeX('k'));
+  throws(() => polyOf((x) => x.pow(3), 2), null, 'degree bound too small is caught');
+});
+
 /* ---------- TeX helpers ---------- */
 test('TeX helpers: surds, linear expressions, row operations, matrices', () => {
   const s = LA.surd(F(12)); ok(s.c.eq(F(2)) && s.m === 3n);
@@ -373,7 +428,7 @@ test('Module 1 worked example: hand-written answers', () => {
 });
 test('Written content parses (rules, question types, worked example)', () => {
   const C = LA.CONTENT;
-  for (const id of ['m1']) {
+  for (const id of Object.keys(C).filter((k) => /^m\d$/.test(k))) {
     const c = C[id];
     checkMarkup(c.bigIdea, id + ' big idea'); checkMarkup(c.intro, id + ' intro');
     c.rules.forEach(([t, b]) => { checkMarkup(t + ' ' + b, id + ' rule ' + t); });
@@ -381,9 +436,16 @@ test('Written content parses (rules, question types, worked example)', () => {
     const w = c.worked();
     checkMarkup(w.question, id + ' worked question'); checkMarkup(w.answer, id + ' worked answer'); w.steps.forEach((s, i) => checkMarkup(s, id + ' worked step ' + (i + 1)));
     const all = w.question + w.steps.join('') + w.answer;
-    ok(all.includes(texMat(mat(LA.WORKED.m1.expect.AB))) && all.includes(texMat(mat(LA.WORKED.m1.expect.BA))), 'worked example shows the checked AB and BA');
+    if (id === 'm1') ok(all.includes(texMat(mat(LA.WORKED.m1.expect.AB))) && all.includes(texMat(mat(LA.WORKED.m1.expect.BA))), 'worked example shows the checked AB and BA');
   }
 });
+for (const id of Object.keys(LA.WORKED).filter((k) => typeof LA.WORKED[k].verify === 'function')) {
+  test('Worked example ' + id + ': hand-written answers', () => {
+    const res = LA.WORKED[id].verify();
+    const bad = res.filter((r) => !r[1]).map((r) => r[0]);
+    ok(res.length > 0 && !bad.length, 'failed: ' + bad.join('; '));
+  });
+}
 
 console.log((katex ? 'KaTeX parsing on. ' : 'KaTeX not found: skipped the parse checks. ') + pass + ' passed, ' + fail + ' failed.');
 if (fail) { for (const f of failures) console.log('  ✗ ' + f); process.exit(1); }
