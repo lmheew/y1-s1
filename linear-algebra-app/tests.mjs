@@ -403,6 +403,8 @@ function splitMath(text) {
 function checkMarkup(s, where) {
   ok(typeof s === 'string' && s.length > 0, where + ': empty');
   ok(!/undefined|NaN|\[object|Infinity/.test(s), where + ': bad text in ' + s.slice(0, 200));
+  const TAGS = new Set(['p', 'ul', 'ol', 'li', 'strong', 'em', 'div', 'span', 'code', 'br', 'table', 'thead', 'tbody', 'tr', 'td', 'th', 'details', 'summary', 'a', 'b', 'i', 'sup', 'sub', 'script', 'svg', 'path']);
+  for (const m of s.matchAll(/<\/?([A-Za-z][A-Za-z0-9]*)/g)) ok(TAGS.has(m[1].toLowerCase()), where + ': "<' + m[1] + '" would start an HTML tag; write \\lt in maths');
   const chunks = s.replace(/<script[\s\S]*?<\/script>/g, ' ').split(/<\/?[A-Za-z][^>]*>/); // math never spans a tag ("< " is plain text)
   for (const chunk of chunks) for (const part of splitMath(chunk)) {
     if (!part.math) { ok(!part.data.includes('$'), where + ': a $ is left over in the text near "' + part.data.slice(0, 80) + '"'); continue; }

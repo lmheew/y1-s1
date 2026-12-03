@@ -1312,7 +1312,7 @@ C.m1.rules = [
   ['Diagonal and triangular', String.raw`<p><strong>Diagonal</strong>: $a_{ij} = 0$ for $i\ne j$. Then $D^{k} = \operatorname{diag}(d_1^{k},\dots,d_n^{k})$; $DA$ multiplies the rows of $A$ by the $d_i$, $AD$ multiplies the columns.</p><p><strong>Upper triangular</strong>: zeros below the diagonal ($a_{ij} = 0$ for $i>j$); <strong>lower triangular</strong>: zeros above. A product of upper (lower) triangular matrices is upper (lower) triangular, and its diagonal is the product of the diagonals.</p>`],
   ['Symmetric matrices and the trace', String.raw`<p><strong>Symmetric</strong>: $A^{T} = A$ (so $A$ is square and $a_{ij} = a_{ji}$). For any $A$, the matrices $AA^{T}$, $A^{T}A$ and (square $A$) $A + A^{T}$ are symmetric: $(AA^{T})^{T} = (A^{T})^{T}A^{T} = AA^{T}$.</p>$$\operatorname{tr}A = a_{11}+a_{22}+\dots+a_{nn},\qquad \operatorname{tr}(AB) = \operatorname{tr}(BA)$$`],
   ['Dot product and length', String.raw`$$\mathbf u\cdot\mathbf v = u_1v_1+u_2v_2+u_3v_3 = \mathbf u^{T}\mathbf v,\qquad \|\mathbf u\| = \sqrt{\mathbf u\cdot\mathbf u}$$$$\mathbf u\cdot\mathbf v = \|\mathbf u\|\,\|\mathbf v\|\cos\theta,\qquad \mathbf u\perp\mathbf v \iff \mathbf u\cdot\mathbf v = 0$$`],
-  ['Cross product (vectors in $\mathbb R^{3}$)', String.raw`$$\mathbf u\times\mathbf v = \begin{vmatrix}\mathbf i&\mathbf j&\mathbf k\\ u_1&u_2&u_3\\ v_1&v_2&v_3\end{vmatrix} = (u_2v_3-u_3v_2,\ u_3v_1-u_1v_3,\ u_1v_2-u_2v_1)$$<p>It is orthogonal to $\mathbf u$ and $\mathbf v$; $\ \mathbf v\times\mathbf u = -\,\mathbf u\times\mathbf v$; $\ \|\mathbf u\times\mathbf v\| = \|\mathbf u\|\,\|\mathbf v\|\sin\theta$ is the area of the parallelogram; $\ \mathbf u\times\mathbf v = \mathbf 0 \iff$ parallel.</p>`],
+  ['Cross product (vectors in $\mathbb R^{3}$)', String.raw`$$\mathbf u\times\mathbf v = \begin{vmatrix}\mathbf i&\mathbf j&\mathbf k\\ u_1&u_2&u_3\\ v_1&v_2&v_3\end{vmatrix} = \begin{pmatrix} u_2v_3-u_3v_2\\ u_3v_1-u_1v_3\\ u_1v_2-u_2v_1\end{pmatrix}$$<p>It is orthogonal to $\mathbf u$ and $\mathbf v$; $\ \mathbf v\times\mathbf u = -\,\mathbf u\times\mathbf v$; $\ \|\mathbf u\times\mathbf v\| = \|\mathbf u\|\,\|\mathbf v\|\sin\theta$ is the area of the parallelogram; $\ \mathbf u\times\mathbf v = \mathbf 0 \iff$ parallel.</p>`],
   ['Scalar triple product and volume', String.raw`$$\mathbf u\cdot(\mathbf v\times\mathbf w) = \begin{vmatrix}u_1&u_2&u_3\\ v_1&v_2&v_3\\ w_1&w_2&w_3\end{vmatrix}$$<p>Volume of the parallelepiped $=$ the absolute value of this determinant; tetrahedron $= \tfrac16$ of it; it is $0$ exactly when the vectors are coplanar. Cyclic shifts keep the value: $\mathbf u\cdot(\mathbf v\times\mathbf w) = \mathbf v\cdot(\mathbf w\times\mathbf u) = (\mathbf u\times\mathbf v)\cdot\mathbf w$.</p>`]
 ];
 
@@ -1446,7 +1446,10 @@ function cxTeX(e, order) {
   let imT;
   if (e.im.isConst()) imT = tex(new Cx(F0, e.im.c));
   else if (e.im.vars().length === 1 && e.im.c.isZero()) { const v = e.im.vars()[0]; imT = texTerm(e.im.t[v], v + 'i', true); }
-  else imT = '(' + e.im.toTeX(order) + ')i';
+  else {
+    const vs = (order || e.im.vars().sort()).filter((v) => e.im.t[v]), lead = vs.length && e.im.t[vs[0]].sign() < 0;
+    imT = lead ? '-(' + e.im.neg().toTeX(order) + ')i' : '(' + e.im.toTeX(order) + ')i';
+  }
   if (!reT) return imT;
   return imT.startsWith('-') ? reT + ' - ' + imT.slice(1) : reT + ' + ' + imT;
 }
@@ -1752,8 +1755,8 @@ C.m2.worked = function () {
     String.raw`The column $(1, i)$ has $1^{2} + i^{2} = 0$ on the diagonal of $A^{T}A$, but $|1|^{2} + |i|^{2} = 2$ on the diagonal of $A^{*}A$. Only $A^{*}A$ measures length: it is Hermitian with a real, positive diagonal.`,
     String.raw`<strong>(2)</strong> Hermitian means $h_{ji} = \overline{h_{ij}}$. The diagonal $2, 5, -1$ is already real. Then each mirror pair:$$\overline{h_{12}} = x - i = h_{21} = 3 - i \;\Rightarrow\; x = 3$$$$\overline{h_{13}} = 1 + yi = h_{31} = 1 + 2i \;\Rightarrow\; y = 2$$$$\overline{h_{23}} = -4i = h_{32} = zi \;\Rightarrow\; z = -4$$<p>So</p>$$H = ${texMat(Hm)}$$`,
     String.raw`<strong>(3)</strong> The factor $\frac{1}{\sqrt2}$ is real, so $U^{*}U = \frac12 A^{*}A = \frac12\cdot 2I = I$: $U$ is <strong>unitary</strong>. But $U^{*} = \frac{1}{\sqrt2}\begin{pmatrix}1 & -i\\ -i & 1\end{pmatrix} \ne U$, so it is <strong>not Hermitian</strong>. (Nor orthogonal: its entries are not real.) The inverse is free:$$U^{-1} = U^{*} = \frac{1}{\sqrt2}\begin{pmatrix}1 & -i\\ -i & 1\end{pmatrix}$$`,
-    String.raw`<strong>(4)</strong> $|H| = |H^{*}| = |\bar H^{T}| = |\bar H| = \overline{|H|}$: a number equal to its own conjugate is real. Expand along row 1, starting with the three minors:$$\begin{aligned}M_{11} &= 5\cdot(-1) - (4i)(-4i) = -5 - 16 = -21\\ M_{12} &= (3-i)(-1) - (4i)(1+2i) = -3 + i - 4i + 8 = 5 - 3i\\ M_{13} &= (3-i)(-4i) - 5(1+2i) = -12i - 4 - 5 - 10i = -9 - 22i\end{aligned}$$`,
-    String.raw`Then$$\begin{aligned}|H| &= 2M_{11} - (3+i)M_{12} + (1-2i)M_{13}\\ &= -42 - (18 - 4i) + (-53 - 4i) = ${tex(det(Hm))}\end{aligned}$$<p>Real, as promised: the imaginary parts $+4i$ and $-4i$ cancel.</p>`
+    String.raw`<strong>(4)</strong> $|H| = |H^{*}| = |\bar H^{T}| = |\bar H| = \overline{|H|}$: a number equal to its own conjugate is real. Expand along row 1, starting with the three minors:$$\begin{aligned}M_{11} &= 5\cdot(-1) - (4i)(-4i)\\ &= -5 - 16 = -21\\ M_{12} &= (3-i)(-1) - (4i)(1+2i)\\ &= -3 + i - 4i + 8 = 5 - 3i\\ M_{13} &= (3-i)(-4i) - 5(1+2i)\\ &= -12i - 4 - 5 - 10i = -9 - 22i\end{aligned}$$`,
+    String.raw`Then$$\begin{aligned}|H| &= 2M_{11} - (3+i)M_{12}\\ &\quad + (1-2i)M_{13}\\ &= -42 - (18 - 4i) + (-53 - 4i)\\ &= ${tex(det(Hm))}\end{aligned}$$<p>Real, as promised: the imaginary parts $+4i$ and $-4i$ cancel.</p>`
   ];
   const answer = String.raw`$$\text{(1)}\ \ A^{T}A = ${texMat(ATA)},\quad A^{*}A = ${texMat(AsA)}\qquad \text{(2)}\ \ x = 3,\ y = 2,\ z = -4$$<p>(3) Unitary, not Hermitian, $U^{-1} = U^{*}$. (4) $|H| = ${tex(det(Hm))}$.</p>`;
   return { question, steps, answer };
@@ -1851,7 +1854,7 @@ LA.GEN['m3.adj'] = {
       '<strong>Determinant</strong> (expand along row 1, reusing three cofactors you need anyway):' + D('|A| = ' + [0, 1, 2].map((j) => texP(A[0][j]) + '\\cdot ' + texP(Cm[0][j])).join(' + ') + ' = ' + tex(det(A))) + 'Non-zero, so the inverse exists.',
       '<strong>All nine cofactors</strong> ' + M('C_{ij} = (-1)^{i+j}M_{ij}') + ' (signs in a chessboard ' + M('+\\,-\\,+') + '):' + D('\\begin{aligned}' + lines.join(' \\\\ ') + '\\end{aligned}'),
       '<strong>Adjugate</strong> = the cofactor matrix <em>transposed</em>:' + D('\\operatorname{adj}A = ' + texMat(Cm) + '^{T} = ' + texMat(Ad)),
-      '<strong>Divide by the determinant:</strong>' + D('A^{-1} = ' + (det(A).isOne() ? '' : '\\frac{1}{' + tex(det(A)) + '}') + texMat(Ad) + (det(A).isOne() ? '' : ' = ' + X.factored(Ai))),
+      '<strong>Divide by the determinant:</strong>' + D('A^{-1} = ' + X.scalarTeX(F1.div(det(A))) + texMat(Ad) + (det(A).isOne() ? '' : ' = ' + X.factored(Ai))),
       'Check: ' + M('A\\,\\operatorname{adj}A = |A|\\,I') + ':' + D(texMat(mul(A, Ad)) + ' = ' + tex(det(A)) + 'I\\ ✓')
     ];
     const answer = D('A^{-1} = ' + X.factored(Ai));
@@ -2050,7 +2053,7 @@ C.m3.worked = function () {
     String.raw`The left half is $I$, so$$A^{-1} = ${texMat(Ai)}$$<p>Confirm $|A|$ along row 1: $|A| = 1\cdot(6-6) - 1\cdot(4-3) + 2\cdot(4-3) = 0 - 1 + 2 = 1$. Since $|A| = 1$, the inverse is exactly the adjugate, which is why it has integer entries.</p>`,
     String.raw`<strong>(2)</strong> $A$ is on the right of $X$, so multiply by $A^{-1}$ on the right: $XAA^{-1} = BA^{-1}$.$$X = BA^{-1} = ${X.exprMat(B, Ai)} = ${texMat(Xm)}$$<p>Check: $XA = ${texMat(mul(Xm, A))} = B$ ✓.</p>`,
     String.raw`$AX = B$ has <strong>no</strong> solution: $A$ is $3\times3$, so $AX$ has $3$ rows for any $X$, while $B$ has only $2$. The sizes decide the side before any computing.`,
-    String.raw`<strong>(3)</strong> No new elimination is needed:$$(A^{T})^{-1} = (A^{-1})^{T} = ${texMat(T(Ai))},\qquad (2A)^{-1} = \tfrac12A^{-1} = ${X.factored(scale(F(1, 2), Ai))}$$`
+    String.raw`<strong>(3)</strong> No new elimination is needed:$$(A^{T})^{-1} = (A^{-1})^{T} = ${texMat(T(Ai))}$$$$(2A)^{-1} = \tfrac12A^{-1} = ${X.factored(scale(F(1, 2), Ai))}$$`
   ];
   const answer = String.raw`$$A^{-1} = ${texMat(Ai)},\qquad X = BA^{-1} = ${texMat(Xm)}$$<p>$|A| = 1$; $AX = B$ is impossible (sizes); $(A^{T})^{-1} = (A^{-1})^{T}$, $(2A)^{-1} = \tfrac12A^{-1}$.</p>`;
   return { question, steps, answer };
@@ -2346,8 +2349,8 @@ C.m4.rules = [
   ['Images by linearity', String.raw`$$T(\alpha\mathbf p + \beta\mathbf q) = \alpha T(\mathbf p) + \beta T(\mathbf q)$$<p>Parallelogram $OPQR$: $R = Q - P$, so $R' = Q' - P'$. Lines go to lines (or points), parallelograms to parallelograms.</p>`],
   ['Composition, inverse, preimage', String.raw`$$[S\circ T] = [S][T],\qquad [T^{-1}] = [T]^{-1}\ \ (\text{if } |[T]| \ne 0)$$<p>The map done first is on the right. The preimage of $\mathbf w$ is the root of $A\mathbf x = \mathbf w$.</p>`],
   ['Rotation', String.raw`$$R_{\theta} = \begin{pmatrix}\cos\theta & -\sin\theta\\ \sin\theta & \cos\theta\end{pmatrix},\qquad R_{\alpha}R_{\beta} = R_{\alpha+\beta},\qquad R_{\theta}^{-1} = R_{-\theta} = R_{\theta}^{T}$$`],
-  ['Reflections', String.raw`$$\text{in } y = mx:\ \ \frac{1}{1+m^{2}}\begin{pmatrix}1-m^{2} & 2m\\ 2m & m^{2}-1\end{pmatrix}\qquad \text{in the line at angle }\theta:\ \ \begin{pmatrix}\cos2\theta & \sin2\theta\\ \sin2\theta & -\cos2\theta\end{pmatrix}$$<p>Special cases: $x$-axis $\begin{pmatrix}1&0\\0&-1\end{pmatrix}$, $y$-axis $\begin{pmatrix}-1&0\\0&1\end{pmatrix}$, $y = x$ $\begin{pmatrix}0&1\\1&0\end{pmatrix}$. Always $A^{2} = I$, $|A| = -1$.</p>`],
-  ['Projections', String.raw`$$\text{onto } y = mx:\ \ \frac{1}{1+m^{2}}\begin{pmatrix}1 & m\\ m & m^{2}\end{pmatrix}\qquad \text{onto the line at angle }\theta:\ \ \begin{pmatrix}\cos^{2}\theta & \sin\theta\cos\theta\\ \sin\theta\cos\theta & \sin^{2}\theta\end{pmatrix}$$<p>Always $P^{2} = P$ and $|P| = 0$ (no inverse).</p>`],
+  ['Reflections', String.raw`<p class="mb-0">In the line $y = mx$, and in the line through $O$ at angle $\theta$:</p>$$\frac{1}{1+m^{2}}\begin{pmatrix}1-m^{2} & 2m\\ 2m & m^{2}-1\end{pmatrix},\qquad \begin{pmatrix}\cos2\theta & \sin2\theta\\ \sin2\theta & -\cos2\theta\end{pmatrix}$$<p>Special cases: $x$-axis $\begin{pmatrix}1&0\\0&-1\end{pmatrix}$, $y$-axis $\begin{pmatrix}-1&0\\0&1\end{pmatrix}$, $y = x$ $\begin{pmatrix}0&1\\1&0\end{pmatrix}$. Always $A^{2} = I$, $|A| = -1$.</p>`],
+  ['Projections', String.raw`<p class="mb-0">Onto the line $y = mx$, and onto the line through $O$ at angle $\theta$:</p>$$\frac{1}{1+m^{2}}\begin{pmatrix}1 & m\\ m & m^{2}\end{pmatrix},\qquad \begin{pmatrix}\cos^{2}\theta & \sin\theta\cos\theta\\ \sin\theta\cos\theta & \sin^{2}\theta\end{pmatrix}$$<p>Always $P^{2} = P$ and $|P| = 0$ (no inverse).</p>`],
   ['Orthogonal maps; areas', String.raw`$$A^{T}A = I\ \Longrightarrow\ \|A\mathbf x\| = \|\mathbf x\|,\quad A\mathbf x\cdot A\mathbf y = \mathbf x\cdot\mathbf y,\quad |A| = \pm 1$$<p>In the plane $|A| = 1$ is a rotation and $|A| = -1$ a reflection. Any linear map of the plane multiplies areas (of $\mathbb R^{3}$: volumes) by the absolute value of $|A|$.</p>`]
 ];
 C.m4.types = [
@@ -2627,7 +2630,7 @@ LA.GEN['m5.vander'] = {
     const V = xs.map((x) => Array.from({ length: n }, (_, k) => x.pow(k)));
     const pairs = []; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) pairs.push([i, j]);
     const prod = pairs.reduce((p, [i, j]) => p.mul(xs[j].sub(xs[i])), F1);
-    const sym = n === 3 ? '\\begin{vmatrix} 1 & a & a^{2}\\\\ 1 & b & b^{2}\\\\ 1 & c & c^{2}\\end{vmatrix} = (b-a)(c-a)(c-b)' : '\\begin{vmatrix} 1 & x_1 & x_1^{2} & x_1^{3}\\\\ \\vdots & & & \\vdots\\\\ 1 & x_4 & x_4^{2} & x_4^{3}\\end{vmatrix} = \\prod_{i<j}(x_j - x_i)';
+    const sym = n === 3 ? '\\begin{vmatrix} 1 & a & a^{2}\\\\ 1 & b & b^{2}\\\\ 1 & c & c^{2}\\end{vmatrix} = (b-a)(c-a)(c-b)' : '\\begin{vmatrix} 1 & x_1 & x_1^{2} & x_1^{3}\\\\ \\vdots & & & \\vdots\\\\ 1 & x_4 & x_4^{2} & x_4^{3}\\end{vmatrix} = \\prod_{i\lt j}(x_j - x_i)';
     const prompt = '<p>Evaluate</p>' + D(texDet(V)) + '<p>without expanding it term by term.</p>';
     const steps = [
       'Each row is ' + M('(1, x, x^{2}' + (n === 4 ? ', x^{3}' : '') + ')') + ' for a different ' + M('x') + ': a Vandermonde determinant. Its value is the product of all differences “later minus earlier”:' + D(sym),
@@ -2736,7 +2739,7 @@ C.m5.rules = [
   ['Triangular matrices', String.raw`$$\begin{vmatrix} a_{11} & * & *\\ 0 & a_{22} & *\\ 0 & 0 & a_{33}\end{vmatrix} = a_{11}a_{22}a_{33}$$<p>Upper, lower or diagonal: the product of the diagonal.</p>`],
   ['Products, transposes, scalars', String.raw`$$|AB| = |A||B|,\quad |A^{T}| = |A|,\quad |A^{-1}| = \frac{1}{|A|},\quad |A^{k}| = |A|^{k},\quad |cA| = c^{n}|A|,\quad |A^{*}| = \overline{|A|}$$<p>for $n\times n$ matrices. There is no rule for sums: $|A + B| \ne |A| + |B|$ in general.</p>`],
   ['Block determinants', String.raw`$$\begin{vmatrix} A & O\\ C & D\end{vmatrix} = \begin{vmatrix} A & B\\ O & D\end{vmatrix} = |A|\,|D|,\qquad \begin{vmatrix} A & B\\ B & A\end{vmatrix} = |A+B|\,|A-B|$$<p>for square blocks of the same size.</p>`],
-  ['Vandermonde', String.raw`$$\begin{vmatrix} 1 & a & a^{2}\\ 1 & b & b^{2}\\ 1 & c & c^{2}\end{vmatrix} = (b-a)(c-a)(c-b),\qquad \text{in general } \prod_{i<j}(x_j - x_i)$$`],
+  ['Vandermonde', String.raw`$$\begin{vmatrix} 1 & a & a^{2}\\ 1 & b & b^{2}\\ 1 & c & c^{2}\end{vmatrix} = (b-a)(c-a)(c-b),\qquad \text{in general } \prod_{i\lt j}(x_j - x_i)$$`],
   ["Cramer's rule", String.raw`$$x_k = \frac{|A_k|}{|A|}\qquad (|A| \ne 0)$$<p>$A_k$ is $A$ with column $k$ replaced by $\mathbf b$. Good for $2\times2$, $3\times3$, or a single unknown.</p>`],
   ['Area and volume', String.raw`<p>Parallelogram on $\mathbf u, \mathbf v\in\mathbb R^{2}$: area $=$ the absolute value of $\begin{vmatrix}u_1&u_2\\v_1&v_2\end{vmatrix}$; a triangle is half. In $\mathbb R^{3}$ the same with $3\times3$ gives the volume of a parallelepiped. A linear map multiplies areas (volumes) by the absolute value of its determinant.</p>`]
 ];
@@ -3154,7 +3157,7 @@ C.m6.bigIdea = String.raw`
 C.m6.rules = [
   ['Augmented matrix and row operations', String.raw`$$\begin{aligned} a_{11}x + a_{12}y &= b_1\\ a_{21}x + a_{22}y &= b_2\end{aligned}\qquad\longleftrightarrow\qquad \left(\begin{array}{cc|c} a_{11} & a_{12} & b_1\\ a_{21} & a_{22} & b_2\end{array}\right)$$<p>Swapping rows, scaling a row by $c \ne 0$, and adding a multiple of a row to another do not change the roots.</p>`],
   ['Echelon forms', String.raw`<p><strong>REF</strong> (row echelon form): zero rows at the bottom; each row's leading entry (pivot) is to the right of the one above (Anton also makes each pivot $1$). <strong>RREF</strong>: in addition every pivot is $1$ and is the only non-zero entry in its column. The RREF of a matrix is unique.</p><p>Gaussian elimination stops at REF and back-substitutes; Gauss–Jordan goes on to RREF.</p>`],
-  ['Rank and the three cases', String.raw`$$\begin{aligned}\operatorname{rank}A < \operatorname{rank}(A\,|\,\mathbf b) &\ \Rightarrow\ \text{no roots}\\ \operatorname{rank}A = \operatorname{rank}(A\,|\,\mathbf b) = n &\ \Rightarrow\ \text{unique}\\ \operatorname{rank}A = \operatorname{rank}(A\,|\,\mathbf b) = r < n &\ \Rightarrow\ \text{indeterminate, } n - r \text{ parameters}\end{aligned}$$<p>$\operatorname{rank}$ = number of pivots = number of non-zero rows in an echelon form; $n$ = number of unknowns.</p>`],
+  ['Rank and the three cases', String.raw`<p class="mb-0">With $r = \operatorname{rank}A$, $r' = \operatorname{rank}(A\,|\,\mathbf b)$ and $n$ unknowns:</p>$$\begin{aligned} r < r' &\ \Rightarrow\ \text{no roots}\\ r = r' = n &\ \Rightarrow\ \text{unique}\\ r = r' < n &\ \Rightarrow\ \text{indeterminate}\end{aligned}$$<p>with $n - r$ parameters in the last case. The rank is the number of pivots, i.e. of non-zero rows in an echelon form.</p>`],
   ['Square systems', String.raw`$$|A| \ne 0 \iff \operatorname{rank}A = n \iff \text{a unique root for every } \mathbf b \iff \mathbf x = A^{-1}\mathbf b$$<p>If $|A| = 0$ the system has no roots or is indeterminate, depending on $\mathbf b$: elimination decides.</p>`],
   ['Roots with parameters', String.raw`<p>Unknowns in pivot columns are solved for; the others are free and become parameters $s, t, \dots$:</p>$$\mathbf x = \mathbf x_p + t_1\mathbf v_1 + \dots + t_{n-r}\mathbf v_{n-r},\qquad A\mathbf x_p = \mathbf b,\quad A\mathbf v_i = \mathbf 0$$<p>(a particular root plus the general root of the homogeneous system).</p>`],
   ['Homogeneous systems', String.raw`<p>$A\mathbf x = \mathbf 0$ always has the trivial root $\mathbf x = \mathbf 0$. Non-trivial roots exist exactly when $\operatorname{rank}A < n$; for a square $A$ that means $|A| = 0$. More unknowns than equations always gives non-trivial roots.</p>`],
@@ -3206,7 +3209,7 @@ C.m6.worked = function () {
 <li><strong>(3)</strong> For which $a, k$ are there no roots, and for which are they indeterminate? Give the roots in the indeterminate case.</li>
 </ol>`;
   const steps = [
-    String.raw`<strong>(1)</strong>$$A = \begin{pmatrix} 1 & 2 & 1\\ 2 & 5 & 3\\ 1 & 3 & a\end{pmatrix},\qquad \mathbf x = \begin{pmatrix} x\\ y\\ z\end{pmatrix},\qquad \mathbf b = \begin{pmatrix} 1\\ 3\\ k\end{pmatrix}$$$$|A| = 1\cdot(5a - 9) - 2\cdot(2a - 3) + 1\cdot(6 - 5) = a - 2$$`,
+    String.raw`<strong>(1)</strong>$$A = \begin{pmatrix} 1 & 2 & 1\\ 2 & 5 & 3\\ 1 & 3 & a\end{pmatrix},\qquad \mathbf x = \begin{pmatrix} x\\ y\\ z\end{pmatrix},\qquad \mathbf b = \begin{pmatrix} 1\\ 3\\ k\end{pmatrix}$$$$|A| = (5a - 9) - 2(2a - 3) + (6 - 5) = a - 2$$`,
     String.raw`<strong>(2)</strong> $|A| \ne 0 \iff a \ne 2$: then the root is unique, whatever $k$ is. Eliminate with $a, k$ kept as letters:$$${texMat(Mx, { aug: 3, cell })}$$<ol class="list-none pl-0 m-0">${el.steps.map((st) => '<li class="my-1.5"><p class="m-0">$' + st.ops.join(',\\ \\ ') + '$</p>$$' + texMat(st.M, { aug: 3, cell }) + '$$</li>').join('')}</ol>`,
     String.raw`The last row is $(a - 2)z = k - 2$. For $a \ne 2$, back-substitute:$$\begin{aligned} z &= \frac{k-2}{a-2}\\ y &= 1 - z = \frac{a - k}{a - 2}\\ x &= 1 - 2y - z = -1 + z = \frac{k - a}{a - 2}\end{aligned}$$<p>Check in equation 3: $x + 3y + az = \dfrac{(k - a) + 3(a - k) + a(k - 2)}{a - 2} = \dfrac{ak - 2k}{a - 2} = k$ ✓.</p>`,
     String.raw`<strong>(3)</strong> For $a = 2$ the last row reads $0 = k - 2$.<ul><li>$k \ne 2$: a contradiction. <strong>No roots</strong> ($\operatorname{rank}A = 2 < 3 = \operatorname{rank}(A\,|\,\mathbf b)$).</li><li>$k = 2$: the row is $0 = 0$, so $\operatorname{rank}A = \operatorname{rank}(A\,|\,\mathbf b) = 2 < 3$: <strong>indeterminate</strong>, one parameter.</li></ul>`,
@@ -3231,6 +3234,7 @@ function randLDU(R, n = 3, sym = false) {
   const L = eye(n), Dg = zeros(n, n), U = eye(n);
   for (let i = 0; i < n; i++) { Dg[i][i] = F(R.pick([1, -1, 2, -2, 3, 1, 2, 4])); for (let j = 0; j < i; j++) { L[i][j] = F(R.int(-2, 2)); U[j][i] = F(R.int(-2, 2)); } }
   const Uu = sym ? T(L) : U;
+  if (L.flat().filter((x, k) => !x.isZero() && Math.floor(k / n) > k % n).length < 2) return randLDU(R, n, sym); // at least two multipliers
   return { L, D: Dg, U: Uu, A: mul(mul(L, Dg), Uu) };
 }
 /* downward elimination on [A | I]: the right half ends as L⁻¹ */
@@ -3456,7 +3460,69 @@ function typeset(el) {
     delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
     throwOnError: false, strict: 'ignore', macros: MACROS
   });
+  refit(el);
 }
+
+/* ---------- Fit wide display formulas: stack them when they do not fit their box ---------- */
+const LIST_SEPS = [',\\qquad', ',\\quad', '\\qquad'], REL_SEPS = ['\\Longleftrightarrow', '\\Longrightarrow', '\\Rightarrow', '\\iff', '='];
+function splitTop(tex, seps) { // split at separators outside braces, \left…\right and environments
+  const parts = []; let depth = 0, last = 0, i = 0;
+  outer: while (i < tex.length) {
+    if (depth === 0) for (const sp of seps) {
+      if (tex.startsWith(sp, i) && !(/^[,\\]/.test(sp) && /[A-Za-z]/.test(tex[i + sp.length] || '')) && !(sp === '=' && tex[i - 1] === '\\')) {
+        parts.push(tex.slice(last, i), sp); i += sp.length; last = i; continue outer;
+      }
+    }
+    const ch = tex[i];
+    if (ch === '\\') {
+      if (/^\\(begin|left)(?![A-Za-z])/.test(tex.slice(i, i + 7))) depth++;
+      else if (/^\\(end|right)(?![A-Za-z])/.test(tex.slice(i, i + 7))) depth--;
+      i += 2; continue;
+    }
+    if (ch === '{') depth++; else if (ch === '}') depth--;
+    i++;
+  }
+  parts.push(tex.slice(last));
+  return parts;
+}
+function stackList(tex) {
+  const p = splitTop(tex, LIST_SEPS);
+  if (p.length < 3) return null;
+  const lines = []; for (let k = 0; k < p.length; k += 2) lines.push(p[k].trim() + (p[k + 1] && p[k + 1].startsWith(',') ? ',' : ''));
+  return '\\begin{gathered} ' + lines.filter((l) => l && l !== ',').join(' \\\\ ') + ' \\end{gathered}';
+}
+function stackRel(tex) {
+  const p = splitTop(tex, REL_SEPS);
+  if (p.length < 5) return null; // at least two relations
+  let out = p[0].trim() + ' &' + p[1] + ' ' + p[2].trim();
+  for (let k = 3; k < p.length; k += 2) out += ' \\\\ &' + p[k] + ' ' + (p[k + 1] || '').trim();
+  return '\\begin{aligned} ' + out + ' \\end{aligned}';
+}
+const scratch = document.createElement('div');
+function renderDisplay(span, tex) {
+  window.katex.render(tex, scratch, { displayMode: true, throwOnError: false, strict: 'ignore', macros: MACROS });
+  const inner = scratch.querySelector('.katex-display');
+  span.innerHTML = inner ? inner.innerHTML : scratch.innerHTML;
+}
+function refit(root) {
+  if (!root || !window.katex) return;
+  root.querySelectorAll('.katex-display').forEach((span) => {
+    if (!span.getClientRects().length) return; // inside a closed <details>: fitted when it opens
+    const ann = span.querySelector('annotation'), orig = span.dataset.orig || (ann && ann.textContent);
+    if (!orig) return;
+    if (span.dataset.orig) { renderDisplay(span, orig); delete span.dataset.orig; }
+    const fits = () => span.scrollWidth <= span.clientWidth + 1;
+    if (fits()) return;
+    for (const alt of [stackList(orig), stackRel(orig)]) {
+      if (!alt) continue;
+      renderDisplay(span, alt); span.dataset.orig = orig;
+      if (fits()) return;
+    }
+  });
+}
+document.addEventListener('toggle', (e) => { if (e.target.open) refit(e.target); }, true);
+let lastW = window.innerWidth, rT = 0;
+window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { if (Math.abs(window.innerWidth - lastW) > 30) { lastW = window.innerWidth; refit(document.getElementById('main')); } }, 250); });
 
 /* ---------- Icons ---------- */
 const svg = (d, cls = 'w-5 h-5') => '<svg viewBox="0 0 24 24" class="' + cls + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';

@@ -89,28 +89,35 @@ try {
     for (const h of ROUTES) {
       await page.goto(BASE + h); await settle(page);
       const r = await audit(page, label + ' ' + h);
-      if (h === '#/m1' && r.katex < 100) bad(label + ' #/m1: only ' + r.katex + ' formulas rendered');
+      if (/^#\/m[1-7]$/.test(h) && r.katex < 60) bad(label + ' ' + h + ': only ' + r.katex + ' formulas rendered');
     }
     await ctx.close();
   }
 
-  console.log('Every Module 1 practice type (phone 360)');
+  const PER = +(arg('--per') || 6);
+  console.log('Every practice type of every module, ' + PER + ' problems each (phone 360)');
   {
     const { ctx, page } = await newPage(browser, { width: 360, height: 760 });
-    await page.goto(BASE + '#/m1'); await settle(page);
-    const keys = await page.$$eval('#ptype-m1 option', (os) => os.map((o) => o.value).filter(Boolean));
-    if (keys.length < 7) bad('expected 7 practice types, got ' + keys.length);
-    for (const k of keys) {
-      await page.selectOption('#ptype-m1', k);
-      for (let i = 0; i < 12; i++) {
-        await page.click('[data-action="new-problem"][data-mod="m1"]');
-        await audit(page, 'practice ' + k + ' #' + i);
-        const label = await page.$eval('#prob-m1', (b) => b.textContent);
-        if (!/Self-checked/.test(label)) bad('practice ' + k + ': no problem shown');
+    let total = 0;
+    for (const mid of ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9']) {
+      await page.goto(BASE + '#/' + mid); await settle(page);
+      if (!(await page.$('#ptype-' + mid))) continue;
+      const keys = await page.$$eval('#ptype-' + mid + ' option', (os) => os.map((o) => o.value).filter(Boolean));
+      if (keys.length < 4) bad(mid + ': only ' + keys.length + ' practice types');
+      for (const k of keys) {
+        await page.selectOption('#ptype-' + mid, k);
+        for (let i = 0; i < PER; i++) {
+          await page.click('[data-action="new-problem"][data-mod="' + mid + '"]');
+          await audit(page, 'practice ' + k + ' #' + i);
+          const label = await page.$eval('#prob-' + mid, (b) => b.textContent);
+          if (!/Self-checked/.test(label)) bad('practice ' + k + ': no problem shown');
+          total++;
+        }
       }
+      await page.selectOption('#ptype-' + mid, '');
     }
-    await page.selectOption('#ptype-m1', '');
-    await page.reload(); await settle(page);
+    console.log('  ' + total + ' problems audited');
+    await page.goto(BASE + '#/m1'); await settle(page);
     if ((await page.$eval('#ptype-m1', (s) => s.value)) !== '') bad('type choice did not reset to Any');
     await ctx.close();
   }
