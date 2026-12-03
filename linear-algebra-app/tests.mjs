@@ -368,23 +368,48 @@ test('TeX helpers: surds, linear expressions, row operations, matrices', () => {
 });
 
 /* ---------- Generators ---------- */
-function mathSegments(htmlStr) {
-  const out = [];
-  const rest = htmlStr.replace(/\$\$([\s\S]+?)\$\$/g, (_, m) => { out.push([m, true]); return ' '; });
-  rest.replace(/\$([^$]+?)\$/g, (_, m) => { out.push([m, false]); return ' '; });
-  return out;
+// Split text the way KaTeX's auto-render does: "$$" first, then "$", each closing delimiter found outside braces.
+function findEnd(delim, text, start) {
+  let i = start, depth = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (depth <= 0 && text.slice(i, i + delim.length) === delim) return i;
+    if (ch === '\\') i++; else if (ch === '{') depth++; else if (ch === '}') depth--;
+    i++;
+  }
+  return -1;
+}
+function splitMath(text) {
+  let parts = [{ math: false, data: text }];
+  for (const [d, display] of [['$$', true], ['$', false]]) {
+    const out = [];
+    for (const p of parts) {
+      if (p.math) { out.push(p); continue; }
+      let t = p.data, i;
+      while ((i = t.indexOf(d)) !== -1) {
+        const e = findEnd(d, t, i + d.length);
+        if (e === -1) break;
+        if (i > 0) out.push({ math: false, data: t.slice(0, i) });
+        out.push({ math: true, display, data: t.slice(i + d.length, e) });
+        t = t.slice(e + d.length);
+      }
+      if (t) out.push({ math: false, data: t });
+    }
+    parts = out;
+  }
+  return parts;
 }
 function checkMarkup(s, where) {
   ok(typeof s === 'string' && s.length > 0, where + ': empty');
   ok(!/undefined|NaN|\[object|Infinity/.test(s), where + ': bad text in ' + s.slice(0, 200));
-  const stripped = s.replace(/\$\$[\s\S]+?\$\$/g, '');
-  ok((stripped.match(/\$/g) || []).length % 2 === 0, where + ': unbalanced $');
-  for (const [m, display] of mathSegments(s)) {
-    ok(!/<[A-Za-z\/!]/.test(m), where + ': HTML inside maths: ' + m.slice(0, 120));
+  const chunks = s.replace(/<script[\s\S]*?<\/script>/g, ' ').split(/<[^>]*>/); // math never spans a tag
+  for (const chunk of chunks) for (const part of splitMath(chunk)) {
+    if (!part.math) { ok(!part.data.includes('$'), where + ': a $ is left over in the text near "' + part.data.slice(0, 80) + '"'); continue; }
+    const m = part.data;
     let depth = 0; for (const ch of m.replace(/\\[{}]/g, '')) { if (ch === '{') depth++; if (ch === '}') depth--; ok(depth >= 0, where + ': brace order'); }
     ok(depth === 0, where + ': unbalanced braces in ' + m.slice(0, 160));
     if (katex) {
-      try { katex.renderToString(m, { displayMode: display, throwOnError: true, strict: 'ignore', macros: { '\\R': '\\mathbb{R}', '\\C': '\\mathbb{C}' } }); }
+      try { katex.renderToString(m, { displayMode: part.display, throwOnError: true, strict: 'ignore', macros: { '\\R': '\\mathbb{R}', '\\C': '\\mathbb{C}' } }); }
       catch (e) { throw new Error(where + ': KaTeX cannot parse "' + m.slice(0, 200) + '": ' + e.message); }
     }
   }

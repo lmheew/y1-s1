@@ -1761,6 +1761,303 @@ C.m2.worked = function () {
 </script>
 
 <!-- ===================================================================
+     la-mod-m3: Module 3, inverses (generators, worked example, content)
+     =================================================================== -->
+<script id="la-mod-m3">
+(function (G) {
+'use strict';
+const LA = G.LA, X = LA.H_, { D, M } = X;
+const { F, F0, F1, simp, mat, mul, add, sub, scale, T, eqM, det, inv, inv2, invAdj, adj, cofactor, minor, eye, zeros, isIdentity, tex, texP, texMat, texTerm, texLin, rowReduce, hstack, cols, randUnimodular, maxAbs, trace } = LA;
+
+/* Shared: render recorded row-reduction steps, a scalar in front of a matrix, a matrix with a fraction pulled out */
+X.stepsHTML = (red, aug) => '<ol class="list-none pl-0 m-0">' + red.steps.map((st, i) =>
+  '<li class="my-1.5">' + (red.refIndex === i && i > 0 && st.phase === 'backward' ? '<p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mt-2 mb-1">Echelon form reached; now clear above the pivots</p>' : '') +
+  '<p class="m-0">' + M(st.ops.join(',\\ \\ ')) + '</p>' + D(texMat(st.M, aug == null ? {} : { aug })) + '</li>').join('') + '</ol>';
+X.scalarTeX = (c) => { c = LA.num(c); return c.isOne() ? '' : c.eq(F1.neg()) ? '-' : tex(c); }; // c written before a matrix
+X.factored = (A) => { // write A as (1/q)·(integer matrix) when that is tidier
+  let q = 1n; for (const x of A.flat()) q = q * x.d / LA.bgcd(q, x.d);
+  if (q === 1n) return texMat(A);
+  return '\\frac{1}{' + q + '}' + texMat(A.map((r) => r.map((x) => x.mul(new LA.Frac(q))))); };
+const det2Line = (A) => X.det2Expr(A) + ' = ' + tex(det(A));
+function randDetMatrix(R, n, d, bound = 7) { // integer n×n with determinant d
+  for (let t = 0; t < 300; t++) {
+    const U1 = randUnimodular(R, n, 4), U2 = randUnimodular(R, n, 4);
+    const Dg = eye(n); Dg[n - 1][n - 1] = F(d);
+    const A = mul(mul(U1, Dg), U2);
+    if (maxAbs(A) <= bound && det(A).eq(F(d))) return A;
+  }
+  return null;
+}
+X.randDetMatrix = randDetMatrix;
+
+/* 1. The 2×2 formula */
+LA.GEN['m3.inv2'] = {
+  module: 'm3', label: 'Inverse of a 2×2 (formula)',
+  make(R) {
+    const A = randDetMatrix(R, 2, R.pick([1, -1, 2, -2, 3, -3, 4, 5]), 7), d = A && det(A);
+    if (!A) return null;
+    const Ai = inv2(A), [[a, b], [c, e]] = A;
+    const prompt = '<p>Find the inverse of</p>' + D('A = ' + texMat(A)) + '<p>and check your answer.</p>';
+    const steps = [
+      M('|A| = ad - bc = ' + det2Line(A)) + (d.isZero() ? '' : ' ≠ 0, so ' + M('A') + ' is invertible.'),
+      'Swap the diagonal entries, change the sign of the other two, divide by ' + M('|A|') + ':' +
+        D('A^{-1} = \\frac{1}{' + tex(d) + '}' + texMat([[e, b.neg()], [c.neg(), a]]) + ' = ' + X.factored(Ai) + (Ai.flat().every((x) => x.isInt()) || X.factored(Ai) === texMat(Ai) ? '' : ' = ' + texMat(Ai))),
+      'Check: ' + D('AA^{-1} = ' + X.exprMat(A, Ai) + ' = ' + texMat(mul(A, Ai)) + '\\ ✓')
+    ];
+    const answer = D('A^{-1} = ' + X.factored(Ai));
+    const check = X.check([['A·A⁻¹ = A⁻¹·A = I', isIdentity(mul(A, Ai)) && isIdentity(mul(Ai, A))], ['Formula agrees with Gauss–Jordan', eqM(Ai, inv(A))]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 2. Gauss–Jordan on [A | I] */
+LA.GEN['m3.gj'] = {
+  module: 'm3', label: 'Inverse by Gauss–Jordan on [A | I]',
+  make(R) {
+    const d = R.pick([1, 1, -1, 1, 2, -2]);
+    const A = randDetMatrix(R, 3, d, 6);
+    if (!A) return null;
+    const red = rowReduce(hstack(A, eye(3)), { cols: 3 }), Ai = cols(red.R, 3, 6);
+    if (red.steps.length > 11) return null;
+    const prompt = '<p>Use Gauss–Jordan elimination on ' + M('[A\\,|\\,I]') + ' to find ' + M('A^{-1}') + '.</p>' + D('A = ' + texMat(A));
+    const steps = [
+      'Write ' + M('A') + ' and ' + M('I') + ' side by side. Every row operation is done to the whole row.' + D(texMat(hstack(A, eye(3)), { aug: 3 })),
+      'Work column by column: get a leading ' + M('1') + ' (prefer a row that already has ' + M('\\pm1') + '), clear below it, then clear above the pivots.' + X.stepsHTML(red, 3),
+      'The left half is ' + M('I') + ', so the right half is the inverse:' + D('A^{-1} = ' + X.factored(Ai)),
+      'Check one row and one column of ' + M('AA^{-1}') + ' at least; here all of it:' + D('AA^{-1} = ' + texMat(mul(A, Ai)) + '\\ ✓')
+    ];
+    const answer = D('A^{-1} = ' + X.factored(Ai));
+    const check = X.check([['A·A⁻¹ = I', isIdentity(mul(A, Ai))], ['Gauss–Jordan agrees with the adjugate method', eqM(Ai, invAdj(A))], ['Replaying the recorded row operations on [A | I] gives [I | A⁻¹]', eqM(LA.applyOps(hstack(A, eye(3)), red.ops), hstack(eye(3), Ai))]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 3. Adjugate (cofactor) method */
+LA.GEN['m3.adj'] = {
+  module: 'm3', label: 'Inverse by the adjugate (cofactors)',
+  make(R) {
+    const d = R.pick([1, -1, 2, -2, 3]);
+    const A = randDetMatrix(R, 3, d, 5);
+    if (!A) return null;
+    const Cm = LA.cofactorMatrix(A), Ad = adj(A), Ai = invAdj(A);
+    const lines = [];
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+      const s = (i + j) % 2 ? '-' : '+';
+      lines.push('C_{' + (i + 1) + (j + 1) + '} &= ' + s + '\\begin{vmatrix}' + minor(A, i, j).map((r) => r.map(tex).join(' & ')).join(' \\\\ ') + '\\end{vmatrix} = ' + s + '(' + tex(det(minor(A, i, j))) + ') = ' + tex(Cm[i][j]));
+    }
+    const prompt = '<p>Find ' + M('A^{-1}') + ' with the adjugate formula ' + M('A^{-1} = \\frac{1}{|A|}\\operatorname{adj}A') + '.</p>' + D('A = ' + texMat(A));
+    const steps = [
+      '<strong>Determinant</strong> (expand along row 1, reusing three cofactors you need anyway):' + D('|A| = ' + [0, 1, 2].map((j) => texP(A[0][j]) + '\\cdot ' + texP(Cm[0][j])).join(' + ') + ' = ' + tex(det(A))) + 'Non-zero, so the inverse exists.',
+      '<strong>All nine cofactors</strong> ' + M('C_{ij} = (-1)^{i+j}M_{ij}') + ' (signs in a chessboard ' + M('+\\,-\\,+') + '):' + D('\\begin{aligned}' + lines.join(' \\\\ ') + '\\end{aligned}'),
+      '<strong>Adjugate</strong> = the cofactor matrix <em>transposed</em>:' + D('\\operatorname{adj}A = ' + texMat(Cm) + '^{T} = ' + texMat(Ad)),
+      '<strong>Divide by the determinant:</strong>' + D('A^{-1} = ' + (det(A).isOne() ? '' : '\\frac{1}{' + tex(det(A)) + '}') + texMat(Ad) + (det(A).isOne() ? '' : ' = ' + X.factored(Ai))),
+      'Check: ' + M('A\\,\\operatorname{adj}A = |A|\\,I') + ':' + D(texMat(mul(A, Ad)) + ' = ' + tex(det(A)) + 'I\\ ✓')
+    ];
+    const answer = D('A^{-1} = ' + X.factored(Ai));
+    const check = X.check([['A·adj A = |A| I', eqM(mul(A, Ad), scale(det(A), eye(3)))], ['Adjugate inverse agrees with Gauss–Jordan', eqM(Ai, inv(A))], ['Row-1 expansion equals |A|', A[0].reduce((s, x, j) => s.add(x.mul(Cm[0][j])), F0).eq(det(A))]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 4. AX = B versus XA = B */
+LA.GEN['m3.axb'] = {
+  module: 'm3', label: 'Solve AX = B and XA = B',
+  make(R) {
+    const n = R.pick([2, 2, 3]);
+    const A = n === 2 ? randDetMatrix(R, 2, R.pick([1, -1, 2, -2]), 6) : randDetMatrix(R, 3, R.pick([1, -1]), 5);
+    if (!A) return null;
+    const B = R.mat(n, n, -3, 4, 0.15), Ai = inv(A), Xm = mul(Ai, B), Ym = mul(B, Ai);
+    if (eqM(Xm, Ym)) return null;
+    const prompt = '<p>Let</p>' + D('A = ' + texMat(A) + ',\\qquad B = ' + texMat(B)) + '<p>Find the matrices ' + M('X') + ' and ' + M('Y') + ' with ' + M('AX = B') + ' and ' + M('YA = B') + '.</p>';
+    const steps = [
+      'There is no dividing by a matrix: multiply by ' + M('A^{-1}') + ' on the <strong>same side</strong> as ' + M('A') + '. From ' + M('AX = B') + ': ' + M('A^{-1}AX = A^{-1}B') + ', so ' + M('X = A^{-1}B') + '. From ' + M('YA = B') + ': ' + M('YAA^{-1} = BA^{-1}') + ', so ' + M('Y = BA^{-1}') + '.',
+      'First the inverse (' + M('|A| = ' + tex(det(A))) + '):' + D('A^{-1} = ' + X.factored(Ai)),
+      D('X = A^{-1}B = ' + X.exprMat(Ai, B) + ' = ' + texMat(Xm)),
+      D('Y = BA^{-1} = ' + X.exprMat(B, Ai) + ' = ' + texMat(Ym)) + M('X \\ne Y') + ': the side matters, because matrix products do not commute.',
+      'Check by substituting: ' + M('AX = ' + texMat(mul(A, Xm))) + ' and ' + M('YA = ' + texMat(mul(Ym, A))) + ', both equal to ' + M('B') + ' ✓'
+    ];
+    const answer = D('X = A^{-1}B = ' + texMat(Xm) + ',\\qquad Y = BA^{-1} = ' + texMat(Ym));
+    const check = X.check([['AX = B', eqM(mul(A, Xm), B)], ['YA = B', eqM(mul(Ym, A), B)]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 5. Inverse from a matrix polynomial */
+LA.GEN['m3.poly'] = {
+  module: 'm3', label: 'Inverse from a matrix polynomial',
+  make(R) {
+    const v = R.pick(['ch2', 'two', 'nil']);
+    if (v === 'nil') {
+      const a = R.nz(-3, 3), b = R.int(-3, 3), c = R.nz(-3, 3);
+      const N = mat([[0, a, b], [0, 0, c], [0, 0, 0]]), A = sub(eye(3), N), N2 = mul(N, N), N3 = mul(N2, N);
+      const Ai = add(add(eye(3), N), N2);
+      const prompt = '<p>Let</p>' + D('N = ' + texMat(N) + ',\\qquad A = I - N = ' + texMat(A)) + '<p>Show that ' + M('N^{3} = O') + ' and use it to find ' + M('A^{-1}') + '.</p>';
+      const steps = [
+        D('N^{2} = ' + texMat(N2) + ',\\qquad N^{3} = N^{2}N = ' + texMat(N3)),
+        'Like the geometric series ' + M('(1-x)^{-1} = 1 + x + x^{2} + \\cdots') + ', but it stops because ' + M('N^{3} = O') + ':' + D('(I - N)(I + N + N^{2}) = I + N + N^{2} - N - N^{2} - N^{3} = I - N^{3} = I'),
+        'So' + D('A^{-1} = I + N + N^{2} = ' + texMat(Ai))
+      ];
+      const answer = D('A^{-1} = I + N + N^{2} = ' + texMat(Ai));
+      const check = X.check([['N³ = O', LA.isZeroM(N3)], ['A·(I + N + N²) = I', isIdentity(mul(A, Ai))]]);
+      return { prompt, answer, steps, check };
+    }
+    let A, s, p, n;
+    if (v === 'ch2') {
+      A = R.mat(2, 2, -3, 5, 0.1); n = 2;
+      if (det(A).isZero()) return null;
+      s = trace(A); p = det(A);
+    } else {
+      const r1 = R.nz(-3, 3); let r2 = R.nz(-3, 3); if (r2 === r1) r2 = r1 === 1 ? 2 : -r1;
+      const P = randUnimodular(R, 3, 3), Dg = mat([[r1, 0, 0], [0, r1, 0], [0, 0, r2]]);
+      A = mul(mul(P, Dg), inv(P)); n = 3;
+      if (maxAbs(A) > 9) return null;
+      s = F(r1 + r2); p = F(r1 * r2);
+    }
+    const A2 = mul(A, A), Z = add(sub(A2, scale(s, A)), scale(p, eye(n)));
+    if (!LA.isZeroM(Z)) return null;
+    const Ai = scale(p.inv(), sub(scale(s, eye(n)), A));
+    const sIA = s.isZero() ? '-A' : texTerm(s, 'I', true) + ' - A', cT = X.scalarTeX(p.inv());
+    const poly = 'A^{2}' + texTerm(s.neg(), 'A', false) + texTerm(p, 'I', false);
+    const prompt = '<p>Let</p>' + D('A = ' + texMat(A)) + '<p>Show that ' + M(poly + ' = O') + ' and use it to find ' + M('A^{-1}') + '.</p>';
+    const steps = [
+      D('A^{2} = ' + texMat(A2)) + 'Then ' + M(poly) + ' gives ' + M(texMat(A2) + texTerm(s.neg(), texMat(A), false) + texTerm(p, texMat(eye(n)), false) + ' = ' + texMat(Z)) + ' ✓',
+      'Move the ' + M('I') + ' term across and factor ' + M('A') + ' out on the left:' + D('A\\bigl(A' + texTerm(s.neg(), 'I', false) + '\\bigr) = ' + texTerm(p.neg(), 'I', true)) +
+        'Multiply by ' + M(tex(p.neg().inv())) + ' (allowed, since ' + M(tex(p.neg())) + ' ≠ 0):' + D('A\\cdot ' + cT + '\\bigl(' + sIA + '\\bigr) = I \\quad\\Longrightarrow\\quad A^{-1} = ' + cT + '\\bigl(' + sIA + '\\bigr)'),
+      D('A^{-1} = ' + cT + texMat(sub(scale(s, eye(n)), A)) + (p.isOne() ? '' : ' = ' + X.factored(Ai))) +
+        (v === 'ch2' ? 'For a ' + M('2\\times2') + ' this is always true with ' + M('\\operatorname{tr}A = ' + tex(s)) + ' and ' + M('|A| = ' + tex(p)) + ' (Cayley–Hamilton), and it reproduces the ' + M('2\\times2') + ' formula.' : '')
+    ];
+    const answer = D('A^{-1} = ' + cT + '\\bigl(' + sIA + '\\bigr) = ' + X.factored(Ai));
+    const check = X.check([['The polynomial really gives O', LA.isZeroM(Z)], ['A·A⁻¹ = I', isIdentity(mul(A, Ai))]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 6. Rules for inverses */
+LA.GEN['m3.rules'] = {
+  module: 'm3', label: 'Rules: (AB)⁻¹, (Aᵀ)⁻¹, (kA)⁻¹, (A²)⁻¹',
+  make(R) {
+    const P = randDetMatrix(R, 2, R.pick([1, -1]), 4), Q = randDetMatrix(R, 2, R.pick([1, -1, 2]), 4);
+    if (!P || !Q) return null;
+    const k = R.pick([2, 3, -2, -1]);
+    const A = inv(P), B = inv(Q);
+    const kA = texTerm(F(k), 'A', true);
+    const ABi = mul(Q, P), ATi = T(P), kAi = scale(F(1, k), P), A2i = mul(P, P);
+    const prompt = '<p>' + M('A') + ' and ' + M('B') + ' are invertible with</p>' + D('A^{-1} = ' + texMat(P) + ',\\qquad B^{-1} = ' + texMat(Q)) +
+      '<p>Find, without finding ' + M('A') + ' or ' + M('B') + ': ' + M('(AB)^{-1}') + ', ' + M('(A^{T})^{-1}') + ', ' + M('(' + kA + ')^{-1}') + ' and ' + M('(A^{2})^{-1}') + '. Then find ' + M('A') + ' itself.</p>';
+    const steps = [
+      'Reverse the order: ' + M('(AB)^{-1} = B^{-1}A^{-1}') + ' (check: ' + M('AB\\,B^{-1}A^{-1} = A I A^{-1} = I') + ').' + D('(AB)^{-1} = B^{-1}A^{-1} = ' + X.exprMat(Q, P) + ' = ' + texMat(ABi)),
+      M('(A^{T})^{-1} = (A^{-1})^{T}') + ': just transpose.' + D('(A^{T})^{-1} = ' + texMat(ATi)),
+      'A scalar inverts as a number: ' + M('(kA)^{-1} = \\frac{1}{k}A^{-1}') + '.' + D('(' + kA + ')^{-1} = ' + X.scalarTeX(F(1, k)) + texMat(P) + ' = ' + texMat(kAi)),
+      M('(A^{2})^{-1} = (A^{-1})^{2}') + ':' + D('(A^{2})^{-1} = ' + texMat(P) + '^{2} = ' + texMat(A2i)),
+      M('A = (A^{-1})^{-1}') + ': invert ' + M('A^{-1}') + ' with the ' + M('2\\times2') + ' formula (' + M('|A^{-1}| = ' + tex(det(P))) + '):' + D('A = ' + X.factored(A))
+    ];
+    const answer = D('(AB)^{-1} = ' + texMat(ABi) + ',\\quad (A^{T})^{-1} = ' + texMat(ATi)) + D('(' + kA + ')^{-1} = ' + texMat(kAi) + ',\\quad (A^{2})^{-1} = ' + texMat(A2i) + ',\\quad A = ' + X.factored(A));
+    const check = X.check([
+      ['Inverting AB, Aᵀ, kA and A² directly gives the same', eqM(inv(mul(A, B)), ABi) && eqM(inv(T(A)), ATi) && eqM(inv(scale(F(k), A)), kAi) && eqM(inv(mul(A, A)), A2i)],
+      ['A·A⁻¹ = I', isIdentity(mul(A, P))]
+    ]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* ---------- Worked example data ---------- */
+LA.WORKED.m3 = {
+  A: mat([[1, 1, 2], [2, 3, 3], [1, 2, 2]]), B: mat([[1, 0, 2], [0, 1, -1]]),
+  verify() {
+    const { A, B } = this, Ai = mat([[0, 2, -3], [-1, 0, 1], [1, -1, 1]]), Xm = mat([[2, 0, -1], [-2, 1, 0]]);
+    const Cm = LA.cofactorMatrix(A);
+    return [
+      ['|A| = 1·0 − 1·1 + 2·1 = 1', det(A).eq(F1) && det(minor(A, 0, 0)).eq(F0) && det(minor(A, 0, 1)).eq(F1) && det(minor(A, 0, 2)).eq(F1)],
+      ['A⁻¹ as written, by Gauss–Jordan and by the adjugate', eqM(inv(A), Ai) && eqM(invAdj(A), Ai) && eqM(adj(A), Ai)],
+      ['cofactor row 1 is 0, −1, 1', Cm[0][0].eq(F0) && Cm[0][1].eq(F(-1)) && Cm[0][2].eq(F1)],
+      ['X = BA⁻¹ as written, and XA = B', eqM(mul(B, Ai), Xm) && eqM(mul(Xm, A), B)],
+      ['(Aᵀ)⁻¹ = (A⁻¹)ᵀ and (2A)⁻¹ = ½A⁻¹', eqM(inv(T(A)), T(Ai)) && eqM(inv(scale(F(2), A)), scale(F(1, 2), Ai))]
+    ];
+  }
+};
+
+/* ---------- Content ---------- */
+const C = LA.CONTENT;
+C.m3 = {};
+C.m3.intro = String.raw`The inverse undoes a matrix, the way $\tfrac1a$ undoes $a$ — when it exists. Three ways to find it, the rules for products and transposes, and how to solve matrix equations on the correct side.`;
+C.m3.bigIdea = String.raw`
+<p>$A^{-1}$ is the matrix that undoes $A$: $AA^{-1} = A^{-1}A = I$. It exists exactly when $|A| \ne 0$ (then $A$ is <strong>invertible</strong>, or nonsingular); a non-square matrix never has one.</p>
+<p>Three ways to find it, each with its place:</p>
+<ul>
+<li><strong>$2\times2$ formula</strong>: instant.</li>
+<li><strong>Gauss–Jordan on $[A\,|\,I]$</strong>: the reliable method for any size. The row operations that turn $A$ into $I$ turn $I$ into $A^{-1}$.</li>
+<li><strong>Adjugate</strong> $A^{-1} = \frac{1}{|A|}\operatorname{adj}A$: a formula, handy for $3\times3$ and for questions about single entries.</li>
+</ul>
+<p>Because products don't commute, you can't “divide” by a matrix: you multiply by $A^{-1}$ on the <em>same side</em> as $A$, and inverting a product reverses its order, $(AB)^{-1} = B^{-1}A^{-1}$ — like taking off socks and shoes in the reverse order you put them on.</p>`;
+C.m3.rules = [
+  ['Definition and existence', String.raw`$$AA^{-1} = A^{-1}A = I,\qquad A^{-1}\ \text{exists} \iff |A| \ne 0$$<p>An inverse is unique. Only square matrices can have one.</p>`],
+  [String.raw`The $2\times2$ formula`, String.raw`$$\begin{pmatrix}a & b\\ c & d\end{pmatrix}^{-1} = \frac{1}{ad - bc}\begin{pmatrix}d & -b\\ -c & a\end{pmatrix}$$`],
+  ['Adjugate (cofactor) formula', String.raw`$$A^{-1} = \frac{1}{|A|}\operatorname{adj}A,\qquad \operatorname{adj}A = \bigl[C_{ij}\bigr]^{T},\qquad C_{ij} = (-1)^{i+j}M_{ij}$$<p>$M_{ij}$ is the minor (delete row $i$ and column $j$). Always $A\,\operatorname{adj}A = |A|\,I$.</p>`],
+  ['Gauss–Jordan', String.raw`$$[\,A\,|\,I\,]\ \xrightarrow{\ \text{row operations}\ }\ [\,I\,|\,A^{-1}\,]$$<p>If a zero row appears on the left, $A$ is singular and has no inverse.</p>`],
+  ['Rules', String.raw`$$(A^{-1})^{-1} = A,\qquad (AB)^{-1} = B^{-1}A^{-1},\qquad (A^{T})^{-1} = (A^{-1})^{T}$$$$(kA)^{-1} = \tfrac1k A^{-1},\qquad (A^{n})^{-1} = (A^{-1})^{n},\qquad |A^{-1}| = \frac{1}{|A|}$$<p>No rule for sums: $(A+B)^{-1} \ne A^{-1} + B^{-1}$ in general.</p>`],
+  ['Solving with the inverse', String.raw`$$AX = B \Rightarrow X = A^{-1}B,\qquad XA = B \Rightarrow X = BA^{-1},\qquad A\mathbf x = \mathbf b \Rightarrow \mathbf x = A^{-1}\mathbf b$$<p>When $A$ is invertible, $A\mathbf x = \mathbf b$ has exactly one root (solution).</p>`],
+  ['Special matrices', String.raw`<p>Diagonal: invert each diagonal entry. Triangular: the inverse is triangular of the same kind. Orthogonal: $A^{-1} = A^{T}$. Unitary: $A^{-1} = A^{*}$.</p>`],
+  ['Inverse from a polynomial', String.raw`<p>If $A^{2} + pA + qI = O$ with $q \ne 0$, then $A(A + pI) = -qI$, so</p>$$A^{-1} = -\frac{1}{q}\,(A + pI).$$<p>Every $2\times2$ satisfies $A^{2} - (\operatorname{tr}A)A + |A|I = O$ (Cayley–Hamilton). If $N^{3} = O$, then $(I - N)^{-1} = I + N + N^{2}$.</p>`]
+];
+C.m3.types = [
+  { name: 'Inverse of a 2×2',
+    looks: String.raw`“Find $A^{-1}$ for $A = \begin{pmatrix}3 & 5\\ 1 & 2\end{pmatrix}$.”`,
+    steps: [String.raw`$|A| = ad - bc$; stop if it is $0$.`, String.raw`Swap $a$ and $d$, change the signs of $b$ and $c$.`, String.raw`Multiply by $\frac{1}{|A|}$.`, String.raw`Check one entry of $AA^{-1}$.`],
+    tricks: [String.raw`$|A| = \pm1$ ⇒ integer inverse.`, String.raw`Keep $\frac{1}{|A|}$ outside the matrix until the very end: fewer fractions to copy.`],
+    mistakes: [String.raw`Changing the signs on the diagonal instead of off it.`, String.raw`Forgetting to divide, or dividing by $ad + bc$.`] },
+  { name: 'Inverse by Gauss–Jordan on [A | I]',
+    looks: String.raw`“Find $A^{-1}$ by row reduction” for a $3\times3$ (or larger) matrix.`,
+    steps: [String.raw`Write $[A\,|\,I]$.`, String.raw`Column by column: a leading $1$, then zeros below it.`,
+      String.raw`Then zeros above each pivot, from the last column back.`, String.raw`Read $A^{-1}$ off the right half; check with $AA^{-1} = I$.`],
+    tricks: [String.raw`Swap a row with a leading $\pm1$ to the top: no fractions yet.`, String.raw`Delay division: clear with integer multiples, scale pivots to $1$ at the end.`,
+      String.raw`A zero row on the left at any point ⇒ singular: say so and stop.`],
+    mistakes: [String.raw`Doing an operation to the left half only.`, String.raw`Mixing in column operations (only row operations are allowed here).`] },
+  { name: 'Inverse by the adjugate',
+    looks: String.raw`“Find $A^{-1}$ using cofactors”, or “find the $(2,3)$ entry of $A^{-1}$”.`,
+    steps: [String.raw`$|A|$ (expanding along a row gives three cofactors for free).`, String.raw`All nine cofactors $C_{ij} = (-1)^{i+j}M_{ij}$.`,
+      String.raw`Transpose the cofactor matrix: $\operatorname{adj}A$.`, String.raw`Divide by $|A|$.`],
+    tricks: [String.raw`A single entry: $(A^{-1})_{ij} = \dfrac{C_{ji}}{|A|}$ — note the swapped indices.`, String.raw`Check: $A\,\operatorname{adj}A = |A|\,I$.`],
+    mistakes: [String.raw`Forgetting the transpose.`, String.raw`A wrong sign from the chessboard $\begin{smallmatrix}+&-&+\\-&+&-\\+&-&+\end{smallmatrix}$.`] },
+  { name: 'AX = B versus XA = B',
+    looks: String.raw`“Find $X$ with $AX = B$”, “solve $XA = B$”, or “solve $A\mathbf x = \mathbf b$ using $A^{-1}$”.`,
+    steps: [String.raw`See which side $A$ is on.`, String.raw`Multiply both sides by $A^{-1}$ on that side.`, String.raw`Compute $A^{-1}B$ or $BA^{-1}$.`, String.raw`Substitute back.`],
+    tricks: [String.raw`Sizes tell you the side: if $B$ is $2\times3$ and $A$ is $3\times3$, only $XA = B$ can make sense.`,
+      String.raw`For $X = A^{-1}B$ you can row-reduce $[A\,|\,B]$ straight to $[I\,|\,X]$.`],
+    mistakes: [String.raw`$X = BA^{-1}$ for $AX = B$ (wrong side).`, String.raw`“Dividing” $B$ by $A$.`] },
+  { name: 'Inverse from a matrix polynomial',
+    looks: String.raw`“Show $A^{2} - 5A + 6I = O$ and hence find $A^{-1}$.” Or: “$N^{3} = O$; find $(I - N)^{-1}$.”`,
+    steps: [String.raw`Compute $A^{2}$ and check the relation.`, String.raw`Move the $I$ term to the other side.`, String.raw`Factor out $A$: $A(\dots) = cI$.`, String.raw`Divide by $c$: $A^{-1} = \frac1c(\dots)$.`],
+    tricks: [String.raw`$2\times2$: $A^{-1} = \dfrac{1}{|A|}\bigl((\operatorname{tr}A)I - A\bigr)$.`, String.raw`$(I - N)^{-1} = I + N + N^{2} + \dots$, stopping when $N^{k} = O$.`],
+    mistakes: [String.raw`Writing $A - 5$ instead of $A - 5I$.`, String.raw`Dividing by a constant term that is $0$ (then no inverse follows).`] },
+  { name: 'Rules for inverses',
+    looks: String.raw`“Given $A^{-1}$ and $B^{-1}$, find $(AB)^{-1}$, $(A^{T})^{-1}$, $(2A)^{-1}$.” True/false: “$(A+B)^{-1} = A^{-1} + B^{-1}$.”`,
+    steps: [String.raw`Recognise the rule needed.`, String.raw`Apply it to the given inverses; never invert more than needed.`],
+    tricks: [String.raw`Check a product rule by multiplying: $AB\cdot B^{-1}A^{-1} = I$.`, String.raw`$|A^{-1}| = 1/|A|$ and $|A^{T}| = |A|$ answer determinant questions without computing $A^{-1}$.`],
+    mistakes: [String.raw`$(AB)^{-1} = A^{-1}B^{-1}$.`, String.raw`$(kA)^{-1} = kA^{-1}$.`] }
+];
+C.m3.worked = function () {
+  const W = LA.WORKED.m3, A = W.A, B = W.B, Ai = inv(A), red = rowReduce(hstack(A, eye(3)), { cols: 3 }), Xm = mul(B, Ai);
+  const question = String.raw`<p>Let</p>$$A = ${texMat(A)},\qquad B = ${texMat(B)}.$$
+<ol class="list-none pl-0 space-y-1.5">
+<li><strong>(1)</strong> Find $A^{-1}$ by Gauss–Jordan elimination, and confirm $|A|$.</li>
+<li><strong>(2)</strong> Find the matrix $X$ with $XA = B$. Can the equation $AX = B$ be solved?</li>
+<li><strong>(3)</strong> Find $(A^{T})^{-1}$ and $(2A)^{-1}$.</li>
+</ol>`;
+  const steps = [
+    String.raw`<strong>(1)</strong> Start from $[A\,|\,I]$:$$${texMat(hstack(A, eye(3)), { aug: 3 })}$$`,
+    String.raw`Row operations, with the matrix after each:${X.stepsHTML(red, 3)}`,
+    String.raw`The left half is $I$, so$$A^{-1} = ${texMat(Ai)}$$<p>Confirm $|A|$ along row 1: $|A| = 1\cdot(6-6) - 1\cdot(4-3) + 2\cdot(4-3) = 0 - 1 + 2 = 1$. Since $|A| = 1$, the inverse is exactly the adjugate, which is why it has integer entries.</p>`,
+    String.raw`<strong>(2)</strong> $A$ is on the right of $X$, so multiply by $A^{-1}$ on the right: $XAA^{-1} = BA^{-1}$.$$X = BA^{-1} = ${X.exprMat(B, Ai)} = ${texMat(Xm)}$$<p>Check: $XA = ${texMat(mul(Xm, A))} = B$ ✓.</p>`,
+    String.raw`$AX = B$ has <strong>no</strong> solution: $A$ is $3\times3$, so $AX$ has $3$ rows for any $X$, while $B$ has only $2$. The sizes decide the side before any computing.`,
+    String.raw`<strong>(3)</strong> No new elimination is needed:$$(A^{T})^{-1} = (A^{-1})^{T} = ${texMat(T(Ai))},\qquad (2A)^{-1} = \tfrac12A^{-1} = ${X.factored(scale(F(1, 2), Ai))}$$`
+  ];
+  const answer = String.raw`$$A^{-1} = ${texMat(Ai)},\qquad X = BA^{-1} = ${texMat(Xm)}$$<p>$|A| = 1$; $AX = B$ is impossible (sizes); $(A^{T})^{-1} = (A^{-1})^{T}$, $(2A)^{-1} = \tfrac12A^{-1}$.</p>`;
+  return { question, steps, answer };
+};
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<!-- ===================================================================
      la-app: the user interface (sidebar, router, pages, practice, storage).
      =================================================================== -->
 <script id="la-app">
