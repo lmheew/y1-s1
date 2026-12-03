@@ -104,6 +104,19 @@
   html.dark ol.steps > li::before { color: #052e1f; }
 
   #main:focus { outline: none; }
+  /* Entry grids in the labs: a matrix of boxes in round brackets */
+  .matwrap { position: relative; display: inline-grid; gap: .35rem; padding: .45rem .85rem; align-items: center; }
+  .matwrap::before, .matwrap::after { content: ''; position: absolute; top: 0; bottom: 0; width: .6rem; border: 2px solid currentColor; opacity: .45; }
+  .matwrap::before { left: 0; border-right: 0; border-radius: .75rem 0 0 .75rem; }
+  .matwrap::after { right: 0; border-left: 0; border-radius: 0 .75rem .75rem 0; }
+  .cell { width: 3.4rem; text-align: center; font: 500 .95rem/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: .42rem .15rem;
+    border-radius: .6rem; background: rgba(255, 255, 255, .75); border: 1px solid rgba(148, 163, 184, .4); color: inherit; }
+  html.dark .cell { background: rgba(2, 6, 23, .45); border-color: rgba(148, 163, 184, .25); }
+  .cell::placeholder { color: rgba(100, 116, 139, .55); }
+  .cell:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .cell.cell-bad { outline: 2px solid #f43f5e; outline-offset: 1px; }
+  .augbar { width: 2px; align-self: stretch; background: currentColor; opacity: .4; border-radius: 2px; }
+  @media (max-width: 420px) { .cell { width: 2.85rem; font-size: .9rem; } .matwrap { gap: .28rem; padding: .4rem .75rem; } }
   #sidebar { transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
   .nav-link[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
   .ring-accent:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -297,7 +310,7 @@ const I = new Cx(F0, F1);
 const isCx = (x) => x instanceof Cx;
 const simp = (x) => (x instanceof Cx && x.im.isZero() ? x.re : x instanceof Sq && x.b.isZero() ? x.a : x);
 function num(x) {
-  if (x instanceof Frac || x instanceof Cx) return x;
+  if (x instanceof Frac || x instanceof Cx || x instanceof Sq) return x;
   if (typeof x === 'string' && /[ij]/.test(x)) return simp(Cx.parse(x));
   return Frac.from(x);
 }
@@ -1779,6 +1792,7 @@ X.stepsHTML = (red, aug) => '<ol class="list-none pl-0 m-0">' + red.steps.map((s
   '<p class="m-0">' + M(st.ops.join(',\\ \\ ')) + '</p>' + D(texMat(st.M, aug == null ? {} : { aug })) + '</li>').join('') + '</ol>';
 X.scalarTeX = (c) => { c = LA.num(c); return c.isOne() ? '' : c.eq(F1.neg()) ? '-' : tex(c); }; // c written before a matrix
 X.factored = (A) => { // write A as (1/q)·(integer matrix) when that is tidier
+  if (!A.flat().every((x) => x instanceof LA.Frac)) return texMat(A);
   let q = 1n; for (const x of A.flat()) q = q * x.d / LA.bgcd(q, x.d);
   if (q === 1n) return texMat(A);
   return '\\frac{1}{' + q + '}' + texMat(A.map((r) => r.map((x) => x.mul(new LA.Frac(q))))); };
@@ -3431,6 +3445,246 @@ C.m7.worked = function () {
 </script>
 
 <!-- ===================================================================
+     la-labs-core: what the labs compute, as DOM-free functions (tests.mjs runs them).
+     =================================================================== -->
+<script id="la-labs-core">
+(function (G) {
+'use strict';
+const LA = G.LA, X = LA.H_, { D, M } = X;
+const { F, F0, F1, Frac, Cx, Sq, simp, num, mat, mul, det, detCofactor, inv, eye, hstack, cols, minor, rowReduce, solve, tex, texP, texMat, texDet, texTuple, surd, texCoefSurd, trigExact, isIdentity } = LA;
+const L = LA.LABS = {};
+const head = (t) => '<p class="mt-4 mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">' + t + '</p>';
+const chip = (label, value, tone) => '<div class="rounded-xl ' + (tone || 'inset') + ' px-3 py-2 min-w-0"><p class="m-0 text-xs text-slate-500 dark:text-slate-400">' + label + '</p><p class="m-0 font-semibold">' + value + '</p></div>';
+L.head = head; L.chip = chip;
+
+/* ---------- One typed entry ---------- */
+L.parseEntry = function (text, opts = {}) {
+  const s = String(text == null ? '' : text).trim().replace(/[−–]/g, '-').replace(/\s+/g, ' ');
+  if (s === '') return { ok: true, exact: F0, num: 0, empty: true };
+  try { const f = Frac.parse(s); return { ok: true, exact: f, num: f.toNumber() }; }
+  catch (e) { if (e instanceof RangeError && /zero/i.test(e.message)) return { ok: false, err: 'divides by zero' }; }
+  if (opts.complex && /[ij]/.test(s)) {
+    try { const z = simp(Cx.parse(s)); return { ok: true, exact: z, num: z instanceof Frac ? z.toNumber() : null, complex: !(z instanceof Frac) }; } catch (e) { /* fall through */ }
+  }
+  const t = s.replace(/sqrt\s*\(\s*(\d+)\s*\)/gi, '√$1').replace(/\s/g, '');
+  let m = t.match(/^([+-]?)(\d+(?:\/\d+)?)?\*?√(\d+)(?:\/(\d+))?$/);
+  if (m) {
+    if (m[4] === '0') return { ok: false, err: 'divides by zero' };
+    let c = m[2] ? Frac.parse(m[2]) : F1; if (m[4]) c = c.div(F(+m[4])); if (m[1] === '-') c = c.neg();
+    const sd = surd(F(+m[3])), coef = c.mul(sd.c);
+    const val = sd.m === 1n ? coef : simp(new Sq(F0, coef, sd.m));
+    return { ok: true, exact: val, num: val.toNumber() };
+  }
+  m = t.match(/^([+-]?)(cos|sin)\(?([+-]?\d+(?:\.\d+)?)(?:°|deg)?\)?$/i);
+  if (m) {
+    const deg = parseFloat(m[3]), neg = m[1] === '-', f = m[2].toLowerCase();
+    let exact = null;
+    if (Number.isInteger(deg) && (deg % 30 === 0 || deg % 45 === 0)) { const tt = trigExact(deg); exact = f === 'cos' ? tt.cos : tt.sin; if (neg) exact = simp(exact.neg()); }
+    const v = (neg ? -1 : 1) * (f === 'cos' ? Math.cos : Math.sin)(deg * Math.PI / 180);
+    return { ok: true, exact, num: exact ? exact.toNumber() : v };
+  }
+  return { ok: false, err: 'is not a number' };
+};
+/* A grid of typed entries: { ok, M (exact), N (floats or null), errors: [{ r, c, msg }] } */
+L.parseGrid = function (cells, opts = {}) {
+  const errors = [], Mx = [], N = [];
+  cells.forEach((row, r) => {
+    Mx.push([]); N.push([]);
+    row.forEach((txt, c) => {
+      const p = L.parseEntry(txt, opts);
+      if (!p.ok) errors.push({ r, c, msg: 'Entry (' + (r + 1) + ', ' + (c + 1) + ') “' + String(txt).trim() + '” ' + p.err + '.' });
+      else if (opts.exactOnly && p.exact == null) errors.push({ r, c, msg: 'Entry (' + (r + 1) + ', ' + (c + 1) + ') needs an exact value here (try √3/2 or a fraction).' });
+      Mx[r].push(p.ok ? p.exact : null); N[r].push(p.ok ? p.num : null);
+    });
+  });
+  return { ok: !errors.length, M: Mx, N, errors };
+};
+
+/* A float shown exactly when it is (very nearly) a simple fraction or surd, otherwise as ≈ */
+L.snapTeX = function (x) {
+  if (!Number.isFinite(x)) return { tex: '\\text{undefined}', exact: false };
+  if (Math.abs(x) < 1e-10) return { tex: '0', exact: true };
+  for (let q = 1; q <= 24; q++) { const p = Math.round(x * q); if (Math.abs(x - p / q) < 1e-9 * Math.max(1, Math.abs(x))) return { tex: tex(F(p, q)), exact: true }; }
+  for (const d of [2, 3, 5, 6, 7]) for (let q = 1; q <= 12; q++) {
+    const p = Math.round((x * q) / Math.sqrt(d));
+    if (p !== 0 && Math.abs(x - (p * Math.sqrt(d)) / q) < 1e-9 * Math.max(1, Math.abs(x))) return { tex: texCoefSurd(F(p, q), d), exact: true };
+  }
+  const r = Math.round(x * 1e4) / 1e4;
+  return { tex: '\\approx ' + (Object.is(r, -0) ? '0' : String(r)), exact: false };
+};
+const valTeX = (exact, numv) => (exact != null ? tex(exact) : L.snapTeX(numv).tex);
+L.valTeX = valTeX;
+
+/* ---------- 2×2 analysis for the visualizer ---------- */
+L.analyse2 = function (E, N) { // E: exact entries (or null), N: floats
+  const [[a, b], [c, d]] = N, trN = a + d, detN = a * d - b * c, discN = trN * trN - 4 * detN;
+  let exact = E.every((r) => r.every((x) => x != null)), tr = null, dt = null, disc = null;
+  if (exact) {
+    try {
+      const [[ea, eb], [ec, ed]] = E;
+      tr = simp(ea.add(ed)); dt = simp(ea.mul(ed).sub(eb.mul(ec))); disc = simp(tr.mul(tr).sub(F(4).mul(dt)));
+    } catch (e) { exact = false; tr = dt = disc = null; }
+  }
+  const sg = (ex, n) => (exact ? ex.sign() : Math.abs(n) < 1e-10 ? 0 : Math.sign(n));
+  const ds = sg(disc, discN), detS = sg(dt, detN);
+  const scalar = exact ? E[0][1].isZero() && E[1][0].isZero() && E[0][0].eq(E[1][1]) : Math.abs(b) < 1e-12 && Math.abs(c) < 1e-12 && Math.abs(a - d) < 1e-12;
+  const out = { exact, tr, det: dt, disc, trN, detN, discN, detSign: detS, invertible: detS !== 0, kind: ds < 0 ? 'complex' : ds === 0 ? (scalar ? 'scalar' : 'repeated') : 'two', lamsN: [], vecs: [], lamTeX: [] };
+  if (out.kind !== 'complex') {
+    const r = Math.sqrt(Math.max(0, discN));
+    out.lamsN = ds === 0 ? [trN / 2] : [(trN + r) / 2, (trN - r) / 2];
+    if (!scalar) for (const l of out.lamsN) {
+      let v = [b, l - a];
+      if (Math.hypot(v[0], v[1]) < 1e-9) v = [l - d, c];
+      const h = Math.hypot(v[0], v[1]); out.vecs.push([v[0] / h, v[1] / h]);
+    }
+  }
+  // eigenvalues as TeX: exact when the trace and discriminant are fractions
+  if (exact && tr instanceof Frac && disc instanceof Frac) {
+    const half = tr.div(F(2));
+    if (ds === 0) out.lamTeX = [tex(half)];
+    else {
+      const sd = surd(disc.abs()), co = sd.c.div(F(2));
+      if (ds > 0) {
+        if (sd.m === 1n) out.lamTeX = [tex(half.add(co)), tex(half.sub(co))];
+        else out.lamTeX = [tex(simp(new Sq(half, co, sd.m))), tex(simp(new Sq(half, co.neg(), sd.m)))];
+      } else {
+        const im = texCoefSurd(co, sd.m), imT = im === '1' ? '' : im;
+        out.lamTeX = [(half.isZero() ? '' : tex(half)) + '\\pm ' + imT + 'i'];
+      }
+    }
+  } else if (out.kind === 'complex') {
+    const re = trN / 2, im = Math.sqrt(-discN) / 2;
+    out.lamTeX = [(Math.abs(re) < 1e-12 ? '' : L.snapTeX(re).tex + ' ') + '\\pm ' + L.snapTeX(im).tex.replace('\\approx ', '') + 'i' + (L.snapTeX(im).exact && L.snapTeX(re).exact ? '' : '\\ (\\text{approx.})')];
+  } else out.lamTeX = out.lamsN.map((l) => L.snapTeX(l).tex);
+  return out;
+};
+
+/* ---------- Lab 2: RREF and systems ---------- */
+L.rrefReport = function (Mx, aug) {
+  const m = Mx.length, ncol = Mx[0].length, n = aug ? ncol - 1 : ncol, augAt = aug ? n : null;
+  const vars = Array.from({ length: n }, (_, j) => 'x_{' + (j + 1) + '}');
+  const red = rowReduce(Mx);
+  let html = head('Start') + D(texMat(Mx, aug ? { aug: n } : {}));
+  html += red.steps.length ? head('Row operations') + X.stepsHTML(red, augAt) : '<p>No row operations are needed: the matrix is already in reduced row echelon form.</p>';
+  html += head('Reduced row echelon form') + D(texMat(red.R, aug ? { aug: n } : {}));
+  if (!aug) {
+    const free = []; for (let c = 0; c < n; c++) if (!red.pivots.includes(c)) free.push(c + 1);
+    html += '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">' + chip('rank', M(String(red.rank))) + chip('pivot columns', red.pivots.length ? red.pivots.map((c) => c + 1).join(', ') : 'none') + chip('columns without a pivot', free.length ? free.join(', ') : 'none') + '</div>';
+    return { html, rank: red.rank, R: red.R };
+  }
+  const A = Mx.map((r) => r.slice(0, n)), b = Mx.map((r) => r[n]), s = solve(A, b);
+  const type = s.type === 'none' ? 'no roots' : s.type === 'unique' ? 'unique root' : 'indeterminate';
+  html += '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">' + chip('rank A', M(String(s.rankA))) + chip('rank (A | b)', M(String(s.rankAb))) + chip('unknowns', M(String(n))) +
+    chip('roots', type, s.type === 'none' ? 'bad' : s.type === 'unique' ? 'tint' : 'warn') + '</div>';
+  if (s.type === 'none') {
+    const row = s.red.R.findIndex((r) => r.slice(0, n).every((x) => x.isZero()) && !r[n].isZero());
+    html += '<p class="mt-3">Row ' + (row + 1) + ' of the RREF says ' + M('0 = ' + tex(s.red.R[row][n])) + ', which is impossible: ' + M('\\operatorname{rank}A = ' + s.rankA + ' < ' + s.rankAb + ' = \\operatorname{rank}(A\\,|\\,\\mathbf b)') + '. <strong>No roots</strong> (Anton: inconsistent).</p>';
+  } else if (s.type === 'unique') {
+    html += '<p class="mt-3">' + M('\\operatorname{rank}A = \\operatorname{rank}(A\\,|\\,\\mathbf b) = ' + n) + ' = the number of unknowns: a <strong>unique root</strong>.</p>' + D(vars.map((v, i) => v + ' = ' + tex(s.x[i])).join(',\\quad '));
+  } else {
+    const pr = X.paramRoots(s, vars);
+    html += '<p class="mt-3">' + M('\\operatorname{rank}A = \\operatorname{rank}(A\\,|\\,\\mathbf b) = ' + s.rankA + ' < ' + n) + ': <strong>indeterminate</strong> (Anton: infinitely many solutions), with ' + (n - s.rankA) + ' parameter' + (n - s.rankA > 1 ? 's' : '') + '. Free: ' + s.free.map((f, k) => M(vars[f] + ' = ' + pr.ps[k])).join(', ') + '.</p>' +
+      D('\\begin{aligned}' + pr.lines.map((l) => l.replace(' = ', ' &= ')).join(' \\\\ ') + '\\end{aligned}') + D(pr.vecForm);
+  }
+  return { html, type: s.type, sol: s };
+};
+
+/* ---------- Lab 3: determinants and inverses ---------- */
+L.parseLine = (line, A) => {
+  if (!line || line === 'best') { const bl = X.bestLine(A); return { line: bl.line, k: bl.k, best: true }; }
+  return { line: line[0] === 'r' ? 'row' : 'col', k: +line.slice(1) - 1, best: false };
+};
+L.detReport = function (A, opt = {}) {
+  const n = A.length, d = det(A);
+  let html = '';
+  if (n === 1) html = '<p>A ' + M('1\\times1') + ' determinant is the entry itself: ' + M('|A| = ' + tex(d)) + '.</p>';
+  else if (n === 2) html = D('|A| = ' + texDet(A) + ' = ' + X.det2Expr(A) + ' = ' + tex(d));
+  else if (opt.method === 'rows') {
+    const red = rowReduce(A, { mode: 'ref', unit: false }), swaps = red.ops.filter((o) => o.t === 'swap').length, Up = red.R;
+    html = '<p>Row additions keep ' + M('|A|') + ', every swap changes its sign, and no row is scaled. Reduce to a triangular matrix:</p>' +
+      (red.steps.length ? X.stepsHTML(red, null) : '<p>It is already triangular.</p>') +
+      D('|A| = ' + (swaps % 2 ? '-' : '') + Up.map((r, i) => texP(r[i])).join('\\cdot ') + ' = ' + tex(d)) + (swaps ? '<p>(' + swaps + ' swap' + (swaps > 1 ? 's' : '') + ', so the sign is ' + (swaps % 2 ? 'changed' : 'unchanged') + '.)</p>' : '');
+  } else {
+    const ln = L.parseLine(opt.line, A), e = X.expandLine(A, ln.line, ln.k);
+    const name = (ln.line === 'row' ? 'row ' : 'column ') + (ln.k + 1);
+    html = '<p>Expand along ' + name + (ln.best ? ' (the line with the most zeros)' : '') + '. Each entry is multiplied by its cofactor ' + M('C_{ij} = (-1)^{i+j}M_{ij}') + '; zero entries drop out.</p>' +
+      D('\\begin{aligned}|A| &= ' + e.l1 + ' \\\\ &= ' + e.l2 + ' = ' + tex(d) + '\\end{aligned}');
+    if (n === 4) {
+      const terms = [];
+      for (let t = 0; t < 4; t++) {
+        const [i, j] = ln.line === 'row' ? [ln.k, t] : [t, ln.k];
+        if (A[i][j].isZero()) continue;
+        const Mi = minor(A, i, j), bl = X.bestLine(Mi), me = X.expandLine(Mi, bl.line, bl.k);
+        terms.push('<details class="inset rounded-xl mt-2 overflow-hidden"><summary class="px-3 py-2 text-sm font-medium">' + M('M_{' + (i + 1) + (j + 1) + '} = ' + tex(det(Mi))) + ' — how</summary><div class="px-3 pb-2">' +
+          D('\\begin{aligned}M_{' + (i + 1) + (j + 1) + '} &= ' + me.l1 + ' \\\\ &= ' + me.l2 + ' = ' + tex(det(Mi)) + '\\end{aligned}') + '</div></details>');
+      }
+      html += '<p class="mt-2">Each ' + M('3\\times3') + ' minor, expanded along its own best line:</p>' + terms.join('');
+    }
+    if (n === 3) html += '<p class="mt-2">Check with Sarrus:</p>' + D(X.sarrus(A).tex);
+  }
+  html += '<p class="mt-3">' + (d.isZero() ? M('|A| = 0') + ': <strong>singular</strong>, no inverse; the rows are linearly dependent.' : M('|A| = ' + tex(d) + ' \\ne 0') + ': <strong>invertible</strong>.') + '</p>';
+  return { html, det: d };
+};
+L.cofactorLines = function (A) {
+  const n = A.length, lines = [];
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const s = (i + j) % 2 ? '-' : '+', Mi = minor(A, i, j), md = det(Mi);
+    lines.push('C_{' + (i + 1) + (j + 1) + '} &= ' + s + (n === 2 ? texP(Mi[0][0]) : texDet(Mi)) + ' = ' + tex((i + j) % 2 ? md.neg() : md));
+  }
+  return lines;
+};
+L.invReport = function (A) {
+  const n = A.length, d = det(A), red = rowReduce(hstack(A, eye(n)), { cols: n });
+  const singular = red.rank < n, Ai = singular ? null : cols(red.R, n, 2 * n);
+  let html = head('Gauss–Jordan on [A | I]') + D(texMat(hstack(A, eye(n)), { aug: n }));
+  html += red.steps.length ? X.stepsHTML(red, n) : '<p>No operations needed.</p>';
+  if (singular) {
+    html += '<p class="mt-2">The left half cannot become ' + M('I') + ': it ends with a zero row. So ' + M('A') + ' is <strong>singular</strong> (' + M('|A| = 0') + ') and has no inverse.</p>';
+    return { html, inv: null };
+  }
+  html += D('A^{-1} = ' + X.factored(Ai)) + '<p>Check: ' + M('AA^{-1} = ' + texMat(mul(A, Ai))) + ' ✓</p>';
+  if (n <= 3) {
+    html += head(n === 1 ? 'By the formula' : 'By the adjugate');
+    if (n === 1) html += D('A^{-1} = \\frac{1}{' + tex(A[0][0]) + '} = ' + tex(Ai[0][0]));
+    else if (n === 2) {
+      const [[a, b], [c, e]] = A;
+      html += D('A^{-1} = \\frac{1}{|A|}\\begin{pmatrix} d & -b\\\\ -c & a\\end{pmatrix} = \\frac{1}{' + tex(d) + '}' + texMat([[e, b.neg()], [c.neg(), a]]) + ' = ' + X.factored(Ai));
+    } else {
+      const C = LA.cofactorMatrix(A);
+      html += '<p>All nine cofactors (signs in a chessboard):</p>' + D('\\begin{aligned}' + L.cofactorLines(A).join(' \\\\ ') + '\\end{aligned}') +
+        D('\\operatorname{adj}A = ' + texMat(C) + '^{T} = ' + texMat(LA.adj(A))) + D('A^{-1} = \\frac{1}{|A|}\\operatorname{adj}A = ' + X.scalarTeX(F1.div(d)) + texMat(LA.adj(A)) + ' = ' + X.factored(Ai)) + '<p>Both methods agree ✓</p>';
+    }
+  } else html += '<p class="mt-2 text-sm text-slate-500 dark:text-slate-400">For a ' + M('4\\times4') + ' the adjugate needs sixteen ' + M('3\\times3') + ' cofactors: Gauss–Jordan is the method to use.</p>';
+  return { html, inv: Ai };
+};
+
+/* ---------- Random examples ---------- */
+L.randomSystem = function (R, m, n, kind) { // kind: 'unique' | 'indeterminate' | 'none'
+  let r, consistent = kind !== 'none';
+  if (kind === 'unique') { if (m < n) kind = 'indeterminate'; else r = n; }
+  if (kind === 'indeterminate') r = R.int(1, Math.max(1, Math.min(m, n - 1)));
+  if (kind === 'none') { if (m < 2) { consistent = true; r = Math.min(m, n); } else r = R.int(1, Math.min(m - 1, n)); }
+  if (kind === 'indeterminate' && n < 2) { r = 1; }
+  const sys = X.fromRREF(R, m, n, r, consistent);
+  if (!sys) return null;
+  return sys.A.map((row, i) => row.concat([sys.b[i]]));
+};
+L.randomMatrix = function (R, m, n) {
+  const sys = X.fromRREF(R, m, n, R.int(1, Math.min(m, n)), true);
+  return sys ? sys.A : R.mat(m, n, -3, 4, 0.2);
+};
+L.randomSquare = function (R, n, singular) {
+  if (n === 1) return [[F(R.nz(-6, 7))]];
+  if (singular) { const A = R.mat(n, n, -3, 4, 0.15); const k = F(R.nz(-2, 2)); A[n - 1] = A[0].map((x, j) => (n === 2 ? x.mul(k) : x.mul(k).add(A[1][j]))); return A; }
+  const A = X.randDetMatrix(R, n, R.pick([1, -1, 2, -2, 3, 4, -5]), 6);
+  if (!A) return R.mat(n, n, -3, 4, 0.2);
+  if (R.chance(0.5)) { const i = R.int(0, n - 1), j = R.int(0, n - 1); if (!det(A.map((r, p) => r.map((x, q) => (p === i && q === j ? F0 : x)))).isZero()) A[i][j] = F0; }
+  return A;
+};
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<!-- ===================================================================
      la-app: the user interface (sidebar, router, pages, practice, storage).
      =================================================================== -->
 <script id="la-app">
@@ -3589,7 +3843,7 @@ function renderSidebar() {
       '<div class="mx-2.5 mt-3 rounded-xl warn px-2.5 py-1.5 text-[12px] text-amber-800 dark:text-amber-200 flex items-center gap-2">' + svg(IC.star, 'w-4 h-4 shrink-0') + '<span>Christmas exam: Modules 1–6</span></div>' +
       navHead('Block 4 · ' + C.blocks.app.name) + byBlock('app') +
       navHead('Tools') + byBlock('tools') +
-      navHead('Interactive labs') + LABS.map((l) => navLink('#/lab/' + l.id, l.title, { icon: 'flask', soon: l.phase !== 'a' })).join('') +
+      navHead('Interactive labs') + LABS.map((l) => navLink('#/lab/' + l.id, l.title, { icon: 'flask', soon: !labUI(l.id) })).join('') +
       navHead('Exam') + navLink('#/exam', 'Exam-style practice', { icon: 'clock', soon: true }) +
     '</nav>' +
     '<div class="p-3 border-t border-slate-500/15">' +
@@ -3673,6 +3927,7 @@ function homePage() {
       '<span class="' + btnGlass + ' cursor-default">' + n + '/' + MODS.length + ' modules done</span></div>' +
     card('roadmap', 'list', 'Course roadmap', '<ol class="list-none pl-0 m-0">' + road + '</ol>', 'sky') +
     card('modules', 'book', 'Modules', '<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5 not-prose">' + grid + '</div>', 'emerald') +
+    card('labs', 'flask', 'Interactive labs', '<div class="grid sm:grid-cols-3 gap-2.5">' + LABS.map((l) => '<a href="#/lab/' + l.id + '" class="inset rounded-2xl p-3.5 hover:shadow-md hover:-translate-y-0.5 transition block min-w-0"><span class="block font-semibold">' + l.title + '</span><span class="block mt-1 text-xs text-slate-500 dark:text-slate-400">' + esc(l.desc) + '</span></a>').join('') + '</div>', 'sky') +
     card('notation', 'pencil', 'Course notation', '<p>Exams use the course words; the textbook (Anton) uses the words in the middle column. Matrices are written with round brackets.</p>' +
       '<div class="scroll-x"><table class="w-full text-sm mt-2 min-w-[30rem]"><thead><tr class="text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400"><th class="pb-1.5 pr-3 font-semibold">Course / exam</th><th class="pb-1.5 pr-3 font-semibold">Anton</th><th class="pb-1.5 font-semibold">Meaning</th></tr></thead><tbody>' + notation + '</tbody></table></div>' +
       '<div class="mt-4 rounded-2xl tint p-3"><p class="m-0 font-semibold text-emerald-800 dark:text-emerald-300">Three rules to get right every time</p>$$(AB)^{T} = B^{T}A^{T},\qquad (AB)^{-1} = B^{-1}A^{-1},\qquad |cA| = c^{n}|A|\ \ (A\ \text{is}\ n\times n)$$</div>', 'violet') +
@@ -3727,6 +3982,8 @@ function practiceCard(mid) {
       '<button type="button" data-action="new-problem" data-mod="' + mid + '" class="' + btnPrimary + '">' + svg(IC.refresh, 'w-4 h-4') + 'New problem</button></div>' +
     '<div id="prob-' + mid + '" class="mt-4" aria-live="polite"></div>', 'rose');
 }
+
+LA.UI = { card, pageHead, btnPrimary, btnGlass, svg, IC, typeset, esc };
 
 /* ---------- Practice problems ---------- */
 const current = {}, lastKey = {};
@@ -3788,12 +4045,15 @@ function parse() {
   if (parts[0] === 'exam') return { page: 'exam' };
   return { page: 'missing' };
 }
+let labCleanup = null;
+const labUI = (id) => (LA.LABUI && LA.LABUI[id]) || null;
 function render() {
+  if (labCleanup) { try { labCleanup(); } catch (e) { /* the lab is gone anyway */ } labCleanup = null; }
   const r = parse(), main = $('#main');
   let html, title = 'CLA1 Linear Algebra · Study app';
   if (r.page === 'home') html = homePage();
   else if (r.page === 'module') { const m = MODS.find((x) => x.id === r.id); html = modulePage(r.id); title = m.n + '. ' + m.title + ' · CLA1 Linear Algebra'; }
-  else if (r.page === 'lab') { const l = LABS.find((x) => x.id === r.id); html = placeholderPage(l.title, 'Interactive lab', l.desc, [l.desc], l.phase); title = l.title + ' · CLA1 Linear Algebra'; }
+  else if (r.page === 'lab') { const l = LABS.find((x) => x.id === r.id), ui = labUI(r.id); html = ui ? ui.html() : placeholderPage(l.title, 'Interactive lab', l.desc, [l.desc], l.phase); title = l.title + ' · CLA1 Linear Algebra'; }
   else if (r.page === 'exam') {
     html = placeholderPage('Exam-style practice', 'Exam', 'Full questions in the style of past Christmas exams and finals, with new numbers.',
       ['Products, Hermitian conjugates, determinants and inverses of 3–4 matrices', 'A linear transformation from images of points; rotation', 'A 4-equation system with parameters', 'A 4×4 determinant and a patterned n×n one', 'A system with constants a, k', 'Hermitian parameters; true/false on determinants and unitary matrices', 'A block 6×6 determinant', 'LDU of a symmetric 3×3 and its inverse', 'Christmas exam mode (Modules 1–6), Final mode (everything), optional 60/90-minute timer'], 'd');
@@ -3803,6 +4063,7 @@ function render() {
   document.title = title;
   if (r.page === 'module' && C[r.id]) { if (!current[r.id]) newProblem(r.id); else renderProblem(r.id); }
   typeset(main);
+  if (r.page === 'lab' && labUI(r.id)) labCleanup = labUI(r.id).init(main) || null;
   markCurrent();
   closeDrawer(false);
   window.scrollTo(0, 0);
@@ -3854,6 +4115,334 @@ function start() {
   }
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+
+<!-- ===================================================================
+     la-app-labs: the three interactive labs (DOM). Their maths is in la-labs-core.
+     =================================================================== -->
+<script id="la-app-labs">
+(function () {
+'use strict';
+const LA = window.LA, L = LA.LABS, X = LA.H_, U = LA.UI;
+const UI = LA.LABUI = {};
+const { F, F0, F1, Frac, Sq, tex, texMat, simp } = LA;
+const { M, D } = X;
+const esc = U.esc;
+const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const isDark = () => document.documentElement.classList.contains('dark');
+const label = (t, extra = '') => '<span class="block m-0 mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 ' + extra + '">' + t + '</span>';
+
+/* ---------- Shared: a grid of entry boxes ---------- */
+function gridHTML(id, cells, augAt) {
+  const n = cells[0].length, colsCSS = augAt == null ? 'repeat(' + n + ', auto)' : 'repeat(' + augAt + ', auto) 2px repeat(' + (n - augAt) + ', auto)';
+  const body = cells.map((row, r) => row.map((v, c) => (augAt === c ? '<span class="augbar" aria-hidden="true"></span>' : '') +
+    '<input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-r="' + r + '" data-c="' + c + '" aria-label="Row ' + (r + 1) + ', column ' + (c + 1) + (augAt === c ? ' (right-hand side)' : '') + '" placeholder="0" value="' + esc(v) + '" class="cell">').join('')).join('');
+  return '<div class="scroll-x py-1"><div class="matwrap" id="' + id + '" style="grid-template-columns:' + colsCSS + '">' + body + '</div></div>';
+}
+function readCells(root, m, n) {
+  const out = Array.from({ length: m }, () => Array(n).fill(''));
+  root.querySelectorAll('input.cell').forEach((el) => { const r = +el.dataset.r, c = +el.dataset.c; if (r < m && c < n) out[r][c] = el.value; });
+  return out;
+}
+function markErrors(root, errors, errBox) {
+  root.querySelectorAll('input.cell').forEach((el) => el.classList.remove('cell-bad'));
+  for (const e of errors) { const el = root.querySelector('input.cell[data-r="' + e.r + '"][data-c="' + e.c + '"]'); if (el) el.classList.add('cell-bad'); }
+  if (errBox) errBox.textContent = errors.length ? errors.map((e) => e.msg).join(' ') : '';
+}
+const resize = (cells, m, n) => Array.from({ length: m }, (_, r) => Array.from({ length: n }, (_, c) => (cells[r] && cells[r][c] != null ? cells[r][c] : '')));
+const toCells = (A) => A.map((r) => r.map((x) => x.toString()));
+const debounce = (fn, ms) => { let t = 0; const f = (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; f.cancel = () => clearTimeout(t); return f; };
+const rngNow = () => LA.rng((Math.random() * 4294967296) >>> 0);
+const exactText = (v) => { // a value as something the entry boxes read back
+  v = simp(v);
+  if (v instanceof Frac) return v.toString();
+  if (v instanceof Sq && v.a.isZero()) { const b = v.b, p = b.n < 0n ? -b.n : b.n; return (b.sign() < 0 ? '-' : '') + (p === 1n ? '' : p) + '√' + v.d + (b.d === 1n ? '' : '/' + b.d); }
+  return v.toString();
+};
+
+const state = {
+  tf: { cells: [['2', '1'], ['1', '2']], t: 1, preset: null, angle: 30 },
+  rr: { m: 3, n: 3, aug: true, cells: [['1', '2', '-1', '2'], ['2', '5', '1', '9'], ['-1', '-1', '4', '5']] },
+  dt: { n: 3, method: 'cofactor', line: 'best', cells: [['2', '0', '1'], ['1', '3', '-1'], ['0', '2', '4']] }
+};
+
+/* =================================================================
+   Lab 1: 2D transformation visualizer
+   ================================================================= */
+const PRESETS = [
+  ['identity', 'Identity', [['1', '0'], ['0', '1']]], ['rotation', 'Rotation by θ', null], ['shear', 'Shear', [['1', '1'], ['0', '1']]],
+  ['reflect', 'Reflect in y = x', [['0', '1'], ['1', '0']]], ['project', 'Projection onto y = x', [['1/2', '1/2'], ['1/2', '1/2']]],
+  ['scale', 'Scaling', [['2', '0'], ['0', '1/2']]], ['singular', 'Singular', [['1', '2'], ['2', '4']]]
+];
+function rotationCells(deg) {
+  if (deg % 30 === 0 || deg % 45 === 0) { const { cos, sin } = LA.trigExact(deg); return [[exactText(cos), exactText(simp(sin.neg()))], [exactText(sin), exactText(cos)]]; }
+  return [['cos ' + deg, '-sin ' + deg], ['sin ' + deg, 'cos ' + deg]];
+}
+UI.transform = {
+  html() {
+    const S = state.tf;
+    const lede = 'Type a 2×2 matrix and slide ' + M('t') + ' from ' + M('0') + ' (the identity) to ' + M('1') + ' (the matrix ' + M('A') + '). The picture shows ' + M('(1-t)I + tA') + ' acting on the plane.';
+    const pres = PRESETS.map(([k, t]) => '<button type="button" data-tf="preset" data-p="' + k + '" aria-pressed="' + (S.preset === k) + '" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]' + (S.preset === k ? ' ring-2 ring-emerald-500' : '') + '">' + t + '</button>').join('');
+    const legend = [['#ef4444', 'T(e₁): column 1'], ['#16a34a', 'T(e₂): column 2'], ['#0ea5e9', 'image of the unit square'], ['#f59e0b', 'eigenvector lines (dashed)']]
+      .map(([c, t]) => '<span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-sm" style="background:' + c + '"></span>' + t + '</span>').join('');
+    const body = '<div class="grid md:grid-cols-[minmax(0,1fr)_15.5rem] gap-5 items-start">' +
+      '<div class="min-w-0"><div id="tf-box" class="rounded-2xl overflow-hidden inset"><canvas id="tf-canvas" class="block w-full" role="img" aria-label="The plane under the matrix A"></canvas></div>' +
+        '<div class="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-slate-600 dark:text-slate-300">' + legend + '</div></div>' +
+      '<div class="space-y-4 min-w-0">' +
+        '<div>' + label('Matrix A') + gridHTML('tf-grid', S.cells) + '<p id="tf-err" class="m-0 mt-1 text-sm text-rose-600 dark:text-rose-400" aria-live="polite"></p></div>' +
+        '<div><label for="tf-t" class="flex justify-between text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"><span>From I to A</span><span id="tf-tv" class="normal-case tracking-normal">t = ' + S.t.toFixed(2) + '</span></label>' +
+          '<input id="tf-t" type="range" min="0" max="1" step="0.01" value="' + S.t + '" class="w-full accent-emerald-600 mt-1.5">' +
+          '<div class="flex flex-wrap gap-1.5 mt-1.5"><button type="button" data-tf="play" class="' + U.btnPrimary + ' !px-3 !py-1">' + U.svg('<path d="M7 5l12 7-12 7z"/>', 'w-4 h-4') + 'Play</button>' +
+          '<button type="button" data-tf="t0" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">t = 0</button><button type="button" data-tf="t1" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">t = 1</button></div></div>' +
+        '<div>' + label('Presets') + '<div class="flex flex-wrap gap-1.5">' + pres + '</div></div>' +
+        '<div id="tf-rot" class="' + (S.preset === 'rotation' ? '' : 'hidden') + '"><label for="tf-ang" class="flex justify-between text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"><span>Angle θ</span><span id="tf-angv" class="normal-case tracking-normal">' + S.angle + '°</span></label>' +
+          '<input id="tf-ang" type="range" min="-180" max="180" step="1" value="' + S.angle + '" class="w-full accent-emerald-600 mt-1.5"><p class="m-0 mt-1 text-xs text-slate-500 dark:text-slate-400">Multiples of 30° and 45° give exact entries.</p></div>' +
+        '<p class="m-0 text-xs text-slate-500 dark:text-slate-400">Entries: integers, fractions (<code class="inl">1/2</code>), decimals, surds (<code class="inl">√3/2</code>, <code class="inl">sqrt(2)</code>) or <code class="inl">cos 40</code>, <code class="inl">sin 40</code> in degrees.</p>' +
+      '</div></div>';
+    const how = '<ul><li>The faint square grid is the plane before the map; the coloured grid is where it goes. Straight lines stay straight and parallel lines stay parallel: that is what linear means.</li>' +
+      '<li>The red and green arrows are the images of ' + M('\\mathbf e_1, \\mathbf e_2') + ', so they <strong>are</strong> the columns of the matrix. Change a column and its arrow moves.</li>' +
+      '<li>The shaded parallelogram is the image of the unit square. Its area is the absolute value of ' + M('|A|') + '; if ' + M('|A| < 0') + ' the picture is flipped, if ' + M('|A| = 0') + ' it collapses onto a line.</li>' +
+      '<li>A dashed line is mapped onto itself at ' + M('t = 1') + ': a direction of eigenvectors, stretched by its eigenvalue ' + M('\\lambda') + ' (a negative ' + M('\\lambda') + ' flips it). A rotation (not by ' + M('0') + ' or ' + M('\\pi') + ') has none.</li></ul>';
+    return U.pageHead('Interactive lab', '2D transformation visualizer', lede) + U.card('lab-tf', 'flask', 'What the matrix does to the plane', body, 'sky') +
+      U.card('lab-tf-read', 'list', 'Readouts', '<div id="tf-read" aria-live="polite"></div><div id="tf-mt" class="mt-2"></div>', 'violet') + U.card('lab-tf-how', 'bulb', 'How to read the picture', how, 'amber');
+  },
+  init(root) {
+    const S = state.tf, cv = root.querySelector('#tf-canvas'), box = root.querySelector('#tf-box'), ctx = cv.getContext('2d');
+    const grid = root.querySelector('#tf-grid'), err = root.querySelector('#tf-err'), slider = root.querySelector('#tf-t'), tv = root.querySelector('#tf-tv');
+    let G = null, an = null, Rng = 3, raf = 0;
+    const read = () => {
+      S.cells = readCells(grid, 2, 2);
+      const g = L.parseGrid(S.cells, {});
+      markErrors(grid, g.errors, err);
+      if (!g.ok) return false;
+      G = g; an = L.analyse2(g.M, g.N);
+      const [[a, b], [c, d]] = g.N, pts = [[a, c], [b, d], [a + b, c + d], [1, 1]];
+      const mx = Math.max(...pts.map((p) => Math.max(Math.abs(p[0]), Math.abs(p[1]))));
+      Rng = Math.min(12, Math.max(2.4, Math.ceil(mx * 1.2 + 0.4)));
+      return true;
+    };
+    const Mt = (t) => { const [[a, b], [c, d]] = G.N; return [[1 + t * (a - 1), t * b], [t * c, 1 + t * (d - 1)]]; };
+    function draw() {
+      if (!G) return;
+      const w = Math.max(220, Math.round(box.clientWidth)), h = w, dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      cv.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+      const dk = isDark();
+      const C = dk ? { grid: 'rgba(148,163,184,.16)', axis: 'rgba(203,213,225,.55)', tgrid: 'rgba(56,189,248,.30)', fill: 'rgba(56,189,248,.20)', edge: '#38bdf8', e1: '#f87171', e2: '#4ade80', eig: ['#fbbf24', '#e879f9'], text: '#e2e8f0' }
+        : { grid: 'rgba(100,116,139,.16)', axis: 'rgba(51,65,85,.55)', tgrid: 'rgba(14,165,233,.32)', fill: 'rgba(14,165,233,.16)', edge: '#0284c7', e1: '#dc2626', e2: '#16a34a', eig: ['#d97706', '#c026d3'], text: '#0f172a' };
+      const s = w / (2 * Rng), P = (x, y) => [w / 2 + x * s, h / 2 - y * s];
+      const Tm = Mt(S.t), ap = (x, y) => [Tm[0][0] * x + Tm[0][1] * y, Tm[1][0] * x + Tm[1][1] * y];
+      const seg = (p, q) => { ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); };
+      const step = Rng > 7 ? 2 : 1, R0 = Math.ceil(Rng) + 1;
+      ctx.lineWidth = 1; ctx.strokeStyle = C.grid;
+      for (let k = -R0; k <= R0; k += step) { seg(P(k, -R0), P(k, R0)); seg(P(-R0, k), P(R0, k)); }
+      ctx.strokeStyle = C.axis; ctx.lineWidth = 1.3; seg(P(-R0, 0), P(R0, 0)); seg(P(0, -R0), P(0, R0));
+      ctx.strokeStyle = C.tgrid; ctx.lineWidth = 1;
+      const Lr = Rng * 8, K = Math.ceil(Rng * 3);
+      for (let k = -K; k <= K; k += step) { seg(P(...ap(k, -Lr)), P(...ap(k, Lr))); seg(P(...ap(-Lr, k)), P(...ap(Lr, k))); }
+      // eigenvector lines of A
+      ctx.setLineDash([7, 6]); ctx.lineWidth = 2;
+      an.vecs.forEach((v, i) => { ctx.strokeStyle = C.eig[i % 2]; seg(P(-v[0] * Rng * 3, -v[1] * Rng * 3), P(v[0] * Rng * 3, v[1] * Rng * 3)); });
+      ctx.setLineDash([]);
+      // the image of the unit square
+      const sq = [ap(0, 0), ap(1, 0), ap(1, 1), ap(0, 1)].map((p) => P(...p));
+      ctx.beginPath(); sq.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath();
+      ctx.fillStyle = C.fill; ctx.fill(); ctx.strokeStyle = C.edge; ctx.lineWidth = 1.6; ctx.stroke();
+      const arrow = (x, y, color, text) => {
+        const o = P(0, 0), q = P(x, y), dx = q[0] - o[0], dy = q[1] - o[1], len = Math.hypot(dx, dy);
+        ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2.6;
+        if (len < 2) { ctx.beginPath(); ctx.arc(o[0], o[1], 3.5, 0, 7); ctx.fill(); return; }
+        const ux = dx / len, uy = dy / len, hl = Math.min(12, len * 0.45);
+        seg(o, [q[0] - ux * hl * 0.6, q[1] - uy * hl * 0.6]);
+        ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(q[0] - ux * hl - uy * hl * 0.45, q[1] - uy * hl + ux * hl * 0.45); ctx.lineTo(q[0] - ux * hl + uy * hl * 0.45, q[1] - uy * hl - ux * hl * 0.45); ctx.closePath(); ctx.fill();
+        ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'middle';
+        const tx = Math.min(w - 44, Math.max(4, q[0] + ux * 10 + (ux >= 0 ? 2 : -40))), ty = Math.min(h - 8, Math.max(10, q[1] + uy * 12));
+        ctx.fillText(text, tx, ty);
+      };
+      arrow(...ap(1, 0), C.e1, 'T(e₁)'); arrow(...ap(0, 1), C.e2, 'T(e₂)');
+      ctx.fillStyle = C.text; ctx.beginPath(); ctx.arc(w / 2, h / 2, 2.6, 0, 7); ctx.fill();
+      const d = an.detN;
+      cv.setAttribute('aria-label', 'At t = ' + S.t.toFixed(2) + ' the unit square becomes a parallelogram. At t = 1 areas are multiplied by ' + Math.abs(d).toFixed(3) + (d < 0 ? ' and orientation is reversed.' : '.'));
+    }
+    const mtRender = () => {
+      tv.textContent = 't = ' + S.t.toFixed(2);
+      const box2 = root.querySelector('#tf-mt'); if (!G || !box2) return;
+      const T = Mt(S.t);
+      const t = L.snapTeX(S.t).tex.replace('\\approx ', '');
+      const texM = 'M(t) = (1-t)I + tA = ' + texMat(T.map((r) => r.map((x) => L.snapTeX(x).tex.replace('\\approx ', ''))), { cell: (z) => z });
+      if (window.katex) window.katex.render('t = ' + t + ':\\quad ' + texM, box2, { displayMode: true, throwOnError: false });
+      else box2.textContent = 't = ' + S.t.toFixed(2);
+    };
+    function readouts() {
+      if (!G) return;
+      const out = root.querySelector('#tf-read');
+      const ent = G.M.map((r, i) => r.map((e, j) => L.valTeX(e, G.N[i][j])));
+      const detT = an.det != null ? tex(an.det) : L.snapTeX(an.detN).tex, trT = an.tr != null ? tex(an.tr) : L.snapTeX(an.trN).tex;
+      const absT = an.det != null ? tex(an.det.abs()) : L.snapTeX(Math.abs(an.detN)).tex;
+      const orient = an.detSign > 0 ? 'kept' : an.detSign < 0 ? 'reversed (a flip)' : 'lost: the plane collapses';
+      let eig = '';
+      if (an.kind === 'two') eig = 'Two real eigenvalues ' + M('\\lambda_1 = ' + an.lamTeX[0]) + ' and ' + M('\\lambda_2 = ' + an.lamTeX[1]) + ': two dashed lines, each mapped onto itself and stretched by its ' + M('\\lambda') + '.';
+      else if (an.kind === 'repeated') eig = 'One repeated eigenvalue ' + M('\\lambda = ' + an.lamTeX[0]) + ', but only <strong>one</strong> line of eigenvectors, since ' + M('A') + ' is not a multiple of ' + M('I') + '.';
+      else if (an.kind === 'scalar') eig = M('A = ' + an.lamTeX[0] + 'I') + ': every line through ' + M('O') + ' is mapped onto itself, and everything is scaled by ' + M(an.lamTeX[0]) + '.';
+      else eig = 'Complex eigenvalues ' + M('\\lambda = ' + an.lamTeX[0]) + ': no real eigenvectors, so no line through ' + M('O') + ' is mapped onto itself — ' + M('A') + ' turns every direction.';
+      const charP = '\\lambda^{2}' + (an.tr != null ? LA.texTerm(an.tr.neg(), '\\lambda', false) + LA.texTerm(an.det, '', false) : ' - (' + L.snapTeX(an.trN).tex + ')\\lambda + (' + L.snapTeX(an.detN).tex + ')') + ' = 0';
+      out.innerHTML = D('A = ' + texMat(ent, { cell: (z) => z })) +
+        '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">' + L.chip('determinant', M('|A| = ' + detT)) + L.chip('trace', M('\\operatorname{tr}A = ' + trT)) +
+        L.chip('invertible?', an.invertible ? 'yes' : 'no', an.invertible ? 'tint' : 'bad') + L.chip('area factor', M(absT)) + '</div>' +
+        '<p class="mt-3 mb-1">Orientation is ' + orient + '.</p>' +
+        '<p class="mb-1">Eigenvalues solve ' + M(charP) + '.</p><p class="mt-0">' + eig + '</p>';
+      U.typeset(out);
+    }
+    const readoutsSoon = debounce(readouts, 160);
+    const setCells = (cells) => { S.cells = cells; grid.querySelectorAll('input.cell').forEach((el) => { el.value = cells[+el.dataset.r][+el.dataset.c]; }); };
+    const setPreset = (p) => {
+      S.preset = p;
+      root.querySelectorAll('[data-tf="preset"]').forEach((b) => { const on = b.dataset.p === p; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('ring-2', on); b.classList.toggle('ring-emerald-500', on); });
+      root.querySelector('#tf-rot').classList.toggle('hidden', p !== 'rotation');
+    };
+    const update = () => { if (read()) { draw(); mtRender(); readoutsSoon(); } };
+    const stop = () => { cancelAnimationFrame(raf); raf = 0; };
+    const onInput = (e) => {
+      if (e.target.matches('input.cell')) { setPreset(null); update(); }
+      else if (e.target.id === 'tf-t') { stop(); S.t = +e.target.value; draw(); mtRender(); }
+      else if (e.target.id === 'tf-ang') { S.angle = +e.target.value; root.querySelector('#tf-angv').textContent = S.angle + '°'; setCells(rotationCells(S.angle)); update(); }
+    };
+    const onClick = (e) => {
+      const b = e.target.closest('[data-tf]'); if (!b) return;
+      const a = b.dataset.tf;
+      if (a === 'preset') {
+        const p = PRESETS.find((x) => x[0] === b.dataset.p);
+        setPreset(p[0]); setCells(p[0] === 'rotation' ? rotationCells(S.angle) : p[2].map((r) => r.slice())); update();
+      } else if (a === 't0' || a === 't1') { stop(); S.t = a === 't0' ? 0 : 1; slider.value = S.t; draw(); mtRender(); }
+      else if (a === 'play') {
+        stop();
+        if (reduceMotion()) { S.t = 1; slider.value = 1; draw(); mtRender(); return; }
+        const t0 = performance.now(), dur = 1600;
+        const tick = (now) => { const u = Math.min(1, (now - t0) / dur); S.t = Math.round((u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2) * 100) / 100; slider.value = S.t; draw(); mtRender(); if (u < 1) raf = requestAnimationFrame(tick); else raf = 0; };
+        S.t = 0; raf = requestAnimationFrame(tick);
+      }
+    };
+    root.addEventListener('input', onInput); root.addEventListener('click', onClick);
+    const ro = new ResizeObserver(() => draw()); ro.observe(box);
+    const mo = new MutationObserver(() => draw()); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    if (read()) { draw(); mtRender(); readouts(); }
+    return () => { stop(); ro.disconnect(); mo.disconnect(); readoutsSoon.cancel(); root.removeEventListener('input', onInput); root.removeEventListener('click', onClick); };
+  }
+};
+
+/* =================================================================
+   Lab 2: step-by-step RREF / system solver
+   ================================================================= */
+UI.rref = {
+  html() {
+    const S = state.rr, maxN = S.aug ? 4 : 5;
+    const opt = (k, v, max) => Array.from({ length: max }, (_, i) => '<option value="' + (i + 1) + '"' + (v === i + 1 ? ' selected' : '') + '>' + (i + 1) + '</option>').join('');
+    const sel = 'inset rounded-full pl-3 pr-7 py-1.5 text-sm font-medium';
+    const controls = '<div class="flex flex-wrap items-end gap-3">' +
+      '<label class="text-sm">' + label('Equations (rows)') + '<select data-rr="m" class="' + sel + '">' + opt('m', S.m, 4) + '</select></label>' +
+      '<label class="text-sm">' + label(S.aug ? 'Unknowns' : 'Columns') + '<select data-rr="n" class="' + sel + '">' + opt('n', Math.min(S.n, maxN), maxN) + '</select></label>' +
+      '<label class="inline-flex items-center gap-2 text-sm font-medium pb-1.5"><input type="checkbox" data-rr="aug" class="w-4 h-4 accent-emerald-600"' + (S.aug ? ' checked' : '') + '>Augmented: solve ' + M('A\\mathbf x = \\mathbf b') + '</label></div>' +
+      '<div class="flex flex-wrap gap-1.5 mt-3">' + (S.aug
+        ? ['unique', 'indeterminate', 'none'].map((k) => '<button type="button" data-rr="rand" data-k="' + k + '" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">' + U.svg('<path d="M4 7h3l10 10h3M4 17h3L17 7h3"/>', 'w-4 h-4') + 'Random: ' + (k === 'none' ? 'no roots' : k) + '</button>').join('')
+        : '<button type="button" data-rr="rand" data-k="matrix" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">Random matrix</button>') +
+      '<button type="button" data-rr="clear" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">Clear</button></div>';
+    const body = controls + '<div class="mt-3">' + gridHTML('rr-grid', resize(S.cells, S.m, S.n + (S.aug ? 1 : 0)), S.aug ? S.n : null) + '</div>' +
+      '<p id="rr-err" class="m-0 mt-1 text-sm text-rose-600 dark:text-rose-400" aria-live="polite"></p>' +
+      '<p class="m-0 mt-1 text-xs text-slate-500 dark:text-slate-400">Entries: integers, fractions, decimals or complex numbers such as <code class="inl">2-i</code>. Empty boxes count as ' + M('0') + '. Everything is computed exactly.</p>';
+    return U.pageHead('Interactive lab', 'RREF and system solver', 'Every row operation of Gauss–Jordan elimination, in exact fractions, up to 4 equations and 4 unknowns (or a 4×5 matrix). It ends with the ranks, the kind of roots and the roots themselves.') +
+      U.card('lab-rr', 'flask', S.aug ? 'The system' : 'The matrix', body, 'sky') + U.card('lab-rr-out', 'list', 'Steps and result', '<div id="rr-out"></div>', 'violet');
+  },
+  init(root) {
+    const S = state.rr;
+    const run = () => {
+      const g = root.querySelector('#rr-grid'), nc = S.n + (S.aug ? 1 : 0);
+      S.cells = resize(readCells(g, S.m, nc), S.m, nc);
+      const p = L.parseGrid(S.cells, { complex: true }), out = root.querySelector('#rr-out');
+      markErrors(g, p.errors, root.querySelector('#rr-err'));
+      if (!p.ok) { out.innerHTML = '<p class="text-sm">Fix the highlighted entr' + (p.errors.length > 1 ? 'ies' : 'y') + ' to see the steps.</p>'; return; }
+      out.innerHTML = L.rrefReport(p.M, S.aug).html;
+      U.typeset(out);
+    };
+    const runSoon = debounce(run, 300);
+    const rebuild = () => { const fresh = UI.rref.html(); const tmp = document.createElement('div'); tmp.innerHTML = fresh; root.querySelector('#lab-rr').replaceWith(tmp.querySelector('#lab-rr')); U.typeset(root.querySelector('#lab-rr')); run(); };
+    const onInput = (e) => { if (e.target.matches('input.cell')) runSoon(); };
+    const onChange = (e) => {
+      const k = e.target.dataset && e.target.dataset.rr; if (!k) return;
+      if (k === 'm') S.m = +e.target.value;
+      if (k === 'n') S.n = +e.target.value;
+      if (k === 'aug') { S.aug = e.target.checked; if (S.aug && S.n > 4) S.n = 4; }
+      S.cells = resize(S.cells, S.m, S.n + (S.aug ? 1 : 0));
+      rebuild();
+    };
+    const onClick = (e) => {
+      const b = e.target.closest('[data-rr]'); if (!b || b.tagName === 'SELECT' || b.tagName === 'INPUT') return;
+      if (b.dataset.rr === 'clear') S.cells = resize([], S.m, S.n + (S.aug ? 1 : 0));
+      if (b.dataset.rr === 'rand') {
+        let A = null;
+        for (let t = 0; t < 30 && !A; t++) A = S.aug ? L.randomSystem(rngNow(), S.m, S.n, b.dataset.k) : L.randomMatrix(rngNow(), S.m, S.n);
+        if (A) S.cells = toCells(A);
+      }
+      rebuild();
+    };
+    root.addEventListener('input', onInput); root.addEventListener('change', onChange); root.addEventListener('click', onClick);
+    run();
+    return () => { runSoon.cancel(); root.removeEventListener('input', onInput); root.removeEventListener('change', onChange); root.removeEventListener('click', onClick); };
+  }
+};
+
+/* =================================================================
+   Lab 3: determinant and inverse stepper
+   ================================================================= */
+UI.det = {
+  html() {
+    const S = state.dt, sel = 'inset rounded-full pl-3 pr-7 py-1.5 text-sm font-medium';
+    const lines = ['<option value="best"' + (S.line === 'best' ? ' selected' : '') + '>Most zeros</option>'];
+    for (let i = 1; i <= S.n; i++) lines.push('<option value="r' + i + '"' + (S.line === 'r' + i ? ' selected' : '') + '>Row ' + i + '</option>');
+    for (let j = 1; j <= S.n; j++) lines.push('<option value="c' + j + '"' + (S.line === 'c' + j ? ' selected' : '') + '>Column ' + j + '</option>');
+    const controls = '<div class="flex flex-wrap items-end gap-3">' +
+      '<label class="text-sm">' + label('Size') + '<select data-dt="n" class="' + sel + '">' + [1, 2, 3, 4].map((k) => '<option value="' + k + '"' + (S.n === k ? ' selected' : '') + '>' + k + ' × ' + k + '</option>').join('') + '</select></label>' +
+      '<label class="text-sm">' + label('Determinant by') + '<select data-dt="method" class="' + sel + '"><option value="cofactor"' + (S.method === 'cofactor' ? ' selected' : '') + '>Cofactor expansion</option><option value="rows"' + (S.method === 'rows' ? ' selected' : '') + '>Row reduction</option></select></label>' +
+      '<label class="text-sm' + (S.method === 'cofactor' && S.n >= 3 ? '' : ' hidden') + '" id="dt-line-box">' + label('Expand along') + '<select data-dt="line" class="' + sel + '">' + lines.join('') + '</select></label></div>' +
+      '<div class="flex flex-wrap gap-1.5 mt-3"><button type="button" data-dt="rand" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">Random invertible</button><button type="button" data-dt="rand-sing" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">Random singular</button><button type="button" data-dt="clear" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">Clear</button></div>';
+    const body = controls + '<div class="mt-3">' + gridHTML('dt-grid', resize(S.cells, S.n, S.n), null) + '</div><p id="dt-err" class="m-0 mt-1 text-sm text-rose-600 dark:text-rose-400" aria-live="polite"></p>' +
+      '<p class="m-0 mt-1 text-xs text-slate-500 dark:text-slate-400">Entries: integers, fractions, decimals or complex numbers. Empty boxes count as ' + M('0') + '.</p>';
+    return U.pageHead('Interactive lab', 'Determinant and inverse stepper', 'Up to 4×4, in exact fractions: the determinant by cofactor expansion along any row or column, or by row reduction, and the inverse by Gauss–Jordan on ' + M('[A\\,|\\,I]') + ' and by the adjugate.') +
+      U.card('lab-dt', 'flask', 'The matrix', body, 'sky') + U.card('lab-dt-det', 'book', 'Determinant', '<div id="dt-det"></div>', 'violet') + U.card('lab-dt-inv', 'pencil', 'Inverse', '<div id="dt-inv"></div>', 'amber');
+  },
+  init(root) {
+    const S = state.dt;
+    const run = () => {
+      const g = root.querySelector('#dt-grid');
+      S.cells = resize(readCells(g, S.n, S.n), S.n, S.n);
+      const p = L.parseGrid(S.cells, { complex: true }), dBox = root.querySelector('#dt-det'), iBox = root.querySelector('#dt-inv');
+      markErrors(g, p.errors, root.querySelector('#dt-err'));
+      if (!p.ok) { dBox.innerHTML = iBox.innerHTML = '<p class="text-sm">Fix the highlighted entr' + (p.errors.length > 1 ? 'ies' : 'y') + ' first.</p>'; return; }
+      dBox.innerHTML = L.detReport(p.M, { method: S.method, line: S.line }).html;
+      iBox.innerHTML = L.invReport(p.M).html;
+      U.typeset(dBox); U.typeset(iBox);
+    };
+    const runSoon = debounce(run, 300);
+    const rebuild = () => { const tmp = document.createElement('div'); tmp.innerHTML = UI.det.html(); root.querySelector('#lab-dt').replaceWith(tmp.querySelector('#lab-dt')); U.typeset(root.querySelector('#lab-dt')); run(); };
+    const onInput = (e) => { if (e.target.matches('input.cell')) runSoon(); };
+    const onChange = (e) => {
+      const k = e.target.dataset && e.target.dataset.dt; if (!k) return;
+      if (k === 'n') { S.n = +e.target.value; S.cells = resize(S.cells, S.n, S.n); if (/^[rc]\d$/.test(S.line) && +S.line.slice(1) > S.n) S.line = 'best'; rebuild(); return; }
+      if (k === 'method') { S.method = e.target.value; rebuild(); return; }
+      if (k === 'line') { S.line = e.target.value; run(); }
+    };
+    const onClick = (e) => {
+      const b = e.target.closest('[data-dt]'); if (!b || b.tagName === 'SELECT') return;
+      if (b.dataset.dt === 'clear') S.cells = resize([], S.n, S.n);
+      if (b.dataset.dt === 'rand' || b.dataset.dt === 'rand-sing') S.cells = toCells(L.randomSquare(rngNow(), S.n, b.dataset.dt === 'rand-sing'));
+      rebuild();
+    };
+    root.addEventListener('input', onInput); root.addEventListener('change', onChange); root.addEventListener('click', onClick);
+    run();
+    return () => { runSoon.cancel(); root.removeEventListener('input', onInput); root.removeEventListener('change', onChange); root.removeEventListener('click', onClick); };
+  }
+};
 })();
 </script>
 </body>

@@ -8,7 +8,7 @@ import vm from 'node:vm';
 
 const here = new URL('.', import.meta.url);
 const html = readFileSync(new URL('index.html', here), 'utf8');
-const blocks = [...html.matchAll(/<script id="(la-[\w-]+)">([\s\S]*?)<\/script>/g)].filter((m) => m[1] !== 'la-app');
+const blocks = [...html.matchAll(/<script id="(la-[\w-]+)">([\s\S]*?)<\/script>/g)].filter((m) => !m[1].startsWith('la-app'));
 const ctx = vm.createContext({ console });
 for (const [, id, code] of blocks) vm.runInContext(code, ctx, { filename: id + '.js' });
 const LA = ctx.LA;
@@ -365,6 +365,7 @@ test('TeX helpers: surds, linear expressions, row operations, matrices', () => {
   ok(LA.scaleTeX(0, F(3)) === 'R_{1} \\leftarrow \\frac{1}{3}R_{1}' && LA.scaleTeX(0, F(-1)) === 'R_{1} \\leftarrow -R_{1}' && LA.scaleTeX(1, F(2, 3)) === 'R_{2} \\leftarrow \\frac{3}{2}R_{2}');
   ok(texMat(mat([[1, 2], [3, 4]]), { aug: 1 }) === '\\left(\\begin{array}{c|c} 1 & 2 \\\\ 3 & 4 \\end{array}\\right)');
   ok(texMat(mat([[1, '-1/2']])) === '\\begin{pmatrix} 1 & -\\frac{1}{2} \\end{pmatrix}');
+  ok(LA.texTerm(LA.sq(0, -1, 3), '\\lambda', false) === ' - \\sqrt{3}\\lambda' && LA.num(LA.sq(0, 1, 2)) instanceof LA.Sq, 'surd coefficients: ' + LA.texTerm(LA.sq(0, -1, 3), '\\lambda', false));
   ok(LA.texP(F(-2)) === '(-2)' && LA.texP(Cx.parse('1+i')) === '(1+i)' && LA.texP(Cx.parse('2i')) === '2i');
 });
 
@@ -435,6 +436,76 @@ for (const key of genKeys) {
     ok(made >= 200, key + ': too many degenerate draws (' + nulls + ' of 300)');
   });
 }
+
+/* ---------- Labs ---------- */
+test('Labs: reading typed entries', () => {
+  const P = LA.LABS.parseEntry, sq = LA.sq;
+  ok(P('').ok && P('').exact.isZero() && P('  ').empty);
+  ok(P('3/4').exact.eq(F(3, 4)) && P('-0.5').exact.eq(F(-1, 2)) && P('−2').exact.eq(F(-2)));
+  ok(P('√3/2').exact.eq(sq(0, F(1, 2), 3)) && P('-√2/2').exact.eq(sq(0, F(-1, 2), 2)) && P('2√3').exact.eq(sq(0, 2, 3)), 'surds');
+  ok(P('sqrt(2)').exact.eq(sq(0, 1, 2)) && P('√4').exact.eq(F(2)) && P('√12').exact.eq(sq(0, 2, 3)) && P('3/2√5').exact.eq(LA.sq(0, F(3, 2), 5)) && P('2√3/5').exact.eq(sq(0, F(2, 5), 3)), 'more surds');
+  ok(P('cos 60').exact.eq(F(1, 2)) && P('-sin(30°)').exact.eq(F(-1, 2)) && P('cos 30').exact.eq(sq(0, F(1, 2), 3)) && P('sin(-45)').exact.eq(sq(0, F(-1, 2), 2)), 'exact trig');
+  const c37 = P('cos 37'); ok(c37.ok && c37.exact === null && Math.abs(c37.num - Math.cos(37 * Math.PI / 180)) < 1e-12, 'other angles are floats');
+  ok(!P('abc').ok && !P('1/0').ok && /zero/.test(P('1/0').err) && !P('√2/0').ok && !P('1//2').ok, 'rejects');
+  ok(P('2-i', { complex: true }).complex && !P('2-i').ok, 'complex only when allowed');
+  const g = LA.LABS.parseGrid([['1', 'x'], ['', '1/0']]);
+  ok(!g.ok && g.errors.length === 2 && g.errors[0].r === 0 && g.errors[0].c === 1, 'grid errors point at their cells');
+});
+test('Labs: floats shown exactly when they are simple', () => {
+  const S = (x) => LA.LABS.snapTeX(x).tex;
+  ok(S(0.1 + 0.2) === '\\frac{3}{10}' && S(Math.cos(Math.PI / 3)) === '\\frac{1}{2}' && S(Math.sqrt(3) / 2) === '\\frac{\\sqrt{3}}{2}' && S(-Math.SQRT2) === '-\\sqrt{2}', S(0.1 + 0.2));
+  ok(S(1 - 1e-15) === '1' && S(1e-14) === '0' && S(Math.cos(37 * Math.PI / 180)).startsWith('\\approx'), 'noise and approximations');
+});
+test('Labs: eigen analysis of 2×2 matrices', () => {
+  const A2 = (rows) => { const g = LA.LABS.parseGrid(rows); return LA.LABS.analyse2(g.M, g.N); };
+  ok(A2([['0', '-1'], ['1', '0']]).kind === 'complex' && A2([['0', '-1'], ['1', '0']]).lamTeX[0] === '\\pm i', 'rotation by 90°: ' + A2([['0', '-1'], ['1', '0']]).lamTeX[0]);
+  ok(A2([['2', '0'], ['0', '2']]).kind === 'scalar', 'scalar');
+  const sh = A2([['1', '1'], ['0', '1']]); ok(sh.kind === 'repeated' && sh.vecs.length === 1 && Math.abs(sh.vecs[0][1]) < 1e-12, 'shear: one line, the x-axis');
+  const sy = A2([['2', '1'], ['1', '2']]); ok(sy.kind === 'two' && sy.lamTeX.join() === '3,1' && Math.abs(Math.abs(sy.vecs[0][0]) - Math.SQRT1_2) < 1e-12, 'symmetric');
+  const pr = A2([['1/2', '1/2'], ['1/2', '1/2']]); ok(pr.kind === 'two' && pr.lamTeX.join() === '1,0' && pr.invertible === false, 'projection');
+  const fib = A2([['1', '1'], ['1', '0']]); ok(fib.lamTeX[0] === '\\frac{1 + \\sqrt{5}}{2}' && fib.lamTeX[1] === '\\frac{1 - \\sqrt{5}}{2}', fib.lamTeX.join(' | '));
+  const r30 = A2([['√3/2', '-1/2'], ['1/2', '√3/2']]); ok(r30.kind === 'complex' && r30.exact && r30.det.eq(F1), 'rotation by 30°, exactly');
+  const r37 = A2([['cos 37', '-sin 37'], ['sin 37', 'cos 37']]); ok(r37.kind === 'complex' && !r37.exact && Math.abs(r37.detN - 1) < 1e-12, 'rotation by 37°');
+  const dg = A2([['3', '0'], ['0', '-1']]); ok(dg.kind === 'two' && dg.vecs.some((v) => Math.abs(v[1]) < 1e-12) && dg.vecs.some((v) => Math.abs(v[0]) < 1e-12), 'diagonal: the axes');
+  for (let k = 0; k < 300; k++) {
+    const N = [[R0.int(-4, 4), R0.int(-4, 4)], [R0.int(-4, 4), R0.int(-4, 4)]], an = A2(N.map((r) => r.map(String)));
+    const disc = (N[0][0] + N[1][1]) ** 2 - 4 * (N[0][0] * N[1][1] - N[0][1] * N[1][0]);
+    ok((disc < 0) === (an.kind === 'complex') && (disc === 0) === (an.kind === 'repeated' || an.kind === 'scalar'), 'kind');
+    an.vecs.forEach((v, i) => { const l = an.lamsN[i]; ok(Math.hypot(N[0][0] * v[0] + N[0][1] * v[1] - l * v[0], N[1][0] * v[0] + N[1][1] * v[1] - l * v[1]) < 1e-9, 'Av = λv'); });
+  }
+});
+test('Labs: RREF reports match elimination and render', () => {
+  let seen = { unique: 0, indeterminate: 0, none: 0 };
+  for (let k = 0; k < 150; k++) {
+    const m = R0.int(1, 4), aug = R0.chance(0.7), n = R0.int(1, aug ? 4 : 5), g = k % 5 === 0 ? rc : k % 3 ? ri : rf;
+    let Mx = aug && k % 4 ? LA.LABS.randomSystem(R0, m, n, R0.pick(['unique', 'indeterminate', 'none'])) : null;
+    if (!Mx) Mx = rmat(R0, m, n + (aug ? 1 : 0), g);
+    const rep = LA.LABS.rrefReport(Mx, aug);
+    checkMarkup(rep.html, 'rref ' + m + '×' + Mx[0].length);
+    if (aug) { const s = solve(Mx.map((r) => r.slice(0, n)), Mx.map((r) => r[n])); ok(rep.type === s.type, 'type'); seen[s.type]++; }
+    else ok(rep.rank === rank(Mx), 'rank');
+  }
+  ok(seen.unique && seen.indeterminate && seen.none, JSON.stringify(seen));
+});
+test('Labs: determinant and inverse reports', () => {
+  for (let k = 0; k < 160; k++) {
+    const n = (k % 4) + 1, g = k % 7 === 0 ? rc : ri;
+    const A = k % 5 === 0 ? LA.LABS.randomSquare(R0, n, true) : k % 3 === 0 ? LA.LABS.randomSquare(R0, n, false) : rmat(R0, n, n, g);
+    for (const opt of [{ method: 'cofactor', line: 'best' }, { method: 'rows' }, { method: 'cofactor', line: (R0.chance(0.5) ? 'r' : 'c') + R0.int(1, n) }]) {
+      const d = LA.LABS.detReport(A, opt); checkMarkup(d.html, 'det ' + n + ' ' + JSON.stringify(opt)); ok(d.det.eq(detCofactor(A)), 'det');
+    }
+    const iv = LA.LABS.invReport(A); checkMarkup(iv.html, 'inv ' + n);
+    ok((iv.inv === null) === det(A).isZero(), 'singular exactly when |A| = 0');
+    if (iv.inv) ok(isIdentity(mul(A, iv.inv)), 'A·A⁻¹ = I');
+  }
+  for (let k = 0; k < 40; k++) { const n = R0.int(2, 4); ok(det(LA.LABS.randomSquare(R0, n, true)).isZero(), 'random singular is singular'); ok(!det(LA.LABS.randomSquare(R0, n, false)).isZero(), 'random invertible is invertible'); }
+  for (let k = 0; k < 60; k++) {
+    const m = R0.int(2, 4), n = R0.int(2, 4), kind = R0.pick(['unique', 'indeterminate', 'none']), Mx = LA.LABS.randomSystem(R0, m, n, kind);
+    if (!Mx) continue;
+    const s = solve(Mx.map((r) => r.slice(0, n)), Mx.map((r) => r[n]));
+    ok(s.type === kind || (kind === 'unique' && m < n), 'random ' + kind + ' (' + m + '×' + n + ') gave ' + s.type);
+  }
+});
 
 /* ---------- Worked example and written content ---------- */
 test('Module 1 worked example: hand-written answers', () => {

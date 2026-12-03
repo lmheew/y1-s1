@@ -122,6 +122,86 @@ try {
     await ctx.close();
   }
 
+  console.log('Labs (phone 360, then desktop)');
+  for (const vp of [{ width: 360, height: 760 }, { width: 1280, height: 900 }]) {
+    const tag = vp.width + 'px';
+    const { ctx, page } = await newPage(browser, vp);
+    // Lab 1: the visualizer
+    await page.goto(BASE + '#/lab/transform'); await settle(page); await page.waitForTimeout(200);
+    const painted = async () => page.$eval('#tf-canvas', (c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 0) k++; return { w: c.clientWidth, h: c.clientHeight, k }; });
+    let pc = await painted();
+    if (pc.w < 200 || Math.abs(pc.w - pc.h) > 2 || pc.k < 500) bad(tag + ' visualizer canvas not drawn: ' + JSON.stringify(pc));
+    for (const pr of ['identity', 'rotation', 'shear', 'reflect', 'project', 'scale', 'singular']) {
+      await page.click('[data-tf="preset"][data-p="' + pr + '"]'); await page.waitForTimeout(250);
+      const txt = await page.$eval('#tf-read', (e) => e.textContent);
+      const want = { identity: /every line/, rotation: /Complex eigenvalues/, shear: /only one/, reflect: /Two real/, project: /Two real/, scale: /Two real/, singular: /Two real/ }[pr];
+      if (!want.test(txt)) bad(tag + ' preset ' + pr + ': readout says "' + txt.slice(0, 120) + '"');
+      if (pr === 'singular' && !/invertible\?no/.test(txt.replace(/\s/g, ''))) bad(tag + ' singular preset not reported as non-invertible');
+      await audit(page, tag + ' visualizer ' + pr);
+    }
+    await page.click('[data-tf="preset"][data-p="rotation"]');
+    await page.$eval('#tf-ang', (e) => { e.value = '37'; e.dispatchEvent(new Event('input', { bubbles: true })); }); await page.waitForTimeout(250);
+    if ((await page.$eval('#tf-grid input[data-r="0"][data-c="0"]', (e) => e.value)) !== 'cos 37') bad(tag + ' rotation by 37° should fill cos 37');
+    await page.$eval('#tf-ang', (e) => { e.value = '60'; e.dispatchEvent(new Event('input', { bubbles: true })); }); await page.waitForTimeout(250);
+    if ((await page.$eval('#tf-grid input[data-r="1"][data-c="0"]', (e) => e.value)) !== '√3/2') bad(tag + ' rotation by 60° should fill √3/2');
+    await page.click('[data-tf="play"]'); await page.waitForTimeout(1900);
+    if ((await page.$eval('#tf-t', (e) => e.value)) !== '1') bad(tag + ' play did not finish at t = 1');
+    await page.fill('#tf-grid input[data-r="0"][data-c="1"]', 'abc'); await page.waitForTimeout(150);
+    if (!(await page.$eval('#tf-err', (e) => /not a number/.test(e.textContent)))) bad(tag + ' no message for a bad entry');
+    if (!(await page.$('#tf-grid .cell-bad'))) bad(tag + ' bad entry not highlighted');
+    await page.fill('#tf-grid input[data-r="0"][data-c="1"]', '1/2'); await page.waitForTimeout(250);
+    if (await page.$('#tf-grid .cell-bad')) bad(tag + ' highlight stays after fixing the entry');
+    await page.evaluate(() => document.documentElement.classList.toggle('dark')); await page.waitForTimeout(120);
+    pc = await painted(); if (pc.k < 500) bad(tag + ' canvas blank after a theme change');
+    await page.evaluate(() => document.documentElement.classList.toggle('dark'));
+    await audit(page, tag + ' visualizer after interactions');
+    // Lab 2: RREF and systems
+    await page.goto(BASE + '#/lab/rref'); await settle(page); await page.waitForTimeout(400);
+    if (!(await page.$eval('#rr-out', (e) => /rank/.test(e.textContent)))) bad(tag + ' RREF lab shows no result for the example');
+    for (const [m, n] of [[4, 4], [2, 3], [3, 2], [1, 1]]) {
+      await page.selectOption('[data-rr="m"]', String(m)); await page.waitForTimeout(150);
+      await page.selectOption('[data-rr="n"]', String(n)); await page.waitForTimeout(150);
+      for (const k of ['unique', 'indeterminate', 'none']) {
+        await page.click('[data-rr="rand"][data-k="' + k + '"]'); await page.waitForTimeout(250);
+        const txt = await page.$eval('#rr-out', (e) => e.textContent);
+        if (!/rank A/.test(txt)) bad(tag + ' RREF ' + m + '×' + n + ' ' + k + ': no ranks');
+        await audit(page, tag + ' RREF ' + m + '×' + n + ' ' + k);
+      }
+    }
+    await page.click('[data-rr="aug"]'); await page.waitForTimeout(250);
+    await page.selectOption('[data-rr="m"]', '4'); await page.waitForTimeout(150); await page.selectOption('[data-rr="n"]', '5'); await page.waitForTimeout(150);
+    for (let i = 0; i < 3; i++) { await page.click('[data-rr="rand"][data-k="matrix"]'); await page.waitForTimeout(250); await audit(page, tag + ' RREF matrix 4×5 #' + i); }
+    if ((await page.$$('#rr-grid input.cell')).length !== 20) bad(tag + ' 4×5 grid should have 20 boxes');
+    await page.fill('#rr-grid input[data-r="0"][data-c="0"]', '1/0'); await page.waitForTimeout(450);
+    if (!(await page.$eval('#rr-err', (e) => /divides by zero/.test(e.textContent)))) bad(tag + ' RREF: no message for 1/0');
+    await page.click('[data-rr="clear"]'); await page.waitForTimeout(400);
+    if (!(await page.$eval('#rr-out', (e) => /rank/.test(e.textContent)))) bad(tag + ' RREF: the zero matrix should still give a rank');
+    await audit(page, tag + ' RREF cleared');
+    await page.click('[data-rr="aug"]'); await page.waitForTimeout(250);
+    // Lab 3: determinants and inverses
+    await page.goto(BASE + '#/lab/det'); await settle(page); await page.waitForTimeout(400);
+    for (const n of [1, 2, 3, 4]) {
+      await page.selectOption('[data-dt="n"]', String(n)); await page.waitForTimeout(200);
+      for (const method of ['cofactor', 'rows']) {
+        await page.selectOption('[data-dt="method"]', method); await page.waitForTimeout(200);
+        for (const which of ['rand', 'rand-sing']) {
+          if (n === 1 && which === 'rand-sing') continue;
+          await page.click('[data-dt="' + which + '"]'); await page.waitForTimeout(300);
+          const dTxt = await page.$eval('#dt-det', (e) => e.textContent), iTxt = await page.$eval('#dt-inv', (e) => e.textContent);
+          if (which === 'rand-sing' && !/singular/.test(dTxt + iTxt)) bad(tag + ' det ' + n + ' ' + method + ': singular matrix not reported');
+          if (which === 'rand' && !/Check/.test(iTxt)) bad(tag + ' det ' + n + ' ' + method + ': no inverse shown');
+          await audit(page, tag + ' det ' + n + '×' + n + ' ' + method + ' ' + which);
+        }
+      }
+      if (n >= 3) {
+        await page.selectOption('[data-dt="method"]', 'cofactor'); await page.waitForTimeout(200);
+        for (const line of ['r2', 'c' + n, 'best']) { await page.selectOption('[data-dt="line"]', line); await page.waitForTimeout(250); await audit(page, tag + ' det ' + n + ' along ' + line); }
+      }
+    }
+    await page.goto(BASE + '#/m1'); await settle(page); await audit(page, tag + ' leaving the labs');
+    await ctx.close();
+  }
+
   console.log('Drawer, theme and progress (phone 390)');
   {
     const { ctx, page } = await newPage(browser, { width: 390, height: 844 });
