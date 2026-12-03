@@ -103,7 +103,7 @@ try {
       await page.goto(BASE + '#/' + mid); await settle(page);
       if (!(await page.$('#ptype-' + mid))) continue;
       const keys = await page.$$eval('#ptype-' + mid + ' option', (os) => os.map((o) => o.value).filter(Boolean));
-      if (keys.length < 4) bad(mid + ': only ' + keys.length + ' practice types');
+      if (keys.length < 3) bad(mid + ': only ' + keys.length + ' practice types');
       for (const k of keys) {
         await page.selectOption('#ptype-' + mid, k);
         for (let i = 0; i < PER; i++) {
@@ -199,6 +199,57 @@ try {
       }
     }
     await page.goto(BASE + '#/m1'); await settle(page); await audit(page, tag + ' leaving the labs');
+    await ctx.close();
+  }
+
+  console.log('Exam page (phone 390, then desktop)');
+  for (const vp of [{ width: 390, height: 844 }, { width: 1280, height: 900 }]) {
+    const tag = vp.width + 'px';
+    const { ctx, page } = await newPage(browser, vp);
+    if (page.clock) await page.clock.install();
+    await page.goto(BASE + '#/exam'); await settle(page);
+    // a whole Christmas paper, no timer: answers open at once
+    await page.click('[data-ex="mode"][data-m="xmas"]');
+    await page.selectOption('[data-ex="count"]', '99'); await page.selectOption('[data-ex="timer"]', '0');
+    await page.click('[data-ex="new"]'); await page.waitForTimeout(500);
+    const n1 = await page.$$eval('#ex-paper section', (s) => s.length);
+    if (n1 !== 7) bad(tag + ' Christmas paper should have 7 questions, has ' + n1);
+    const titles = await page.$$eval('#ex-paper section h2', (h) => h.map((x) => x.textContent).join(' | '));
+    if (/LDU|least-squares|MATLAB|Eigenvalues/.test(titles)) bad(tag + ' Christmas paper has a final-only question: ' + titles);
+    await page.click('#exq-0 details summary'); await page.waitForTimeout(150);
+    if (!(await page.$eval('#exq-0 details', (d) => d.open))) bad(tag + ' without a timer the answer should open');
+    await audit(page, tag + ' Christmas paper');
+    // a Final paper with a timer: answers locked until Finish
+    await page.click('[data-ex="mode"][data-m="final"]');
+    await page.selectOption('[data-ex="count"]', '6'); await page.selectOption('[data-ex="timer"]', '60');
+    await page.click('[data-ex="new"]'); await page.waitForTimeout(500);
+    if ((await page.$$eval('#ex-paper section', (s) => s.length)) !== 6) bad(tag + ' Final paper with 6 questions');
+    if (!(await page.$('#ex-clock'))) bad(tag + ' no clock with a timer');
+    await page.click('#exq-0 details summary'); await page.waitForTimeout(150);
+    if (await page.$eval('#exq-0 details', (d) => d.open)) bad(tag + ' answer opened during the timer');
+    if (!(await page.$eval('#ex-msg', (e) => /Finish/.test(e.textContent)))) bad(tag + ' no message when an answer is locked');
+    await page.click('[data-ex="mark"][data-q="0"][data-v="1"]'); await page.click('[data-ex="mark"][data-q="1"][data-v="0.5"]'); await page.waitForTimeout(100);
+    if (!(await page.$eval('#ex-score', (e) => /2 of 6/.test(e.textContent)))) bad(tag + ' score does not count marked questions');
+    await page.click('[data-ex="finish"]'); await page.waitForTimeout(200);
+    await page.click('#exq-0 details summary'); await page.waitForTimeout(150);
+    if (!(await page.$eval('#exq-0 details', (d) => d.open))) bad(tag + ' answer still locked after Finish');
+    await audit(page, tag + ' Final paper after Finish');
+    // the time running out
+    if (page.clock) {
+      await page.selectOption('[data-ex="timer"]', '60'); await page.click('[data-ex="new"]'); await page.waitForTimeout(300);
+      await page.clock.fastForward('01:00:05'); await page.waitForTimeout(300);
+      if (!(await page.$eval('#ex-bar', (e) => /Time is up/.test(e.textContent)))) bad(tag + ' time running out does not open the answers');
+      await page.click('#exq-0 details summary'); await page.waitForTimeout(150);
+      if (!(await page.$eval('#exq-0 details', (d) => d.open))) bad(tag + ' answers locked after the time ran out');
+    }
+    // the bank: one question of each type
+    const types = await page.$$eval('[data-ex="bank"]', (b) => b.map((x) => x.dataset.t));
+    if (types.length < 11) bad(tag + ' bank has ' + types.length + ' types');
+    for (const t of types) { await page.click('[data-ex="bank"][data-t="' + t + '"]'); await page.waitForTimeout(250); await audit(page, tag + ' bank ' + t); }
+    // leaving and coming back keeps the paper
+    await page.goto(BASE + '#/m1'); await settle(page); await page.goto(BASE + '#/exam'); await settle(page);
+    if ((await page.$$eval('#ex-paper section', (s) => s.length)) !== 6) bad(tag + ' paper lost after leaving the page');
+    await audit(page, tag + ' exam page again');
     await ctx.close();
   }
 

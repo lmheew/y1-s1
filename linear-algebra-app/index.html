@@ -104,6 +104,12 @@
   html.dark ol.steps > li::before { color: #052e1f; }
 
   #main:focus { outline: none; }
+  /* MATLAB code and output, Live Script style */
+  .mcode, .mout { font: 500 .82rem/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow-x: auto; margin: .55rem 0 0; padding: .6rem .85rem; border-radius: .7rem; }
+  .mcode { background: rgba(241, 245, 249, .85); border: 1px solid rgba(148, 163, 184, .35); border-left: 3px solid #0ea5e9; color: #0f172a; }
+  .mout { background: transparent; border: 1px dashed rgba(148, 163, 184, .45); border-left: 3px solid #10b981; color: #334155; margin-top: .35rem; }
+  html.dark .mcode { background: rgba(2, 6, 23, .55); border-color: rgba(148, 163, 184, .2); border-left-color: #38bdf8; color: #e2e8f0; }
+  html.dark .mout { border-color: rgba(148, 163, 184, .25); border-left-color: #34d399; color: #cbd5e1; }
   /* Entry grids in the labs: a matrix of boxes in round brackets */
   .matwrap { position: relative; display: inline-grid; gap: .35rem; padding: .45rem .85rem; align-items: center; }
   .matwrap::before, .matwrap::after { content: ''; position: absolute; top: 0; bottom: 0; width: .6rem; border: 2px solid currentColor; opacity: .45; }
@@ -3445,6 +3451,656 @@ C.m7.worked = function () {
 </script>
 
 <!-- ===================================================================
+     la-mod-m8: Module 8, Application (starter: eigenvalues and least squares)
+     =================================================================== -->
+<script id="la-mod-m8">
+(function (G) {
+'use strict';
+const LA = G.LA, X = LA.H_, { D, M } = X;
+const { F, F0, F1, simp, mat, vec, mul, add, sub, scale, T, eqM, det, inv, eye, pow, trace, dot, norm2, colOf, colAt, tex, texP, texMat, texTerm, texLin, texTuple, texCol, texSqrt, randUnimodular, maxAbs, isIdentity, Poly } = LA;
+const pw = (l) => (l < 0 ? '(' + l + ')' : '' + l);
+/* c1·λ1^n + c2·λ2^n written out (n ≥ 1) */
+function powComb(terms) {
+  let cst = F0; const tt = [];
+  for (const [c, l] of terms) { if (c.isZero() || l === 0) continue; if (l === 1) cst = cst.add(c); else tt.push([c, pw(l) + '^{n}']); }
+  return texLin(tt, cst);
+}
+X.powComb = powComb;
+const lamFactor = (l) => (l === 0 ? '\\lambda' : '(\\lambda ' + texTerm(F(-l), '', false).trim() + ')');
+const charTeX = (tr, d) => '\\lambda^{2}' + texTerm(tr.neg(), '\\lambda', false) + texTerm(d, '', false);
+
+/* 1. Eigenvalues, eigenvectors, diagonalisation and Aⁿ */
+LA.GEN['m8.eig'] = {
+  module: 'm8', label: 'Eigenvalues, diagonalisation and Aⁿ',
+  make(R) {
+    let P = randUnimodular(R, 2, 2), l1 = R.int(-3, 5), l2 = R.int(-3, 5);
+    if (l1 === l2) return null;
+    if (l1 < l2) { [l1, l2] = [l2, l1]; P = P.map((r) => [r[1], r[0]]); }
+    const Pi = inv(P), Dg = mat([[l1, 0], [0, l2]]), A = mul(mul(P, Dg), Pi);
+    if (maxAbs(A) > 12 || A.flat().filter((x) => x.isZero()).length > 1) return null;
+    const tr = trace(A), d = det(A), N = l1 === 3 || l2 === 3 || l1 === -3 || l2 === -3 ? 4 : 5;
+    const E1 = mul(colOf(colAt(P, 0)), [Pi[0]]), E2 = mul(colOf(colAt(P, 1)), [Pi[1]]);
+    const An = A.map((r, i) => r.map((_, j) => powComb([[E1[i][j], l1], [E2[i][j], l2]])));
+    const vecStep = (l, k) => {
+      const B = sub(A, scale(F(l), eye(2))), row = B[0].some((x) => !x.isZero()) ? B[0] : B[1];
+      return D('A - ' + texP(F(l)) + 'I = ' + texMat(B)) + 'Its rows are multiples of each other (that is what ' + M('|A - \\lambda I| = 0') + ' means). The row ' + M(texTuple(row)) + ' gives ' + M(texLin([[row[0], 'x'], [row[1], 'y']]) + ' = 0') + ', so take ' + M('\\mathbf p_' + k + ' = ' + texTuple(colAt(P, k - 1))) + ' (any non-zero multiple works).';
+    };
+    const prompt = '<p>Let</p>' + D('A = ' + texMat(A)) + '<p><strong>(a)</strong> Find the eigenvalues of ' + M('A') + ' and an eigenvector for each. <strong>(b)</strong> Find ' + M('P') + ' and a diagonal ' + M('D') + ' with ' + M('A = PDP^{-1}') + '. <strong>(c)</strong> Find ' + M('A^{n}') + ' and ' + M('A^{' + N + '}') + '.</p>';
+    const steps = [
+      'Characteristic equation ' + M('|A - \\lambda I| = 0') + '. For a ' + M('2\\times2') + ' it is ' + M('\\lambda^{2} - (\\operatorname{tr}A)\\lambda + |A| = 0') + ':' + D(charTeX(tr, d) + ' = ' + lamFactor(l1) + lamFactor(l2) + ' = 0') + 'so ' + M('\\lambda_1 = ' + l1 + ',\\ \\lambda_2 = ' + l2) + '. (Check: their sum is ' + M('\\operatorname{tr}A = ' + tex(tr)) + ' and their product ' + M('|A| = ' + tex(d)) + '.)',
+      '<strong>' + M('\\lambda_1 = ' + l1) + '</strong>: ' + vecStep(l1, 1),
+      '<strong>' + M('\\lambda_2 = ' + l2) + '</strong>: ' + vecStep(l2, 2),
+      'Eigenvectors as the columns of ' + M('P') + ', eigenvalues in the same order on the diagonal of ' + M('D') + ':' + D('P = ' + texMat(P) + ',\\quad D = ' + texMat(Dg) + ',\\quad P^{-1} = ' + X.factored(Pi)) + 'Check: ' + M('AP = PD = ' + texMat(mul(A, P))) + ' ✓',
+      M('A^{n} = PD^{n}P^{-1}') + ', and ' + M('D^{n}') + ' just raises the diagonal to the power ' + M('n') + '. Splitting by eigenvalue (' + M('\\mathbf p_k') + ' times row ' + M('k') + ' of ' + M('P^{-1}') + '):' + D('A^{n} = ' + pw(l1) + '^{n}' + texMat(E1) + ' + ' + pw(l2) + '^{n}' + texMat(E2)) + D('A^{n} = ' + texMat(An, { cell: (s) => s })),
+      'Check ' + M('n = 1') + ': it gives back ' + M('A') + ' ✓. Then' + D('A^{' + N + '} = ' + texMat(pow(A, N)))
+    ];
+    const answer = '<p>' + M('\\lambda = ' + l1 + ',\\ ' + l2) + '; eigenvectors ' + M(texTuple(colAt(P, 0))) + ', ' + M(texTuple(colAt(P, 1))) + ' (or multiples).</p>' + D('P = ' + texMat(P) + ',\\quad D = ' + texMat(Dg)) + D('A^{n} = ' + texMat(An, { cell: (s) => s }) + ',\\qquad A^{' + N + '} = ' + texMat(pow(A, N)));
+    let fOk = true;
+    for (let n = 1; n <= 6; n++) if (!eqM(pow(A, n), add(scale(F(l1).pow(n), E1), scale(F(l2).pow(n), E2)))) fOk = false;
+    const check = X.check([['Ap = λp for both eigenvectors', eqM(mul(A, P), mul(P, Dg))], ['λ₁ + λ₂ = tr A and λ₁λ₂ = |A|', tr.eq(F(l1 + l2)) && d.eq(F(l1 * l2))], ['Aⁿ formula = repeated multiplication for n = 1…6', fOk]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 2. Symmetric matrices: orthogonal diagonalisation */
+const DIRS = [[1, 1], [1, -1], [1, 2], [2, 1], [1, 3], [3, 1], [2, -1], [1, -2]];
+LA.GEN['m8.symq'] = {
+  module: 'm8', label: 'Symmetric A = QDQᵀ',
+  make(R) {
+    const [p, q] = R.pick(DIRS), k = p * p + q * q, l2 = R.int(-3, 3), l1 = l2 + R.pick([1, 2, -1]) * k;
+    if (l1 === l2) return null;
+    const A = add(scale(F(l2), eye(2)), scale(F((l1 - l2) / k), mat([[p * p, p * q], [p * q, q * q]])));
+    if (maxAbs(A) > 12) return null;
+    const Mq = mat([[p, -q], [q, p]]), Dg = mat([[l1, 0], [0, l2]]), tr = trace(A), d = det(A);
+    const s = '\\frac{1}{\\sqrt{' + k + '}}';
+    const prompt = '<p>The matrix ' + M('A') + ' is symmetric:</p>' + D('A = ' + texMat(A)) + '<p>Find an orthogonal matrix ' + M('Q') + ' and a diagonal ' + M('D') + ' with ' + M('Q^{T}AQ = D') + '.</p>';
+    const steps = [
+      D(charTeX(tr, d) + ' = 0 \\quad\\Rightarrow\\quad \\lambda_1 = ' + l1 + ',\\ \\lambda_2 = ' + l2) + 'A symmetric matrix always has real eigenvalues.',
+      'Eigenvectors: from ' + M('A - ' + texP(F(l1)) + 'I = ' + texMat(sub(A, scale(F(l1), eye(2))))) + ' take ' + M('\\mathbf v_1 = ' + texTuple(vec([p, q]))) + '; from ' + M('A - ' + texP(F(l2)) + 'I') + ' take ' + M('\\mathbf v_2 = ' + texTuple(vec([-q, p]))) + '. Their dot product is ' + M(texP(F(p)) + '\\cdot' + texP(F(-q)) + ' + ' + texP(F(q)) + '\\cdot' + texP(F(p)) + ' = 0') + ': for a symmetric matrix, eigenvectors of different eigenvalues are always orthogonal.',
+      'Make them unit vectors (both have length ' + M('\\sqrt{' + k + '}') + ') and use them as the columns of ' + M('Q') + ':' + D('Q = ' + s + texMat(Mq) + ',\\qquad D = ' + texMat(Dg)),
+      M('Q') + ' is orthogonal, so ' + M('Q^{-1} = Q^{T}') + ' and ' + M('A = QDQ^{T}') + '. Check: ' + M('Q^{T}AQ = \\frac{1}{' + k + '}' + texMat(mul(mul(T(Mq), A), Mq)) + ' = ' + texMat(Dg)) + ' ✓'
+    ];
+    const answer = D('Q = ' + s + texMat(Mq) + ',\\qquad D = ' + texMat(Dg));
+    const check = X.check([['QᵀAQ = D (that is MᵀAM = kD)', eqM(mul(mul(T(Mq), A), Mq), scale(F(k), Dg))], ['MᵀM = kI (orthonormal columns after scaling)', eqM(mul(T(Mq), Mq), scale(F(k), eye(2)))]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 3. Projection onto a line, the orthogonal part, distance */
+LA.GEN['m8.proj'] = {
+  module: 'm8', label: 'Projection and distance to a line',
+  make(R) {
+    const n = R.pick([2, 3, 3]), u = R.vec(n, -3, 3), b = R.vec(n, -4, 5);
+    if (u.every((x) => x.isZero())) return null;
+    const c = dot(b, u).div(norm2(u)), p = LA.vscale(c, u), r = LA.vsub(b, p);
+    if (r.every((x) => x.isZero()) || c.isZero()) return null;
+    const prompt = '<p>Let ' + M('\\mathbf u = ' + texTuple(u)) + ' and ' + M('\\mathbf b = ' + texTuple(b)) + '. <strong>(a)</strong> Find the orthogonal projection of ' + M('\\mathbf b') + ' onto the line spanned by ' + M('\\mathbf u') + '. <strong>(b)</strong> Write ' + M('\\mathbf b') + ' as that projection plus a vector orthogonal to ' + M('\\mathbf u') + '. <strong>(c)</strong> Find the distance from the point ' + M('\\mathbf b') + ' to the line.</p>';
+    const steps = [
+      D('\\operatorname{proj}_{\\mathbf u}\\mathbf b = \\frac{\\mathbf b\\cdot\\mathbf u}{\\mathbf u\\cdot\\mathbf u}\\,\\mathbf u = \\frac{' + tex(dot(b, u)) + '}{' + tex(norm2(u)) + '}' + texTuple(u) + ' = ' + texTuple(p)),
+      'The rest is orthogonal to ' + M('\\mathbf u') + ':' + D('\\mathbf b - \\operatorname{proj}_{\\mathbf u}\\mathbf b = ' + texTuple(r)) + 'Check: ' + M(texTuple(r) + '\\cdot' + texTuple(u) + ' = ' + tex(dot(r, u))) + ' ✓',
+      'The distance to the line is the length of that orthogonal part:' + D('\\|' + texTuple(r) + '\\| = \\sqrt{' + tex(norm2(r)) + '} = ' + texSqrt(norm2(r)))
+    ];
+    const answer = D('\\operatorname{proj}_{\\mathbf u}\\mathbf b = ' + texTuple(p) + ',\\quad \\mathbf b - \\operatorname{proj} = ' + texTuple(r) + ',\\quad d = ' + texSqrt(norm2(r)));
+    const check = X.check([['(b − proj)·u = 0', dot(r, u).isZero()], ['Pythagoras: ‖b‖² = ‖proj‖² + ‖b − proj‖²', norm2(b).eq(norm2(p).add(norm2(r)))]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 4. Least-squares line */
+LA.GEN['m8.lsq'] = {
+  module: 'm8', label: 'Least-squares line',
+  make(R) {
+    const xs = R.shuffle([-2, -1, 0, 1, 2, 3, 4]).slice(0, 4).sort((a, b) => a - b), ys = xs.map(() => R.int(-3, 6));
+    const A = xs.map((x) => [F1, F(x)]), b = ys.map((y) => F(y));
+    if (LA.rank(A.map((r, i) => r.concat([b[i]]))) < 3) return null; // exactly on a line: no least squares needed
+    const AtA = mul(T(A), A), Atb = X.apply(T(A), b), c = X.apply(inv(AtA), Atb), r = LA.vsub(b, X.apply(A, c));
+    const pts = xs.map((x, i) => '(' + x + ',\\ ' + ys[i] + ')').join(',\\ ');
+    const prompt = '<p>Find the least-squares line ' + M('y = c_0 + c_1x') + ' through the points ' + M(pts) + '.</p>';
+    const steps = [
+      'Asking the line to pass through every point gives ' + M('A\\mathbf c = \\mathbf b') + ' with one equation per point:' + D('A = ' + texMat(A) + ',\\quad \\mathbf c = \\begin{pmatrix} c_0\\\\ c_1\\end{pmatrix},\\quad \\mathbf b = ' + texCol(b)) + 'The points are not on one line, so this system has no roots. Least squares takes the ' + M('\\mathbf c') + ' that makes ' + M('\\|A\\mathbf c - \\mathbf b\\|') + ' smallest.',
+      'It solves the normal equations ' + M('A^{T}A\\,\\mathbf c = A^{T}\\mathbf b') + ':' + D('A^{T}A = ' + texMat(AtA) + ',\\qquad A^{T}\\mathbf b = ' + texCol(Atb)) + '(the entries are ' + M('n,\\ \\sum x,\\ \\sum x^{2}') + ' and ' + M('\\sum y,\\ \\sum xy') + ').',
+      'Solve the ' + M('2\\times2') + ' system (' + M('|A^{T}A| = ' + tex(det(AtA))) + '):' + D('c_0 = ' + tex(c[0]) + ',\\qquad c_1 = ' + tex(c[1])),
+      'Check: the leftovers ' + M('\\mathbf b - A\\mathbf c = ' + texTuple(r)) + ' are orthogonal to both columns of ' + M('A') + ' (they add up to ' + M('0') + ', and so do the leftovers times ' + M('x') + ') ✓'
+    ];
+    const answer = D('y = ' + X.affTeX(c[0], [[c[1], 'x']]));
+    const check = X.check([['Aᵀ(b − Ac) = 0', X.apply(T(A), r).every((x) => x.isZero())], ['Agrees with the textbook formulas for c₁', c[1].eq(F(4).mul(F(xs.reduce((s, x, i) => s + x * ys[i], 0))).sub(F(xs.reduce((s, x) => s + x, 0)).mul(F(ys.reduce((s, y) => s + y, 0)))).div(F(4 * xs.reduce((s, x) => s + x * x, 0) - xs.reduce((s, x) => s + x, 0) ** 2)))]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* ---------- Worked example data ---------- */
+LA.WORKED.m8 = {
+  A: mat([[4, 1], [2, 3]]),
+  verify() {
+    const A = this.A, P = mat([[1, 1], [1, -2]]), Dg = mat([[5, 0], [0, 2]]);
+    const E1 = scale(F(1, 3), mat([[2, 1], [2, 1]])), E2 = scale(F(1, 3), mat([[1, -1], [-2, 2]]));
+    let ok = true; for (let n = 1; n <= 7; n++) if (!eqM(pow(A, n), add(scale(F(5).pow(n), E1), scale(F(2).pow(n), E2)))) ok = false;
+    const An = (n) => scale(F(1, 3), mat([[2 * 5 ** n + 2 ** n, 5 ** n - 2 ** n], [2 * 5 ** n - 2 * 2 ** n, 5 ** n + 2 * 2 ** n]]));
+    let ok2 = true; for (let n = 1; n <= 7; n++) if (!eqM(pow(A, n), An(n))) ok2 = false;
+    const Am = mat([[1, 0], [1, 1], [1, 2], [1, 3]]), b = vec([1, 2, 2, 4]), AtA = mul(T(Am), Am), Atb = X.apply(T(Am), b), c = X.apply(inv(AtA), Atb), r = LA.vsub(b, X.apply(Am, c));
+    return [
+      ['characteristic equation λ² − 7λ + 10 = (λ − 5)(λ − 2)', trace(A).eq(F(7)) && det(A).eq(F(10))],
+      ['AP = PD with P = [[1, 1], [1, −2]], D = diag(5, 2); P⁻¹ = [[2/3, 1/3], [1/3, −1/3]]', eqM(mul(A, P), mul(P, Dg)) && eqM(inv(P), mat([['2/3', '1/3'], ['1/3', '-1/3']]))],
+      ['Aⁿ = 5ⁿE₁ + 2ⁿE₂ and the entry formula', ok && ok2],
+      ['least squares: AᵀA = [[4, 6], [6, 14]], Aᵀb = (9, 18), c₀ = c₁ = 9/10', eqM(AtA, mat([[4, 6], [6, 14]])) && eqM([Atb], [vec([9, 18])]) && c[0].eq(F(9, 10)) && c[1].eq(F(9, 10))],
+      ['residuals 1/10, 1/5, −7/10, 2/5 are orthogonal to both columns', eqM([r], [vec(['1/10', '1/5', '-7/10', '2/5'])]) && X.apply(T(Am), r).every((x) => x.isZero())]
+    ];
+  }
+};
+
+/* ---------- Content ---------- */
+const C = LA.CONTENT;
+C.m8 = {};
+C.m8.intro = String.raw`<span class="inline-block rounded-lg warn px-2 py-0.5 text-sm font-medium text-amber-800 dark:text-amber-200">May or may not be in this course — update after the Application classes.</span> A short start on two classic applications: eigenvalues with diagonalisation, and orthogonality with least squares.`;
+C.m8.bigIdea = String.raw`
+<div class="rounded-xl warn p-3 text-sm text-amber-900 dark:text-amber-100"><strong>Starter module.</strong> The Application block (4–15 Jan) hasn't been taught yet, so this page follows the usual first-year topics from Anton, not the course's slides. It may or may not be in this course: update it after the Application classes.</div>
+<p><strong>Eigenvalues.</strong> Most vectors change direction when multiplied by $A$. An <strong>eigenvector</strong> keeps its line: $A\mathbf v = \lambda\mathbf v$, so $A$ just stretches it by its <strong>eigenvalue</strong> $\lambda$ (try the transformation lab: the dashed lines). Since $(A - \lambda I)\mathbf v = \mathbf 0$ must have a non-zero root, $|A - \lambda I| = 0$: the characteristic equation.</p>
+<p>With a full set of eigenvectors as the columns of $P$, $A = PDP^{-1}$ with $D$ diagonal. Then $A^{n} = PD^{n}P^{-1}$: powers of a matrix become powers of numbers.</p>
+<p><strong>Least squares.</strong> A system with no roots, such as “a line through four points that aren't on a line”, still has a best approximate root: the one that makes $\|A\mathbf x - \mathbf b\|$ smallest. The leftover $\mathbf b - A\mathbf x$ is then orthogonal to the columns of $A$, which gives the <strong>normal equations</strong> $A^{T}A\mathbf x = A^{T}\mathbf b$.</p>`;
+C.m8.rules = [
+  ['Eigenvalues and eigenvectors', String.raw`$$A\mathbf v = \lambda\mathbf v,\ \mathbf v \ne \mathbf 0\qquad\Longleftrightarrow\qquad |A - \lambda I| = 0,\ \ (A - \lambda I)\mathbf v = \mathbf 0$$<p>For $2\times2$: $\lambda^{2} - (\operatorname{tr}A)\lambda + |A| = 0$. Always $\lambda_1 + \dots + \lambda_n = \operatorname{tr}A$ and $\lambda_1\cdots\lambda_n = |A|$. Triangular matrices: the eigenvalues are the diagonal entries.</p>`],
+  ['Diagonalisation', String.raw`$$A = PDP^{-1},\qquad P = (\mathbf p_1\ \cdots\ \mathbf p_n),\quad D = \operatorname{diag}(\lambda_1, \dots, \lambda_n),\qquad A^{k} = PD^{k}P^{-1}$$<p>Possible exactly when $A$ has $n$ independent eigenvectors; distinct eigenvalues are enough. $\begin{pmatrix}1&1\\0&1\end{pmatrix}$ is not diagonalisable (one eigenvector line only).</p>`],
+  ['Symmetric matrices', String.raw`<p>A real symmetric matrix has real eigenvalues, and eigenvectors of different eigenvalues are orthogonal. With unit eigenvectors as columns, $Q$ is orthogonal:</p>$$A = QDQ^{T},\qquad Q^{T}Q = I$$`],
+  ['Projection onto a line', String.raw`$$\operatorname{proj}_{\mathbf u}\mathbf b = \frac{\mathbf b\cdot\mathbf u}{\mathbf u\cdot\mathbf u}\,\mathbf u$$$$(\mathbf b - \operatorname{proj}_{\mathbf u}\mathbf b)\cdot\mathbf u = 0$$<p>The distance from $\mathbf b$ to the line is $\|\mathbf b - \operatorname{proj}_{\mathbf u}\mathbf b\|$.</p>`],
+  ['Least squares', String.raw`$$A^{T}A\,\hat{\mathbf x} = A^{T}\mathbf b,\qquad A^{T}(\mathbf b - A\hat{\mathbf x}) = \mathbf 0$$<p>Line $y = c_0 + c_1x$ through $(x_i, y_i)$: rows $(1,\ x_i)$ in $A$, the $y_i$ in $\mathbf b$, so $A^{T}A = \begin{pmatrix} n & \sum x\\ \sum x & \sum x^{2}\end{pmatrix}$ and $A^{T}\mathbf b = \begin{pmatrix}\sum y\\ \sum xy\end{pmatrix}$.</p>`]
+];
+C.m8.types = [
+  { name: 'Eigenvalues and eigenvectors',
+    looks: String.raw`“Find the eigenvalues and eigenvectors of $A$.”`,
+    steps: [String.raw`Solve $|A - \lambda I| = 0$.`, String.raw`For each $\lambda$, solve $(A - \lambda I)\mathbf v = \mathbf 0$: the rows are dependent, one row is enough for a $2\times2$.`, String.raw`Check $A\mathbf v = \lambda\mathbf v$.`],
+    tricks: [String.raw`Sum of eigenvalues = trace, product = determinant: check both.`, String.raw`For $\begin{pmatrix}a&b\\c&d\end{pmatrix}$, $(b,\ \lambda - a)$ is an eigenvector when it isn't $\mathbf 0$.`],
+    mistakes: [String.raw`Giving $\mathbf 0$ as an eigenvector.`, String.raw`Using $|A| - \lambda$ instead of $|A - \lambda I|$.`] },
+  { name: 'Diagonalise and compute Aⁿ',
+    looks: String.raw`“Find $P$ and $D$ with $A = PDP^{-1}$, and hence $A^{n}$.”`,
+    steps: [String.raw`Eigenvalues and eigenvectors.`, String.raw`$P$: eigenvectors as columns; $D$: eigenvalues in the same order.`, String.raw`$P^{-1}$, then $A^{n} = PD^{n}P^{-1}$.`, String.raw`Check $n = 1$.`],
+    tricks: [String.raw`$A^{n} = \lambda_1^{n}E_1 + \lambda_2^{n}E_2$ with $E_k = \mathbf p_k\,(\text{row } k \text{ of } P^{-1})$: no full triple product needed.`],
+    mistakes: [String.raw`Mismatched order of columns in $P$ and entries in $D$.`, String.raw`$A^{n} = P^{n}D^{n}P^{-n}$.`] },
+  { name: 'Orthogonal diagonalisation (symmetric A)',
+    looks: String.raw`“$A$ is symmetric. Find an orthogonal $Q$ with $Q^{T}AQ$ diagonal.”`,
+    steps: [String.raw`Eigenvalues and eigenvectors.`, String.raw`Normalise each eigenvector to length $1$.`, String.raw`$Q$ = unit eigenvectors as columns; then $Q^{T}AQ = D$.`],
+    tricks: [String.raw`In $2\times2$, once you have $(p, q)$ the other eigenvector is $(-q, p)$.`],
+    mistakes: [String.raw`Forgetting to normalise (then $Q^{T} \ne Q^{-1}$).`] },
+  { name: 'Projection and least squares',
+    looks: String.raw`“Project $\mathbf b$ onto $\mathbf u$.” “Find the least-squares line through these points.”`,
+    steps: [String.raw`Projection: $\frac{\mathbf b\cdot\mathbf u}{\mathbf u\cdot\mathbf u}\mathbf u$.`, String.raw`Least squares: write $A$ and $\mathbf b$, form $A^{T}A$ and $A^{T}\mathbf b$, solve the $2\times2$.`, String.raw`Check that the leftover is orthogonal to the columns of $A$.`],
+    tricks: [String.raw`For a line fit, the leftovers add up to $0$: a quick check.`],
+    mistakes: [String.raw`Solving $A\mathbf x = \mathbf b$ directly (it has no roots).`, String.raw`Swapping $c_0$ and $c_1$ (intercept and slope).`] }
+];
+C.m8.worked = function () {
+  const A = LA.WORKED.m8.A, P = mat([[1, 1], [1, -2]]), Dg = mat([[5, 0], [0, 2]]), Pi = inv(P);
+  const E1 = mul(colOf(colAt(P, 0)), [Pi[0]]), E2 = mul(colOf(colAt(P, 1)), [Pi[1]]);
+  const question = String.raw`<ol class="list-none pl-0 space-y-1.5">
+<li><strong>(1)</strong> For $\mathord{A = ${texMat(A)}}$ find the eigenvalues and eigenvectors, diagonalise $A$, and find $A^{n}$.</li>
+<li><strong>(2)</strong> Find the least-squares line $y = c_0 + c_1x$ through $(0, 1)$, $(1, 2)$, $(2, 2)$, $(3, 4)$.</li>
+</ol>`;
+  const steps = [
+    String.raw`<strong>(1)</strong> $\operatorname{tr}A = 7$, $|A| = 12 - 2 = 10$:$$\lambda^{2} - 7\lambda + 10 = (\lambda - 5)(\lambda - 2) = 0\quad\Rightarrow\quad \lambda_1 = 5,\ \lambda_2 = 2.$$`,
+    String.raw`$A - 5I = \begin{pmatrix}-1 & 1\\ 2 & -2\end{pmatrix}$: $-x + y = 0$, so $\mathbf p_1 = (1, 1)$. $\ A - 2I = \begin{pmatrix}2 & 1\\ 2 & 1\end{pmatrix}$: $2x + y = 0$, so $\mathbf p_2 = (1, -2)$.$$P = ${texMat(P)},\quad D = ${texMat(Dg)},\quad P^{-1} = ${X.factored(Pi)}$$`,
+    String.raw`$A^{n} = PD^{n}P^{-1} = 5^{n}\,\mathbf p_1(\text{row 1 of }P^{-1}) + 2^{n}\,\mathbf p_2(\text{row 2 of }P^{-1})$:$$A^{n} = 5^{n}${X.factored(E1)} + 2^{n}${X.factored(E2)} = \frac13\begin{pmatrix} 2\cdot5^{n} + 2^{n} & 5^{n} - 2^{n}\\ 2\cdot5^{n} - 2\cdot2^{n} & 5^{n} + 2\cdot2^{n}\end{pmatrix}$$<p>Check $n = 1$: $\frac13\begin{pmatrix}12 & 3\\ 6 & 9\end{pmatrix} = A$ ✓.</p>`,
+    String.raw`<strong>(2)</strong> $n = 4$, $\sum x = 6$, $\sum x^{2} = 14$, $\sum y = 9$, $\sum xy = 0 + 2 + 4 + 12 = 18$. Normal equations:$$\begin{pmatrix}4 & 6\\ 6 & 14\end{pmatrix}\begin{pmatrix}c_0\\ c_1\end{pmatrix} = \begin{pmatrix}9\\ 18\end{pmatrix}$$<p>The determinant is $56 - 36 = 20$, so $c_0 = \dfrac{9\cdot14 - 6\cdot18}{20} = \dfrac{18}{20} = \dfrac{9}{10}$ and $c_1 = \dfrac{4\cdot18 - 6\cdot9}{20} = \dfrac{9}{10}$.</p>`,
+    String.raw`The line is $y = \frac{9}{10} + \frac{9}{10}x$. Check: the leftovers $y_i - (c_0 + c_1x_i)$ are $\frac{1}{10}, \frac{1}{5}, -\frac{7}{10}, \frac{2}{5}$; they add up to $0$, and $0\cdot\frac{1}{10} + 1\cdot\frac15 + 2\cdot(-\frac{7}{10}) + 3\cdot\frac25 = 0$ ✓.`
+  ];
+  const answer = String.raw`<p>(1) $\lambda = 5, 2$; $P = \begin{pmatrix}1&1\\1&-2\end{pmatrix}$, $D = \operatorname{diag}(5, 2)$; $A^{n} = \frac13\begin{pmatrix} 2\cdot5^{n} + 2^{n} & 5^{n} - 2^{n}\\ 2\cdot5^{n} - 2\cdot2^{n} & 5^{n} + 2\cdot2^{n}\end{pmatrix}$. (2) $y = \frac{9}{10} + \frac{9}{10}x$.</p>`;
+  return { question, steps, answer };
+};
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<!-- ===================================================================
+     la-mod-m9: Module 9, MATLAB corner
+     =================================================================== -->
+<script id="la-mod-m9">
+(function (G) {
+'use strict';
+const LA = G.LA, X = LA.H_, { D, M } = X;
+const { F, F0, F1, Frac, Cx, simp, mat, vec, mul, T, eqM, det, inv, eye, rank, rref, tex, texMat, texTuple, isIdentity, randUnimodular } = LA;
+const Hs = LA.H;
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+
+/* ---------- Double precision, the way MATLAB's det, inv and \ work (LU with partial pivoting) ---------- */
+const ML = LA.ML = {};
+ML.luDet = (A) => {
+  const n = A.length, Mm = A.map((r) => r.slice()); let d = 1;
+  for (let k = 0; k < n; k++) {
+    let p = k; for (let i = k + 1; i < n; i++) if (Math.abs(Mm[i][k]) > Math.abs(Mm[p][k])) p = i;
+    if (Mm[p][k] === 0) return 0;
+    if (p !== k) { [Mm[p], Mm[k]] = [Mm[k], Mm[p]]; d = -d; }
+    d *= Mm[k][k];
+    for (let i = k + 1; i < n; i++) { const f = Mm[i][k] / Mm[k][k]; for (let j = k; j < n; j++) Mm[i][j] -= f * Mm[k][j]; }
+  }
+  return d;
+};
+ML.luSolve = (A, b) => { // b: array, or matrix (columns) for several right-hand sides
+  const n = A.length, B = Array.isArray(b[0]) ? b.map((r) => r.slice()) : b.map((x) => [x]), m = B[0].length, Mm = A.map((r, i) => r.concat(B[i]));
+  for (let k = 0; k < n; k++) {
+    let p = k; for (let i = k + 1; i < n; i++) if (Math.abs(Mm[i][k]) > Math.abs(Mm[p][k])) p = i;
+    [Mm[p], Mm[k]] = [Mm[k], Mm[p]];
+    for (let i = k + 1; i < n; i++) { const f = Mm[i][k] / Mm[k][k]; for (let j = k; j < n + m; j++) Mm[i][j] -= f * Mm[k][j]; }
+  }
+  const Xs = Array.from({ length: n }, () => Array(m).fill(0));
+  for (let c = 0; c < m; c++) for (let i = n - 1; i >= 0; i--) { let s = Mm[i][n + c]; for (let j = i + 1; j < n; j++) s -= Mm[i][j] * Xs[j][c]; Xs[i][c] = s / Mm[i][i]; }
+  return Array.isArray(b[0]) ? Xs : Xs.map((r) => r[0]);
+};
+ML.luInv = (A) => ML.luSolve(A, A.map((_, i) => A.map((__, j) => (i === j ? 1 : 0))));
+ML.hilb = (n) => Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => F(1, i + j + 1)));
+ML.num = (A) => A.map((r) => r.map((x) => simp(x).toNumber()));
+/* What MATLAB's format short prints */
+ML.short = (x) => {
+  if (Object.is(x, -0)) x = 0;
+  if (Number.isInteger(x) && Math.abs(x) < 1e9) return String(x);
+  const a = Math.abs(x);
+  if (a >= 1e-3 && a < 1e5) return x.toFixed(4);
+  return x.toExponential(4).replace(/e([+-])(\d)$/, 'e$10$2');
+};
+ML.cx = (z) => { // a complex double in format short
+  const re = z.re.toNumber(), im = z.im.toNumber();
+  return re.toFixed(4) + (im < 0 ? ' - ' : ' + ') + Math.abs(im).toFixed(4) + 'i';
+};
+ML.matrix = (name, rows) => { // rows of strings, right-aligned in columns
+  const w = rows[0].map((_, j) => Math.max(...rows.map((r) => r[j].length)));
+  return name + ' =\n\n' + rows.map((r) => '   ' + r.map((s, j) => s.padStart(w[j] + 3)).join('')).join('\n');
+};
+ML.dbl = (name, A) => { const N = A.map((r) => r.map(Number)); const allInt = N.flat().every((x) => Number.isInteger(x)); return ML.matrix(name, N.map((r) => r.map((x) => (allInt ? String(x) : x.toFixed(4))))); };
+ML.sym = (name, A) => { // a symbolic matrix the way MATLAB shows it: [a, b; …] row by row
+  const S = A.map((r) => r.map((x) => { x = simp(x); return x instanceof Frac ? x.toString() : x.toString().replace(/(\d)i/g, '$1i'); }));
+  const w = S[0].map((_, j) => Math.max(...S.map((r) => r[j].length)));
+  return name + ' =\n\n' + S.map((r) => '[' + r.map((s, j) => s.padStart(w[j])).join(', ') + ']').join('\n');
+};
+ML.scalar = (name, s) => name + ' =\n\n    ' + s;
+ML.code = (lines) => '<pre class="mcode" translate="no">' + esc(lines.join('\n')) + '</pre>';
+ML.out = (text) => '<pre class="mout" translate="no">' + esc(text) + '</pre>';
+ML.cell = (code, out) => ML.code(code) + (out ? ML.out(out) : '');
+/* exact facts about Hilbert matrices */
+ML.hilbDetFormula = (n) => { // det H_n = c_n^4 / c_{2n}, c_k = 1!2!…(k−1)!
+  const c = (k) => { let p = 1n, f = 1n; for (let i = 1n; i < BigInt(k); i++) { f *= i; p *= f; } return p; };
+  return new Frac(c(n) ** 4n, c(2 * n));
+};
+ML.sci = (x) => { const [mm, e] = x.toExponential(4).split('e'); return mm + '\\times 10^{' + (+e) + '}'; };
+ML.norm1 = (A) => A[0].map((_, j) => A.reduce((s, r) => s.add(simp(r[j]).abs()), F0)).reduce((m, x) => (x.gt(m) ? x : m), F0);
+
+/* 1. Commands for det, inv, \, rref, rank, and what they print */
+LA.GEN['m9.cmd'] = {
+  module: 'm9', label: 'Commands and their output',
+  make(R) {
+    const d = R.pick([1, -1, 2, -2, 3, 4, -5, 6]), A = X.randDetMatrix(R, 3, d, 5);
+    if (!A) return null;
+    const b = R.vec(3, -4, 6), An = ML.num(A), bn = b.map((x) => x.toNumber());
+    const Ai = inv(A), xs = X.apply(Ai, b), RR = rref(A.map((r, i) => r.concat([b[i]])));
+    const fdet = ML.luDet(An), finv = ML.luInv(An), fx = ML.luSolve(An, bn);
+    const toMat = (A2) => '[' + A2.map((r) => r.map((x) => x.toString()).join(' ')).join('; ') + ']';
+    const code = ['A = ' + toMat(A) + ';', 'b = [' + b.map((x) => x.toString()).join('; ') + '];', 'det(A)', 'inv(A)', 'inv(sym(A))', 'x = A\\b', 'rref([A b])', 'rank(A)'];
+    const prompt = '<p>In MATLAB, find the determinant and the inverse of ' + M('A') + ' (as decimals and as exact fractions), the root of ' + M('A\\mathbf x = \\mathbf b') + ', the RREF of ' + M('[A\\,|\\,\\mathbf b]') + ' and the rank of ' + M('A') + '. Write the commands and predict what MATLAB prints.</p>' + D('A = ' + texMat(A) + ',\\qquad \\mathbf b = ' + LA.texCol(b));
+    const rrN = RR.map((r) => r.map((x) => x.toNumber()));
+    const steps = [
+      'Enter the matrices (spaces separate entries, semicolons separate rows; a semicolon at the end of a line hides its output):' + ML.code(code.slice(0, 2)),
+      M('|A|') + ' and ' + M('A^{-1}') + ' in double precision (about 16 significant digits; format short shows 4 decimals):' + ML.cell(['det(A)'], ML.scalar('ans', ML.short(fdet))) + ML.cell(['inv(A)'], ML.dbl('ans', finv.map((r) => r.map((x) => Math.round(x * 1e10) / 1e10)))) +
+        'The exact value is ' + M('|A| = ' + tex(det(A))) + (Number.isInteger(fdet) ? '.' : '; a printout such as ' + M(ML.short(fdet)) + ' means the double is a hair away from the integer.'),
+      '<strong>Exact</strong> answers, as the exam wants them: turn the matrix into a symbolic one with ' + '<code class="inl">sym</code>' + ':' + ML.cell(['inv(sym(A))'], ML.sym('ans', Ai)) + 'Use ' + '<code class="inl">double(ans)</code>' + ' at the very end if a decimal is needed. (' + '<code class="inl">format rat</code>' + ' shows fractions too, but they are only rational approximations of the doubles.)',
+      'Solve with the backslash, which does elimination directly (faster and more accurate than ' + '<code class="inl">inv(A)*b</code>' + '):' + ML.cell(['x = A\\b'], ML.dbl('x', fx.map((v) => [Math.round(v * 1e10) / 1e10]))) + 'Exactly: ' + M('\\mathbf x = ' + texTuple(xs)) + '.',
+      ML.cell(['rref([A b])', 'rank(A)'], ML.dbl('ans', rrN) + '\n\n' + ML.scalar('ans', String(rank(A)))) + 'Both use a tolerance on tiny numbers, so for exact work use ' + '<code class="inl">rref(sym([A b]))</code>' + '.'
+    ];
+    const answer = ML.code(code) + '<p>Exact values: ' + M('|A| = ' + tex(det(A))) + ', ' + M('\\mathbf x = ' + texTuple(xs)) + ', rank ' + M('3') + '.</p>' + D('A^{-1} = ' + X.factored(Ai));
+    const close = (a, e) => Math.abs(a - e) <= 1e-9 * Math.max(1, Math.abs(e));
+    const check = X.check([
+      ['Double det, inv and \\ agree with the exact values', close(fdet, det(A).toNumber()) && finv.every((r, i) => r.every((x, j) => close(x, Ai[i][j].toNumber()))) && fx.every((v, i) => close(v, xs[i].toNumber()))],
+      ['A·A⁻¹ = I exactly; RREF is [I | x]', isIdentity(mul(A, Ai)) && RR.every((r, i) => r[3].eq(xs[i]))]
+    ]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 2. Hilbert matrices: exact versus double */
+LA.GEN['m9.hilb'] = {
+  module: 'm9', label: 'Hilbert matrices and conditioning',
+  make(R) {
+    const n = R.pick([3, 4, 5]), H = ML.hilb(n), Hi = inv(H), d = det(H), c1 = ML.norm1(H).mul(ML.norm1(Hi));
+    const Hn = ML.num(H), ones = Array(n).fill(1), b = Hn.map((r) => r.reduce((s, x) => s + x, 0)), xs = ML.luSolve(Hn, b), err = Math.max(...xs.map((x) => Math.abs(x - 1)));
+    const big = R.pick([10, 12]), Hb = ML.hilb(big), db = det(Hb), fb = ML.luDet(ML.num(Hb)), rel = Math.abs(fb - db.toNumber()) / db.toNumber();
+    const prompt = '<p>Let ' + M('H') + ' be the ' + M(n + '\\times ' + n) + ' Hilbert matrix, ' + M('h_{ij} = \\frac{1}{i+j-1}') + ' (' + '<code class="inl">hilb(' + n + ')</code>' + ').</p><p><strong>(a)</strong> Find ' + M('|H|') + ' and ' + M('H^{-1}') + ' exactly in MATLAB. <strong>(b)</strong> Find ' + '<code class="inl">cond(H,1)</code>' + ' and say how many digits a double-precision solve of ' + M('H\\mathbf x = \\mathbf b') + ' can lose. <strong>(c)</strong> Why is ' + '<code class="inl">det(hilb(' + big + '))</code>' + ' in double precision not to be trusted?</p>';
+    const steps = [
+      'Exact arithmetic with ' + '<code class="inl">sym</code>' + ':' + ML.cell(['H = hilb(' + n + ');', 'det(sym(H))', 'inv(sym(H))'], ML.scalar('ans', d.toString()) + '\n\n' + ML.sym('ans', Hi)) +
+        'So ' + M('|H| = ' + tex(d)) + ', and ' + M('H^{-1}') + ' has <strong>integer</strong> entries (' + '<code class="inl">invhilb(' + n + ')</code>' + ' gives the same).',
+      'The condition number measures how much relative errors can grow: ' + M('\\operatorname{cond}_1(H) = \\|H\\|_1\\,\\|H^{-1}\\|_1') + ' (largest column sum of absolute values, times the same for the inverse):' + ML.cell(['cond(H,1)'], ML.scalar('ans', ML.short(c1.toNumber()))) +
+        'Exactly ' + M(tex(c1)) + '. Doubles carry about ' + M('16') + ' significant digits, so a solve can lose about ' + M('\\log_{10}' + tex(c1) + ' \\approx ' + Math.round(Math.log10(c1.toNumber()))) + ' of them. Here, solving ' + M('H\\mathbf x = \\mathbf b') + ' with ' + M('\\mathbf b') + ' the row sums (exact root ' + M('(1, \\dots, 1)') + ') with the same double-precision LU as MATLAB gives an error of about ' + M(ML.sci(err)) + '.',
+      'Bigger Hilbert matrices are much worse. Exactly, ' + M('|H_{' + big + '}| \\approx ' + ML.sci(db.toNumber())) + '; LU in double precision gives a value off by about ' + M((rel * 100).toPrecision(2) + '\\%') + '. Each step\'s rounding error is magnified by the conditioning, and ' + M('|H|') + ' is tiny although ' + M('H') + ' is invertible — so a small ' + '<code class="inl">det</code>' + ' is not a test for singularity either. Use ' + '<code class="inl">det(sym(H))</code>' + ', or ' + '<code class="inl">cond</code>' + ' / ' + '<code class="inl">rank</code>' + ' to judge invertibility.'
+    ];
+    const answer = '<p>' + M('|H| = ' + tex(d)) + '; ' + M('H^{-1}') + ' is the integer matrix below; ' + M('\\operatorname{cond}_1(H) = ' + tex(c1)) + '.</p>' + D('H^{-1} = ' + texMat(Hi));
+    const check = X.check([
+      ['|Hₙ| equals the product formula cₙ⁴/c₂ₙ', d.eq(ML.hilbDetFormula(n)) && db.eq(ML.hilbDetFormula(big))],
+      ['H⁻¹ is an integer matrix and H·H⁻¹ = I', Hi.flat().every((x) => x.isInt()) && isIdentity(mul(H, Hi))],
+      ['Double LU is accurate for small n and loses digits for large n', err < 1e-9 && rel > 1e-8]
+    ]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* 3. Complex matrices: ' is the conjugate transpose */
+LA.GEN['m9.ct'] = {
+  module: 'm9', label: "A' versus A.' for complex matrices",
+  make(R) {
+    const [m, n] = R.pick([[2, 2], [2, 3]]);
+    const A = Array.from({ length: m }, () => Array.from({ length: n }, () => simp(new Cx(F(R.int(-2, 3)), F(R.int(-2, 2))))));
+    if (A.flat().filter((z) => !z.isReal()).length < 2) return null;
+    const ml = (z) => { z = simp(z); if (z instanceof Frac) return z.toString(); const re = z.re, im = z.im; return (re.isZero() ? '' : re.toString()) + (im.sign() < 0 ? '-' : re.isZero() ? '' : '+') + (im.abs().isOne() ? '' : im.abs().toString()) + 'i'; };
+    const code = ['A = [' + A.map((r) => r.map(ml).join(' ')).join('; ') + '];', "A'", "A.'", "A'*A"];
+    const cxRows = (B) => B.map((r) => r.map((z) => ML.cx(Cx.from(z))));
+    const AsA = mul(Hs(A), A);
+    const prompt = '<p>In MATLAB, ' + M('A = ' + texMat(A)) + '. What do ' + "<code class=\"inl\">A'</code>" + ', ' + "<code class=\"inl\">A.'</code>" + ' and ' + "<code class=\"inl\">A'*A</code>" + ' give, in the course notation?</p>';
+    const steps = [
+      "In MATLAB the apostrophe is the <strong>conjugate transpose</strong>: " + "<code class=\"inl\">A'</code>" + ' is ' + M('A^{*}') + ', not ' + M('A^{T}') + '. The plain transpose is ' + "<code class=\"inl\">A.'</code>" + '. For real matrices they agree, which is why the difference is easy to miss.' + ML.cell([code[0], code[1]], ML.matrix('ans', cxRows(Hs(A)))),
+      ML.cell([code[2]], ML.matrix('ans', cxRows(T(A)))) + 'So ' + M("\\texttt{A'} = A^{*} = " + texMat(Hs(A))) + ' and ' + M("\\texttt{A.'} = A^{T}") + '.',
+      ML.cell([code[3]], ML.matrix('ans', cxRows(AsA))) + 'This is ' + M('A^{*}A') + ' (Hermitian, real diagonal), not ' + M('A^{T}A') + '.'
+    ];
+    const answer = D("A' = A^{*} = " + texMat(Hs(A)) + ",\\qquad A.' = A^{T} = " + texMat(T(A))) + D("A'*A = A^{*}A = " + texMat(AsA));
+    const check = X.check([["A' is the conjugate transpose and A.' the transpose", eqM(Hs(A), LA.conjM(T(A))) && !eqM(Hs(A), T(A))], ['A*A is Hermitian', LA.isHermitian(AsA)]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* ---------- Worked example data ---------- */
+const HILB_NS = [4, 8, 10, 12, 13, 15];
+ML.hilbTable = () => HILB_NS.map((n) => { const e = det(ML.hilb(n)), f = ML.luDet(ML.num(ML.hilb(n))); return { n, exact: e, f, rel: Math.abs(f - e.toNumber()) / e.toNumber() }; });
+LA.WORKED.m9 = {
+  verify() {
+    const H = ML.hilb(4), Hi = inv(H), tbl = ML.hilbTable(), at = (n) => tbl.find((r) => r.n === n);
+    const IH4 = mat([[16, -120, 240, -140], [-120, 1200, -2700, 1680], [240, -2700, 6480, -4200], [-140, 1680, -4200, 2800]]);
+    return [
+      ['det(hilb(4)) = 1/6048000 ≈ 1.6534e-07', det(H).eq(F(1, 6048000)) && ML.short(det(H).toNumber()) === '1.6534e-07'],
+      ['inv(sym(hilb(4))) as written', eqM(Hi, IH4)],
+      ['cond(hilb(4), 1) = 28375: column sums 25/12 and 13620', ML.norm1(H).eq(F(25, 12)) && ML.norm1(Hi).eq(F(13620)) && ML.norm1(H).mul(ML.norm1(Hi)).eq(F(28375))],
+      ['double LU: tiny error for n = 4 and 8, about 0.01% at n = 10, several % at n = 12, worse after', at(4).rel < 1e-10 && at(8).rel < 1e-6 && at(10).rel > 1e-5 && at(10).rel < 1e-3 && at(12).rel > 0.01 && at(12).rel < 0.2 && at(13).rel > 0.5],
+      ['the exact determinants are all positive (|Hₙ| = cₙ⁴/c₂ₙ)', tbl.every((r) => r.exact.sign() > 0 && r.exact.eq(ML.hilbDetFormula(r.n)))]
+    ];
+  }
+};
+
+/* ---------- Content ---------- */
+const C = LA.CONTENT;
+C.m9 = {};
+C.m9.intro = String.raw`MATLAB for the computing parts of the course: the commands, exact answers with <code class="inl">sym</code>, and why some matrices fool floating point.`;
+C.m9.bigIdea = String.raw`
+<p>MATLAB computes in <strong>double precision</strong>: about 16 significant digits, rounded at every step. For most small matrices that is invisible. Two habits make it safe for exam work:</p>
+<ul>
+<li><strong>Exact answers</strong>: wrap the matrix in <code class="inl">sym(...)</code> and MATLAB works with exact fractions, like the hand method. Convert with <code class="inl">double(...)</code> only at the very end, if a decimal is wanted.</li>
+<li><strong>Trust, but check the conditioning</strong>: rounding errors can be magnified by up to the condition number <code class="inl">cond(A)</code>. The Hilbert matrices <code class="inl">hilb(n)</code>, with entries $\frac{1}{i+j-1}$, are the classic warning: perfectly invertible, but so ill-conditioned that a plain <code class="inl">det</code> or <code class="inl">inv</code> in double precision gets visibly wrong from about $n = 10$.</li>
+</ul>
+<p>One more trap: in MATLAB the apostrophe <code class="inl">A'</code> is the <em>conjugate</em> transpose $A^{*}$; the plain transpose $A^{T}$ is <code class="inl">A.'</code>.</p>`;
+C.m9.rules = [
+  ['Entering matrices', String.raw`<pre class="mcode" translate="no">A = [1 2; 3 4]       % spaces (or commas) between entries, ; between rows
+b = [5; 6]           % a column
+A(2,1)               % one entry; A(:,1) is column 1, A(2,:) row 2
+eye(3), zeros(2,3), ones(2)
+z = 3 - 2i           % complex numbers use i (or j)</pre><p>A semicolon at the end of a line hides its output.</p>`],
+  ['Operations', String.raw`<pre class="mcode" translate="no">A*B      % matrix product     A.*B   % entry by entry
+A^2      % A*A               A.^2   % each entry squared
+A'       % conjugate transpose A*   A.'    % transpose A^T
+det(A)   inv(A)   rank(A)   trace(A)</pre><p>For a real matrix <code class="inl">A'</code> and <code class="inl">A.'</code> agree; for a complex one they don't.</p>`],
+  ['Solving systems', String.raw`<pre class="mcode" translate="no">x = A\b          % solves Ax = b by elimination (preferred)
+x = inv(A)*b     % works, but slower and less accurate
+rref([A b])      % reduced row echelon form of [A | b]
+null(A)          % basis of the roots of Ax = 0</pre>`],
+  ['Exact arithmetic', String.raw`<pre class="mcode" translate="no">S = sym(A);       % exact (symbolic) copy of A
+det(S), inv(S)    % exact fractions, e.g. [-2, 1; 3/2, -1/2]
+rref(sym([A b]))  % exact RREF
+double(ans)       % decimal value at the end
+format rat        % show doubles as nearby fractions
+format long       % show 15 digits; format short is the default</pre><p><code class="inl">format rat</code> only <em>displays</em> fractions close to the doubles; <code class="inl">sym</code> really computes exactly.</p>`],
+  ['Conditioning and Hilbert matrices', String.raw`<pre class="mcode" translate="no">H = hilb(5)        % h_ij = 1/(i+j-1)
+invhilb(5)         % its exact inverse (integers)
+cond(H)            % condition number (2-norm); cond(H,1) uses column sums
+eps                % 2.2204e-16, the spacing of doubles near 1</pre><p>A solve in double precision can lose about $\log_{10}(\operatorname{cond}A)$ of its roughly 16 digits.</p>`],
+  ['Eigenvalues', String.raw`<pre class="mcode" translate="no">eig(A)            % eigenvalues
+[V, D] = eig(A)   % columns of V: eigenvectors; D diagonal, A*V = V*D
+eig(sym(A))       % exact eigenvalues</pre>`]
+];
+C.m9.types = [
+  { name: 'Compute with MATLAB',
+    looks: String.raw`“Using MATLAB, find $|A|$, $A^{-1}$ and the RREF of $[A\,|\,\mathbf b]$. Write the commands you used.”`,
+    steps: [String.raw`Enter $A$ and $\mathbf b$.`, String.raw`One command per quantity: <code class="inl">det</code>, <code class="inl">inv</code>, <code class="inl">rref</code>, <code class="inl">rank</code>, <code class="inl">A\b</code>.`, String.raw`Copy the answer with the number of decimals asked for, or exactly if you used <code class="inl">sym</code>.`],
+    tricks: [String.raw`Check an inverse in MATLAB too: <code class="inl">A*inv(A)</code> should print the identity.`, String.raw`<code class="inl">format long</code> before copying decimals that must be accurate to many places.`],
+    mistakes: [String.raw`<code class="inl">A^-1</code> versus <code class="inl">A.^-1</code> (the second inverts each entry).`, String.raw`Forgetting the semicolon between rows and getting one long row.`] },
+  { name: 'Exact versus decimal answers',
+    looks: String.raw`“Give $A^{-1}$ as exact fractions.” “Give the answer to 4 decimal places.”`,
+    steps: [String.raw`Exact: <code class="inl">inv(sym(A))</code>, <code class="inl">det(sym(A))</code>.`, String.raw`Decimals: compute exactly, then <code class="inl">double(...)</code>, or use the double result with enough digits shown.`],
+    tricks: [String.raw`$0.3333$ is not $\frac13$: a printed decimal is always rounded.`],
+    mistakes: [String.raw`Trusting <code class="inl">format rat</code> as exact: it is a nearby fraction, not the true value.`] },
+  { name: 'Ill-conditioning: Hilbert matrices',
+    looks: String.raw`“Compute <code class="inl">det(hilb(12))</code> in MATLAB and exactly. Explain the difference.”`,
+    steps: [String.raw`Exact value: <code class="inl">det(sym(hilb(n)))</code>.`, String.raw`Double value: <code class="inl">det(hilb(n))</code>.`, String.raw`Compare with <code class="inl">cond(hilb(n))</code>: errors can grow by roughly that factor.`],
+    tricks: [String.raw`$\log_{10}(\operatorname{cond})$ ≈ number of digits that may be lost out of about $16$.`, String.raw`A tiny determinant is not by itself a sign of near-singularity (think of $0.1I$ for a large size); <code class="inl">cond</code> is the right measure.`],
+    mistakes: [String.raw`Calling <code class="inl">hilb(12)</code> singular because its determinant is about $10^{-78}$.`] },
+  { name: "Complex matrices: A' versus A.'",
+    looks: String.raw`“Compute $A^{*}A$ in MATLAB for a complex $A$.”`,
+    steps: [String.raw`$A^{*}$ is <code class="inl">A'</code>; $A^{T}$ is <code class="inl">A.'</code>.`, String.raw`So $A^{*}A$ is <code class="inl">A'*A</code> and $A^{T}A$ is <code class="inl">A.'*A</code>.`],
+    tricks: [String.raw`A Hermitian check: <code class="inl">isequal(A, A')</code>; a unitary check: <code class="inl">A'*A</code> should print the identity.`],
+    mistakes: [String.raw`Using <code class="inl">A'</code> where the question means the plain transpose of a complex matrix.`] }
+];
+C.m9.worked = function () {
+  const H = ML.hilb(4), Hi = inv(H), tbl = ML.hilbTable();
+  const rows = tbl.map((r) => '<tr class="border-t border-slate-500/15"><td class="py-1.5 pr-3">' + M(String(r.n)) + '</td><td class="py-1.5 pr-3">' + M(ML.sci(r.exact.toNumber())) + '</td><td class="py-1.5 pr-3">' + M(ML.sci(r.f)) + '</td><td class="py-1.5">' + M(r.rel < 1e-6 ? ML.sci(r.rel) : String(Math.round(r.rel * 1e4) / 100) + '\\%') + '</td></tr>').join('');
+  const last = tbl[tbl.length - 1];
+  const question = String.raw`<p>A Live Script on the $4\times4$ Hilbert matrix $H = \bigl(\frac{1}{i+j-1}\bigr)$:</p><ol class="list-none pl-0 space-y-1.5"><li><strong>(1)</strong> Find $|H|$ in double precision and exactly.</li><li><strong>(2)</strong> Find $H^{-1}$ exactly, and <code class="inl">cond(H,1)</code>.</li><li><strong>(3)</strong> What happens to <code class="inl">det(hilb(n))</code> as $n$ grows, and why?</li></ol>`;
+  const steps = [
+    String.raw`<strong>(1)</strong>` + ML.cell(['H = hilb(4)'], ML.dbl('H', ML.num(H).map((r) => r.map((x) => Math.round(x * 1e4) / 1e4)))) + ML.cell(['det(H)'], ML.scalar('ans', ML.short(ML.luDet(ML.num(H))))) + ML.cell(['det(sym(H))'], ML.scalar('ans', det(H).toString())) +
+      String.raw`<p>So $|H| = \frac{1}{6048000}$. The double value is right to about 14 digits: for $n = 4$ nothing goes wrong yet.</p>`,
+    String.raw`<strong>(2)</strong>` + ML.cell(['inv(sym(H))'], ML.sym('ans', Hi)) + ML.cell(['cond(H,1)'], ML.scalar('ans', '28375')) +
+      String.raw`<p>The inverse has integer entries (the same as <code class="inl">invhilb(4)</code>). The 1-norm condition number is the largest absolute column sum of $H$, $1 + \frac12 + \frac13 + \frac14 = \frac{25}{12}$, times that of $H^{-1}$, $240 + 2700 + 6480 + 4200 = 13620$: $\frac{25}{12}\cdot 13620 = 28375$. So a double-precision solve with $H$ may lose about $\log_{10}28375 \approx 4.5$ of its 16 digits.</p>`,
+    String.raw`<strong>(3)</strong> The condition number of <code class="inl">hilb(n)</code> grows roughly like $e^{3.5n}$, and the determinant in double precision follows. Exact values against partial-pivoting LU in doubles (what <code class="inl">det</code> does; computed here, so MATLAB's last digits may differ, but not the size of the error):<div class="scroll-x"><table class="w-full text-sm mt-2 min-w-[24rem]"><thead><tr class="text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400"><th class="pb-1 pr-3 font-semibold">n</th><th class="pb-1 pr-3 font-semibold">exact |H|</th><th class="pb-1 pr-3 font-semibold">double LU</th><th class="pb-1 font-semibold">relative error</th></tr></thead><tbody>${rows}</tbody></table></div>` +
+      String.raw`<p class="mt-2">Every pivot is rounded, and the conditioning magnifies those small errors. By $n = 12$ the answer is off by several percent` + (last.f < 0 ? String.raw`, and at $n = ${last.n}$ it even comes out <strong>negative</strong>, although every Hilbert determinant is positive` : '') + String.raw`. The cure is exact arithmetic: <code class="inl">det(sym(hilb(n)))</code>.</p>`
+  ];
+  const answer = String.raw`<p>(1) $|H| = \frac{1}{6048000} \approx 1.6534\times10^{-7}$. (2) $H^{-1}$ = <code class="inl">invhilb(4)</code> (integers); <code class="inl">cond(H,1)</code> $= 28375$. (3) The double-precision value drifts away from the exact one as the condition number explodes; use <code class="inl">sym</code>.</p>`;
+  return { question, steps, answer };
+};
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<!-- ===================================================================
+     la-exam: exam-style questions and papers (no DOM; tests.mjs runs it)
+     =================================================================== -->
+<script id="la-exam">
+(function (G) {
+'use strict';
+const LA = G.LA, X = LA.H_, { D, M } = X;
+const { F, F0, F1, Cx, simp, mat, vec, mul, add, sub, scale, T, eqM, det, detCofactor, inv, eye, conjM, colAt, solve, tex, texP, texMat, texTuple, texCol, texDet, isIdentity, isUnitary, isHermitian, randUnimodular, maxAbs } = LA;
+const Hs = LA.H, EX = LA.EXAM = {};
+const L8 = 'abcdefgh';
+const partHead = (i) => '<p class="m-0 mt-3 font-semibold">(' + L8[i] + ')</p>';
+
+/* Several generators as one question with parts (a), (b), … */
+function compose(keys) {
+  return (R) => {
+    const ps = keys.map((k) => LA.GEN[k].make(R));
+    if (ps.some((p) => !p)) return null;
+    return {
+      prompt: ps.map((p, i) => partHead(i) + p.prompt).join(''),
+      answer: ps.map((p, i) => partHead(i) + p.answer).join(''),
+      steps: ps.flatMap((p, i) => p.steps.map((s, j) => (j === 0 ? '<strong>(' + L8[i] + ')</strong> ' : '') + s)),
+      check: { ok: ps.every((p) => p.check.ok), notes: ps.flatMap((p) => p.check.notes), failed: ps.flatMap((p) => p.check.failed) }
+    };
+  };
+}
+EX.compose = compose;
+const unit = (R) => R.pick([LA.I, LA.I.neg(), simp(new Cx(F1, F1))]);
+function squareFor(R, n, cx) { // a clean square matrix: |A| = ±1 (times a unit when complex)
+  const U = randUnimodular(R, n, 3);
+  if (!cx) return U;
+  const k = R.int(0, n - 1), u = unit(R);
+  return U.map((r, i) => (i === k ? r.map((x) => simp(x.mul(u))) : r));
+}
+
+/* Exam type 1: several matrices of different sizes */
+const TPL = [[['A', 2, 2, 1], ['B', 2, 3, 0], ['C', 3, 3, 0]], [['A', 2, 2, 1], ['B', 2, 3, 1], ['C', 3, 2, 0]],
+  [['A', 2, 2, 0], ['B', 3, 2, 1], ['C', 2, 3, 0], ['D', 3, 3, 1]], [['A', 3, 3, 1], ['B', 3, 2, 0], ['C', 2, 2, 1], ['D', 2, 3, 0]]];
+LA.GEN['ex.products'] = {
+  module: 'exam', label: 'Products, A*, determinants, inverses',
+  make(R) {
+    const tpl = R.pick(TPL);
+    const ent = (cx) => (cx && R.chance(0.5) ? simp(new Cx(F(R.int(-2, 2)), F(R.nz(-2, 2)))) : F(R.int(-2, 3)));
+    const Ms = tpl.map(([nm, m, n, cx]) => {
+      let A = m === n ? squareFor(R, m, cx) : Array.from({ length: m }, () => Array.from({ length: n }, () => ent(cx)));
+      if (cx && A.flat().every((x) => x.isReal())) A = A.map((r, i) => r.map((x, j) => (i === 0 && j === 0 ? simp(x.add(LA.I)) : x)));
+      return { nm, A, cx };
+    });
+    if (Ms.some((o) => o.A.length === o.A[0].length && maxAbs(o.A) > 6)) return null;
+    const prods = [];
+    for (const Xo of Ms) for (const Yo of Ms) if (Xo !== Yo && Xo.A[0].length === Yo.A.length) prods.push({ nm: Xo.nm + Yo.nm, X: Xo, Y: Yo, P: mul(Xo.A, Yo.A) });
+    if (prods.length < 2 || prods.length > 6) return null;
+    const sq = Ms.filter((o) => o.A.length === o.A[0].length);
+    const sz = (A) => A.length + '\\times ' + A[0].length;
+    const pairs = Ms.map((o) => o.nm + ' = ' + texMat(o.A));
+    const prompt = '<p>Let</p>' + D(pairs.slice(0, 2).join(',\\qquad ')) + D(pairs.slice(2).join(',\\qquad ')) +
+      '<p><strong>(a)</strong> Find every product ' + M('XY') + ' (' + M('X \\ne Y') + ' from ' + Ms.map((o) => M(o.nm)).join(', ') + ') that is defined. <strong>(b)</strong> Find the Hermitian conjugate of each matrix. <strong>(c)</strong> Find every determinant that is defined. <strong>(d)</strong> Find every inverse that exists.</p>';
+    const chips = [];
+    for (const Xo of Ms) for (const Yo of Ms) if (Xo !== Yo) { const ok = Xo.A[0].length === Yo.A.length; chips.push(X.chip(M(Xo.nm + Yo.nm) + ': ' + M('(' + sz(Xo.A) + ')(' + sz(Yo.A) + ')') + ' → ' + (ok ? M(Xo.A.length + '\\times ' + Yo.A[0].length) : 'not defined'), ok)); }
+    const detLine = (o) => {
+      const d = det(o.A);
+      if (o.A.length === 2) return D('|' + o.nm + '| = ' + X.det2Expr(o.A) + ' = ' + tex(d));
+      const b = X.bestLine(o.A), e = X.expandLine(o.A, b.line, b.k);
+      return D('\\begin{aligned}|' + o.nm + '| &= ' + e.l1 + ' \\\\ &= ' + e.l2 + ' = ' + tex(d) + '\\end{aligned}');
+    };
+    const invLine = (o) => {
+      const d = det(o.A);
+      if (d.isZero()) return '<p>' + M('|' + o.nm + '| = 0') + ', so ' + M(o.nm) + ' has no inverse.</p>';
+      const Ai = inv(o.A);
+      if (o.A.length === 2) { const [[a, b], [c, e]] = o.A; return D(o.nm + '^{-1} = \\frac{1}{' + tex(d) + '}' + texMat([[e, b.neg()], [c.neg(), a]]) + ' = ' + X.factored(Ai)); }
+      return D(o.nm + '^{-1} = \\frac{1}{|' + o.nm + '|}\\operatorname{adj}' + o.nm + ' = ' + X.scalarTeX(F1.div(d)) + texMat(LA.adj(o.A)) + ' = ' + X.factored(Ai));
+    };
+    const steps = [
+      'Sizes first: ' + Ms.map((o) => M(o.nm) + ' is ' + M(sz(o.A))).join(', ') + '. ' + M('XY') + ' needs (columns of ' + M('X') + ') = (rows of ' + M('Y') + '):<div class="grid sm:grid-cols-2 gap-1.5 mt-2">' + chips.join('') + '</div>',
+      ...prods.map((p) => 'Row by column' + (p.X.cx || p.Y.cx ? ' (with ' + M('i^{2} = -1') + ')' : '') + ':' + D(p.nm + ' = ' + (p.P.length * p.P[0].length <= 4 ? X.exprMat(p.X.A, p.Y.A) + ' = ' : '') + texMat(p.P))),
+      'Hermitian conjugates: conjugate every entry and transpose (for a real matrix that is just the transpose):' + Ms.map((o) => D(o.nm + '^{*} = ' + texMat(Hs(o.A)))).join(''),
+      'Only square matrices have determinants: ' + sq.map((o) => M(o.nm)).join(' and ') + '.' + sq.map(detLine).join(''),
+      'Inverses exist for the square matrices with a non-zero determinant:' + sq.map(invLine).join('') + 'Check each with ' + M('XX^{-1} = I') + ' ✓'
+    ];
+    const answer = '<p><strong>(a)</strong></p>' + D(prods.map((p) => p.nm + ' = ' + texMat(p.P)).join(',\\qquad ')) + '<p><strong>(b)</strong></p>' + D(Ms.map((o) => o.nm + '^{*} = ' + texMat(Hs(o.A))).join(',\\qquad ')) +
+      '<p><strong>(c)</strong> ' + sq.map((o) => M('|' + o.nm + '| = ' + tex(det(o.A)))).join(', ') + '. <strong>(d)</strong></p>' + D(sq.filter((o) => !det(o.A).isZero()).map((o) => o.nm + '^{-1} = ' + X.factored(inv(o.A))).join(',\\qquad '));
+    const check = X.check([
+      ['Every defined product agrees with the column method; the others really fail', prods.every((p) => eqM(p.P, X.colMethod(p.X.A, p.Y.A))) && Ms.every((a) => Ms.every((b) => a === b || (a.A[0].length === b.A.length) === LA.canMul(a.A, b.A)))],
+      ['A* = conj(Aᵀ) for each', Ms.every((o) => eqM(Hs(o.A), conjM(T(o.A))))],
+      ['Determinants agree with cofactor expansion; inverses give I', sq.every((o) => det(o.A).eq(detCofactor(o.A)) && (det(o.A).isZero() || isIdentity(mul(o.A, inv(o.A)))))]
+    ]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* Exam type 2: a linear map from images of points, then a rotation */
+LA.GEN['ex.lintrans'] = {
+  module: 'exam', label: 'A linear map from images of points',
+  make(R) {
+    const Mm = randUnimodular(R, 2, 2), A = X.randDetMatrix(R, 2, R.pick([1, -1, 2, -2, 3, -3, 4, 5]), 4);
+    if (!A) return null;
+    const P = colAt(Mm, 0), Q = colAt(Mm, 1), Pp = X.apply(A, P), Qp = X.apply(A, Q), Mp = mul(A, Mm), Mi = inv(Mm);
+    const a = R.nz(-2, 2), b = R.nz(-2, 2), Rv = LA.vadd(LA.vscale(F(a), P), LA.vscale(F(b), Q)), Rp = X.apply(A, Rv);
+    const s = R.vec(2, -3, 3); if (s.every((x) => x.isZero())) return null;
+    const w = X.apply(A, s), deg = R.pick([30, 45, 60, 90, 120, 135, 150, 180, -60, -90]), Rot = X.rot(deg), RA = mul(Rot, A), SP = X.apply(Rot, Pp);
+    if (maxAbs(Mp) > 12) return null;
+    const th = X.radTeX(deg), { cos, sin } = LA.trigExact(deg);
+    const prompt = '<p>A linear map ' + M('T:\\mathbb R^{2}\\to\\mathbb R^{2}') + ' has ' + M('T' + texTuple(P) + ' = ' + texTuple(Pp)) + ' and ' + M('T' + texTuple(Q) + ' = ' + texTuple(Qp)) + '.</p>' +
+      '<p><strong>(a)</strong> Find ' + M('T' + texTuple(Rv)) + ' without finding a matrix. <strong>(b)</strong> Find the representation matrix ' + M('A') + ' of ' + M('T') + '. <strong>(c)</strong> Find the point ' + M('\\mathbf x') + ' with ' + M('T(\\mathbf x) = ' + texTuple(w)) + '. <strong>(d)</strong> ' + M('S') + ' is ' + M('T') + ' followed by the rotation through ' + M(th) + ' about the origin. Find the representation matrix of ' + M('S') + ' and ' + M('S' + texTuple(P)) + '.</p>';
+    const steps = [
+      '<strong>(a)</strong> ' + M(texTuple(Rv) + ' = ' + texLin2(a, P, b, Q)) + ', so by linearity' + D('T' + texTuple(Rv) + ' = ' + LA.texTerm(F(a), texTuple(Pp), true) + LA.texTerm(F(b), texTuple(Qp), false) + ' = ' + texTuple(Rp)),
+      '<strong>(b)</strong> Points and images as columns: ' + M("AM = M'") + ', so ' + M("A = M'M^{-1}") + '.' + D("M = " + texMat(Mm) + ",\\quad M' = " + texMat(Mp) + ',\\quad M^{-1} = ' + texMat(Mi)) + D("A = M'M^{-1} = " + texMat(A)) + 'Check: ' + M('A' + texCol(Rv) + ' = ' + texCol(Rp)) + ', as in (a) ✓',
+      '<strong>(c)</strong> ' + M('|A| = ' + tex(det(A)) + ' \\ne 0') + ', so ' + M('\\mathbf x = A^{-1}' + texCol(w)) + ' with ' + M('A^{-1} = ' + X.factored(inv(A))) + ':' + D('\\mathbf x = ' + texCol(s)),
+      '<strong>(d)</strong> With ' + M('\\cos' + th + ' = ' + tex(cos)) + ' and ' + M('\\sin' + th + ' = ' + tex(sin)) + ', the rotation is ' + M('R = ' + texMat(Rot)) + '. ' + M('T') + ' acts first, so it stands on the right:' + D('[S] = RA = ' + texMat(RA)) + D('S' + texTuple(P) + ' = R\\,T' + texTuple(P) + ' = R' + texCol(Pp) + ' = ' + texCol(SP)) + 'Check: the rotation keeps length, ' + M('\\|S' + texTuple(P) + '\\|^{2} = ' + tex(simp(LA.norm2(SP))) + ' = \\|' + texTuple(Pp) + '\\|^{2}') + ' ✓'
+    ];
+    const answer = '<p>(a) ' + M('T' + texTuple(Rv) + ' = ' + texTuple(Rp)) + '. (c) ' + M('\\mathbf x = ' + texTuple(s)) + '.</p>' + D('\\text{(b)}\\ \\ A = ' + texMat(A) + '\\qquad \\text{(d)}\\ \\ [S] = ' + texMat(RA) + ',\\ \\ S' + texTuple(P) + ' = ' + texTuple(SP));
+    const check = X.check([['AM = M′, and A·(combination) = combination of images', eqM(mul(A, Mm), Mp) && X.apply(A, Rv).every((x, i) => x.eq(Rp[i]))], ['A x = w', X.apply(A, s).every((x, i) => x.eq(w[i]))], ['[S]P = R(T(P)), and lengths are kept', X.apply(RA, P).every((x, i) => x.eq(SP[i])) && simp(LA.norm2(SP)).eq(LA.norm2(Pp))]]);
+    return { prompt, answer, steps, check };
+  }
+};
+function texLin2(a, P, b, Q) { return LA.texTerm(F(a), texTuple(P), true) + LA.texTerm(F(b), texTuple(Q), false); }
+
+/* Exam type 3: four equations in four unknowns */
+LA.GEN['ex.system4'] = {
+  module: 'exam', label: 'A system of four equations',
+  make(R) {
+    let A, b;
+    if (R.chance(0.3)) { A = X.randDetMatrix(R, 4, R.pick([1, -1, 2]), 5); if (!A) return null; b = X.apply(A, R.vec(4, -3, 4)); }
+    else { const sys = X.fromRREF(R, 4, 4, R.pick([2, 3, 3]), true); if (!sys) return null; A = sys.A; b = sys.b; }
+    const vars = ['x', 'y', 'z', 'w'], s = solve(A, b), red = s.red;
+    if (red.steps.length > 13) return null;
+    const prompt = '<p>Solve the system. If the roots are indeterminate, give them with parameters.</p>' + D(X.sysTeX(A, b, vars));
+    const steps = [
+      'Augmented matrix:' + D(texMat(A.map((r, i) => r.concat([b[i]])), { aug: 4 })),
+      'Gauss–Jordan elimination:' + X.stepsHTML(red, 4),
+      s.type === 'unique'
+        ? M('\\operatorname{rank}A = \\operatorname{rank}(A\\,|\\,\\mathbf b) = 4') + ': a <strong>unique</strong> root.' + D(vars.map((v, i) => v + ' = ' + tex(s.x[i])).join(',\\quad '))
+        : (() => { const pr = X.paramRoots(s, vars); return M('\\operatorname{rank}A = \\operatorname{rank}(A\\,|\\,\\mathbf b) = ' + s.rankA + ' < 4') + ': <strong>indeterminate</strong>, ' + (4 - s.rankA) + ' parameter' + (4 - s.rankA > 1 ? 's' : '') + '. Free: ' + s.free.map((f, k) => M(vars[f] + ' = ' + pr.ps[k])).join(', ') + '.' + D('\\begin{aligned}' + pr.lines.map((l) => l.replace(' = ', ' &= ')).join(' \\\\ ') + '\\end{aligned}') + D(pr.vecForm); })(),
+      'Check: substitute into all four equations ✓'
+    ];
+    const answer = s.type === 'unique' ? D(vars.map((v, i) => v + ' = ' + tex(s.x[i])).join(',\\quad ')) : '<p>Indeterminate:</p>' + D(X.paramRoots(s, vars).vecForm);
+    const check = X.check([['Particular root solves Ax = b; directions solve Av = 0', X.apply(A, s.x).every((x, i) => x.eq(b[i])) && (s.basis || []).every((v) => X.apply(A, v).every((x) => x.isZero()))], ['Consistent', s.type !== 'none']]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* Exam type 6b: true or false on determinants and unitary matrices */
+const randUnitary = (R, n) => { const p = R.shuffle([...Array(n).keys()]); return Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (j === p[i] ? R.pick([F1, F(-1), LA.I, LA.I.neg()]) : F0))); };
+const randCx = (R, n) => Array.from({ length: n }, () => Array.from({ length: n }, () => simp(new Cx(F(R.int(-3, 3)), F(R.int(-3, 3))))));
+const randHerm = (R, n) => { const B = randCx(R, n); return add(B, Hs(B)); };
+const dI = mat([['i', 0], [0, 1]]);
+const TF = [
+  { s: String.raw`$|A + B| = |A| + |B|$ for all $2\times2$ matrices $A, B$.`, t: false, why: String.raw`Take $A = B = I$: $|2I| = 4$, but $|I| + |I| = 2$.`, v: () => !det(add(eye(2), eye(2))).eq(F(2)) },
+  { s: String.raw`$|cA| = c^{n}|A|$ for every $n\times n$ matrix $A$ and number $c$.`, t: true, why: String.raw`Each of the $n$ rows gives one factor $c$.`, v: (R) => { const A = randCx(R, 3), c = simp(new Cx(F(2), F1)); return det(scale(c, A)).eq(c.pow(3).mul(det(A))); } },
+  { s: String.raw`$|A^{*}| = |A|$ for every complex square matrix $A$.`, t: false, why: String.raw`In general $|A^{*}| = \overline{|A|}$. For $A = \begin{pmatrix} i & 0\\ 0 & 1\end{pmatrix}$, $|A| = i$ but $|A^{*}| = -i$.`, v: () => det(dI).eq(LA.I) && det(Hs(dI)).eq(LA.I.neg()) },
+  { s: String.raw`$|A^{*}| = \overline{|A|}$ for every complex square matrix $A$.`, t: true, why: String.raw`$|A^{T}| = |A|$, and conjugating every entry conjugates the determinant.`, v: (R) => { const A = randCx(R, 3); return det(Hs(A)).eq(det(A).conj()); } },
+  { s: String.raw`If $U$ is unitary, then $|U| = 1$.`, t: false, why: String.raw`$\begin{pmatrix} i & 0\\ 0 & 1\end{pmatrix}$ is unitary with $|U| = i$ (and a reflection has $|U| = -1$).`, v: () => isUnitary(dI) && !det(dI).eq(F1) },
+  { s: String.raw`If $U$ is unitary, then the modulus of $|U|$ is $1$.`, t: true, why: String.raw`$1 = |I| = |U^{*}U| = \overline{|U|}\,|U|$.`, v: (R) => { const U = randUnitary(R, 3); const d = Cx.from(det(U)); return isUnitary(U) && d.abs2().eq(F1); } },
+  { s: String.raw`The product of two unitary matrices is unitary.`, t: true, why: String.raw`$(UV)^{*}(UV) = V^{*}U^{*}UV = V^{*}V = I$.`, v: (R) => isUnitary(mul(randUnitary(R, 3), randUnitary(R, 3))) },
+  { s: String.raw`The sum of two unitary matrices is unitary.`, t: false, why: String.raw`$I + I = 2I$, and $(2I)^{*}(2I) = 4I \ne I$.`, v: () => !isUnitary(add(eye(2), eye(2))) },
+  { s: String.raw`Every Hermitian matrix has a real determinant.`, t: true, why: String.raw`$|A| = |A^{*}| = \overline{|A|}$, and a number equal to its conjugate is real.`, v: (R) => { const Hm = randHerm(R, 3); return isHermitian(Hm) && Cx.from(det(Hm)).isReal(); } },
+  { s: String.raw`Every unitary matrix is Hermitian.`, t: false, why: String.raw`$\begin{pmatrix} i & 0\\ 0 & 1\end{pmatrix}$ is unitary but not Hermitian (its diagonal is not real).`, v: () => isUnitary(dI) && !isHermitian(dI) },
+  { s: String.raw`If $U$ is unitary, then $U^{-1} = U^{*}$.`, t: true, why: String.raw`That is the definition: $U^{*}U = I$.`, v: (R) => { const U = randUnitary(R, 3); return eqM(inv(U), Hs(U)); } },
+  { s: String.raw`$|AB| = |BA|$ for all $n\times n$ matrices $A, B$.`, t: true, why: String.raw`Both equal $|A|\,|B|$, even though $AB \ne BA$ in general.`, v: (R) => { const A = randCx(R, 3), B = randCx(R, 3); return det(mul(A, B)).eq(det(mul(B, A))); } },
+  { s: String.raw`If $|A| = 0$, then $A$ has a row of zeros.`, t: false, why: String.raw`$\begin{pmatrix} 1 & 2\\ 2 & 4\end{pmatrix}$ has $|A| = 0$ and no zero row: its rows are proportional.`, v: () => det(mat([[1, 2], [2, 4]])).isZero() },
+  { s: String.raw`$|A^{-1}| = \dfrac{1}{|A|}$ for every invertible $A$.`, t: true, why: String.raw`$|A|\,|A^{-1}| = |AA^{-1}| = |I| = 1$.`, v: (R) => { const A = LA.randUnimodular(R, 3, 4); const A2 = A.map((r, i) => (i ? r : r.map((x) => x.mul(F(2))))); return det(inv(A2)).eq(det(A2).inv()); } },
+  { s: String.raw`Every real orthogonal matrix has $|A| = \pm 1$.`, t: true, why: String.raw`$|A|^{2} = |A^{T}|\,|A| = |A^{T}A| = |I| = 1$.`, v: () => [X.rot(60), X.reflM(2)].every((A) => LA.isOrthogonal(A) && det(A).abs().eq(F1)) },
+  { s: String.raw`A real unitary matrix is orthogonal.`, t: true, why: String.raw`For a real matrix $A^{*} = A^{T}$, so $A^{*}A = I$ says $A^{T}A = I$.`, v: () => isUnitary(X.reflM(F(1, 2))) && LA.isOrthogonal(X.reflM(F(1, 2))) }
+];
+EX.TF = TF;
+LA.GEN['ex.tf'] = {
+  module: 'exam', label: 'True or false: determinants and unitary matrices',
+  make(R) {
+    let pick;
+    for (let t = 0; t < 50; t++) { pick = R.shuffle(TF).slice(0, 5); const nt = pick.filter((x) => x.t).length; if (nt >= 2 && nt <= 3) break; }
+    const prompt = '<p>True or false? Give a reason or a counterexample.</p><ol class="list-none pl-0 space-y-1">' + pick.map((x, i) => '<li><strong>(' + (i + 1) + ')</strong> ' + x.s + '</li>').join('') + '</ol>';
+    const steps = pick.map((x, i) => '<strong>(' + (i + 1) + ') ' + (x.t ? 'True' : 'False') + '.</strong> ' + x.why);
+    const answer = '<p>' + pick.map((x, i) => '(' + (i + 1) + ') ' + (x.t ? 'true' : 'false')).join(', ') + '.</p>';
+    const check = X.check([['Each claim was tested (true ones on random matrices, false ones on their counterexample)', pick.every((x) => x.v(R))]]);
+    return { prompt, answer, steps, check };
+  }
+};
+
+/* ---------- The question types and papers ---------- */
+EX.types = [
+  { id: 'products', title: 'Matrices of different sizes: products, A*, determinants, inverses', modules: [1, 2, 3, 5], pts: 16, make: (R) => LA.GEN['ex.products'].make(R) },
+  { id: 'lintrans', title: 'A linear map from images of points, then a rotation', modules: [4], pts: 14, make: (R) => LA.GEN['ex.lintrans'].make(R) },
+  { id: 'system4', title: 'A system of four equations', modules: [6], pts: 13, make: (R) => LA.GEN['ex.system4'].make(R) },
+  { id: 'det4n', title: 'A 4×4 determinant and a patterned n×n one', modules: [5], pts: 14, make: compose(['m5.det4', 'm5.pattern']) },
+  { id: 'ak', title: 'A system with constants a and k', modules: [6], pts: 16, make: (R) => LA.GEN['m6.ak'].make(R) },
+  { id: 'hermtf', title: 'Hermitian parameters; true or false on determinants and unitary matrices', modules: [2, 5], pts: 14, make: compose(['m2.params', 'ex.tf']) },
+  { id: 'block', title: 'A block 6×6 determinant equation', modules: [5], pts: 12, make: (R) => LA.GEN['m5.block'].make(R) },
+  { id: 'ldu', title: 'LDU of a symmetric matrix, and its inverse', modules: [7], pts: 14, make: (R) => LA.GEN['m7.sym'].make(R) },
+  { id: 'eig', title: 'Eigenvalues and diagonalisation', modules: [8], pts: 14, starter: true, make: (R) => LA.GEN['m8.eig'].make(R) },
+  { id: 'lsq', title: 'A least-squares line', modules: [8], pts: 12, starter: true, make: (R) => LA.GEN['m8.lsq'].make(R) },
+  { id: 'matlab', title: 'MATLAB: commands, exact answers, conditioning', modules: [9], pts: 10, make: (R) => LA.GEN[R.chance(0.5) ? 'm9.hilb' : 'm9.cmd'].make(R) }
+];
+EX.pool = (mode) => EX.types.filter((t) => mode === 'final' || t.modules.every((m) => m <= 6));
+EX.question = (t, R) => { for (let k = 0; k < 80; k++) { const q = t.make(R); if (q && q.check.ok) return q; } return null; };
+EX.paper = (mode, count, seed) => {
+  const R = LA.rng(seed), pool = EX.pool(mode);
+  const chosen = count >= pool.length ? pool.slice() : R.shuffle(pool).slice(0, count);
+  chosen.sort((a, b) => EX.types.indexOf(a) - EX.types.indexOf(b));
+  const qs = chosen.map((t) => ({ type: t.id, title: t.title, starter: !!t.starter, raw: t.pts, q: EX.question(t, R) })).filter((x) => x.q);
+  const total = qs.reduce((s, x) => s + x.raw, 0);
+  let acc = 0;
+  qs.forEach((x, i) => { x.pts = i === qs.length - 1 ? 100 - acc : Math.round((x.raw * 100) / total); acc += x.pts; });
+  return { mode, seed, questions: qs };
+};
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<!-- ===================================================================
      la-labs-core: what the labs compute, as DOM-free functions (tests.mjs runs them).
      =================================================================== -->
 <script id="la-labs-core">
@@ -3844,7 +4500,7 @@ function renderSidebar() {
       navHead('Block 4 · ' + C.blocks.app.name) + byBlock('app') +
       navHead('Tools') + byBlock('tools') +
       navHead('Interactive labs') + LABS.map((l) => navLink('#/lab/' + l.id, l.title, { icon: 'flask', soon: !labUI(l.id) })).join('') +
-      navHead('Exam') + navLink('#/exam', 'Exam-style practice', { icon: 'clock', soon: true }) +
+      navHead('Exam') + navLink('#/exam', 'Exam-style practice', { icon: 'clock', soon: !LA.EXAMUI }) +
     '</nav>' +
     '<div class="p-3 border-t border-slate-500/15">' +
       '<button type="button" data-action="theme" class="w-full ' + btnGlass + ' justify-center">' + svg(dark ? IC.sun : IC.moon, 'w-4 h-4') + '<span>' + (dark ? 'Light mode' : 'Dark mode') + '</span></button>' +
@@ -3924,6 +4580,7 @@ function homePage() {
       'Rules, the standard question types with their methods and tricks, full worked examples, and endless practice with exact answers that work out by hand. Built for paper exams: no calculator, no decimals.',
       '') +
     '<div class="mt-5 flex flex-wrap gap-2"><a href="#/m1" class="' + btnPrimary + '">Start with Module 1 ' + svg(IC.arrow, 'w-4 h-4') + '</a>' +
+      '<a href="#/exam" class="' + btnGlass + '">' + svg(IC.clock, 'w-4 h-4') + 'Exam-style practice</a>' +
       '<span class="' + btnGlass + ' cursor-default">' + n + '/' + MODS.length + ' modules done</span></div>' +
     card('roadmap', 'list', 'Course roadmap', '<ol class="list-none pl-0 m-0">' + road + '</ol>', 'sky') +
     card('modules', 'book', 'Modules', '<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5 not-prose">' + grid + '</div>', 'emerald') +
@@ -4054,6 +4711,7 @@ function render() {
   if (r.page === 'home') html = homePage();
   else if (r.page === 'module') { const m = MODS.find((x) => x.id === r.id); html = modulePage(r.id); title = m.n + '. ' + m.title + ' · CLA1 Linear Algebra'; }
   else if (r.page === 'lab') { const l = LABS.find((x) => x.id === r.id), ui = labUI(r.id); html = ui ? ui.html() : placeholderPage(l.title, 'Interactive lab', l.desc, [l.desc], l.phase); title = l.title + ' · CLA1 Linear Algebra'; }
+  else if (r.page === 'exam' && LA.EXAMUI) { html = LA.EXAMUI.html(); title = 'Exam-style practice · CLA1 Linear Algebra'; }
   else if (r.page === 'exam') {
     html = placeholderPage('Exam-style practice', 'Exam', 'Full questions in the style of past Christmas exams and finals, with new numbers.',
       ['Products, Hermitian conjugates, determinants and inverses of 3–4 matrices', 'A linear transformation from images of points; rotation', 'A 4-equation system with parameters', 'A 4×4 determinant and a patterned n×n one', 'A system with constants a, k', 'Hermitian parameters; true/false on determinants and unitary matrices', 'A block 6×6 determinant', 'LDU of a symmetric 3×3 and its inverse', 'Christmas exam mode (Modules 1–6), Final mode (everything), optional 60/90-minute timer'], 'd');
@@ -4064,6 +4722,7 @@ function render() {
   if (r.page === 'module' && C[r.id]) { if (!current[r.id]) newProblem(r.id); else renderProblem(r.id); }
   typeset(main);
   if (r.page === 'lab' && labUI(r.id)) labCleanup = labUI(r.id).init(main) || null;
+  if (r.page === 'exam' && LA.EXAMUI) labCleanup = LA.EXAMUI.init(main) || null;
   markCurrent();
   closeDrawer(false);
   window.scrollTo(0, 0);
@@ -4441,6 +5100,129 @@ UI.det = {
     root.addEventListener('input', onInput); root.addEventListener('change', onChange); root.addEventListener('click', onClick);
     run();
     return () => { runSoon.cancel(); root.removeEventListener('input', onInput); root.removeEventListener('change', onChange); root.removeEventListener('click', onClick); };
+  }
+};
+})();
+</script>
+
+<!-- ===================================================================
+     la-app-exam: the exam page (DOM). Its questions come from la-exam.
+     =================================================================== -->
+<script id="la-app-exam">
+(function () {
+'use strict';
+const LA = window.LA, U = LA.UI, EX = LA.EXAM, X = LA.H_, { M } = X;
+const st = { mode: 'xmas', count: 99, timer: 0, paper: null, endAt: 0, running: false, finished: false, marks: {}, bank: null };
+const NAME = { xmas: 'Christmas exam', final: 'Final' };
+const fmt = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+const chev = '<span class="chev">' + U.svg('<path d="M9 6l6 6-6 6"/>', 'w-4 h-4') + '</span>';
+const small = U.btnGlass + ' !px-3 !py-1 text-[13px]';
+
+function questionHTML(x, i, inPaper) {
+  const lock = inPaper && st.running ? ' data-locked="1"' : '';
+  const marks = inPaper ? '<div class="flex flex-wrap items-center gap-1.5 mt-3 no-print" role="group" aria-label="Mark question ' + (i + 1) + '"><span class="text-sm text-slate-500 dark:text-slate-400 mr-1">Mark it yourself:</span>' +
+    [[1, 'Full marks'], [0.5, 'Half'], [0, 'Missed']].map(([v, t]) => '<button type="button" data-ex="mark" data-q="' + i + '" data-v="' + v + '" aria-pressed="' + (st.marks[i] === v) + '" class="' + small + (st.marks[i] === v ? ' ring-2 ring-emerald-500' : '') + '">' + t + '</button>').join('') + '</div>' : '';
+  return '<section class="glass rounded-3xl p-4 sm:p-6 mt-4 min-w-0 fade-in" id="' + (inPaper ? 'exq-' : 'exb-') + i + '">' +
+    '<div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="m-0 text-lg font-semibold tracking-tight">' + (inPaper ? 'Q' + (i + 1) + '. ' : '') + x.title + '</h2>' +
+      (inPaper ? '<span class="shrink-0 inline-flex rounded-full bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 px-2.5 py-0.5 text-xs font-semibold">' + x.pts + ' pt</span>' : '') + '</div>' +
+    (x.starter ? '<p class="m-0 mt-2 inline-block rounded-lg warn px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-200">Starter topic: may or may not be on the final.</p>' : '') +
+    '<div class="prose-la mt-2 text-[15px] leading-relaxed min-w-0">' + x.q.prompt + '</div>' +
+    '<details class="ex-ans mt-3 rounded-2xl tint overflow-hidden"' + lock + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + x.q.answer + '</div></details>' +
+    '<details class="ex-ans mt-2 rounded-2xl inset overflow-hidden"' + lock + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold">' + chev + 'Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3 prose-la min-w-0"><ol class="steps">' + x.q.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' +
+    marks + '</section>';
+}
+function scoreText() {
+  const qs = st.paper.questions, marked = qs.filter((_, i) => st.marks[i] != null);
+  const got = qs.reduce((s, x, i) => s + (st.marks[i] != null ? x.pts * st.marks[i] : 0), 0);
+  return 'Self-marked: <strong>' + (Math.round(got * 10) / 10) + ' / 100</strong> · ' + marked.length + ' of ' + qs.length + ' questions marked';
+}
+function barStatus() {
+  if (st.running) return '<span id="ex-clock" class="font-mono text-lg font-semibold tabular-nums">' + fmt(st.endAt - Date.now()) + '</span><span class="text-xs text-slate-500 dark:text-slate-400">answers open when you finish</span><button type="button" data-ex="finish" class="' + U.btnPrimary + ' !px-3 !py-1 ml-auto">Finish</button>';
+  return '<span class="text-sm font-medium text-emerald-700 dark:text-emerald-400" id="ex-state">' + (st.timeUp ? 'Time is up: answers are open.' : st.timer ? 'Finished: answers are open.' : 'No timer: answers are open.') + '</span>';
+}
+function paperHTML() {
+  if (!st.paper) return '<p class="mt-5 text-sm text-slate-500 dark:text-slate-400">Choose a mode and press <strong>New paper</strong>.</p>';
+  const p = st.paper;
+  return '<div id="ex-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-5 rounded-2xl border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + NAME[p.mode] + ' paper</span><span class="text-sm text-slate-500 dark:text-slate-400">' + p.questions.length + ' questions · 100 pt</span>' + barStatus() + '<span id="ex-msg" class="w-full text-xs text-rose-600 dark:text-rose-400" aria-live="polite"></span></div>' +
+    p.questions.map((x, i) => questionHTML(x, i, true)).join('') +
+    '<div id="ex-score" class="glass rounded-3xl p-4 sm:p-5 mt-4 text-[15px]">' + scoreText() + '</div>';
+}
+function setupHTML() {
+  const pool = EX.pool(st.mode), sel = 'inset rounded-full pl-3 pr-7 py-1.5 text-sm font-medium';
+  const modeBtn = (k, t, sub) => '<button type="button" data-ex="mode" data-m="' + k + '" aria-pressed="' + (st.mode === k) + '" class="text-left rounded-2xl px-4 py-3 transition ' + (st.mode === k ? 'tint ring-2 ring-emerald-500' : 'inset hover:shadow-md') + '"><span class="block font-semibold">' + t + '</span><span class="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">' + sub + '</span></button>';
+  const cnt = [4, 6, 99].map((v) => '<option value="' + v + '"' + (st.count === v ? ' selected' : '') + '>' + (v === 99 ? 'All ' + pool.length : v) + '</option>').join('');
+  const tim = [[0, 'Off'], [60, '60 minutes'], [90, '90 minutes']].map(([v, t]) => '<option value="' + v + '"' + (st.timer === v ? ' selected' : '') + '>' + t + '</option>').join('');
+  return '<div class="grid sm:grid-cols-2 gap-2.5">' + modeBtn('xmas', 'Christmas exam', 'Modules 1–6 only (25 Dec)') + modeBtn('final', 'Final', 'Everything: also LDU, the Application starters and MATLAB') + '</div>' +
+    '<div class="flex flex-wrap items-end gap-3 mt-4"><label class="text-sm"><span class="block mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Questions</span><select data-ex="count" class="' + sel + '">' + cnt + '</select></label>' +
+    '<label class="text-sm"><span class="block mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Timer</span><select data-ex="timer" class="' + sel + '">' + tim + '</select></label>' +
+    '<button type="button" data-ex="new" class="' + U.btnPrimary + '">' + U.svg('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>', 'w-4 h-4') + 'New paper</button></div>' +
+    '<p class="mt-3 mb-0 text-xs text-slate-500 dark:text-slate-400">' + NAME[st.mode] + ' questions: ' + pool.map((t) => t.title.replace(/ \(starter topic\)/, '')).join(' · ') + '. With a timer, the answers stay closed until you press Finish or the time runs out; afterwards, mark each question yourself.</p>';
+}
+function bankHTML() {
+  return '<p class="mt-0">One question of a chosen type, with its answer open at once:</p><div class="flex flex-wrap gap-1.5">' +
+    EX.types.map((t) => '<button type="button" data-ex="bank" data-t="' + t.id + '" class="' + small + '">' + t.title.replace(/ \(starter topic\)/, '') + '</button>').join('') + '</div><div id="ex-bank"></div>';
+}
+const EXUI = LA.EXAMUI = {
+  html() {
+    return U.pageHead('Exam', 'Exam-style practice', 'Whole questions of the kinds the Christmas exam and the final set, with new numbers every time. Every answer is checked by the app before it is shown.') +
+      U.card('ex-setup', 'clock', 'Set up a paper', '<div id="ex-setup-body">' + setupHTML() + '</div>', 'amber') +
+      '<div id="ex-paper">' + paperHTML() + '</div>' + U.card('ex-bank-card', 'dice', 'Practise one question type', bankHTML(), 'rose');
+  },
+  init(root) {
+    let tick = 0;
+    const paperEl = () => root.querySelector('#ex-paper');
+    const drawPaper = () => { paperEl().innerHTML = paperHTML(); U.typeset(paperEl()); };
+    const drawSetup = () => { const b = root.querySelector('#ex-setup-body'); b.innerHTML = setupHTML(); U.typeset(b); };
+    const finish = (timeUp) => {
+      st.running = false; st.finished = true; st.timeUp = !!timeUp; clearInterval(tick); tick = 0;
+      root.querySelectorAll('details[data-locked]').forEach((d) => d.removeAttribute('data-locked'));
+      const bar = root.querySelector('#ex-bar');
+      if (bar) { const tmp = document.createElement('div'); tmp.innerHTML = paperHTML(); bar.replaceWith(tmp.querySelector('#ex-bar')); }
+    };
+    const runClock = () => {
+      clearInterval(tick);
+      tick = setInterval(() => {
+        const left = st.endAt - Date.now(), c = root.querySelector('#ex-clock');
+        if (c) { c.textContent = fmt(left); c.classList.toggle('text-amber-600', left < 5 * 60000); }
+        if (left <= 0) finish(true);
+      }, 500);
+    };
+    const onClick = (e) => {
+      const sum = e.target.closest('summary');
+      if (sum && sum.parentElement.hasAttribute('data-locked') && st.running) {
+        e.preventDefault();
+        const m = root.querySelector('#ex-msg'); if (m) m.textContent = 'Answers open when you press Finish or the time is up.';
+        return;
+      }
+      const b = e.target.closest('[data-ex]'); if (!b || b.tagName === 'SELECT') return;
+      const a = b.dataset.ex;
+      if (a === 'mode') { st.mode = b.dataset.m; drawSetup(); }
+      else if (a === 'new') {
+        st.paper = EX.paper(st.mode, st.count, (Math.random() * 4294967296) >>> 0); st.marks = {}; st.timeUp = false;
+        st.running = st.timer > 0; st.finished = !st.running; st.endAt = Date.now() + st.timer * 60000;
+        drawPaper(); if (st.running) runClock(); else clearInterval(tick);
+        root.querySelector('#ex-paper').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      } else if (a === 'finish') finish(false);
+      else if (a === 'mark') {
+        const i = +b.dataset.q, v = +b.dataset.v; st.marks[i] = st.marks[i] === v ? undefined : v; if (st.marks[i] === undefined) delete st.marks[i];
+        b.parentElement.querySelectorAll('[data-ex="mark"]').forEach((x) => { const on = st.marks[i] === +x.dataset.v; x.setAttribute('aria-pressed', String(on)); x.classList.toggle('ring-2', on); x.classList.toggle('ring-emerald-500', on); });
+        const sc = root.querySelector('#ex-score'); if (sc) sc.innerHTML = scoreText();
+      } else if (a === 'bank') {
+        const t = EX.types.find((x) => x.id === b.dataset.t), q = EX.question(t, LA.rng((Math.random() * 4294967296) >>> 0));
+        const box = root.querySelector('#ex-bank');
+        box.innerHTML = q ? questionHTML({ title: t.title, starter: t.starter, q }, 0, false) : '<p class="text-sm">Could not make a question just now; try again.</p>';
+        U.typeset(box);
+      }
+    };
+    const onChange = (e) => {
+      const k = e.target.dataset && e.target.dataset.ex;
+      if (k === 'count') { st.count = +e.target.value; }
+      if (k === 'timer') { st.timer = +e.target.value; }
+    };
+    const onToggle = (e) => { const d = e.target; if (d.tagName === 'DETAILS' && d.open && d.hasAttribute('data-locked') && st.running) d.open = false; };
+    root.addEventListener('click', onClick); root.addEventListener('change', onChange); root.addEventListener('toggle', onToggle, true);
+    if (st.running) { if (st.endAt <= Date.now()) finish(true); else runClock(); }
+    return () => { clearInterval(tick); root.removeEventListener('click', onClick); root.removeEventListener('change', onChange); root.removeEventListener('toggle', onToggle, true); };
   }
 };
 })();

@@ -404,7 +404,7 @@ function splitMath(text) {
 function checkMarkup(s, where) {
   ok(typeof s === 'string' && s.length > 0, where + ': empty');
   ok(!/undefined|NaN|\[object|Infinity/.test(s), where + ': bad text in ' + s.slice(0, 200));
-  const TAGS = new Set(['p', 'ul', 'ol', 'li', 'strong', 'em', 'div', 'span', 'code', 'br', 'table', 'thead', 'tbody', 'tr', 'td', 'th', 'details', 'summary', 'a', 'b', 'i', 'sup', 'sub', 'script', 'svg', 'path']);
+  const TAGS = new Set(['p', 'ul', 'ol', 'li', 'strong', 'em', 'div', 'span', 'code', 'br', 'table', 'thead', 'tbody', 'tr', 'td', 'th', 'details', 'summary', 'a', 'b', 'i', 'sup', 'sub', 'script', 'svg', 'path', 'pre']);
   for (const m of s.matchAll(/<\/?([A-Za-z][A-Za-z0-9]*)/g)) ok(TAGS.has(m[1].toLowerCase()), where + ': "<' + m[1] + '" would start an HTML tag; write \\lt in maths');
   const chunks = s.replace(/<script[\s\S]*?<\/script>/g, ' ').split(/<\/?[A-Za-z][^>]*>/); // math never spans a tag ("< " is plain text)
   for (const chunk of chunks) for (const part of splitMath(chunk)) {
@@ -505,6 +505,39 @@ test('Labs: determinant and inverse reports', () => {
     const s = solve(Mx.map((r) => r.slice(0, n)), Mx.map((r) => r[n]));
     ok(s.type === kind || (kind === 'unique' && m < n), 'random ' + kind + ' (' + m + '×' + n + ') gave ' + s.type);
   }
+});
+
+/* ---------- Exam papers ---------- */
+test('Exam: Christmas mode only uses Modules 1–6; Final uses everything', () => {
+  const EX = LA.EXAM, xm = EX.pool('xmas'), fi = EX.pool('final');
+  ok(xm.length === 7 && xm.every((t) => t.modules.every((m) => m <= 6)), 'christmas pool: ' + xm.map((t) => t.id));
+  ok(fi.length === EX.types.length && ['ldu', 'eig', 'lsq', 'matlab'].every((id) => fi.some((t) => t.id === id)), 'final pool');
+  ok(['products', 'lintrans', 'system4', 'det4n', 'ak', 'hermtf', 'block', 'ldu'].every((id) => EX.types.some((t) => t.id === id)), 'the eight exam types of the spec');
+});
+test('Exam: true/false statements are each verified', () => {
+  for (const s of LA.EXAM.TF) for (let k = 0; k < 20; k++) ok(s.v(LA.rng(1000 + k)), 'statement "' + s.s.slice(0, 50) + '"');
+  for (const s of LA.EXAM.TF) checkMarkup(s.s + ' ' + s.why, 'tf');
+});
+test('Exam: papers in both modes, every length', () => {
+  for (const mode of ['xmas', 'final']) for (const count of [4, 6, 99]) for (let seed = 1; seed <= 6; seed++) {
+    const P = LA.EXAM.paper(mode, count, seed * 104729), want = Math.min(count, LA.EXAM.pool(mode).length);
+    ok(P.questions.length === want, mode + ' ' + count + ': ' + P.questions.length + ' questions');
+    ok(P.questions.reduce((s, x) => s + x.pts, 0) === 100 && P.questions.every((x) => x.pts > 0), 'points add to 100');
+    ok(P.questions.every((x) => LA.EXAM.pool(mode).some((tp) => tp.id === x.type)), 'question from the pool');
+    for (const x of P.questions) { ok(x.q.check.ok, x.type + ' self-check'); checkMarkup(x.q.prompt, x.type + ' prompt'); checkMarkup(x.q.answer, x.type + ' answer'); x.q.steps.forEach((s, i) => checkMarkup(s, x.type + ' step ' + i)); }
+  }
+});
+for (const tp of LA.EXAM.types) {
+  test('Exam type ' + tp.id + ': 60 questions', () => {
+    for (let k = 1; k <= 60; k++) { const q = LA.EXAM.question(tp, LA.rng(k * 7907)); ok(q && q.check.ok, 'seed ' + k); checkMarkup(q.prompt, tp.id); checkMarkup(q.answer, tp.id); q.steps.forEach((s) => checkMarkup(s, tp.id)); }
+  });
+}
+test('MATLAB helpers: format short, double LU, Hilbert facts', () => {
+  const ML = LA.ML;
+  ok(ML.short(1 / 3) === '0.3333' && ML.short(-2) === '-2' && ML.short(1.6534e-7) === '1.6534e-07' && ML.short(28375) === '28375' && ML.short(123456.7) === '1.2346e+05', ML.short(1.6534e-7));
+  ok(Math.abs(ML.luDet([[1, 2], [3, 4]]) + 2) < 1e-12 && ML.luSolve([[2, 1], [1, 3]], [3, 5]).every((x, i) => Math.abs(x - [0.8, 1.4][i]) < 1e-12), 'LU');
+  for (let n = 1; n <= 9; n++) ok(det(ML.hilb(n)).eq(ML.hilbDetFormula(n)) && inv(ML.hilb(n)).flat().every((x) => x.isInt()), 'hilb ' + n);
+  ok(ML.sym('ans', mat([[-2, 1], ['3/2', '-1/2']])) === 'ans =\n\n[ -2,    1]\n[3/2, -1/2]', JSON.stringify(ML.sym('ans', mat([[-2, 1], ['3/2', '-1/2']]))));
 });
 
 /* ---------- Worked example and written content ---------- */
