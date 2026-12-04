@@ -1,0 +1,583 @@
+// Tests for the maths in index.html. Run: node linear-algebra-app/tests.mjs
+// It runs every <script id="la-…"> block except la-app (the UI) in a Node sandbox,
+// then checks the library, every practice generator and the worked examples.
+// If the repository's vendored KaTeX is present, every formula is also parsed by KaTeX.
+import { readFileSync, existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import vm from 'node:vm';
+
+const here = new URL('.', import.meta.url);
+const html = readFileSync(new URL('index.html', here), 'utf8');
+const blocks = [...html.matchAll(/<script id="(la-[\w-]+)">([\s\S]*?)<\/script>/g)].filter((m) => !m[1].startsWith('la-app'));
+const ctx = vm.createContext({ console });
+for (const [, id, code] of blocks) vm.runInContext(code, ctx, { filename: id + '.js' });
+const LA = ctx.LA;
+const { F, F0, F1, Frac, Cx, mat, mul, add, sub, scale, T, H, eqM, det, detCofactor, inv, invAdj, inv2, eye, zeros, rowReduce, applyOps,
+  rank, solve, ldu, trace, cross, dot, triple, norm2, tex, texMat, isIdentity, isSymmetric, isUpper, isLower, isDiagonal, simp, minor } = LA;
+
+let katex = null;
+const katexPath = new URL('../src/vendor/katex/katex.min.js', here);
+if (existsSync(katexPath)) { try { katex = createRequire(import.meta.url)(katexPath.pathname); } catch (e) { katex = null; } }
+
+/* ---------- tiny harness ---------- */
+let pass = 0, fail = 0;
+const failures = [];
+function test(name, fn) {
+  try { fn(); pass++; } catch (e) { fail++; failures.push(name + ': ' + (e && e.message ? e.message : e)); }
+}
+function ok(c, msg) { if (!c) throw new Error(msg || 'assertion failed'); }
+const str = (A) => '[' + A.map((r) => '[' + r.map((x) => x.toString()).join(', ') + ']').join(', ') + ']';
+function eqMat(A, B, msg) { ok(eqM(A, B), (msg || 'matrices differ') + ': ' + str(A) + ' vs ' + str(B)); }
+function throws(fn, kind, msg) {
+  let threw = false;
+  try { fn(); } catch (e) { threw = true; if (kind && e.name !== kind) throw new Error((msg || 'wrong error') + ': got ' + e.name + ' ' + e.message); }
+  ok(threw, msg || 'expected an error');
+}
+const R0 = LA.rng(20261203);
+const rf = (R) => F(R.int(-6, 6), R.int(1, 4));
+const ri = (R) => F(R.int(-5, 5));
+const rc = (R) => simp(new Cx(F(R.int(-3, 3), R.pick([1, 1, 2])), F(R.int(-3, 3))));
+const rmat = (R, m, n, gen = ri) => Array.from({ length: m }, () => Array.from({ length: n }, () => gen(R)));
+
+/* ---------- Fractions ---------- */
+test('Fraction: arithmetic and normal form', () => {
+  ok(F(1, 3).add(F(1, 6)).eq(F(1, 2)));
+  ok(F(2, 4).n === 1n && F(2, 4).d === 2n);
+  ok(F(3, -6).eq(F(-1, 2)) && F(3, -6).d === 2n);
+  ok(F(0, 5).n === 0n && F(0, 5).d === 1n);
+  ok(F(2, 3).mul(F(9, 4)).eq(F(3, 2)));
+  ok(F(2, 3).div(F(4, 9)).eq(F(3, 2)));
+  ok(F(2, 3).pow(-2).eq(F(9, 4)) && F(-2).pow(3).eq(F(-8)));
+  ok(F(1, 3).lt(F(1, 2)) && F(-1, 2).lt(F0) && F(7, 7).isOne());
+  ok(F(9, 4).sqrtExact().eq(F(3, 2)) && F(2).sqrtExact() === null && F(-4).sqrtExact() === null);
+});
+test('Fraction: parsing and errors', () => {
+  ok(Frac.parse('−3/6').eq(F(-1, 2)), 'unicode minus');
+  ok(Frac.parse(' 0.25 ').eq(F(1, 4)) && Frac.parse('1e-2').eq(F(1, 100)) && Frac.parse('-1.5').eq(F(-3, 2)));
+  ok(Frac.parse('2.5/0.5').eq(F(5)) && Frac.parse('+7').eq(F(7)) && Frac.parse('.5').eq(F(1, 2)));
+  for (const bad of ['', 'abc', '1/2/3', '.', '1..2', '--1', '1/']) throws(() => Frac.parse(bad), null, 'should reject "' + bad + '"');
+  throws(() => Frac.parse('1/0'), 'RangeError');
+  throws(() => F(1).div(F0), 'RangeError');
+  throws(() => F0.inv(), 'RangeError');
+  throws(() => new Frac(1n, 0n), 'RangeError');
+  ok(F(0.1).eq(F(1, 10)), 'decimal number literal is exact');
+});
+test('Fraction: TeX', () => {
+  ok(F(-1, 3).toTeX() === '-\\frac{1}{3}' && F(5).toTeX() === '5' && F(-7).toTeX() === '-7' && F(3, 4).toString() === '3/4');
+});
+test('Fraction: field laws on random values (and agreement with floating point)', () => {
+  for (let k = 0; k < 600; k++) {
+    const a = rf(R0), b = rf(R0), c = rf(R0);
+    ok(a.add(b).add(c).eq(a.add(b.add(c))));
+    ok(a.mul(b.add(c)).eq(a.mul(b).add(a.mul(c))));
+    ok(a.sub(a).isZero() && a.add(a.neg()).isZero());
+    if (!b.isZero()) ok(a.div(b).mul(b).eq(a));
+    ok(Math.abs(a.add(b).toNumber() - (a.toNumber() + b.toNumber())) < 1e-12);
+    ok(Math.abs(a.mul(b).toNumber() - a.toNumber() * b.toNumber()) < 1e-12);
+  }
+});
+
+/* ---------- Complex numbers ---------- */
+test('Complex: arithmetic, conjugate, parsing, TeX', () => {
+  const z = Cx.parse('1+2i'), w = Cx.parse('3-i');
+  ok(z.mul(w).eq(Cx.parse('5+5i')), '(1+2i)(3-i)');
+  ok(Cx.parse('5+5i').div(w).eq(z), 'division');
+  ok(z.conj().eq(Cx.parse('1-2i')) && z.abs2().eq(F(5)));
+  ok(Cx.parse('i').mul(Cx.parse('i')).eq(F(-1)), 'i^2 = -1');
+  ok(Cx.parse('-i').im.eq(F(-1)) && Cx.parse('3i').im.eq(F(3)) && Cx.parse('(1+i)').eq(Cx.parse('1+i')));
+  ok(Cx.parse('1/2+3/4i').re.eq(F(1, 2)) && Cx.parse('1/2+3/4i').im.eq(F(3, 4)));
+  ok(Cx.parse('2 - 3j').eq(Cx.parse('2-3i')) && Cx.parse('4').eq(F(4)));
+  ok(Cx.parse('2-3i').toTeX() === '2-3i' && Cx.parse('i').toTeX() === 'i' && Cx.parse('-1/2i').toTeX() === '-\\frac{1}{2}i');
+  ok(Cx.parse('-1+i').toString() === '-1+i');
+  ok(simp(new Cx(F(3), F0)) instanceof Frac);
+  ok(F(2).add(Cx.parse('i')).eq(Cx.parse('2+i')), 'real + complex promotes');
+  throws(() => z.div(new Cx(F0, F0)), 'RangeError');
+  for (const bad of ['', '1+2i+3i', 'i+i', 'x']) throws(() => Cx.parse(bad), null, 'should reject "' + bad + '"');
+  for (let k = 0; k < 300; k++) { const a = rc(R0), b = rc(R0); if (!b.isZero()) ok(a.mul(b).div(b).eq(a)); ok(a.mul(b).conj().eq(a.conj().mul(b.conj()))); }
+});
+
+/* ---------- Products and transposes ---------- */
+test('Products: known values and the size rule', () => {
+  eqMat(mul(mat([[1, 2], [3, 4]]), mat([[5, 6], [7, 8]])), mat([[19, 22], [43, 50]]));
+  eqMat(mul(mat([[5, 6], [7, 8]]), mat([[1, 2], [3, 4]])), mat([[23, 34], [31, 46]]), 'BA');
+  throws(() => mul(mat([[1, 2, 3]]), mat([[1, 2, 3]])), 'SizeError');
+  throws(() => add(mat([[1, 2]]), mat([[1], [2]])), 'SizeError');
+  eqMat(mul(mat([[1, 2, 3]]), mat([[1], [2], [3]])), mat([[14]]));
+  eqMat(mul(mat([[1], [2]]), mat([[3, 4]])), mat([[3, 4], [6, 8]]));
+});
+test('Products: associativity, distributivity, (AB)^T = B^T A^T, (AB)* = B*A*, tr(AB) = tr(BA)', () => {
+  for (let k = 0; k < 200; k++) {
+    const [m, n, p, q] = [1, 2, 3, 4].map(() => R0.int(1, 4));
+    const g = k % 3 === 0 ? rc : k % 3 === 1 ? rf : ri;
+    const A = rmat(R0, m, n, g), B = rmat(R0, n, p, g), B2 = rmat(R0, n, p, g), C = rmat(R0, p, q, g);
+    eqMat(mul(A, mul(B, C)), mul(mul(A, B), C), 'associativity');
+    eqMat(mul(A, add(B, B2)), add(mul(A, B), mul(A, B2)), 'distributivity');
+    eqMat(T(mul(A, B)), mul(T(B), T(A)), '(AB)^T');
+    eqMat(H(mul(A, B)), mul(H(B), H(A)), '(AB)*');
+    const Bt = rmat(R0, n, m, g);
+    ok(trace(mul(A, Bt)).eq(trace(mul(Bt, A))), 'tr(AB) = tr(BA)');
+  }
+});
+
+/* ---------- Determinants ---------- */
+test('Determinants: known values', () => {
+  ok(det(mat([[1, 2], [3, 4]])).eq(F(-2)));
+  ok(det(mat([[1, 2, 0], [0, 1, 3], [2, 0, 1]])).eq(F(13)));
+  ok(det(mat([[1, 2, 3], [4, 5, 6], [7, 8, 9]])).isZero());
+  ok(det(mat([[0, 1], [1, 0]])).eq(F(-1)), 'needs a row swap');
+  ok(det(mat([['i', 0], [0, 'i']])).eq(F(-1)));
+  throws(() => det(mat([[1, 2, 3]])), 'SizeError');
+});
+test('Determinants: cofactor expansion and row reduction agree (n = 1…5, integer, fraction, complex)', () => {
+  for (let k = 0; k < 400; k++) {
+    const n = R0.int(1, k % 4 === 0 ? 5 : 4);
+    const g = k % 3 === 0 ? rc : k % 3 === 1 ? rf : ri;
+    const A = rmat(R0, n, n, g);
+    if (k % 5 === 0 && n > 1) A[n - 1] = A[0].map((x, j) => x.mul(F(2)).sub(A[1 % n][j])); // sometimes singular
+    ok(det(A).eq(detCofactor(A)), 'det vs cofactor for ' + str(A));
+  }
+});
+test('Determinants: |AB| = |A||B|, |A^T| = |A|, |cA| = c^n|A|, |A*| = conj|A|, row operations, triangular', () => {
+  for (let k = 0; k < 200; k++) {
+    const n = R0.int(1, 4), g = k % 2 ? rc : rf;
+    const A = rmat(R0, n, n, g), B = rmat(R0, n, n, g), c = rf(R0);
+    ok(det(mul(A, B)).eq(det(A).mul(det(B))), '|AB|');
+    ok(det(T(A)).eq(det(A)), '|A^T|');
+    ok(det(scale(c, A)).eq(c.pow(n).mul(det(A))), '|cA|');
+    ok(det(H(A)).eq(det(A).conj()), '|A*|');
+    if (n > 1) {
+      const S = A.slice(); [S[0], S[1]] = [S[1], S[0]];
+      ok(det(S).eq(det(A).neg()), 'swap changes the sign');
+      const Ad = A.map((r, i) => (i === 1 ? r.map((x, j) => x.add(c.mul(A[0][j]))) : r));
+      ok(det(Ad).eq(det(A)), 'adding a multiple of a row keeps |A|');
+    }
+    const U = A.map((r, i) => r.map((x, j) => (j < i ? F0 : x)));
+    ok(det(U).eq(U.reduce((p, r, i) => p.mul(r[i]), F1)), 'triangular: product of the diagonal');
+  }
+});
+
+/* ---------- Inverses ---------- */
+test('Inverses: A·A⁻¹ = A⁻¹·A = I; Gauss–Jordan, adjugate and the 2×2 formula agree', () => {
+  let tested = 0;
+  for (let k = 0; k < 300; k++) {
+    const n = R0.int(1, 4), g = k % 3 === 0 ? rc : k % 3 === 1 ? rf : ri;
+    const A = rmat(R0, n, n, g);
+    if (det(A).isZero()) { ok(inv(A) === null && invAdj(A) === null, 'singular must give null'); continue; }
+    const Ai = inv(A); tested++;
+    ok(isIdentity(mul(A, Ai)) && isIdentity(mul(Ai, A)), 'A A^-1 = I for ' + str(A));
+    eqMat(invAdj(A), Ai, 'adjugate method');
+    if (n === 2) eqMat(inv2(A), Ai, '2x2 formula');
+  }
+  ok(tested > 200, 'enough invertible samples');
+});
+test('Inverses: singular, non-square, (AB)⁻¹ = B⁻¹A⁻¹, unimodular builder', () => {
+  ok(inv(mat([[1, 2], [2, 4]])) === null && inv2(mat([[1, 2], [2, 4]])) === null && invAdj(mat([[1, 2], [2, 4]])) === null);
+  throws(() => inv(mat([[1, 2, 3], [4, 5, 6]])), 'SizeError');
+  for (let k = 0; k < 100; k++) {
+    const A = LA.randUnimodular(R0, 3), B = LA.randUnimodular(R0, 3);
+    ok(det(A).abs().isOne(), 'unimodular det ±1');
+    ok(inv(A).flat().every((x) => x.isInt()), 'integer inverse');
+    eqMat(inv(mul(A, B)), mul(inv(B), inv(A)), '(AB)^-1');
+  }
+});
+
+/* ---------- Row reduction, rank, systems ---------- */
+function isRREF(R) {
+  let lastLead = -1, seenZero = false;
+  for (let i = 0; i < R.length; i++) {
+    const lead = R[i].findIndex((x) => !x.isZero());
+    if (lead < 0) { seenZero = true; continue; }
+    if (seenZero || lead <= lastLead || !R[i][lead].isOne()) return false;
+    for (let r = 0; r < R.length; r++) if (r !== i && !R[r][lead].isZero()) return false;
+    lastLead = lead;
+  }
+  return true;
+}
+function isREF(R) {
+  let lastLead = -1, seenZero = false;
+  for (const row of R) {
+    const lead = row.findIndex((x) => !x.isZero());
+    if (lead < 0) { seenZero = true; continue; }
+    if (seenZero || lead <= lastLead) return false;
+    lastLead = lead;
+  }
+  return true;
+}
+function randRankMatrix(R, m, n, g) { // random m×n, sometimes with dependent rows
+  const A = rmat(R, m, n, g);
+  if (m > 1 && R.chance(0.5)) A[m - 1] = A[0].map((x, j) => x.mul(F(R.int(-2, 2))).add(A[1 % m][j].mul(F(R.int(-2, 2)))));
+  if (R.chance(0.2)) for (const r of A) r[R.int(0, n - 1)] = F0;
+  return A;
+}
+test('RREF: known example', () => {
+  const r = rowReduce(mat([[1, 2, 3], [4, 5, 6], [7, 8, 9]]));
+  eqMat(r.R, mat([[1, 0, -1], [0, 1, 2], [0, 0, 0]]));
+  ok(r.rank === 2 && r.pivots.join() === '0,1');
+  ok(r.steps.length > 0 && r.steps[0].ops[0].includes('\\leftarrow'));
+});
+test('RREF: form, replayed steps, uniqueness, rank(A) = rank(Aᵀ), REF form', () => {
+  for (let k = 0; k < 400; k++) {
+    const m = R0.int(1, 4), n = R0.int(1, 5), g = k % 4 === 0 ? rc : k % 2 ? rf : ri;
+    const A = randRankMatrix(R0, m, n, g);
+    const r = rowReduce(A);
+    ok(isRREF(r.R), 'RREF form: ' + str(r.R));
+    eqMat(applyOps(A, r.ops), r.R, 'replaying the recorded row operations');
+    if (r.steps.length) eqMat(r.steps[r.steps.length - 1].M, r.R, 'last snapshot');
+    ok(r.rank === rank(T(A)), 'rank(A) = rank(A^T)');
+    const E = LA.randUnimodular(R0, m, 6);
+    eqMat(rowReduce(mul(E, A)).R, r.R, 'row-equivalent matrices share their RREF');
+    if (m === n) ok((r.rank === n) === !det(A).isZero(), 'full rank <=> |A| != 0');
+    const f = rowReduce(A, { mode: 'ref', unit: false });
+    ok(isREF(f.R) && f.rank === r.rank, 'REF form and rank');
+  }
+});
+test('Systems: unique, indeterminate (parameters) and no roots', () => {
+  let seen = { unique: 0, indeterminate: 0, none: 0 };
+  for (let k = 0; k < 400; k++) {
+    const m = R0.int(1, 4), n = R0.int(1, 4), g = k % 3 ? ri : rf;
+    const A = randRankMatrix(R0, m, n, g);
+    const x0 = Array.from({ length: n }, () => ri(R0));
+    let b = mul(A, x0.map((x) => [x])).map((r) => r[0]);
+    const wantNone = R0.chance(0.3);
+    if (wantNone) b = b.map((x, i) => (i === m - 1 ? x.add(F(R0.nz(-3, 3))) : x));
+    const s = solve(A, b);
+    seen[s.type]++;
+    const Ab = A.map((r, i) => r.concat([b[i]]));
+    ok(s.rankA === rank(A) && s.rankAb === rank(Ab), 'ranks');
+    if (s.type === 'none') { ok(s.rankA < s.rankAb, 'none <=> rank(A) < rank(A|b)'); continue; }
+    ok(s.rankA === s.rankAb, 'consistent');
+    const Ax = mul(A, s.x.map((x) => [x])).map((r) => r[0]);
+    ok(Ax.every((x, i) => x.eq(b[i])), 'particular root satisfies Ax = b');
+    ok(s.basis.length === n - s.rankA, 'number of parameters = n - rank');
+    for (const v of s.basis) ok(mul(A, v.map((x) => [x])).every((r) => r[0].isZero()), 'A·(direction) = 0');
+    if (s.type === 'unique') ok(s.x.every((x, i) => x.eq(x0[i])) || wantNone, 'unique root is the chosen one');
+  }
+  ok(seen.unique > 20 && seen.indeterminate > 20 && seen.none > 20, 'all three kinds occurred: ' + JSON.stringify(seen));
+});
+
+/* ---------- LDU ---------- */
+test('LDU: L·D·U = A, shapes, symmetric ⇒ U = Lᵀ, zero pivots', () => {
+  for (let k = 0; k < 200; k++) {
+    const n = R0.int(1, 4);
+    const L = eye(n), U = eye(n), D = zeros(n, n);
+    for (let i = 0; i < n; i++) { D[i][i] = F(R0.nz(-4, 4), R0.int(1, 2)); for (let j = 0; j < i; j++) { L[i][j] = rf(R0); U[j][i] = rf(R0); } }
+    const A = mul(mul(L, D), U), r = ldu(A);
+    ok(r.ok, 'decomposable');
+    eqMat(r.L, L, 'L'); eqMat(r.D, D, 'D'); eqMat(r.U, U, 'U');
+    eqMat(mul(mul(r.L, r.D), r.U), A, 'LDU = A');
+    const S = mul(mul(L, D), T(L)), rs = ldu(S);
+    ok(isSymmetric(S) && rs.ok, 'symmetric case');
+    eqMat(rs.U, T(rs.L), 'U = L^T');
+    ok(isLower(rs.L) && isUpper(rs.U) && isDiagonal(rs.D) && rs.L.every((r, i) => r[i].isOne()) && rs.U.every((r, i) => r[i].isOne()), 'unit triangular L, U; diagonal D');
+  }
+  for (let k = 0; k < 200; k++) { // random integer matrices: whenever it exists, it multiplies back
+    const n = R0.int(2, 4), A = rmat(R0, n, n, ri), r = ldu(A);
+    if (r.ok) eqMat(mul(mul(r.L, r.D), r.U), A, 'random LDU');
+  }
+  ok(!ldu(mat([[0, 1], [1, 0]])).ok, 'zero first pivot');
+  const s = ldu(mat([[1, 2], [2, 4]]));
+  ok(s.ok && s.singular && s.D[1][1].isZero(), 'zero last pivot allowed');
+  eqMat(mul(mul(s.L, s.D), s.U), mat([[1, 2], [2, 4]]));
+});
+
+/* ---------- Vectors ---------- */
+test('Vectors: cross and triple products', () => {
+  eqMat([cross(LA.vec([1, 0, 0]), LA.vec([0, 1, 0]))], [LA.vec([0, 0, 1])]);
+  eqMat([cross(LA.vec([0, 1, 3]), LA.vec([2, 0, 1]))], [LA.vec([1, 6, -2])]);
+  for (let k = 0; k < 300; k++) {
+    const u = [1, 2, 3].map(() => rf(R0)), v = [1, 2, 3].map(() => rf(R0)), w = [1, 2, 3].map(() => rf(R0)), c = cross(u, v);
+    ok(dot(c, u).isZero() && dot(c, v).isZero(), 'orthogonal');
+    ok(norm2(c).eq(norm2(u).mul(norm2(v)).sub(dot(u, v).mul(dot(u, v)))), 'Lagrange identity');
+    ok(triple(u, v, w).eq(det([u, v, w])) && triple(u, v, w).eq(dot(cross(u, v), w)), 'triple product = det = (u×v)·w');
+    ok(cross(v, u).every((x, i) => x.eq(c[i].neg())), 'anticommutative');
+  }
+});
+
+/* ---------- Surds, affine forms, polynomials ---------- */
+test('Surds a + b√d: arithmetic, sign, TeX, exact trig', () => {
+  const { Sq, sq, trigExact } = LA;
+  const r3 = sq(0, 1, 3), h = F(1, 2);
+  ok(r3.mul(r3).eq(F(3)), '√3·√3 = 3');
+  ok(sq(1, 1, 2).mul(sq(1, -1, 2)).eq(F(-1)), '(1+√2)(1−√2) = −1');
+  ok(sq(1, 1, 2).div(sq(1, -1, 2)).eq(sq(-3, -2, 2)), 'division');
+  ok(F(2).mul(r3).eq(sq(0, 2, 3)) && F(1).add(r3).eq(sq(1, 1, 3)), 'Frac with Sq');
+  ok(sq(1, -1, 2).sign() < 0 && sq(-1, 1, 2).sign() > 0 && sq(3, -2, 2).sign() > 0 && sq(2, -2, 3).sign() < 0, 'signs');
+  ok(sq(0, h, 3).toTeX() === '\\frac{\\sqrt{3}}{2}' && sq(1, h, 3).toTeX() === '\\frac{2 + \\sqrt{3}}{2}' && sq(-1, -1, 2).toTeX() === '-1 - \\sqrt{2}', sq(1, h, 3).toTeX());
+  ok(LA.simp(sq(2, 0, 3)) instanceof Frac, 'simp');
+  throws(() => sq(0, 1, 2).add(sq(0, 1, 3)), 'RangeError');
+  for (let deg = 0; deg < 360; deg += 15) {
+    if (deg % 30 && deg % 45) continue;
+    const { cos, sin } = trigExact(deg), rad = deg * Math.PI / 180;
+    ok(Math.abs(cos.toNumber() - Math.cos(rad)) < 1e-12 && Math.abs(sin.toNumber() - Math.sin(rad)) < 1e-12, 'trig ' + deg);
+    ok(cos.mul(cos).add(sin.mul(sin)).eq(F1), 'cos² + sin² = 1 at ' + deg);
+    const Rm = [[cos, sin.neg()], [sin, cos]];
+    ok(isIdentity(mul(T(Rm), Rm)) && det(Rm).eq(F1), 'rotation is orthogonal, det 1');
+  }
+  const R30 = (() => { const { cos, sin } = trigExact(30); return [[cos, sin.neg()], [sin, cos]]; })();
+  const R60 = (() => { const { cos, sin } = trigExact(60); return [[cos, sin.neg()], [sin, cos]]; })();
+  const R90 = (() => { const { cos, sin } = trigExact(90); return [[cos, sin.neg()], [sin, cos]]; })();
+  eqMat(mul(R30, R60), R90, 'R30·R60 = R90');
+  eqMat(inv(R30), T(R30), 'inverse of a rotation is its transpose');
+});
+test('Affine forms', () => {
+  const { Lin } = LA;
+  const e = Lin.v('a', 2).add(F(-3)).sub(Lin.v('k'));
+  ok(e.toTeX() === '2a - k - 3', e.toTeX());
+  ok(e.eval({ a: 2, k: 1 }).eq(F0) && e.scale(F(-1, 2)).eval({ a: 0, k: 0 }).eq(F(3, 2)));
+  ok(Lin.of(F(5)).isConst() && e.sub(e).isZero() && e.coef('a').eq(F(2)));
+});
+test('Polynomials: arithmetic, division, gcd, interpolation, rational roots, factorised TeX', () => {
+  const { Poly, polyOf } = LA;
+  const p = Poly.fromRoots([1, 1, -2]);
+  ok(p.toTeX('k') === 'k^{3} - 3k + 2', p.toTeX('k'));
+  ok(p.factorTeX('k') === '(k + 2)(k - 1)^{2}', p.factorTeX('k'));
+  ok(Poly.fromRoots([F(1, 2), 3], 4).factorTeX('x') === '2(2x - 1)(x - 3)', Poly.fromRoots([F(1, 2), 3], 4).factorTeX('x'));
+  ok(Poly.fromRoots([0, 0, 2], -1).factorTeX('a') === '-a^{2}(a - 2)', Poly.fromRoots([0, 0, 2], -1).factorTeX('a'));
+  ok(new Poly([1, 0, 1]).mul(Poly.fromRoots([3])).factorTeX('x') === '(x - 3)(x^{2} + 1)', new Poly([1, 0, 1]).mul(Poly.fromRoots([3])).factorTeX('x'));
+  ok(Poly.fromRoots([4]).factorTeX('k') === 'k - 4' && Poly.fromRoots([4], -1).factorTeX('k') === '-(k - 4)', 'single factor: ' + Poly.fromRoots([4]).factorTeX('k'));
+  const { q, r } = p.divmod(Poly.fromRoots([1])); ok(r.isZero() && q.eq(Poly.fromRoots([1, -2])));
+  ok(p.gcd(Poly.fromRoots([1, 5])).eq(Poly.fromRoots([1])), 'gcd');
+  for (let k = 0; k < 100; k++) {
+    const roots = Array.from({ length: R0.int(1, 4) }, () => F(R0.int(-5, 5), R0.pick([1, 1, 2, 3])));
+    const P = Poly.fromRoots(roots, F(R0.nz(-3, 3)));
+    const found = P.rationalRoots();
+    ok(found.rest.deg() === 0 && found.roots.reduce((s, x) => s + x.m, 0) === roots.length, 'all rational roots found');
+    for (const x of [F(7, 3), F(-2), F0]) ok(P.eval(x).eq(roots.reduce((v, rr) => v.mul(x.sub(rr)), P.lead())), 'factor form');
+  }
+  const D = polyOf((k) => det(mat([[k, 1, 1], [1, k, 1], [1, 1, k]].map((r) => r.map((x) => (typeof x === 'number' ? x : 0))).map((r, i) => r.map((x, j) => (i === j ? k : F(x)))))), 3);
+  ok(D.factorTeX('k') === '(k + 2)(k - 1)^{2}', 'det of the k-pattern: ' + D.factorTeX('k'));
+  throws(() => polyOf((x) => x.pow(3), 2), null, 'degree bound too small is caught');
+});
+
+/* ---------- TeX helpers ---------- */
+test('TeX helpers: surds, linear expressions, row operations, matrices', () => {
+  const s = LA.surd(F(12)); ok(s.c.eq(F(2)) && s.m === 3n);
+  ok(LA.texSqrt(F(12)) === '2\\sqrt{3}', LA.texSqrt(F(12)));
+  ok(LA.texSqrt(F(1, 2)) === '\\frac{\\sqrt{2}}{2}', LA.texSqrt(F(1, 2)));
+  ok(LA.texSqrt(F(9, 4)) === '\\frac{3}{2}' && LA.texSqrt(F(50)) === '5\\sqrt{2}' && LA.texSqrt(F(7)) === '\\sqrt{7}');
+  ok(LA.texOverSqrt(3, F(28)) === '\\frac{3\\sqrt{7}}{14}', LA.texOverSqrt(3, F(28)));
+  ok(LA.texOverSqrt(-2, F(8)) === '-\\frac{\\sqrt{2}}{2}', LA.texOverSqrt(-2, F(8)));
+  ok(LA.texOverSqrt(5, F(25)) === '1');
+  for (let q = 1; q < 400; q++) { const t = LA.surd(F(q)); ok(t.c.mul(t.c).mul(F(t.m)).eq(F(q)), 'surd ' + q); }
+  ok(LA.texLin([[F(2), 'x'], [F(-1), 'y'], [F0, 'z']], F(-3)) === '2x - y - 3', LA.texLin([[F(2), 'x'], [F(-1), 'y'], [F0, 'z']], F(-3)));
+  ok(LA.texLin([], F0) === '0' && LA.texLin([[F(-1), 'x']], null) === '-x' && LA.texTerm(F(1, 2), 't', true) === '\\frac{1}{2}t');
+  ok(LA.addTeX(1, 0, F(-3)) === 'R_{2} \\leftarrow R_{2} - 3R_{1}' && LA.addTeX(2, 0, F1) === 'R_{3} \\leftarrow R_{3} + R_{1}');
+  ok(LA.scaleTeX(0, F(3)) === 'R_{1} \\leftarrow \\frac{1}{3}R_{1}' && LA.scaleTeX(0, F(-1)) === 'R_{1} \\leftarrow -R_{1}' && LA.scaleTeX(1, F(2, 3)) === 'R_{2} \\leftarrow \\frac{3}{2}R_{2}');
+  ok(texMat(mat([[1, 2], [3, 4]]), { aug: 1 }) === '\\left(\\begin{array}{c|c} 1 & 2 \\\\ 3 & 4 \\end{array}\\right)');
+  ok(texMat(mat([[1, '-1/2']])) === '\\begin{pmatrix} 1 & -\\frac{1}{2} \\end{pmatrix}');
+  ok(LA.texTerm(LA.sq(0, -1, 3), '\\lambda', false) === ' - \\sqrt{3}\\lambda' && LA.num(LA.sq(0, 1, 2)) instanceof LA.Sq, 'surd coefficients: ' + LA.texTerm(LA.sq(0, -1, 3), '\\lambda', false));
+  ok(LA.texP(F(-2)) === '(-2)' && LA.texP(Cx.parse('1+i')) === '(1+i)' && LA.texP(Cx.parse('2i')) === '2i');
+});
+
+/* ---------- Generators ---------- */
+// Split text the way KaTeX's auto-render does: "$$" first, then "$", each closing delimiter found outside braces.
+function findEnd(delim, text, start) {
+  let i = start, depth = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (depth <= 0 && text.slice(i, i + delim.length) === delim) return i;
+    if (ch === '\\') i++; else if (ch === '{') depth++; else if (ch === '}') depth--;
+    i++;
+  }
+  return -1;
+}
+function splitMath(text) {
+  let parts = [{ math: false, data: text }];
+  for (const [d, display] of [['$$', true], ['$', false]]) {
+    const out = [];
+    for (const p of parts) {
+      if (p.math) { out.push(p); continue; }
+      let t = p.data, i;
+      while ((i = t.indexOf(d)) !== -1) {
+        const e = findEnd(d, t, i + d.length);
+        if (e === -1) break;
+        if (i > 0) out.push({ math: false, data: t.slice(0, i) });
+        out.push({ math: true, display, data: t.slice(i + d.length, e) });
+        t = t.slice(e + d.length);
+      }
+      if (t) out.push({ math: false, data: t });
+    }
+    parts = out;
+  }
+  return parts;
+}
+function checkMarkup(s, where) {
+  ok(typeof s === 'string' && s.length > 0, where + ': empty');
+  ok(!/undefined|NaN|\[object|Infinity/.test(s), where + ': bad text in ' + s.slice(0, 200));
+  const TAGS = new Set(['p', 'ul', 'ol', 'li', 'strong', 'em', 'div', 'span', 'code', 'br', 'table', 'thead', 'tbody', 'tr', 'td', 'th', 'details', 'summary', 'a', 'b', 'i', 'sup', 'sub', 'script', 'svg', 'path', 'pre']);
+  for (const m of s.matchAll(/<\/?([A-Za-z][A-Za-z0-9]*)/g)) ok(TAGS.has(m[1].toLowerCase()), where + ': "<' + m[1] + '" would start an HTML tag; write \\lt in maths');
+  const chunks = s.replace(/<script[\s\S]*?<\/script>/g, ' ').split(/<\/?[A-Za-z][^>]*>/); // math never spans a tag ("< " is plain text)
+  for (const chunk of chunks) for (const part of splitMath(chunk)) {
+    if (!part.math) { ok(!part.data.includes('$'), where + ': a $ is left over in the text near "' + part.data.slice(0, 80) + '"'); continue; }
+    const m = part.data;
+    let depth = 0; for (const ch of m.replace(/\\[{}]/g, '')) { if (ch === '{') depth++; if (ch === '}') depth--; ok(depth >= 0, where + ': brace order'); }
+    ok(depth === 0, where + ': unbalanced braces in ' + m.slice(0, 160));
+    if (katex) {
+      try { katex.renderToString(m, { displayMode: part.display, throwOnError: true, strict: 'ignore', macros: { '\\R': '\\mathbb{R}', '\\C': '\\mathbb{C}' } }); }
+      catch (e) { throw new Error(where + ': KaTeX cannot parse "' + m.slice(0, 200) + '": ' + e.message); }
+    }
+  }
+}
+const genKeys = Object.keys(LA.GEN);
+test('Generators exist for Module 1', () => ok(genKeys.filter((k) => LA.GEN[k].module === 'm1').length >= 7, 'm1 generators: ' + genKeys.join(', ')));
+for (const key of genKeys) {
+  test('Generator ' + key + ': 300 draws self-check, render and parse', () => {
+    let made = 0, nulls = 0;
+    for (let seed = 1; seed <= 300; seed++) {
+      let p;
+      try { p = LA.GEN[key].make(LA.rng(seed * 7919)); } catch (e) { throw new Error('seed ' + seed * 7919 + ' threw ' + e.stack); }
+      if (!p) { nulls++; continue; }
+      made++;
+      ok(p.check && p.check.ok, 'seed ' + seed * 7919 + ' failed its self-check: ' + (p.check && p.check.failed).join('; '));
+      ok(Array.isArray(p.steps) && p.steps.length >= 2, 'needs steps');
+      checkMarkup(p.prompt, key + ' prompt'); checkMarkup(p.answer, key + ' answer');
+      p.steps.forEach((s, i) => checkMarkup(s, key + ' step ' + (i + 1)));
+    }
+    ok(made >= 200, key + ': too many degenerate draws (' + nulls + ' of 300)');
+  });
+}
+
+/* ---------- Labs ---------- */
+test('Labs: reading typed entries', () => {
+  const P = LA.LABS.parseEntry, sq = LA.sq;
+  ok(P('').ok && P('').exact.isZero() && P('  ').empty);
+  ok(P('3/4').exact.eq(F(3, 4)) && P('-0.5').exact.eq(F(-1, 2)) && P('−2').exact.eq(F(-2)));
+  ok(P('√3/2').exact.eq(sq(0, F(1, 2), 3)) && P('-√2/2').exact.eq(sq(0, F(-1, 2), 2)) && P('2√3').exact.eq(sq(0, 2, 3)), 'surds');
+  ok(P('sqrt(2)').exact.eq(sq(0, 1, 2)) && P('√4').exact.eq(F(2)) && P('√12').exact.eq(sq(0, 2, 3)) && P('3/2√5').exact.eq(LA.sq(0, F(3, 2), 5)) && P('2√3/5').exact.eq(sq(0, F(2, 5), 3)), 'more surds');
+  ok(P('cos 60').exact.eq(F(1, 2)) && P('-sin(30°)').exact.eq(F(-1, 2)) && P('cos 30').exact.eq(sq(0, F(1, 2), 3)) && P('sin(-45)').exact.eq(sq(0, F(-1, 2), 2)), 'exact trig');
+  const c37 = P('cos 37'); ok(c37.ok && c37.exact === null && Math.abs(c37.num - Math.cos(37 * Math.PI / 180)) < 1e-12, 'other angles are floats');
+  ok(!P('abc').ok && !P('1/0').ok && /zero/.test(P('1/0').err) && !P('√2/0').ok && !P('1//2').ok, 'rejects');
+  ok(P('2-i', { complex: true }).complex && !P('2-i').ok, 'complex only when allowed');
+  const g = LA.LABS.parseGrid([['1', 'x'], ['', '1/0']]);
+  ok(!g.ok && g.errors.length === 2 && g.errors[0].r === 0 && g.errors[0].c === 1, 'grid errors point at their cells');
+});
+test('Labs: floats shown exactly when they are simple', () => {
+  const S = (x) => LA.LABS.snapTeX(x).tex;
+  ok(S(0.1 + 0.2) === '\\frac{3}{10}' && S(Math.cos(Math.PI / 3)) === '\\frac{1}{2}' && S(Math.sqrt(3) / 2) === '\\frac{\\sqrt{3}}{2}' && S(-Math.SQRT2) === '-\\sqrt{2}', S(0.1 + 0.2));
+  ok(S(1 - 1e-15) === '1' && S(1e-14) === '0' && S(Math.cos(37 * Math.PI / 180)).startsWith('\\approx'), 'noise and approximations');
+});
+test('Labs: eigen analysis of 2×2 matrices', () => {
+  const A2 = (rows) => { const g = LA.LABS.parseGrid(rows); return LA.LABS.analyse2(g.M, g.N); };
+  ok(A2([['0', '-1'], ['1', '0']]).kind === 'complex' && A2([['0', '-1'], ['1', '0']]).lamTeX[0] === '\\pm i', 'rotation by 90°: ' + A2([['0', '-1'], ['1', '0']]).lamTeX[0]);
+  ok(A2([['2', '0'], ['0', '2']]).kind === 'scalar', 'scalar');
+  const sh = A2([['1', '1'], ['0', '1']]); ok(sh.kind === 'repeated' && sh.vecs.length === 1 && Math.abs(sh.vecs[0][1]) < 1e-12, 'shear: one line, the x-axis');
+  const sy = A2([['2', '1'], ['1', '2']]); ok(sy.kind === 'two' && sy.lamTeX.join() === '3,1' && Math.abs(Math.abs(sy.vecs[0][0]) - Math.SQRT1_2) < 1e-12, 'symmetric');
+  const pr = A2([['1/2', '1/2'], ['1/2', '1/2']]); ok(pr.kind === 'two' && pr.lamTeX.join() === '1,0' && pr.invertible === false, 'projection');
+  const fib = A2([['1', '1'], ['1', '0']]); ok(fib.lamTeX[0] === '\\frac{1 + \\sqrt{5}}{2}' && fib.lamTeX[1] === '\\frac{1 - \\sqrt{5}}{2}', fib.lamTeX.join(' | '));
+  const r30 = A2([['√3/2', '-1/2'], ['1/2', '√3/2']]); ok(r30.kind === 'complex' && r30.exact && r30.det.eq(F1), 'rotation by 30°, exactly');
+  const r37 = A2([['cos 37', '-sin 37'], ['sin 37', 'cos 37']]); ok(r37.kind === 'complex' && !r37.exact && Math.abs(r37.detN - 1) < 1e-12, 'rotation by 37°');
+  const dg = A2([['3', '0'], ['0', '-1']]); ok(dg.kind === 'two' && dg.vecs.some((v) => Math.abs(v[1]) < 1e-12) && dg.vecs.some((v) => Math.abs(v[0]) < 1e-12), 'diagonal: the axes');
+  for (let k = 0; k < 300; k++) {
+    const N = [[R0.int(-4, 4), R0.int(-4, 4)], [R0.int(-4, 4), R0.int(-4, 4)]], an = A2(N.map((r) => r.map(String)));
+    const disc = (N[0][0] + N[1][1]) ** 2 - 4 * (N[0][0] * N[1][1] - N[0][1] * N[1][0]);
+    ok((disc < 0) === (an.kind === 'complex') && (disc === 0) === (an.kind === 'repeated' || an.kind === 'scalar'), 'kind');
+    an.vecs.forEach((v, i) => { const l = an.lamsN[i]; ok(Math.hypot(N[0][0] * v[0] + N[0][1] * v[1] - l * v[0], N[1][0] * v[0] + N[1][1] * v[1] - l * v[1]) < 1e-9, 'Av = λv'); });
+  }
+});
+test('Labs: RREF reports match elimination and render', () => {
+  let seen = { unique: 0, indeterminate: 0, none: 0 };
+  for (let k = 0; k < 150; k++) {
+    const m = R0.int(1, 4), aug = R0.chance(0.7), n = R0.int(1, aug ? 4 : 5), g = k % 5 === 0 ? rc : k % 3 ? ri : rf;
+    let Mx = aug && k % 4 ? LA.LABS.randomSystem(R0, m, n, R0.pick(['unique', 'indeterminate', 'none'])) : null;
+    if (!Mx) Mx = rmat(R0, m, n + (aug ? 1 : 0), g);
+    const rep = LA.LABS.rrefReport(Mx, aug);
+    checkMarkup(rep.html, 'rref ' + m + '×' + Mx[0].length);
+    if (aug) { const s = solve(Mx.map((r) => r.slice(0, n)), Mx.map((r) => r[n])); ok(rep.type === s.type, 'type'); seen[s.type]++; }
+    else ok(rep.rank === rank(Mx), 'rank');
+  }
+  ok(seen.unique && seen.indeterminate && seen.none, JSON.stringify(seen));
+});
+test('Labs: determinant and inverse reports', () => {
+  for (let k = 0; k < 160; k++) {
+    const n = (k % 4) + 1, g = k % 7 === 0 ? rc : ri;
+    const A = k % 5 === 0 ? LA.LABS.randomSquare(R0, n, true) : k % 3 === 0 ? LA.LABS.randomSquare(R0, n, false) : rmat(R0, n, n, g);
+    for (const opt of [{ method: 'cofactor', line: 'best' }, { method: 'rows' }, { method: 'cofactor', line: (R0.chance(0.5) ? 'r' : 'c') + R0.int(1, n) }]) {
+      const d = LA.LABS.detReport(A, opt); checkMarkup(d.html, 'det ' + n + ' ' + JSON.stringify(opt)); ok(d.det.eq(detCofactor(A)), 'det');
+    }
+    const iv = LA.LABS.invReport(A); checkMarkup(iv.html, 'inv ' + n);
+    ok((iv.inv === null) === det(A).isZero(), 'singular exactly when |A| = 0');
+    if (iv.inv) ok(isIdentity(mul(A, iv.inv)), 'A·A⁻¹ = I');
+  }
+  for (let k = 0; k < 40; k++) { const n = R0.int(2, 4); ok(det(LA.LABS.randomSquare(R0, n, true)).isZero(), 'random singular is singular'); ok(!det(LA.LABS.randomSquare(R0, n, false)).isZero(), 'random invertible is invertible'); }
+  for (let k = 0; k < 60; k++) {
+    const m = R0.int(2, 4), n = R0.int(2, 4), kind = R0.pick(['unique', 'indeterminate', 'none']), Mx = LA.LABS.randomSystem(R0, m, n, kind);
+    if (!Mx) continue;
+    const s = solve(Mx.map((r) => r.slice(0, n)), Mx.map((r) => r[n]));
+    ok(s.type === kind || (kind === 'unique' && m < n), 'random ' + kind + ' (' + m + '×' + n + ') gave ' + s.type);
+  }
+});
+
+/* ---------- Exam papers ---------- */
+test('Exam: Christmas mode only uses Modules 1–6; Final uses everything', () => {
+  const EX = LA.EXAM, xm = EX.pool('xmas'), fi = EX.pool('final');
+  ok(xm.length === 7 && xm.every((t) => t.modules.every((m) => m <= 6)), 'christmas pool: ' + xm.map((t) => t.id));
+  ok(fi.length === EX.types.length && ['ldu', 'eig', 'lsq', 'matlab'].every((id) => fi.some((t) => t.id === id)), 'final pool');
+  ok(['products', 'lintrans', 'system4', 'det4n', 'ak', 'hermtf', 'block', 'ldu'].every((id) => EX.types.some((t) => t.id === id)), 'the eight exam types of the spec');
+});
+test('Exam: true/false statements are each verified', () => {
+  for (const s of LA.EXAM.TF) for (let k = 0; k < 20; k++) ok(s.v(LA.rng(1000 + k)), 'statement "' + s.s.slice(0, 50) + '"');
+  for (const s of LA.EXAM.TF) checkMarkup(s.s + ' ' + s.why, 'tf');
+});
+test('Exam: papers in both modes, every length', () => {
+  for (const mode of ['xmas', 'final']) for (const count of [4, 6, 99]) for (let seed = 1; seed <= 6; seed++) {
+    const P = LA.EXAM.paper(mode, count, seed * 104729), want = Math.min(count, LA.EXAM.pool(mode).length);
+    ok(P.questions.length === want, mode + ' ' + count + ': ' + P.questions.length + ' questions');
+    ok(P.questions.reduce((s, x) => s + x.pts, 0) === 100 && P.questions.every((x) => x.pts > 0), 'points add to 100');
+    ok(P.questions.every((x) => LA.EXAM.pool(mode).some((tp) => tp.id === x.type)), 'question from the pool');
+    for (const x of P.questions) { ok(x.q.check.ok, x.type + ' self-check'); checkMarkup(x.q.prompt, x.type + ' prompt'); checkMarkup(x.q.answer, x.type + ' answer'); x.q.steps.forEach((s, i) => checkMarkup(s, x.type + ' step ' + i)); }
+  }
+});
+for (const tp of LA.EXAM.types) {
+  test('Exam type ' + tp.id + ': 60 questions', () => {
+    for (let k = 1; k <= 60; k++) { const q = LA.EXAM.question(tp, LA.rng(k * 7907)); ok(q && q.check.ok, 'seed ' + k); checkMarkup(q.prompt, tp.id); checkMarkup(q.answer, tp.id); q.steps.forEach((s) => checkMarkup(s, tp.id)); }
+  });
+}
+test('MATLAB helpers: format short, double LU, Hilbert facts', () => {
+  const ML = LA.ML;
+  ok(ML.short(1 / 3) === '0.3333' && ML.short(-2) === '-2' && ML.short(1.6534e-7) === '1.6534e-07' && ML.short(28375) === '28375' && ML.short(123456.7) === '1.2346e+05', ML.short(1.6534e-7));
+  ok(Math.abs(ML.luDet([[1, 2], [3, 4]]) + 2) < 1e-12 && ML.luSolve([[2, 1], [1, 3]], [3, 5]).every((x, i) => Math.abs(x - [0.8, 1.4][i]) < 1e-12), 'LU');
+  for (let n = 1; n <= 9; n++) ok(det(ML.hilb(n)).eq(ML.hilbDetFormula(n)) && inv(ML.hilb(n)).flat().every((x) => x.isInt()), 'hilb ' + n);
+  ok(ML.sym('ans', mat([[-2, 1], ['3/2', '-1/2']])) === 'ans =\n\n[ -2,    1]\n[3/2, -1/2]', JSON.stringify(ML.sym('ans', mat([[-2, 1], ['3/2', '-1/2']]))));
+});
+
+/* ---------- Worked example and written content ---------- */
+test('Module 1 worked example: hand-written answers', () => {
+  const W = LA.WORKED.m1, E = W.expect;
+  for (const [name, size] of Object.entries(E.defined)) {
+    const X = W[name[0]], Y = W[name[1]];
+    let got = null; try { const P = mul(X, Y); got = [P.length, P[0].length]; } catch (e) { got = null; }
+    ok(JSON.stringify(got) === JSON.stringify(size), name + ' size ' + JSON.stringify(got));
+  }
+  eqMat(mul(W.A, W.B), mat(E.AB), 'AB'); eqMat(mul(W.B, W.A), mat(E.BA), 'BA');
+  ok(trace(mul(W.A, W.B)).eq(F(E.trace)) && trace(mul(W.B, W.A)).eq(F(E.trace)), 'traces');
+  ok(E.AB[0][0] + E.AB[1][1] === 10 && E.BA[0][0] + E.BA[1][1] + E.BA[2][2] === 10, 'the sums written out in the text');
+  eqMat(T(mul(W.A, W.B)), mat(E.ABT)); eqMat(mul(T(W.B), T(W.A)), mat(E.ABT), 'B^T A^T');
+  eqMat(mul(W.C, W.C), mat(E.C2)); eqMat(mul(mul(W.C, W.C), W.C), mat(E.C3));
+  let P = eye(2); for (let n = 1; n <= 12; n++) { P = mul(P, W.C); eqMat(P, mat(E.Cn(n)), 'C^' + n); }
+  eqMat([cross(W.v, W.w)], [LA.vec(E.vxw)]);
+  ok(triple(W.u, W.v, W.w).eq(F(E.triple)) && det([W.u, W.v, W.w]).eq(F(E.triple)) && E.volume === Math.abs(E.triple));
+  ok(1 * 1 + 2 * 6 + 0 * -2 === E.triple, 'u·(v×w) as written');
+});
+test('Written content parses (rules, question types, worked example)', () => {
+  const C = LA.CONTENT;
+  for (const id of Object.keys(C).filter((k) => /^m\d$/.test(k))) {
+    const c = C[id];
+    checkMarkup(c.bigIdea, id + ' big idea'); checkMarkup(c.intro, id + ' intro');
+    c.rules.forEach(([t, b]) => { checkMarkup(t + ' ' + b, id + ' rule ' + t); });
+    c.types.forEach((ty) => [ty.looks, ...ty.steps, ...ty.tricks, ...ty.mistakes].forEach((s) => checkMarkup(s, id + ' type ' + ty.name)));
+    const w = c.worked();
+    checkMarkup(w.question, id + ' worked question'); checkMarkup(w.answer, id + ' worked answer'); w.steps.forEach((s, i) => checkMarkup(s, id + ' worked step ' + (i + 1)));
+    const all = w.question + w.steps.join('') + w.answer;
+    if (id === 'm1') ok(all.includes(texMat(mat(LA.WORKED.m1.expect.AB))) && all.includes(texMat(mat(LA.WORKED.m1.expect.BA))), 'worked example shows the checked AB and BA');
+  }
+});
+for (const id of Object.keys(LA.WORKED).filter((k) => typeof LA.WORKED[k].verify === 'function')) {
+  test('Worked example ' + id + ': hand-written answers', () => {
+    const res = LA.WORKED[id].verify();
+    const bad = res.filter((r) => !r[1]).map((r) => r[0]);
+    ok(res.length > 0 && !bad.length, 'failed: ' + bad.join('; '));
+  });
+}
+
+console.log((katex ? 'KaTeX parsing on. ' : 'KaTeX not found: skipped the parse checks. ') + pass + ' passed, ' + fail + ' failed.');
+if (fail) { for (const f of failures) console.log('  ✗ ' + f); process.exit(1); }
