@@ -1,9 +1,10 @@
 // Browser check for index.html: KaTeX render errors, console errors, sideways scroll,
-// the drawer, the theme, progress storage and every practice generator.
+// the drawer, the theme, progress storage, every practice generator, the labs, the exam page and the quizzes.
 //   node linear-algebra-app/check-page.mjs                 (uses the real CDNs)
 //   node linear-algebra-app/check-page.mjs --assets DIR    (serves the CDN files from DIR instead:
 //        DIR/katex/… = KaTeX's dist folder, DIR/tailwind.css = a prebuilt Tailwind v3 stylesheet)
 //   add --shots DIR to save screenshots.
+//   With SITE_PASSWORD set it also unlocks the sealed in-class sheets, and checks every page with them open.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -47,6 +48,7 @@ async function newPage(browser, viewport, opts = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: opts.dark ? 'dark' : 'light' });
   await routeAssets(ctx, opts);
   if (opts.initScript) await ctx.addInitScript(opts.initScript);
+  if (opts.unlockKey) await ctx.addInitScript((k) => { try { localStorage.setItem('cla1-unlock-key', k); } catch (e) { /* ignore */ } }, opts.unlockKey);
   const page = await ctx.newPage();
   page.errors = [];
   page.on('console', (m) => { if (m.type() === 'error') page.errors.push('console: ' + m.text()); });
@@ -80,7 +82,17 @@ async function audit(page, where) {
   return r;
 }
 
-const ROUTES = ['#/', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/lab/transform', '#/lab/rref', '#/lab/det', '#/exam', '#/nope'];
+// The sealed sheets: with SITE_PASSWORD, the key a device remembers after an unlock (the same as the study site's)
+const PW = process.env.SITE_PASSWORD || '';
+const BOX = JSON.parse(/Q\.box = (\{.*\});\n\/\* SEALED:END/.exec(readFileSync(join(ROOT, 'index.html'), 'utf8'))[1]);
+let RAW = '';
+if (PW) {
+  const c = globalThis.crypto.subtle, base = await c.importKey('raw', new TextEncoder().encode(PW.toLowerCase().replace(/[\s-]+/g, '')), 'PBKDF2', false, ['deriveBits']);
+  RAW = Buffer.from(await c.deriveBits({ name: 'PBKDF2', salt: Buffer.from(BOX.salt, 'base64'), iterations: BOX.iter, hash: 'SHA-256' }, base, 256)).toString('base64');
+}
+const opened = (page) => page.waitForFunction(() => window.LA && LA.QUIZ && !LA.QUIZ.lockedNos().length, null, { timeout: 20000 });
+
+const ROUTES = ['#/', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/lab/transform', '#/lab/rref', '#/lab/det', '#/exam', '#/quizzes', '#/quizzes/11', '#/quizzes/run', '#/quizzes/99', '#/nope'];
 const browser = await chromium.launch();
 try {
   for (const [label, vp, dark] of [['phone 360', { width: 360, height: 760 }, false], ['phone 390 dark', { width: 390, height: 844 }, true], ['desktop', { width: 1280, height: 900 }, false]]) {
@@ -253,6 +265,194 @@ try {
     await ctx.close();
   }
 
+  console.log('Quizzes (phones 360 and 390, desktop; light and dark)' + (RAW ? ', the sealed sheets open' : ', the sealed sheets locked (SITE_PASSWORD not set)'));
+  {
+    const qstate = (page) => page.evaluate(() => { const st = LA.QUIZUI.state(); return { title: st.quiz && st.quiz.title, seed: st.quiz && st.quiz.seed, running: st.running, finished: st.finished, n: st.quiz ? st.quiz.questions.reduce((s, q) => s + q.keys.length, 0) : 0 }; });
+    // type every final answer through the page's own boxes and buttons
+    async function answerAll(page) {
+      const plan = await page.evaluate(() => { const st = LA.QUIZUI.state(); return st.quiz.questions.map((q, i) => q.keys.map((k, j) => ({ i, j, type: k.type, fixed: !!k.fixed, want: LA.QUIZ.solved(k) }))).flat(); });
+      const cur = (i, j) => page.evaluate(([i, j]) => { const s = LA.QUIZUI.state().inputs[i][j]; const m = s && s.mat ? s.mat : s; return { r: m.r, c: m.c }; }, [i, j]);
+      for (const { i, j, type, fixed, want } of plan) {
+        const sel = (x) => '[data-q="' + i + '"][data-k="' + j + '"]' + x;
+        const setSize = async (r, c) => {
+          for (let g = 0; g < 8; g++) { const z = await cur(i, j); if (z.r === r && z.c === c) return; await page.click(sel('[data-d="' + (z.r !== r ? 'r' : 'c') + ((z.r !== r ? z.r < r : z.c < c) ? '+' : '-') + '"]')); }
+        };
+        const cells = async (m) => { for (let r = 0; r < m.r; r++) for (let c = 0; c < m.c; c++) await page.fill(sel('[data-f="m' + r + '_' + c + '"]'), m.cells[r][c]); };
+        if (type === 'num') await page.fill(sel('[data-f="v"]'), want);
+        else if (type === 'nums' || type === 'vec' || type === 'size') for (let t = 0; t < want.length; t++) await page.fill(sel('[data-f="' + t + '"]'), want[t]);
+        else if (type === 'mat') { if (!fixed) await setSize(want.r, want.c); await cells(want); }
+        else if (type === 'prod' || type === 'psize') {
+          await page.click(sel('[data-qz="def"][data-v="' + (want.def ? 1 : 0) + '"]'));
+          if (want.def && type === 'prod') { await setSize(want.mat.r, want.mat.c); await cells(want.mat); }
+          if (want.def && type === 'psize') { await page.fill(sel('[data-f="s0"]'), want.size[0]); await page.fill(sel('[data-f="s1"]'), want.size[1]); }
+        } else if (type === 'choice') await page.click(sel('[data-qz="choice"][data-v="' + want + '"]'));
+      }
+      return plan;
+    }
+    async function finishAndCheck(page, tag, plan) {
+      await page.click('#qz-bar [data-qz="finish"]'); await page.waitForTimeout(300);
+      for (const { i, j, type } of plan) if (type === 'self') await page.click('[data-q="' + i + '"][data-k="' + j + '"][data-qz="self"][data-v="1"]');
+      const z = await qstate(page), txt = await page.$eval('#qz-state', (e) => e.textContent), sc = await page.$eval('#qz-score', (e) => e.textContent);
+      if (!z.finished || txt !== 'Marked: ' + z.n + ' of ' + z.n + ' right' || !sc.includes(z.n + ' / ' + z.n)) bad(tag + ' ' + z.title + ' #' + z.seed + ': right answers typed in, but "' + txt + '"');
+      if ((await page.$$('#qz-run .cell-bad')).length) bad(tag + ' ' + z.title + ': a right entry is marked wrong');
+      if ((await page.$$('#qz-run details:not([open])')).length) bad(tag + ' ' + z.title + ': the solutions are not open after marking');
+    }
+    const start = async (page, tpl, mode, timer) => {
+      await page.goto(BASE + '#/quizzes'); await settle(page);
+      await page.click('[data-qz="tpl"][data-v="' + tpl + '"]'); await page.click('[data-qz="mode"][data-v="' + mode + '"]');
+      if (mode === 'test') await page.selectOption('[data-qz="timer"]', String(timer));
+      await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await page.waitForTimeout(150);
+    };
+    for (const [label, vp, dark] of [['phone 360', { width: 360, height: 760 }, false], ['phone 360 dark', { width: 360, height: 760 }, true], ['phone 390', { width: 390, height: 844 }, false],
+      ['phone 390 dark', { width: 390, height: 844 }, true], ['desktop', { width: 1280, height: 900 }, false], ['desktop dark', { width: 1280, height: 900 }, true]]) {
+      const { ctx, page } = await newPage(browser, vp, { dark, unlockKey: RAW });
+      await page.goto(BASE + '#/quizzes'); await settle(page);
+      if (RAW) await opened(page);
+      if ((await page.evaluate(() => document.documentElement.classList.contains('dark'))) !== dark) bad(label + ': wrong theme');
+      if (!(await page.$('#sidebar [data-nav="#/quizzes"][aria-current="page"]'))) bad(label + ': Quizzes not marked in the sidebar');
+      await audit(page, label + ' quizzes hub');
+      await page.goto(BASE + '#/quizzes/11'); await settle(page);
+      const secs = await page.$$eval('#main section', (s) => s.length);
+      if (secs < 9) bad(label + ' Quiz 11 page: ' + secs + ' sections (sheet and follow-ups)');
+      if (RAW ? !(await page.$('#sq-2')) || (await page.$('#qz-unlock')) : !(await page.$('#qz-unlock')) || (await page.$('#sq-0'))) bad(label + ' Quiz 11 page: the sheet should be ' + (RAW ? 'open' : 'locked'));
+      if (!(await page.$('#sidebar [data-nav="#/quizzes"][aria-current="page"]'))) bad(label + ': Quizzes not marked on the Quiz 11 page');
+      await audit(page, label + ' Quiz 11 page, every answer open');
+      for (const tpl of ['like:11', 'mixed', 'mistakes']) {
+        await start(page, tpl, 'practice');
+        if ((await page.$$('#qz-run input.qz-in')).length) bad(label + ' ' + tpl + ': practice mode shows answer boxes');
+        await audit(page, label + ' ' + tpl + ' practice, every solution open');
+      }
+      // a test: right answers typed in → full marks, saved under Scores
+      const tpl = ['like:11', 'mistakes', 'mixed'][(vp.width + (dark ? 1 : 0)) % 3];
+      await start(page, tpl, 'test', 20);
+      if (!(await page.$('#qz-clock'))) bad(label + ': no clock in Test mode');
+      if (await page.$('#qz-run details')) bad(label + ': solutions shown before the test is marked');
+      await audit(page, label + ' ' + tpl + ' test, before marking');
+      const plan = await answerAll(page);
+      await finishAndCheck(page, label, plan);
+      await audit(page, label + ' ' + tpl + ' test, marked');
+      await page.goto(BASE + '#/quizzes'); await settle(page);
+      if ((await page.$$('#qz-hist li')).length !== 1) bad(label + ': the score is not listed under Scores');
+      await audit(page, label + ' hub with a score');
+      await ctx.close();
+    }
+
+    // every template and every real sheet through the boxes, then slips, the timer, storage (phone 390)
+    const { ctx, page } = await newPage(browser, { width: 390, height: 844 }, { unlockKey: RAW });
+    if (page.clock) await page.clock.install();
+    for (const tpl of ['like:11', 'mistakes', 'mistakes', 'mixed', 'mixed', 'mixed', 'mixed']) {
+      await start(page, tpl, 'test', 0);
+      if (!/so far/.test(await page.$eval('#qz-bar', (e) => e.textContent))) bad(tpl + ': with the timer off the clock should count up');
+      await finishAndCheck(page, 'phone 390', await answerAll(page));
+    }
+    for (const v of (RAW ? ['sheet:11'] : []).concat(['fu:11:A', 'fu:11:B'])) {
+      await page.goto(BASE + '#/quizzes/11'); await settle(page);
+      await page.click('[data-qz="take"][data-v="' + v + '"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await page.waitForTimeout(150);
+      await finishAndCheck(page, 'phone 390 ' + v, await answerAll(page));
+    }
+    // slips are named, empty answers need a second Finish, answers survive leaving the page
+    await page.goto(BASE + '#/quizzes/11'); await settle(page);
+    await page.click('[data-qz="take"][data-v="fu:11:B"]'); await page.waitForFunction(() => document.getElementById('qz-bar'));
+    await page.fill('[data-q="0"][data-k="0"][data-f="0"]', '2'); await page.fill('[data-q="0"][data-k="0"][data-f="1"]', '3');
+    await page.fill('[data-q="1"][data-k="0"][data-f="v"]', '−3');
+    await page.goto(BASE + '#/m1'); await settle(page); await page.goto(BASE + '#/quizzes/run'); await settle(page);
+    if ((await page.$eval('[data-q="1"][data-k="0"][data-f="v"]', (e) => e.value)) !== '−3') bad('a typed answer was lost after leaving the page');
+    await page.click('#qz-bar [data-qz="finish"]'); await page.waitForTimeout(150);
+    if (!/still empty/.test(await page.$eval('#qz-msg', (e) => e.textContent))) bad('no warning about empty answers');
+    if ((await qstate(page)).finished) bad('marked although answers were empty and Finish was pressed once');
+    await page.click('#qz-bar [data-qz="finish"]'); await page.waitForTimeout(300);
+    const k0 = await page.$eval('#kw-0-0', (e) => e.textContent), k1 = await page.$eval('#kw-1-0', (e) => e.textContent);
+    if (!/Rows come first/.test(k0)) bad('a swapped size is not named: ' + k0);
+    if (!/scalar triple product itself/.test(k1)) bad('a negative volume is not named: ' + k1);
+    const nk = (await qstate(page)).n;
+    if ((await page.$eval('#qz-state', (e) => e.textContent)) !== 'Marked: 0 of ' + nk + ' right') bad('wrong answers scored: ' + (await page.$eval('#qz-state', (e) => e.textContent)));
+    await audit(page, 'Follow-up B with slips, marked');
+    // the timer running out marks everything
+    if (page.clock) {
+      await start(page, 'like:11', 'test', 5);
+      await page.fill('[data-q="1"][data-k="0"][data-f="v"]', '7');
+      await page.clock.fastForward('05:02'); await page.waitForTimeout(400);
+      const t = await page.$eval('#qz-state', (e) => e.textContent).catch(() => '');
+      if (!/Time is up/.test(t)) bad('the time running out does not mark the quiz: "' + t + '"');
+      if (await page.$('#qz-run input.qz-in:not([readonly])')) bad('boxes still editable after the time ran out');
+    }
+    // scores are kept after a reload; Retake starts the same quiz; Clear asks twice
+    await page.reload(); await settle(page); await page.goto(BASE + '#/quizzes'); await settle(page);
+    const nh = await page.evaluate(() => LA.UI.store.quiz.hist.length), rows = await page.$$eval('#qz-hist li', (l) => l.length);
+    if (nh < (RAW ? 12 : 11)) bad('scores not kept after a reload: ' + nh);
+    if (rows !== 8) bad('the Scores list should show the newest 8 at first, shows ' + rows);
+    await page.click('[data-qz="showall"]'); if ((await page.$$('#qz-hist li')).length !== nh) bad('Show all does not list every score');
+    if (page.clock && !/time ran out/.test(await page.$eval('#qz-hist li', (e) => e.textContent))) bad('the newest score should say the time ran out');
+    const first = await page.$eval('#qz-hist li', (e) => e.textContent);
+    await page.click('#qz-hist [data-qz="retake"]'); await page.waitForFunction(() => document.getElementById('qz-bar'));
+    const z = await qstate(page);
+    if (!z.running || !first.startsWith(z.title)) bad('Retake did not start "' + first.slice(0, 30) + '" (got ' + z.title + ')');
+    await page.goto(BASE + '#/quizzes'); await settle(page);
+    await page.click('[data-qz="clear"]'); if ((await page.$$('#qz-hist li')).length === 0) bad('scores cleared on the first press');
+    await page.click('[data-qz="clear"]'); if ((await page.$$('#qz-hist li')).length !== 0) bad('scores not cleared on the second press');
+    // choices are kept
+    await page.click('[data-qz="tpl"][data-v="mistakes"]'); await page.click('[data-qz="mode"][data-v="test"]'); await page.selectOption('[data-qz="timer"]', '30');
+    await page.reload(); await settle(page);
+    if ((await page.$eval('[data-qz="tpl"][aria-pressed="true"]', (b) => b.dataset.v)) !== 'mistakes' || (await page.$eval('[data-qz="timer"]', (s) => s.value)) !== '30') bad('template and timer not kept after a reload');
+    if (!(await page.evaluate(() => /20 minutes/.test(document.querySelector('[data-qz="timer"] option[value="20"]').textContent)))) bad('timer options');
+    // "New quiz like it" from the sheet page
+    await page.goto(BASE + '#/quizzes/11'); await settle(page);
+    await page.click('[data-qz="like"]'); await settle(page); await page.waitForTimeout(150);
+    if ((await page.$eval('[data-qz="tpl"][aria-pressed="true"]', (b) => b.dataset.v)) !== 'like:11') bad('"New quiz like it" does not pick Like Quiz 11');
+    await audit(page, 'quizzes after interactions');
+    await ctx.close();
+  }
+
+  console.log('The sealed sheets: the password panel' + (PW ? ', unlocking, the key shared with the study site, Lock again' : ' (SITE_PASSWORD not set: unlocking not tested)'));
+  {
+    const { ctx, page } = await newPage(browser, { width: 390, height: 844 });
+    await page.goto(BASE + '#/quizzes'); await settle(page);
+    if (!/opens with the site password/.test(await page.$eval('#qz-sheets', (e) => e.textContent))) bad('the hub does not say the sheet is locked');
+    await page.goto(BASE + '#/quizzes/11'); await settle(page);
+    if (!(await page.$('#qz-unlock')) || (await page.$('#sq-0')) || (await page.$('[data-qz="take"][data-v="sheet:11"]'))) bad('a sealed sheet should show the password panel, not the sheet or its test');
+    if (!(await page.$('#fu-A section')) || !(await page.$('[data-qz="take"][data-v="fu:11:B"]'))) bad('the follow-ups should stay open while the sheet is sealed');
+    await page.click('#qz-unlock [type="submit"]');
+    if (!/Enter the password/.test(await page.$eval('#qz-umsg', (e) => e.textContent))) bad('no message for an empty password');
+    await page.fill('#qz-pw', 'not-the-password');
+    await page.click('[data-qz="showpw"]');
+    if ((await page.$eval('#qz-pw', (e) => e.type)) !== 'text') bad('Show does not show the password');
+    await page.click('#qz-unlock [type="submit"]');
+    await page.waitForFunction(() => /didn’t work/.test(document.getElementById('qz-umsg').textContent), null, { timeout: 30000 }).catch(() => bad('no message for a wrong password'));
+    if (await page.$('#sq-0')) bad('a wrong password opened the sheet');
+    await audit(page, 'sealed sheet, password panel');
+    await page.click('[data-qz="like"]'); await settle(page); await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar'));
+    if (!/Like Quiz 11/.test(await page.$eval('#qz-bar', (e) => e.textContent))) bad('Like Quiz 11 does not work while the sheet is sealed');
+    await ctx.close();
+    if (PW) {
+      // the password, typed in another case: open for this tab only
+      const a = await newPage(browser, { width: 390, height: 844 });
+      await a.page.goto(BASE + '#/quizzes/11'); await settle(a.page);
+      await a.page.fill('#qz-pw', ' ' + PW.toUpperCase() + ' '); await a.page.click('#qz-unlock [type="submit"]');
+      await a.page.waitForSelector('#sq-2', { timeout: 30000 }).catch(() => bad('the password did not open the sheet'));
+      const keys = await a.page.evaluate(() => [localStorage.getItem('cla1-unlock-key'), sessionStorage.getItem('cla1-unlock-key')]);
+      if (keys[0] !== null || keys[1] !== RAW) bad('without Remember the key should be kept for this tab only, and be the study site\'s key');
+      await a.page.reload(); await settle(a.page); await a.page.waitForSelector('#sq-2', { timeout: 20000 }).catch(() => bad('the sheet locked again on a reload in the same tab'));
+      await audit(a.page, 'opened sheet, every answer open');
+      await a.ctx.close();
+      // a device where the study site remembered its key opens the app's sheets at once
+      const b = await newPage(browser, { width: 1280, height: 900 }, { unlockKey: RAW });
+      await b.page.goto(BASE + '#/quizzes/11'); await settle(b.page);
+      await b.page.waitForSelector('#sq-0', { timeout: 20000 }).catch(() => bad('a key remembered by the study site does not open the sheets'));
+      await b.ctx.close();
+      // Remember on this device, then Lock again
+      const c = await newPage(browser, { width: 390, height: 844 }, { dark: true });
+      await c.page.goto(BASE + '#/quizzes/11'); await settle(c.page);
+      if (!(await c.page.$('#qz-unlock'))) bad('a new device should see the password panel');
+      await c.page.fill('#qz-pw', PW); await c.page.check('#qz-unlock input[name="remember"]'); await c.page.click('#qz-unlock [type="submit"]');
+      await c.page.waitForSelector('#sq-0', { timeout: 30000 }).catch(() => bad('the password with Remember did not open the sheet'));
+      if ((await c.page.evaluate(() => localStorage.getItem('cla1-unlock-key'))) !== RAW) bad('Remember on this device did not keep the study site\'s key');
+      await c.page.click('[data-qz="lockagain"]'); await c.page.waitForLoadState(); await settle(c.page);
+      if (!(await c.page.$('#qz-unlock')) || (await c.page.evaluate(() => localStorage.getItem('cla1-unlock-key') || sessionStorage.getItem('cla1-unlock-key')))) bad('Lock again did not lock the sheet and forget the key');
+      await audit(c.page, 'locked again');
+      await c.ctx.close();
+    }
+  }
+
   console.log('Drawer, theme and progress (phone 390)');
   {
     const { ctx, page } = await newPage(browser, { width: 390, height: 844 });
@@ -296,6 +496,11 @@ try {
     await page.goto(BASE + '#/m1'); await settle(page);
     await page.click('[data-action="toggle-done"][data-mod="m1"]');
     if ((await page.$eval('#prog-text', (e) => e.textContent)) !== '1/9 modules done') bad('progress should still work in memory without storage');
+    await page.goto(BASE + '#/quizzes/11'); await settle(page);
+    await page.click('[data-qz="take"][data-v="fu:11:B"]'); await page.waitForFunction(() => document.getElementById('qz-bar'));
+    await page.click('#qz-bar [data-qz="finish"]'); await page.click('#qz-bar [data-qz="finish"]'); await page.waitForTimeout(200);
+    await page.goto(BASE + '#/quizzes'); await settle(page);
+    if ((await page.$$('#qz-hist li')).length !== 1) bad('without storage, the score should still be listed for this visit');
     for (const e of page.errors.splice(0)) bad('blocked storage: ' + e);
     await ctx.close();
     if (ASSETS) {

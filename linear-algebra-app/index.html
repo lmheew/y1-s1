@@ -121,6 +121,10 @@
   .cell::placeholder { color: rgba(100, 116, 139, .55); }
   .cell:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
   .cell.cell-bad { outline: 2px solid #f43f5e; outline-offset: 1px; }
+  .cell.cell-ok { outline: 2px solid #10b981; outline-offset: 1px; }
+  .cell.cell-wide { width: 6.5rem; }
+  .cell.qz-in { font-size: 1rem; } /* 16px: phones don't zoom into a box being typed in */
+  @media (max-width: 420px) { .cell.qz-in:not(.cell-wide) { width: 3.1rem; } }
   .augbar { width: 2px; align-self: stretch; background: currentColor; opacity: .4; border-radius: 2px; }
   @media (max-width: 420px) { .cell { width: 2.85rem; font-size: .9rem; } .matwrap { gap: .28rem; padding: .4rem .75rem; } }
   #sidebar { transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
@@ -932,7 +936,7 @@ LA.GEN['m1.defined'] = {
 
 /* 2. Linear combinations and transposes */
 LA.GEN['m1.lincomb'] = {
-  module: 'm1', label: 'Sums, scalar multiples, transposes',
+  quiz: true, module: 'm1', label: 'Sums, scalar multiples, transposes',
   make(R) {
     const [m, n] = R.pick([[2, 3], [3, 2], [2, 2], [3, 3]]);
     const A = R.mat(m, n, -3, 5, 0.1), B = R.mat(n, m, -3, 5, 0.1);
@@ -957,13 +961,13 @@ LA.GEN['m1.lincomb'] = {
       ['(pA + qBᵀ)ᵀ recomputed as pAᵀ + qB', eqM(T(S), other)],
       ['Entry-by-entry recomputation agrees', S.every((r, i) => r.every((x, j) => x.eq(F(p).mul(A[i][j]).add(F(q).mul(B[j][i])))))]
     ]);
-    return { prompt, answer, steps, check };
+    return { prompt, answer, steps, check, keys: [{ label: '(a) ' + M(name), type: 'mat', value: S }, { label: '(b) ' + M('\\left(' + name + '\\right)^{T}'), type: 'mat', value: T(S) }] };
   }
 };
 
 /* 3. Products, AB ≠ BA */
 LA.GEN['m1.commute'] = {
-  module: 'm1', label: 'Products and AB ≠ BA',
+  quiz: true, module: 'm1', label: 'Products and AB ≠ BA',
   make(R) {
     if (R.chance(0.3)) { // a diagonal matrix on the left and on the right
       const d = R.shuffle([-1, 2, 3, -2, 4]).slice(0, 3);
@@ -986,7 +990,7 @@ LA.GEN['m1.commute'] = {
         ['Row/column scaling agrees with full multiplication', eqM(DB, H.colMethod(Dg, B)) && eqM(BD, H.colMethod(B, Dg))],
         ['tr(DB) = tr(BD)', trace(DB).eq(trace(BD))]
       ]);
-      return { prompt, answer, steps, check };
+      return { prompt, answer, steps, check, keys: [{ label: M('DB'), type: 'mat', value: DB, fixed: true }, { label: M('BD'), type: 'mat', value: BD, fixed: true }] };
     }
     const n = R.pick([2, 2, 3]);
     const A = n === 2 ? R.mat(2, 2, -3, 4, 0.1) : R.mat(3, 3, -2, 3, 0.2);
@@ -1009,13 +1013,13 @@ LA.GEN['m1.commute'] = {
       ['(AB)ᵀ = BᵀAᵀ', eqM(T(AB), mul(T(B), T(A)))],
       ['tr(AB) = tr(BA) and tr(AB − BA) = 0', trace(AB).eq(trace(BA)) && trace(C).isZero()]
     ]);
-    return { prompt, answer, steps, check };
+    return { prompt, answer, steps, check, keys: [{ label: '(a) ' + M('AB'), type: 'mat', value: AB, fixed: true, traps: [{ value: BA, msg: 'That is ' + M('BA') + ': the order matters.' }] }, { label: '(a) ' + M('BA'), type: 'mat', value: BA, fixed: true, traps: [{ value: AB, msg: 'That is ' + M('AB') + ': the order matters.' }] }, { label: '(b) ' + M('AB - BA'), type: 'mat', value: C, fixed: true }] };
   }
 };
 
 /* 4. Powers and A^n */
 LA.GEN['m1.power'] = {
-  module: 'm1', label: 'Powers and a formula for Aⁿ',
+  quiz: true, module: 'm1', label: 'Powers and a formula for Aⁿ',
   make(R) {
     const v = R.pick(['shear', 'diag', 'nil', 'uni', 'jordan']);
     const cells = (rows) => texMat(rows, { cell: (s) => s });
@@ -1081,13 +1085,13 @@ LA.GEN['m1.power'] = {
       ['Formula equals repeated multiplication for n = 1, …, 8', formulaOk],
       ['A^' + N + ' from the formula equals A multiplied ' + N + ' times', eqM(pow(A, N), AN)]
     ]);
-    return { prompt, answer, steps, check };
+    return { prompt, answer, steps, check, keys: [{ label: '(a) ' + M('A^{2}'), type: 'mat', value: A2, fixed: true }, { label: '(a) ' + M('A^{3}'), type: 'mat', value: A3, fixed: true }, { label: '(b) a formula for ' + M('A^{n}'), type: 'self' }, { label: '(c) ' + M('A^{' + N + '}'), type: 'mat', value: AN, fixed: true }] };
   }
 };
 
 /* 5. Unknowns that make a matrix symmetric */
 LA.GEN['m1.symmetric'] = {
-  module: 'm1', label: 'Symmetric matrices with unknowns',
+  quiz: true, module: 'm1', label: 'Symmetric matrices with unknowns',
   make(R) {
     const lf = (x, y, z, c) => ({ x: F(x), y: F(y), z: F(z), c: F(c) });
     const lfTeX = (e) => texLin([[e.x, 'x'], [e.y, 'y'], [e.z, 'z']], e.c);
@@ -1130,13 +1134,13 @@ LA.GEN['m1.symmetric'] = {
       ['The step-by-step values are the chosen solution', known.x.eq(sol.x) && known.y.eq(sol.y) && known.z.eq(sol.z)],
       ['Each equation has exactly one solution (non-zero coefficient)', a1 !== c1 && al !== 0 && a3 !== c3]
     ]);
-    return { prompt, answer, steps, check };
+    return { prompt, answer, steps, check, keys: [{ label: M('x, y, z'), type: 'nums', names: ['x', 'y', 'z'], value: [sol.x, sol.y, sol.z] }, { label: M('A'), type: 'mat', value: S, fixed: true }] };
   }
 };
 
 /* 6. Dot and cross product, angle, area */
 LA.GEN['m1.dotcross'] = {
-  module: 'm1', label: 'Dot product, cross product, angle, area',
+  quiz: true, module: 'm1', label: 'Dot product, cross product, angle, area',
   make(R) {
     const u = R.vec(3, -3, 4), v = R.vec(3, -3, 4);
     const c = cross(u, v);
@@ -1171,13 +1175,13 @@ LA.GEN['m1.dotcross'] = {
       ['Lagrange identity ‖u×v‖² = ‖u‖²‖v‖² − (u·v)²', nc.eq(nu.mul(nv).sub(d.mul(d)))],
       ['Area squared equals ‖u×v‖²', areaS.c.mul(areaS.c).mul(F(areaS.m)).eq(nc)]
     ]);
-    return { prompt, answer, steps, check };
+    return { prompt, answer, steps, check, keys: [{ label: '(a) ' + M('\\mathbf u\\cdot\\mathbf v'), type: 'num', value: d }, { label: '(a) ' + M('\\cos\\theta'), type: 'self' }, { label: '(b) ' + M('\\mathbf u\\times\\mathbf v'), type: 'vec', value: c, traps: [{ value: cross(v, u), msg: 'That is ' + M('\\mathbf v\\times\\mathbf u = -\\mathbf u\\times\\mathbf v') + ': the order matters.' }] }, { label: '(c) the two areas', type: 'self' }] };
   }
 };
 
 /* 7. Scalar triple product and volume */
 LA.GEN['m1.triple'] = {
-  module: 'm1', label: 'Triple product, volume, coplanarity',
+  quiz: true, module: 'm1', label: 'Triple product, volume, coplanarity',
   make(R) {
     const v = R.pick(['volume', 'coplanar', 'tetra']);
     if (v === 'volume') {
@@ -1195,7 +1199,7 @@ LA.GEN['m1.triple'] = {
         ['Determinant (row reduction) = a·(b×c) (cross then dot)', d.eq(LA.triple(u, w1, w2))],
         ['Cofactor expansion agrees', LA.detCofactor(A).eq(d)]
       ]);
-      return { prompt, answer, steps, check };
+      return { prompt, answer, steps, check, keys: [{ label: M('V'), type: 'num', value: d.abs(), pre: 'V =', traps: d.sign() < 0 ? [{ value: d, msg: 'That is the triple product itself: the volume is its absolute value.' }] : [] }] };
     }
     if (v === 'coplanar') {
       const a = R.vec(3, -2, 3), b = R.vec(3, -2, 3);
@@ -1223,7 +1227,7 @@ LA.GEN['m1.triple'] = {
         ['a·(b×c) = (a×b)·c for this t', LA.triple(a, b, cAt).eq(dot(cross(a, b), cAt))],
         ['The condition is not empty (coefficient of t ≠ 0)', !lin.isZero()]
       ]);
-      return { prompt, answer, steps, check };
+      return { prompt, answer, steps, check, keys: [{ label: M('t'), type: 'num', value: t, pre: 't =' }] };
     }
     const P = R.vec(3, -2, 3), Q = R.vec(3, -2, 4), Rr = R.vec(3, -2, 4), S = R.vec(3, -2, 4);
     const e1 = vsub(Q, P), e2 = vsub(Rr, P), e3 = vsub(S, P), A = [e1, e2, e3], d = det(A);
@@ -1240,7 +1244,7 @@ LA.GEN['m1.triple'] = {
       ['Determinant = PQ·(PR×PS)', d.eq(LA.triple(e1, e2, e3))],
       ['Cofactor expansion agrees', LA.detCofactor(A).eq(d)]
     ]);
-    return { prompt, answer, steps, check };
+    return { prompt, answer, steps, check, keys: [{ label: M('V'), type: 'num', value: V, pre: 'V =', traps: [{ value: d.abs(), msg: 'That is the parallelepiped on the same edges: the tetrahedron is ' + M('\\tfrac16') + ' of it.' }] }] };
   }
 };
 
@@ -1816,7 +1820,7 @@ X.randDetMatrix = randDetMatrix;
 
 /* 1. The 2×2 formula */
 LA.GEN['m3.inv2'] = {
-  module: 'm3', label: 'Inverse of a 2×2 (formula)',
+  quiz: true, module: 'm3', label: 'Inverse of a 2×2 (formula)',
   make(R) {
     const A = randDetMatrix(R, 2, R.pick([1, -1, 2, -2, 3, -3, 4, 5]), 7), d = A && det(A);
     if (!A) return null;
@@ -1830,13 +1834,13 @@ LA.GEN['m3.inv2'] = {
     ];
     const answer = D('A^{-1} = ' + X.factored(Ai));
     const check = X.check([['A·A⁻¹ = A⁻¹·A = I', isIdentity(mul(A, Ai)) && isIdentity(mul(Ai, A))], ['Formula agrees with Gauss–Jordan', eqM(Ai, inv(A))]]);
-    return { prompt, answer, steps, check };
+    return { prompt, answer, steps, check, keys: [{ label: M('A^{-1}'), type: 'mat', value: Ai, fixed: true, shown: X.factored(Ai) }] };
   }
 };
 
 /* 2. Gauss–Jordan on [A | I] */
 LA.GEN['m3.gj'] = {
-  module: 'm3', label: 'Inverse by Gauss–Jordan on [A | I]',
+  quiz: true, module: 'm3', label: 'Inverse by Gauss–Jordan on [A | I]',
   make(R) {
     const d = R.pick([1, 1, -1, 1, 2, -2]);
     const A = randDetMatrix(R, 3, d, 6);
@@ -1852,13 +1856,13 @@ LA.GEN['m3.gj'] = {
     ];
     const answer = D('A^{-1} = ' + X.factored(Ai));
     const check = X.check([['A·A⁻¹ = I', isIdentity(mul(A, Ai))], ['Gauss–Jordan agrees with the adjugate method', eqM(Ai, invAdj(A))], ['Replaying the recorded row operations on [A | I] gives [I | A⁻¹]', eqM(LA.applyOps(hstack(A, eye(3)), red.ops), hstack(eye(3), Ai))]]);
-    return { prompt, answer, steps, check };
+    return { prompt, answer, steps, check, keys: [{ label: M('A^{-1}'), type: 'mat', value: Ai, fixed: true, shown: X.factored(Ai) }] };
   }
 };
 
 /* 3. Adjugate (cofactor) method */
 LA.GEN['m3.adj'] = {
-  module: 'm3', label: 'Inverse by the adjugate (cofactors)',
+  quiz: true, module: 'm3', label: 'Inverse by the adjugate (cofactors)',
   make(R) {
     const d = R.pick([1, -1, 2, -2, 3]);
     const A = randDetMatrix(R, 3, d, 5);
@@ -1879,13 +1883,13 @@ LA.GEN['m3.adj'] = {
     ];
     const answer = D('A^{-1} = ' + X.factored(Ai));
     const check = X.check([['A·adj A = |A| I', eqM(mul(A, Ad), scale(det(A), eye(3)))], ['Adjugate inverse agrees with Gauss–Jordan', eqM(Ai, inv(A))], ['Row-1 expansion equals |A|', A[0].reduce((s, x, j) => s.add(x.mul(Cm[0][j])), F0).eq(det(A))]]);
-    return { prompt, answer, steps, check };
+    return { prompt, answer, steps, check, keys: [{ label: M('A^{-1}'), type: 'mat', value: Ai, fixed: true, shown: X.factored(Ai), traps: [{ value: Ad, msg: 'That is ' + M('\\operatorname{adj}A') + ': divide by ' + M('|A|') + '.' }, { value: scale(F1.div(det(A)), Cm), msg: 'The cofactor matrix has to be transposed: ' + M('\\operatorname{adj}A = C^{T}') + '.' }].filter((t) => !eqM(t.value, Ai)) }] };
   }
 };
 
 /* 4. AX = B versus XA = B */
 LA.GEN['m3.axb'] = {
-  module: 'm3', label: 'Solve AX = B and XA = B',
+  quiz: true, module: 'm3', label: 'Solve AX = B and XA = B',
   make(R) {
     const n = R.pick([2, 2, 3]);
     const A = n === 2 ? randDetMatrix(R, 2, R.pick([1, -1, 2, -2]), 6) : randDetMatrix(R, 3, R.pick([1, -1]), 5);
@@ -1902,13 +1906,13 @@ LA.GEN['m3.axb'] = {
     ];
     const answer = D('X = A^{-1}B = ' + texMat(Xm) + ',\\qquad Y = BA^{-1} = ' + texMat(Ym));
     const check = X.check([['AX = B', eqM(mul(A, Xm), B)], ['YA = B', eqM(mul(Ym, A), B)]]);
-    return { prompt, answer, steps, check };
+    return { prompt, answer, steps, check, keys: [{ label: M('X'), type: 'mat', value: Xm, fixed: true, traps: [{ value: Ym, msg: 'That is ' + M('BA^{-1}') + '. From ' + M('AX = B') + ', multiply by ' + M('A^{-1}') + ' on the left: ' + M('X = A^{-1}B') + '.' }] }, { label: M('Y'), type: 'mat', value: Ym, fixed: true, traps: [{ value: Xm, msg: 'That is ' + M('A^{-1}B') + '. From ' + M('YA = B') + ', multiply by ' + M('A^{-1}') + ' on the right: ' + M('Y = BA^{-1}') + '.' }] }] };
   }
 };
 
 /* 5. Inverse from a matrix polynomial */
 LA.GEN['m3.poly'] = {
-  module: 'm3', label: 'Inverse from a matrix polynomial',
+  quiz: true, module: 'm3', label: 'Inverse from a matrix polynomial',
   make(R) {
     const v = R.pick(['ch2', 'two', 'nil']);
     if (v === 'nil') {
@@ -1923,7 +1927,7 @@ LA.GEN['m3.poly'] = {
       ];
       const answer = D('A^{-1} = I + N + N^{2} = ' + texMat(Ai));
       const check = X.check([['N³ = O', LA.isZeroM(N3)], ['A·(I + N + N²) = I', isIdentity(mul(A, Ai))]]);
-      return { prompt, answer, steps, check };
+      return { prompt, answer, steps, check, keys: [{ label: M('A^{-1}'), type: 'mat', value: Ai, fixed: true }] };
     }
     let A, s, p, n;
     if (v === 'ch2') {
@@ -1952,13 +1956,13 @@ LA.GEN['m3.poly'] = {
     ];
     const answer = D('A^{-1} = ' + cT + '\\bigl(' + sIA + '\\bigr) = ' + X.factored(Ai));
     const check = X.check([['The polynomial really gives O', LA.isZeroM(Z)], ['A·A⁻¹ = I', isIdentity(mul(A, Ai))]]);
-    return { prompt, answer, steps, check };
+    return { prompt, answer, steps, check, keys: [{ label: M('A^{-1}'), type: 'mat', value: Ai, fixed: true, shown: X.factored(Ai) }] };
   }
 };
 
 /* 6. Rules for inverses */
 LA.GEN['m3.rules'] = {
-  module: 'm3', label: 'Rules: (AB)⁻¹, (Aᵀ)⁻¹, (kA)⁻¹, (A²)⁻¹',
+  quiz: true, module: 'm3', label: 'Rules: (AB)⁻¹, (Aᵀ)⁻¹, (kA)⁻¹, (A²)⁻¹',
   make(R) {
     const P = randDetMatrix(R, 2, R.pick([1, -1]), 4), Q = randDetMatrix(R, 2, R.pick([1, -1, 2]), 4);
     if (!P || !Q) return null;
@@ -1980,7 +1984,7 @@ LA.GEN['m3.rules'] = {
       ['Inverting AB, Aᵀ, kA and A² directly gives the same', eqM(inv(mul(A, B)), ABi) && eqM(inv(T(A)), ATi) && eqM(inv(scale(F(k), A)), kAi) && eqM(inv(mul(A, A)), A2i)],
       ['A·A⁻¹ = I', isIdentity(mul(A, P))]
     ]);
-    return { prompt, answer, steps, check };
+    return { prompt, answer, steps, check, keys: [{ label: M('(AB)^{-1}'), type: 'mat', value: ABi, fixed: true, traps: eqM(mul(P, Q), ABi) ? [] : [{ value: mul(P, Q), msg: 'That is ' + M('A^{-1}B^{-1}') + '. The order reverses: ' + M('(AB)^{-1} = B^{-1}A^{-1}') + '.' }] }, { label: M('(A^{T})^{-1}'), type: 'mat', value: ATi, fixed: true }, { label: M('(' + kA + ')^{-1}'), type: 'mat', value: kAi, fixed: true }, { label: M('(A^{2})^{-1}'), type: 'mat', value: A2i, fixed: true }, { label: M('A'), type: 'mat', value: A, fixed: true, shown: X.factored(A) }] };
   }
 };
 
@@ -2102,7 +2106,7 @@ const VARS = ['x', 'y', 'z'];
 
 /* 1. Linear or not? */
 LA.GEN['m4.linear'] = {
-  module: 'm4', label: 'Linear or not?',
+  quiz: true, module: 'm4', label: 'Linear or not?',
   make(R) {
     const n = R.pick([2, 2, 3]), m = R.pick([2, 2, 3]), vars = VARS.slice(0, n);
     const comps = Array.from({ length: m }, () => ({ kind: 'lin', c: vars.map(() => R.int(-3, 3)), k: 0 }));
@@ -2155,13 +2159,13 @@ LA.GEN['m4.linear'] = {
       const viol = broken === 'const' ? !Tf(u).every((x) => x.isZero()) : !Tf(LA.vscale(k, u)).every((x, i) => x.eq(k.mul(Tf(u)[i])));
       check = X.check([['The counterexample really breaks linearity', viol]]);
     }
-    return { prompt, answer, steps, check };
+    return { prompt, answer, steps, check, keys: [{ label: 'Linear or not?', type: 'choice', options: ['Linear', 'Not linear'], value: broken ? 1 : 0, why: broken ? 'Component ' + (bi + 1) + ' is not a combination of the variables, so the map is not linear.' : 'Every component is a combination of the variables (no constant, no products or powers), so the map is linear.' }, { label: 'The representation matrix, or a counterexample', type: 'self' }] };
   }
 };
 
 /* 2. Representation matrix from a formula, and a composition */
 LA.GEN['m4.formula'] = {
-  module: 'm4', label: 'Representation matrix from a formula',
+  quiz: true, module: 'm4', label: 'Representation matrix from a formula',
   make(R) {
     const [n, m] = R.pick([[3, 2], [2, 3], [2, 2], [3, 3]]);
     const A = R.mat(m, n, -3, 3, 0.25), S = R.mat(2, m, -2, 3, 0.2);
@@ -2181,13 +2185,13 @@ LA.GEN['m4.formula'] = {
     const answer = D('[T] = ' + texMat(A) + ',\\quad [S] = ' + texMat(S)) + D('T' + texTuple(p) + ' = ' + texTuple(Tp) + ',\\qquad [S\\circ T] = ' + texMat(SA));
     const q = R.vec(n, -4, 4);
     const check = X.check([['[S][T] applied to a test vector equals S(T(x))', apply(SA, q).every((x, i) => x.eq(apply(S, apply(A, q))[i]))], ['T(p) agrees with the formula', Tp.every((x, i) => x.eq(A[i].reduce((s, a, j) => s.add(a.mul(p[j])), F0)))]]);
-    return { prompt, answer, steps, check };
+    return { prompt, answer, steps, check, keys: [{ label: '(a) ' + M('[T]'), type: 'mat', value: A }, { label: '(a) ' + M('[S]'), type: 'mat', value: S }, { label: '(b) ' + M('T' + texTuple(p)), type: 'vec', value: Tp }, { label: '(c) ' + M('[S\\circ T]'), type: 'mat', value: SA, traps: n === 2 && !eqM(mul(A, S), SA) ? [{ value: mul(A, S), msg: 'That is ' + M('[T][S]') + ': the map applied first stands on the right, ' + M('[S\\circ T] = [S][T]') + '.' }] : [] }] };
   }
 };
 
 /* 3. From images of points: A = M′M⁻¹, other images, a preimage */
 LA.GEN['m4.points'] = {
-  module: 'm4', label: 'Representation matrix from images of points',
+  quiz: true, module: 'm4', label: 'Representation matrix from images of points',
   make(R) {
     const n = R.chance(0.7) ? 2 : 3;
     const Mm = randUnimodular(R, n, 3), A = X.randDetMatrix(R, n, R.pick(n === 2 ? [1, -1, 2, -2, 3, -3] : [1, -1, 2, -2]), 4);
@@ -2206,13 +2210,13 @@ LA.GEN['m4.points'] = {
     ];
     const answer = D('A = ' + texMat(A)) + '<p>' + M('T' + texTuple(r) + ' = ' + texTuple(apply(A, r))) + ', ' + M('\\mathbf x = ' + texTuple(s)) + '.</p>';
     const check = X.check([["AM = M′", eqM(mul(A, Mm), Mp)], ['M′M⁻¹ = A', eqM(mul(Mp, Mi), A)], ['The preimage maps to w', apply(A, s).every((x, i) => x.eq(w[i]))], ['Solving Ax = w by elimination gives the same point', (() => { const so = solve(A, w); return so.type === 'unique' && so.x.every((x, i) => x.eq(s[i])); })()]]);
-    return { prompt, answer, steps, check };
+    return { prompt, answer, steps, check, keys: [{ label: '(a) ' + M('A'), type: 'mat', value: A, fixed: true, traps: [{ value: mul(Mi, Mp), msg: 'That is ' + M("M^{-1}M'") + '. From ' + M("AM = M'") + ', multiply by ' + M('M^{-1}') + ' on the right: ' + M("A = M'M^{-1}") + '.' }].filter((t) => !eqM(t.value, A)) }, { label: '(b) ' + M('T' + texTuple(r)), type: 'vec', value: apply(A, r) }, { label: '(c) ' + M('\\mathbf x'), type: 'vec', value: s }] };
   }
 };
 
 /* 4. Images by linearity, without the matrix */
 LA.GEN['m4.linearity'] = {
-  module: 'm4', label: 'Images by linearity (no matrix needed)',
+  quiz: true, module: 'm4', label: 'Images by linearity (no matrix needed)',
   make(R) {
     const para = R.chance(0.5);
     const Mm = randUnimodular(R, 2, 3), A = R.mat(R.pick([2, 3]), 2, -3, 3, 0.15);
@@ -2231,7 +2235,7 @@ LA.GEN['m4.linearity'] = {
       if (ok2) steps.push('The area of the parallelogram on ' + M('\\mathbf a, \\mathbf b') + ' is the absolute value of the determinant with rows ' + M('\\mathbf a, \\mathbf b') + ':' + D(LA.texDet([P, Rv]) + ' = ' + tex(det([P, Rv])) + ',\\qquad ' + LA.texDet([Pp, Rp]) + ' = ' + tex(det([Pp, Rp]))) + 'so the areas are ' + M(tex(area)) + ' and ' + M(tex(areaImg)) + '. The ratio ' + M(tex(areaImg.div(area))) + ' is the absolute value of the determinant of the matrix of ' + M('T') + ': every area is scaled by it.');
       const answer = '<p>' + M('R = ' + texTuple(Rv)) + ', ' + M("R' = " + texTuple(Rp)) + (ok2 ? '; areas ' + M(tex(area)) + ' and ' + M(tex(areaImg)) : '') + '.</p>';
       const check = X.check([["R′ = A·R with the real matrix", apply(A, Rv).every((x, i) => x.eq(Rp[i]))], ['Area ratio = |det A|', !ok2 || areaImg.eq(area.mul(det(A).abs()))]]);
-      return { prompt, answer, steps, check };
+      return { prompt, answer, steps, check, keys: [{ label: '(a) ' + M('R'), type: 'vec', value: Rv }, { label: '(a) ' + M("R'"), type: 'vec', value: Rp }].concat(ok2 ? [{ label: '(b) the area of ' + M('OPQR'), type: 'num', value: area }, { label: '(b) the area of its image', type: 'num', value: areaImg }] : []) };
     }
     const a = R.nz(-3, 3), b = R.nz(-3, 3), Rv = LA.vadd(LA.vscale(F(a), P), LA.vscale(F(b), Q)), Rp = LA.vadd(LA.vscale(F(a), Pp), LA.vscale(F(b), Qp));
     const prompt = '<p>A linear map ' + M('T') + ' has ' + M('T' + texTuple(P) + ' = ' + texTuple(Pp)) + ' and ' + M('T' + texTuple(Q) + ' = ' + texTuple(Qp)) + '. Find ' + M('T' + texTuple(Rv)) + ' without finding the matrix of ' + M('T') + '.</p>';
@@ -2241,7 +2245,7 @@ LA.GEN['m4.linearity'] = {
     ];
     const answer = D('T' + texTuple(Rv) + ' = ' + texTuple(Rp));
     const check = X.check([['Agrees with the actual matrix', apply(A, Rv).every((x, i) => x.eq(Rp[i]))], ['α, β reproduce the vector', LA.vadd(LA.vscale(F(a), P), LA.vscale(F(b), Q)).every((x, i) => x.eq(Rv[i]))]]);
-    return { prompt, answer, steps, check };
+    return { prompt, answer, steps, check, keys: [{ label: M('T' + texTuple(Rv)), type: 'vec', value: Rp }] };
   }
 };
 
@@ -4341,6 +4345,894 @@ L.randomSquare = function (R, n, singular) {
 </script>
 
 <!-- ===================================================================
+     la-quiz: the quizzes (no DOM; tests.mjs runs it): kinds of question, the common-mistakes kinds,
+     templates, answer boxes (reading and marking typed answers), the markup of the retyped sheets, and opening them.
+     =================================================================== -->
+<script id="la-quiz">
+(function (G) {
+'use strict';
+const LA = G.LA, X = LA.H_, { D, M } = X;
+const { F, F0, F1, Frac, mat, vec, mul, add, sub, scale, neg, T, eqM, det, detCofactor, minor, cofactor, cross, dot, inv, adj,
+  tex, texP, texMat, texDet, texCol, texLin, dims, isZeroM, isIdentity } = LA;
+
+const Q = LA.QUIZ = LA.QUIZ || {};
+Q.sheets = Q.sheets || []; // the real in-class sheets, one entry per quiz (la-quiz-data pushes them; their questions arrive sealed)
+Q.kinds = {};
+/* The modules taught so far, for the Mixed quiz. Update after each class. */
+Q.covered = ['m1', 'm3', 'm4'];
+Q.coveredText = 'Modules 1, 3 and 4, taught in Classes 35–40 (24 Nov – 3 Dec)';
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const norm = (s) => String(s).replace(/\s+/g, '').replace(/\^\{(\w)\}/g, '^$1');
+const sz = (A) => dims(A)[0] + '\\times ' + dims(A)[1];
+const big = (A, k) => A.flat().some((x) => Math.abs(x.toNumber()) > k);
+const nameOf = (names, i, j) => (i === j ? names[i] + '^{2}' : names[i] + names[j]);
+const sameV = (u, v) => u.length === v.length && u.every((x, i) => x.eq(v[i]));
+function trapM(list, value, V, msg) { if (!eqM(value, V) && !list.some((t) => eqM(t.value, value))) list.push({ value, msg }); }
+function trapN(list, value, V, msg) { if (!value.eq(V) && !list.some((t) => t.value.eq(value))) list.push({ value, msg }); }
+function cellsTeX(rows) { return texMat(rows, { cell: (s) => s }); }
+const pm = (x, y) => tex(x) + (y.sign() < 0 ? ' - ' + tex(y.neg()) : ' + ' + tex(y)); // "x ± |y|"
+
+/* ---------- Markup of the retyped sheets: $…$, $$…$$, **bold**, "- " list items, blank lines between blocks ---------- */
+function inline(s) {
+  return String(s).split(/(\$\$[\s\S]*?\$\$|\$[^$]*\$)/).map((part, i) => {
+    if (i % 2) return part.replace(/</g, '\\lt ').replace(/>/g, '\\gt ');
+    return esc(part).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  }).join('');
+}
+function block(b) {
+  let out = '', para = [], items = [];
+  const flushP = () => { if (para.length) { out += '<p>' + inline(para.join(' ')) + '</p>'; para = []; } };
+  const flushL = () => { if (items.length) { out += '<ul>' + items.map((x) => '<li>' + inline(x) + '</li>').join('') + '</ul>'; items = []; } };
+  for (const raw of b.split('\n')) {
+    const ln = raw.trim(); if (!ln) continue;
+    if (ln.startsWith('- ')) { flushP(); items.push(ln.slice(2)); } else if (items.length) items[items.length - 1] += ' ' + ln; else para.push(ln);
+  }
+  flushP(); flushL();
+  return out;
+}
+const blocks = (s) => String(s).trim().split(/\n\s*\n/).filter((b) => b.trim());
+Q.inline = inline;
+Q.md = (s) => blocks(s).map(block).join('');
+/* Solution steps: each block that starts with **(k)** opens a step; other blocks join the step before them. */
+Q.mdSteps = (s) => {
+  const out = [];
+  for (const b of blocks(s)) {
+    const lead = /^\s*\*\*\(\d+\)\*\*\s*/.exec(b);
+    const html = block(lead ? b.slice(lead[0].length) : b);
+    if (lead || !out.length) out.push(html); else out[out.length - 1] += html;
+  }
+  return out;
+};
+
+/* ---------- Reading typed answers ---------- */
+function parseNum(s) {
+  let t = String(s == null ? '' : s).replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/[−–—]/g, '-').replace(/\s+/g, '');
+  if (t === '') return { empty: true };
+  let sign = 1n;
+  if (/^[+-]\(.*\)$/.test(t)) { if (t[0] === '-') sign = -1n; t = t.slice(2, -1); }
+  const parts = t.split('/').map((p) => p.replace(/^\((.*)\)$/, '$1'));
+  if (parts.length > 2 || parts.some((p) => p === '' || /[^0-9+\-.eE]/.test(p))) return { bad: true };
+  try {
+    let v = Frac.parse(parts[0]);
+    if (parts.length === 2) v = v.div(Frac.parse(parts[1]));
+    return { v: sign < 0n ? v.neg() : v };
+  } catch (e) { return { bad: true }; }
+}
+Q.parseNum = parseNum;
+const badMsg = (s) => 'Couldn’t read “' + esc(String(s).trim()) + '”. Type a whole number, a fraction such as -3/2, or a decimal.';
+const grid = (r, c, f = () => '') => Array.from({ length: r }, (_, i) => Array.from({ length: c }, (_, j) => f(i, j)));
+const gridOf = (V) => ({ r: V.length, c: V[0].length, cells: V.map((row) => row.map((x) => x.toString())) });
+const MAXDIM = 4;
+
+/* The empty answer state of a key, and the state a perfect answer gives (tests type it). */
+Q.blank = (k) => {
+  switch (k.type) {
+    case 'num': return '';
+    case 'nums': case 'vec': return k.value.map(() => '');
+    case 'size': return ['', ''];
+    case 'mat': { const [r, c] = k.fixed ? dims(k.value) : (k.start || [2, 2]); return { r, c, cells: grid(MAXDIM, MAXDIM) }; }
+    case 'prod': return { def: null, mat: { r: 2, c: 2, cells: grid(MAXDIM, MAXDIM) } };
+    case 'psize': return { def: null, size: ['', ''] };
+    default: return null; // choice, self
+  }
+};
+Q.solved = (k) => {
+  const g = (V) => { const s = gridOf(V); s.cells = grid(MAXDIM, MAXDIM, (i, j) => (i < s.r && j < s.c ? s.cells[i][j] : '')); return s; };
+  switch (k.type) {
+    case 'num': return k.value.toString();
+    case 'nums': case 'vec': return k.value.map((x) => x.toString());
+    case 'size': return k.value.map(String);
+    case 'mat': return g(k.value);
+    case 'prod': return k.value === null ? { def: false, mat: { r: 2, c: 2, cells: grid(MAXDIM, MAXDIM) } } : { def: true, mat: g(k.value) };
+    case 'psize': return k.value === null ? { def: false, size: ['', ''] } : { def: true, size: k.value.map(String) };
+    case 'choice': return k.value;
+    default: return true;
+  }
+};
+
+/* The right answer of a key in TeX (what the answer text shows), and as HTML. */
+Q.keyTeX = (k) => {
+  if (k.shown) return k.shown;
+  const v = k.value;
+  switch (k.type) {
+    case 'num': return tex(v);
+    case 'nums': return k.names.map((n, i) => n + ' = ' + tex(v[i])).join(',\\ ');
+    case 'vec': return '(' + v.map(tex).join(',\\ ') + ')';
+    case 'size': case 'psize': return v === null ? '' : v[0] + '\\times ' + v[1];
+    case 'mat': case 'prod': return v === null ? '' : texMat(v);
+    default: return '';
+  }
+};
+Q.keyHTML = (k) => {
+  if (k.type === 'choice') return k.options[k.value];
+  if (k.type === 'self') return 'see the solution';
+  if ((k.type === 'prod' || k.type === 'psize') && k.value === null) return 'not defined';
+  return M((k.pre ? k.pre + ' ' : '') + Q.keyTeX(k));
+};
+
+/* Marking: { ok, msg (HTML), cells (which boxes are right, when there are boxes) } */
+function markMat(k, st, V) {
+  const out = (ok, msg, cells) => ({ ok, msg: msg || '', cells });
+  const [m, n] = dims(V);
+  const ps = st.cells.slice(0, st.r).map((row) => row.slice(0, st.c).map(parseNum)), flat = ps.flat();
+  if (flat.every((p) => p.empty)) return out(false, 'No answer.');
+  const full = flat.every((p) => p.v), U = full ? ps.map((r) => r.map((p) => p.v)) : null;
+  const badAt = flat.findIndex((p) => p.bad);
+  const trap = U && (k.traps || []).find((t) => eqM(U, t.value));
+  if (st.r !== m || st.c !== n) {
+    if (trap) return out(false, trap.msg);
+    const swapped = U && st.r === n && st.c === m && eqM(T(U), V);
+    return out(false, 'Your matrix is ' + M(st.r + '\\times ' + st.c) + '; the answer is ' + M(m + '\\times ' + n) + '.' + (swapped ? ' It is the answer with rows and columns swapped.' : ''));
+  }
+  const cells = ps.map((r, i) => r.map((p, j) => !!p.v && p.v.eq(V[i][j])));
+  if (cells.flat().every(Boolean)) return out(true, '', cells);
+  if (badAt >= 0) return out(false, badMsg(st.cells[Math.floor(badAt / st.c)][badAt % st.c]), cells);
+  if (!full) return out(false, 'Fill in every entry.', cells);
+  if (trap) return out(false, trap.msg, cells);
+  if (eqM(U, neg(V))) return out(false, 'Every sign is flipped.', cells);
+  if (m === n && eqM(T(U), V)) return out(false, 'This is the answer with rows and columns swapped.', cells);
+  const w = cells.flat().filter((x) => !x).length;
+  return out(false, w + ' of ' + m * n + ' entries ' + (w === 1 ? 'is' : 'are') + ' wrong (marked in red).', cells);
+}
+Q.mark = function mark(k, s) {
+  const out = (ok, msg, cells) => ({ ok, msg: msg || '', cells });
+  switch (k.type) {
+    case 'num': {
+      const p = parseNum(s);
+      if (p.empty) return out(false, 'No answer.');
+      if (p.bad) return out(false, badMsg(s));
+      if (p.v.eq(k.value)) return out(true);
+      const tr = (k.traps || []).find((t) => p.v.eq(t.value));
+      if (tr) return out(false, tr.msg);
+      if (!k.value.isZero() && p.v.eq(k.value.neg())) return out(false, 'Check the sign.');
+      return out(false);
+    }
+    case 'nums': case 'vec': {
+      const ps = s.map(parseNum);
+      if (ps.every((p) => p.empty)) return out(false, 'No answer.');
+      const cells = ps.map((p, i) => !!p.v && p.v.eq(k.value[i]));
+      if (cells.every(Boolean)) return out(true, '', cells);
+      const b = ps.findIndex((p) => p.bad);
+      if (b >= 0) return out(false, badMsg(s[b]), cells);
+      if (ps.some((p) => p.empty)) return out(false, 'Fill in every box.', cells);
+      const tr = (k.traps || []).find((t) => sameV(ps.map((p) => p.v), t.value));
+      return out(false, tr ? tr.msg : '', cells);
+    }
+    case 'size': {
+      const t = s.map((x) => String(x == null ? '' : x).trim());
+      if (t.every((x) => x === '')) return out(false, 'No answer.');
+      const v = t.map((x) => (/^\d+$/.test(x) ? +x : NaN)), cells = v.map((x, i) => x === k.value[i]);
+      if (cells.every(Boolean)) return out(true, '', cells);
+      if (v[0] === k.value[1] && v[1] === k.value[0]) return out(false, 'Rows come first: an ' + M('m\\times n') + ' matrix has ' + M('m') + ' rows and ' + M('n') + ' columns.', cells);
+      return out(false, '', cells);
+    }
+    case 'mat': return markMat(k, s, k.value);
+    case 'prod': case 'psize': {
+      if (s.def == null) return out(false, 'No answer.');
+      if (k.value === null) return s.def ? out(false, k.why) : out(true);
+      if (!s.def) return out(false, k.why);
+      const r = k.type === 'prod' ? markMat(k, s.mat, k.value) : mark({ type: 'size', value: k.value }, s.size);
+      if (!r.ok && !r.msg) r.msg = k.why;
+      return r;
+    }
+    case 'choice': return s == null ? out(false, 'No answer.') : s === k.value ? out(true) : out(false, k.why);
+    default: return out(s === true); // self: ticked by hand
+  }
+};
+
+/* Every key must be what the answer text shows (a number as a whole number: 4 is not found in -4 or 14). */
+const shows = (text, k) => {
+  const t = norm(Q.keyTeX(k));
+  if (!t) return true;
+  if (k.type !== 'num' || k.shown) return text.includes(t);
+  return new RegExp('(^|[^-\\d.{])' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\d.}])').test(text);
+};
+Q.consistent = (q) => { const a = norm(q.answer); return q.keys.every((k) => shows(a, k)); };
+function withKeys(q) { // add the key check to a question's own self-check
+  const ok = Q.consistent(q);
+  q.check = { ok: q.check.ok && ok, notes: q.check.notes.concat('Every answer box matches the answer shown'), failed: q.check.failed.concat(ok ? [] : ['Every answer box matches the answer shown']) };
+  return q;
+}
+
+/* ===================================================================
+   Kinds of question. make(R, like) returns new numbers shaped like the
+   real question `like` (its params); build(params) returns
+   { prompt, keys, answer, steps, check }.
+   =================================================================== */
+const part = (i, html) => '<p><strong>(' + i + ')</strong> ' + html + '</p>';
+function bracket(k, x, y, nA, nB) {
+  if (x === 0 || y === 0) return texLin([[k * x, nA], [k * y, nB]]);
+  return (k === 1 ? '' : k === -1 ? '-' : String(k)) + '(' + texLin([[x, nA], [y, nB]]) + ')';
+}
+function combTeX(cb, names) {
+  const [p, a, b, q, c, d] = cb, [nA, nB] = names;
+  return bracket(p, a, b, nA, nB) + (q < 0 ? ' - ' : ' + ') + bracket(Math.abs(q), c, d, nA, nB);
+}
+Q.combTeX = combTeX;
+
+/* Quiz 11 [1]: the size, the transpose, a difference and a combination of two matrices */
+Q.kinds['q.lincomb'] = {
+  module: 'm1', label: 'Size, transpose and combinations',
+  make(R, like) { // like: a sheet question's shape { size, parts, form, names }
+    const [m, n] = like ? like.size : R.pick([[2, 3], [3, 2]]);
+    const A = R.mat(m, n, -3, 4, 0.12), B = R.mat(m, n, -3, 4, 0.12);
+    if (eqM(A, B) || A.flat().filter((x) => x.isZero()).length > 2 || B.flat().filter((x) => x.isZero()).length > 2) return null;
+    let cb = null;
+    for (let t = 0; t < 60 && !cb; t++) {
+      const c = like && like.form === 'minus'
+        ? [1, 1, 0, R.pick([-2, -3, -4, 2, 3]), 1, R.pick([-1, 1, -2, 2])] // A − q(A − B), the shape of Follow-up B
+        : [R.pick([2, 3, -2]), R.pick([1, 1, 2]), R.pick([1, 2, -1, -2, 3]), R.pick([-3, -2, 2, 3, -1]), R.pick([1, 2, 3]), R.pick([1, -1, 2, -2])];
+      const k1 = c[0] * c[1] + c[3] * c[4], k2 = c[0] * c[2] + c[3] * c[5];
+      if (!k1 || !k2 || Math.abs(k1) > 6 || Math.abs(k2) > 9 || (c[1] === c[4] && c[2] === c[5])) continue;
+      cb = c;
+    }
+    if (!cb) return null;
+    return { A, B, names: like && like.names ? like.names.slice() : ['A', 'B'], parts: like ? like.parts.slice() : ['size', 'T', 'diff', 'comb'], comb: cb };
+  },
+  build(p) {
+    const A = mat(p.A), B = mat(p.B), [nA, nB] = p.names || ['A', 'B'], [m, n] = dims(A);
+    const [pp, a, b, q, c, d] = p.comb, k1 = pp * a + q * c, k2 = pp * b + q * d;
+    const AT = T(A), Df = sub(A, B), Cm = add(scale(k1, A), scale(k2, B)), expr = combTeX(p.comb, [nA, nB]), simple = texLin([[k1, nA], [k2, nB]]);
+    const parts = [], keys = [], steps = [], ans = [];
+    p.parts.forEach((kind, i) => {
+      const lab = '(' + (i + 1) + ')';
+      if (kind === 'size') {
+        parts.push(part(i + 1, 'What is the size of matrix ' + M(nA) + '? Fill in the boxes: ' + M('\\square\\times\\square') + ' matrix.'));
+        keys.push({ label: lab, type: 'size', value: [m, n] });
+        steps.push(M(nA) + ' has ' + M(m) + ' rows and ' + M(n) + ' columns, so it is a ' + M(m + '\\times ' + n) + ' matrix: ' + M(m) + ' in the first box and ' + M(n) + ' in the second. Rows always come first.');
+        ans.push(lab + ' ' + M(m + '\\times ' + n));
+      } else if (kind === 'T') {
+        parts.push(part(i + 1, 'Show the transposed matrix of ' + M(nA) + '.'));
+        const traps = []; trapM(traps, A, AT, 'That is ' + M(nA) + ' itself. In ' + M(nA + '^{T}') + ' the rows of ' + M(nA) + ' become the columns.');
+        keys.push({ label: lab, type: 'mat', value: AT, traps });
+        steps.push('The rows of ' + M(nA) + ' become the columns of ' + M(nA + '^{T}') + ', so ' + M(nA + '^{T}') + ' is ' + M(n + '\\times ' + m) + ':' + D(nA + '^{T} = ' + texMat(AT)));
+        ans.push(lab + ' ' + M(nA + '^{T} = ' + texMat(AT)));
+      } else if (kind === 'diff') {
+        parts.push(part(i + 1, 'Calculate ' + M(nA + ' - ' + nB) + '.'));
+        const traps = [];
+        trapM(traps, sub(B, A), Df, 'That is ' + M(nB + ' - ' + nA) + ': subtract in the order written.');
+        trapM(traps, add(A, B), Df, 'That is ' + M(nA + ' + ' + nB) + '.');
+        keys.push({ label: lab, type: 'mat', value: Df, traps });
+        steps.push('Subtract matching entries:' + D('\\begin{aligned}' + nA + ' - ' + nB + ' &= ' + cellsTeX(A.map((r, i2) => r.map((x, j) => pm(x, B[i2][j].neg())))) + ' \\\\[4pt] &= ' + texMat(Df) + '\\end{aligned}'));
+        ans.push(lab + ' ' + M(texMat(Df)));
+      } else {
+        parts.push(part(i + 1, 'Calculate ' + M(expr) + '.'));
+        const traps = [], k2s = pp * b - q * d;
+        trapM(traps, add(scale(k1, A), scale(k2s, B)), Cm, 'A sign slipped: the number in front of a bracket multiplies every term inside it, signs included.');
+        keys.push({ label: lab, type: 'mat', value: Cm, traps });
+        const expanded = texLin([[pp * a, nA], [pp * b, nB], [q * c, nA], [q * d, nB]]);
+        steps.push('Simplify with the laws first:' + D('\\begin{aligned}&' + expr + ' \\\\ &= ' + expanded + ' \\\\ &= ' + simple + '\\end{aligned}') +
+          'Then work out each entry:' + D('\\begin{aligned}' + simple + ' &= ' + cellsTeX(A.map((r, i2) => r.map((x, j) => pm(F(k1).mul(x), F(k2).mul(B[i2][j]))))) + ' \\\\[4pt] &= ' + texMat(Cm) + '\\end{aligned}'));
+        ans.push(lab + ' ' + M(texMat(Cm)));
+      }
+    });
+    const prompt = '<p>Matrices</p>' + D(nA + ' = ' + texMat(A) + ',\\qquad ' + nB + ' = ' + texMat(B)) + '<p>are given.</p>' + parts.join('');
+    const asWritten = add(scale(pp, add(scale(a, A), scale(b, B))), scale(q, add(scale(c, A), scale(d, B))));
+    const check = X.check([
+      ['The size is read off the matrix', A.length === m && A.every((r) => r.length === n)],
+      ['(Aᵀ)ᵀ = A, and entry (i, j) of Aᵀ is entry (j, i) of A', eqM(T(AT), A) && AT.every((r, i) => r.every((x, j) => x.eq(A[j][i])))],
+      ['A − B recomputed entry by entry', Df.every((r, i) => r.every((x, j) => x.eq(A[i][j].sub(B[i][j]))))],
+      ['The combination worked out bracket by bracket equals the simplified one', eqM(asWritten, Cm)]
+    ]);
+    return { prompt, keys, answer: ans.map((x) => '<p>' + x + '</p>').join(''), steps, check };
+  }
+};
+
+/* Quiz 11 [2]: the volume of a parallelepiped from a scalar triple product */
+function volumeMake(R, wantNeg) {
+  const v = () => R.vec(3, -2, 4);
+  const a = v(), b = v(), c = v();
+  if ([a, b, c].some((x) => x.every((y) => y.isZero()) || x.filter((y) => y.isZero()).length > 1)) return null;
+  const bc = cross(b, c), t = dot(a, bc);
+  if (t.isZero() || Math.abs(t.toNumber()) > 24 || bc.some((x) => Math.abs(x.toNumber()) > 12)) return null;
+  const flip = wantNeg === undefined ? (t.sign() > 0) === R.chance(0.4) : (t.sign() > 0) === wantNeg;
+  return flip ? { a, b: c, c: b } : { a, b, c };
+}
+function volumeBuild(p) {
+  const a = vec(p.a), b = vec(p.b), c = vec(p.c), bc = cross(b, c), t = dot(a, bc), V = t.abs();
+  const P = texP, comp = [[1, 2], [2, 0], [0, 1]].map(([i, j]) => P(b[i]) + '\\cdot ' + P(c[j]) + ' - ' + P(b[j]) + '\\cdot ' + P(c[i]));
+  const prompt = '<p>A parallelepiped is made by the three vectors</p>' + D('\\mathbf a = ' + texCol(a) + ',\\quad \\mathbf b = ' + texCol(b) + ',\\quad \\mathbf c = ' + texCol(c)) +
+    '<p>drawn from one of its corners. Find the volume of the parallelepiped by calculating a scalar triple product of the three vectors.</p>';
+  const traps = []; trapN(traps, t, V, 'That is the scalar triple product itself. A volume is its absolute value.');
+  const keys = [{ label: 'Volume', type: 'num', value: V, pre: 'V =', traps }];
+  const steps = [
+    'The cross product of ' + M('\\mathbf b') + ' and ' + M('\\mathbf c') + ':' + D('\\mathbf b\\times\\mathbf c = ' + cellsTeX(comp.map((s) => [s])) + ' = ' + texCol(bc)),
+    'Its dot product with ' + M('\\mathbf a') + ' is the scalar triple product:' + D('\\mathbf a\\cdot(\\mathbf b\\times\\mathbf c) = ' + a.map((x, i) => P(x) + '\\cdot ' + P(bc[i])).join(' + ') + ' = ' + tex(t)) +
+      'It is also the determinant with rows ' + M('\\mathbf a') + ', ' + M('\\mathbf b') + ' and ' + M('\\mathbf c') + ':' + D(texDet([a, b, c]) + ' = ' + tex(t)),
+    t.sign() < 0 ? 'A volume can’t be negative: ' + M('V = |' + tex(t) + '| = ' + tex(V)) + '. The minus sign only says which way round ' + M('\\mathbf a') + ', ' + M('\\mathbf b') + ' and ' + M('\\mathbf c') + ' turn.'
+      : 'It is positive already, so the volume is ' + M('V = ' + tex(V)) + '.'
+  ];
+  const answer = '<p>' + M('V = ' + tex(V)) + ' (the scalar triple product ' + M('\\mathbf a\\cdot(\\mathbf b\\times\\mathbf c)') + ' is ' + M(tex(t)) + ').</p>';
+  const check = X.check([
+    ['b×c is orthogonal to b and to c', dot(bc, b).isZero() && dot(bc, c).isZero()],
+    ['a·(b×c) equals the determinant with rows a, b, c (row reduction and cofactors)', det([a, b, c]).eq(t) && detCofactor([a, b, c]).eq(t)],
+    ['The volume is |a·(b×c)| > 0', V.sign() > 0 && V.eq(t.abs())]
+  ]);
+  return { prompt, keys, answer, steps, check };
+}
+Q.kinds['q.volume'] = { module: 'm1', label: 'Volume from a scalar triple product', make: (R) => volumeMake(R), build: volumeBuild };
+
+/* Quiz 11 [3]: every product of two of three matrices that is defined */
+function prodWhy(names, sizes, i, j) {
+  const [m, n] = sizes[i], [p, q] = sizes[j];
+  return M(nameOf(names, i, j)) + ': ' + M('(' + m + '\\times ' + n + ')(' + p + '\\times ' + q + ')') +
+    (n === p ? ', defined, a ' + M(m + '\\times ' + q) + ' matrix.' : ', not defined, because ' + M(n + ' \\ne ' + p) + '.');
+}
+Q.kinds['q.allprod'] = {
+  module: 'm1', label: 'Which products are defined, and what they are',
+  make(R, like) {
+    const sizes0 = like ? like.sizes : [[3, 2], [2, 2], [1, 3]], perm = R.shuffle([0, 1, 2]); // like: { sizes, names }
+    const mats = perm.map((k) => R.mat(sizes0[k][0], sizes0[k][1], -3, 4, 0.18));
+    if (mats.some((A) => A.flat().every((x) => x.isZero()))) return null;
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+      if (dims(mats[i])[1] !== dims(mats[j])[0]) continue;
+      const P = mul(mats[i], mats[j]); if (isZeroM(P) || big(P, 20)) return null;
+    }
+    return { names: like && like.names ? like.names.slice() : ['A', 'B', 'C'], mats };
+  },
+  build(p) {
+    const names = p.names, Ms = p.mats.map(mat), sizes = Ms.map(dims), pairs = [];
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) pairs.push([i, j]);
+    const prods = pairs.map(([i, j]) => (sizes[i][1] === sizes[j][0] ? mul(Ms[i], Ms[j]) : null));
+    const keys = pairs.map(([i, j], k) => ({ label: M(nameOf(names, i, j)), type: 'prod', value: prods[k], why: prodWhy(names, sizes, i, j) }));
+    const defd = pairs.map((pq, k) => [pq, prods[k]]).filter(([, P]) => P), undef = pairs.filter((_, k) => !prods[k]);
+    const prompt = '<p>Matrices</p>' + D(names.map((n, i) => n + ' = ' + texMat(Ms[i])).join(',\\qquad ')) +
+      '<p>are given. Calculate all products of two matrices (including squares of a matrix) selected from ' + M(names[0]) + ', ' + M(names[1]) + ' and ' + M(names[2]) + ', in the cases that a product can be defined.</p>';
+    const steps = [
+      'The sizes: ' + names.map((n, i) => M(n) + ' is ' + M(sz(Ms[i]))).join(', ') + '. A product ' + M('XY') + ' is defined only when the number of columns of ' + M('X') + ' equals the number of rows of ' + M('Y') + '. Check all nine, in both orders:' +
+        '<ul>' + pairs.map(([i, j]) => '<li>' + prodWhy(names, sizes, i, j) + '</li>').join('') + '</ul>',
+      ...defd.map(([[i, j], P]) => 'Row by column:' + D(nameOf(names, i, j) + ' = ' + X.exprMat(Ms[i], Ms[j]) + ' = ' + texMat(P)))
+    ];
+    const answer = D(defd.map(([[i, j], P]) => nameOf(names, i, j) + ' = ' + texMat(P)).join(',\\qquad ')) +
+      '<p>The other ' + undef.length + ' products, ' + undef.map(([i, j]) => M(nameOf(names, i, j))).join(', ') + ', are not defined.</p>';
+    let sizeOk = true;
+    pairs.forEach(([i, j]) => { let can = true; try { mul(Ms[i], Ms[j]); } catch (e) { can = false; } if (can !== (sizes[i][1] === sizes[j][0])) sizeOk = false; });
+    const check = X.check([
+      ['Defined / not defined agrees with actually multiplying', sizeOk],
+      ['Every product agrees with the column-by-column method', defd.every(([[i, j], P]) => eqM(P, X.colMethod(Ms[i], Ms[j])))],
+      ['(XY)ᵀ = YᵀXᵀ for every product', defd.every(([[i, j], P]) => eqM(T(P), mul(T(Ms[j]), T(Ms[i]))))]
+    ]);
+    return { prompt, keys, answer, steps, check };
+  }
+};
+
+/* ===================================================================
+   Common mistakes: each kind is built around one usual slip. A typed
+   answer equal to the slip gets a note that names it.
+   =================================================================== */
+const MK = (id, theme, module, main, make, build) => { Q.kinds[id] = { module, label: theme, mistake: main ? 'main' : 'extra', make, build }; };
+const AB = (A, B) => D('A = ' + texMat(A) + ',\\qquad B = ' + texMat(B));
+const had = (A, B) => A.map((r, i) => r.map((x, j) => x.mul(B[i][j])));
+const HAD = 'Matrices are not multiplied entry by entry: entry ' + M('(i,j)') + ' of a product is row ' + M('i') + ' of the left matrix times column ' + M('j') + ' of the right one.';
+
+MK('mk.order', 'AB versus BA', 'm1', true, (R) => {
+  const A = R.mat(2, 2, -3, 4, 0.1), B = R.mat(2, 2, -3, 4, 0.1);
+  if (eqM(mul(A, B), mul(B, A)) || eqM(had(A, B), mul(A, B)) || eqM(had(A, B), mul(B, A))) return null;
+  return { A, B };
+}, (p) => {
+  const A = mat(p.A), B = mat(p.B), P = mul(A, B), Qm = mul(B, A);
+  const t1 = [], t2 = [];
+  trapM(t1, Qm, P, 'That is ' + M('BA') + '. In ' + M('AB') + ' the rows of ' + M('A') + ' meet the columns of ' + M('B') + '.'); trapM(t1, had(A, B), P, HAD);
+  trapM(t2, P, Qm, 'That is ' + M('AB') + '. The order matters: here ' + M('AB \\ne BA') + '.'); trapM(t2, had(A, B), Qm, HAD);
+  return {
+    prompt: AB(A, B) + part(1, 'Calculate ' + M('AB') + '.') + part(2, 'Calculate ' + M('BA') + '.'),
+    keys: [{ label: '(1)', type: 'mat', value: P, fixed: true, traps: t1 }, { label: '(2)', type: 'mat', value: Qm, fixed: true, traps: t2 }],
+    answer: D('AB = ' + texMat(P) + ',\\qquad BA = ' + texMat(Qm)) + '<p>' + M('AB \\ne BA') + '.</p>',
+    steps: [
+      'Entry ' + M('(i,j)') + ' of ' + M('AB') + ' is row ' + M('i') + ' of ' + M('A') + ' times column ' + M('j') + ' of ' + M('B') + ':' + D('AB = ' + X.exprMat(A, B) + ' = ' + texMat(P)),
+      'For ' + M('BA') + ' the rows come from ' + M('B') + ' and the columns from ' + M('A') + ':' + D('BA = ' + X.exprMat(B, A) + ' = ' + texMat(Qm)),
+      'They differ: matrix products do not commute in general. A quick check that still holds: ' + M('\\operatorname{tr}(AB) = \\operatorname{tr}(BA) = ' + tex(LA.trace(P))) + '.'
+    ],
+    check: X.check([['AB and BA agree with the column-by-column method', eqM(P, X.colMethod(A, B)) && eqM(Qm, X.colMethod(B, A))], ['tr(AB) = tr(BA)', LA.trace(P).eq(LA.trace(Qm))], ['AB ≠ BA', !eqM(P, Qm)]])
+  };
+});
+
+MK('mk.transpose', 'The order in (AB)ᵀ', 'm1', true, (R) => {
+  const sq = R.chance(0.5), A = sq ? R.mat(2, 2, -3, 3, 0.15) : R.mat(2, 3, -2, 3, 0.15), B = sq ? R.mat(2, 2, -3, 3, 0.15) : R.mat(3, 2, -2, 3, 0.15);
+  const P = mul(A, B), W = mul(T(A), T(B));
+  if (eqM(T(P), W) || eqM(T(P), P) || isZeroM(P) || big(W, 20)) return null;
+  return { A, B };
+}, (p) => {
+  const A = mat(p.A), B = mat(p.B), P = mul(A, B), PT = T(P), W = mul(T(A), T(B)), [m, n] = dims(A);
+  const t1 = [], t2 = [];
+  trapM(t1, W, PT, 'That is ' + M('A^{T}B^{T}') + '. Transposing a product reverses the order: ' + M('(AB)^{T} = B^{T}A^{T}') + '.');
+  trapM(t1, P, PT, 'That is ' + M('AB') + ': it still has to be transposed.');
+  trapM(t2, PT, W, 'That is ' + M('B^{T}A^{T} = (AB)^{T}') + '. In ' + M('A^{T}B^{T}') + ' the factors stay in the order written.');
+  return {
+    prompt: AB(A, B) + part(1, 'Calculate ' + M('(AB)^{T}') + '.') + part(2, 'Calculate ' + M('A^{T}B^{T}') + '.'),
+    keys: [{ label: '(1)', type: 'mat', value: PT, traps: t1 }, { label: '(2)', type: 'mat', value: W, traps: t2 }],
+    answer: D('(AB)^{T} = ' + texMat(PT) + ',\\qquad A^{T}B^{T} = ' + texMat(W)) + '<p>' + M('A^{T}B^{T} = (BA)^{T}') + ', not ' + M('(AB)^{T}') + '.</p>',
+    steps: [
+      'First the product, then the transpose:' + D('AB = ' + X.exprMat(A, B) + ' = ' + texMat(P)) + D('(AB)^{T} = ' + texMat(PT)),
+      'Check with the rule ' + M('(AB)^{T} = B^{T}A^{T}') + ' (the order reverses):' + D('B^{T}A^{T} = ' + texMat(T(B)) + texMat(T(A)) + ' = ' + texMat(mul(T(B), T(A)))),
+      M('A^{T}') + ' is ' + M(n + '\\times ' + m) + ' and ' + M('B^{T}') + ' is ' + M(dims(B)[1] + '\\times ' + dims(B)[0]) + ', so ' + M('A^{T}B^{T}') + ' is ' + M(sz(W)) + ':' + D('A^{T}B^{T} = ' + X.exprMat(T(A), T(B)) + ' = ' + texMat(W)) +
+        'It is ' + M('(BA)^{T}') + ', a different matrix' + (dims(W)[0] !== dims(PT)[0] ? ' (not even the same size)' : '') + '. Writing ' + M('(AB)^{T} = A^{T}B^{T}') + ' is the slip this question is about.'
+    ],
+    check: X.check([['(AB)ᵀ = BᵀAᵀ', eqM(PT, mul(T(B), T(A)))], ['AᵀBᵀ = (BA)ᵀ', eqM(W, T(mul(B, A)))], ['AᵀBᵀ ≠ (AB)ᵀ here', !eqM(W, PT)]])
+  };
+});
+
+MK('mk.defined', 'Products that aren’t defined', 'm1', true, (R) => {
+  const all = [[1, 2], [1, 3], [2, 1], [2, 2], [2, 3], [3, 1], [3, 2], [3, 3]], sizes = R.shuffle(all).slice(0, 3);
+  const pairs = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) pairs.push([i, j]);
+  const ask = R.shuffle(pairs).slice(0, 6), def = ask.filter(([i, j]) => sizes[i][1] === sizes[j][0]).length;
+  if (def < 2 || def > 4 || !ask.some(([i, j]) => i === j)) return null;
+  return { names: ['A', 'B', 'C'], sizes, ask };
+}, (p) => {
+  const { names, sizes, ask } = p;
+  const keys = ask.map(([i, j]) => {
+    const ok = sizes[i][1] === sizes[j][0], value = ok ? [sizes[i][0], sizes[j][1]] : null;
+    return { label: M(nameOf(names, i, j)), type: 'psize', value, why: prodWhy(names, sizes, i, j) };
+  });
+  const sizeT = (i) => sizes[i][0] + '\\times ' + sizes[i][1];
+  const prompt = '<p>' + names.map((n, i) => M(n) + ' is ' + M(sizeT(i))).join(', ') + '. For each product below, give its size, or say that it is not defined.</p><p>' + ask.map(([i, j]) => M(nameOf(names, i, j))).join(',\\ ') + '</p>';
+  const steps = [
+    'A product ' + M('XY') + ' needs (columns of ' + M('X') + ') = (rows of ' + M('Y') + '): the inner numbers of ' + M('(m\\times n)(p\\times q)') + ' must match. The result is then ' + M('m\\times q') + ': the outer numbers.',
+    '<ul>' + ask.map(([i, j]) => '<li>' + prodWhy(names, sizes, i, j) + '</li>').join('') + '</ul>' + 'A square ' + M('X^{2}') + ' needs a square ' + M('X') + ', and ' + M('XY') + ' and ' + M('YX') + ' can differ: one may be defined and the other not.'
+  ];
+  const answer = '<p>' + ask.map(([i, j], k) => M(nameOf(names, i, j)) + ': ' + (keys[k].value ? M(Q.keyTeX(keys[k])) : 'not defined')).join('; ') + '.</p>';
+  let ok = true; const R0 = LA.rng(7);
+  ask.forEach(([i, j], k) => {
+    const Xm = R0.mat(sizes[i][0], sizes[i][1], -2, 2), Ym = R0.mat(sizes[j][0], sizes[j][1], -2, 2);
+    let got = null; try { const P = mul(Xm, Ym); got = dims(P); } catch (e) { got = null; }
+    if (JSON.stringify(got) !== JSON.stringify(keys[k].value)) ok = false;
+  });
+  return { prompt, keys, answer, steps, check: X.check([['Each size agrees with multiplying matrices of these sizes', ok]]) };
+});
+
+MK('mk.cofactor', 'Signs in cofactors', 'm5', true, (R) => {
+  const A = R.mat(3, 3, -3, 4, 0.15), [i, j] = R.pick([[0, 1], [1, 0], [1, 2], [2, 1]]); // i + j odd: the cofactor's sign is −
+  const Mij = det(minor(A, i, j)), d = det(A), unsigned = A[i].reduce((s, x, k) => s.add(x.mul(det(minor(A, i, k)))), F0);
+  if (Mij.isZero() || d.isZero() || unsigned.eq(d) || Math.abs(d.toNumber()) > 60) return null;
+  return { A, i, j };
+}, (p) => {
+  const A = mat(p.A), { i, j } = p, Mij = det(minor(A, i, j)), Cij = Mij.neg(), d = det(A);
+  const ms = [0, 1, 2].map((k) => det(minor(A, i, k))), sg = [0, 1, 2].map((k) => ((i + k) % 2 ? -1 : 1));
+  const unsigned = A[i].reduce((s, x, k) => s.add(x.mul(ms[k])), F0), flipped = d.neg();
+  const sub_ = '_{' + (i + 1) + (j + 1) + '}', r = i + 1;
+  const t1 = [], t2 = [], t3 = [];
+  trapN(t1, Cij, Mij, 'That is the cofactor. The minor is the determinant of what is left after crossing out row ' + (i + 1) + ' and column ' + (j + 1) + ', with no sign.');
+  trapN(t2, Mij, Cij, M('C' + sub_ + ' = (-1)^{' + (i + 1) + '+' + (j + 1) + '}M' + sub_) + ', and ' + M((i + 1) + '+' + (j + 1) + ' = ' + (i + j + 2)) + ' is odd, so the sign changes.');
+  trapN(t3, unsigned, d, 'Those are the entries times their minors with no signs. Along row ' + r + ' the signs follow the chessboard: ' + M(sg.map((s) => (s > 0 ? '+' : '-')).join('\\,')) + '.');
+  trapN(t3, flipped, d, 'The signs are the wrong way round. Along row ' + r + ' they go ' + M(sg.map((s) => (s > 0 ? '+' : '-')).join('\\,')) + ', starting with ' + M((-1) + '^{' + r + '+1}') + '.');
+  const term = (k) => (k === 0 ? (sg[k] < 0 ? '-' : '') : sg[k] < 0 ? ' - ' : ' + ') + texP(A[i][k]) + '\\cdot ' + texP(ms[k]);
+  return {
+    prompt: D('A = ' + texMat(A)) + part(1, 'Find the minor ' + M('M' + sub_) + '.') + part(2, 'Find the cofactor ' + M('C' + sub_) + '.') + part(3, 'Find ' + M('|A|') + ' by cofactor expansion along row ' + r + '.'),
+    keys: [{ label: '(1)', type: 'num', value: Mij, pre: 'M' + sub_ + ' =', traps: t1 }, { label: '(2)', type: 'num', value: Cij, pre: 'C' + sub_ + ' =', traps: t2 }, { label: '(3)', type: 'num', value: d, pre: '|A| =', traps: t3 }],
+    answer: '<p>' + M('M' + sub_ + ' = ' + tex(Mij)) + ', ' + M('C' + sub_ + ' = ' + tex(Cij)) + ', ' + M('|A| = ' + tex(d)) + '</p>',
+    steps: [
+      'Cross out row ' + (i + 1) + ' and column ' + (j + 1) + '; the minor is the determinant of what is left:' + D('M' + sub_ + ' = ' + texDet(minor(A, i, j)) + ' = ' + X.det2Expr(minor(A, i, j)) + ' = ' + tex(Mij)),
+      'The cofactor carries the sign ' + M('(-1)^{i+j}') + ': the chessboard ' + M('\\begin{pmatrix} + & - & + \\\\ - & + & - \\\\ + & - & + \\end{pmatrix}') + '. Position ' + M('(' + (i + 1) + ',' + (j + 1) + ')') + ' has a ' + M('-') + ':' + D('C' + sub_ + ' = -M' + sub_ + ' = ' + tex(Cij)),
+      'Expand along row ' + r + ' with the signs ' + M(sg.map((s) => (s > 0 ? '+' : '-')).join('\\,')) + ':' + D('|A| = ' + [0, 1, 2].map(term).join('') + ' = ' + tex(d)),
+      'Check another way: Sarrus’ rule, or an expansion along another row, gives ' + M('|A| = ' + tex(detCofactor(A))) + ' too ✓'
+    ],
+    check: X.check([['Cᵢⱼ agrees with the library cofactor', cofactor(A, i, j).eq(Cij)], ['Expansion along the row equals |A| (row reduction and first-row cofactors)', A[i].reduce((s, x, k) => s.add(x.mul(cofactor(A, i, k))), F0).eq(d) && detCofactor(A).eq(d)]])
+  };
+});
+
+MK('mk.scalar', '|2A| versus 2|A|', 'm5', true, (R) => ({ n: R.pick([2, 3, 3, 4]), d: R.pick([2, -2, 3, -3, 4, 5]), k: R.pick([2, 3]) }), (p) => {
+  const { n, d, k } = p, dF = F(d), kn = F(k).pow(n), v1 = kn.mul(dF), v2 = F(-1).pow(n).mul(dF), v3 = dF.inv();
+  const t1 = [], t2 = [], t3 = [];
+  trapN(t1, F(k * d), v1, 'That is ' + M(k + '|A|') + '. Each of the ' + M(n) + ' rows of ' + M(k + 'A') + ' carries the factor ' + M(k) + ', so ' + M('|' + k + 'A| = ' + k + '^{' + n + '}|A|') + '.');
+  trapN(t2, v2.neg(), v2, M('-A') + ' is ' + M('(-1)A') + ', so ' + M('|-A| = (-1)^{' + n + '}|A|') + (n % 2 ? ': with ' + M('n') + ' odd the sign changes.' : ': with ' + M('n') + ' even the signs cancel.'));
+  trapN(t3, dF.neg(), v3, M('|A^{-1}| = 1/|A|') + ', because ' + M('|A|\\,|A^{-1}| = |AA^{-1}| = |I| = 1') + '.');
+  trapN(t3, dF, v3, M('|A^{-1}| = 1/|A|') + ', because ' + M('|A|\\,|A^{-1}| = |I| = 1') + '.');
+  // check on a real matrix with this determinant
+  const R0 = LA.rng(1000 + 10 * n + d + 100);
+  let A = X.randDetMatrix(R0, n, d, 6);
+  if (!A) A = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? (i === 0 ? dF : F1) : F0)));
+  return {
+    prompt: '<p>' + M('A') + ' is a ' + M(n + '\\times ' + n) + ' matrix with ' + M('|A| = ' + d) + '. Find</p>' + part(1, M('|' + k + 'A|')) + part(2, M('|-A|')) + part(3, M('|A^{-1}|')),
+    keys: [{ label: '(1)', type: 'num', value: v1, pre: '|' + k + 'A| =', traps: t1 }, { label: '(2)', type: 'num', value: v2, pre: '|-A| =', traps: t2 }, { label: '(3)', type: 'num', value: v3, pre: '|A^{-1}| =', traps: t3 }],
+    answer: '<p>' + M('|' + k + 'A| = ' + tex(v1)) + ', ' + M('|-A| = ' + tex(v2)) + ', ' + M('|A^{-1}| = ' + tex(v3)) + '</p>',
+    steps: [
+      M(k + 'A') + ' multiplies every entry, so every one of the ' + M(n) + ' rows, by ' + M(k) + '. Each row gives one factor ' + M(k) + ':' + D('|' + k + 'A| = ' + k + '^{' + n + '}|A| = ' + tex(kn) + '\\cdot ' + texP(dF) + ' = ' + tex(v1)),
+      'The same with the factor ' + M('-1') + ':' + D('|-A| = (-1)^{' + n + '}|A| = ' + tex(v2)),
+      'From ' + M('AA^{-1} = I') + ': ' + M('|A|\\,|A^{-1}| = |I| = 1') + ', so' + D('|A^{-1}| = \\frac{1}{|A|} = ' + tex(v3))
+    ],
+    check: X.check([['On a real ' + n + '×' + n + ' matrix with this determinant', det(A).eq(dF) && det(scale(k, A)).eq(v1) && det(neg(A)).eq(v2) && det(inv(A)).eq(v3)]])
+  };
+});
+
+MK('mk.lincomb', 'A minus sign that must reach every term', 'm1', false, (R) => {
+  const [m, n] = R.pick([[2, 3], [3, 2], [2, 2]]), A = R.mat(m, n, -3, 4, 0.12), B = R.mat(m, n, -3, 4, 0.12);
+  if (eqM(A, B)) return null;
+  return { A, B, q: R.pick([2, 3, 4]), p: R.pick([2, 3]), s: R.pick([1, 2, 3]) };
+}, (p) => {
+  const A = mat(p.A), B = mat(p.B), { q, s } = p, pp = p.p;
+  const V1 = add(scale(1 - q, A), scale(q, B)), V2 = add(scale(pp - 1, A), scale(s, B));
+  const t1 = [], t2 = [];
+  trapM(t1, add(scale(1 - q, A), scale(-q, B)), V1, 'The minus reaches both terms in the bracket: ' + M('-' + q + '(A - B) = -' + q + 'A + ' + q + 'B') + '.');
+  trapM(t2, add(scale(pp - 1, A), scale(-s, B)), V2, 'A bracket after a minus changes every sign inside: ' + M('-(A - ' + (s === 1 ? '' : s) + 'B) = -A + ' + (s === 1 ? '' : s) + 'B') + '.');
+  const e1 = 'A - ' + q + '(A - B)', e2 = pp + 'A - (A - ' + (s === 1 ? '' : s) + 'B)', s1 = texLin([[1 - q, 'A'], [q, 'B']]), s2 = texLin([[pp - 1, 'A'], [s, 'B']]);
+  const entries = (a, b) => cellsTeX(A.map((r, i) => r.map((x, j) => pm(F(a).mul(x), F(b).mul(B[i][j])))));
+  return {
+    prompt: AB(A, B) + part(1, 'Calculate ' + M(e1) + '.') + part(2, 'Calculate ' + M(e2) + '.'),
+    keys: [{ label: '(1)', type: 'mat', value: V1, fixed: true, traps: t1 }, { label: '(2)', type: 'mat', value: V2, fixed: true, traps: t2 }],
+    answer: D(e1 + ' = ' + texMat(V1) + ',\\qquad ' + e2 + ' = ' + texMat(V2)),
+    steps: [
+      'Simplify first; the minus in front of a bracket reaches every term:' + D('\\begin{aligned}' + e1 + ' &= A - ' + q + 'A + ' + q + 'B \\\\ &= ' + s1 + '\\end{aligned}') + D(s1 + ' = ' + entries(1 - q, q) + ' = ' + texMat(V1)),
+      'The same for the second one:' + D('\\begin{aligned}' + e2 + ' &= ' + pp + 'A - A + ' + (s === 1 ? '' : s) + 'B \\\\ &= ' + s2 + '\\end{aligned}') + D(s2 + ' = ' + entries(pp - 1, s) + ' = ' + texMat(V2))
+    ],
+    check: X.check([['Worked out bracket by bracket', eqM(sub(A, scale(q, sub(A, B))), V1) && eqM(sub(scale(pp, A), sub(A, scale(s, B))), V2)]])
+  };
+});
+
+MK('mk.inverse', 'The order in (AB)⁻¹', 'm3', false, (R) => {
+  const P = X.randDetMatrix(R, 2, R.pick([1, -1]), 3), Qm = X.randDetMatrix(R, 2, R.pick([1, -1]), 3);
+  if (!P || !Qm || eqM(mul(P, Qm), mul(Qm, P)) || big(mul(P, Qm), 15) || big(mul(Qm, P), 15)) return null;
+  return { P, Q: Qm };
+}, (p) => {
+  const P = mat(p.P), Qm = mat(p.Q), V1 = mul(Qm, P), V2 = mul(P, Qm), t1 = [], t2 = [];
+  trapM(t1, V2, V1, 'That is ' + M('A^{-1}B^{-1}') + '. The inverse of a product reverses the order: ' + M('(AB)^{-1} = B^{-1}A^{-1}') + '.');
+  trapM(t2, V1, V2, 'That is ' + M('B^{-1}A^{-1} = (AB)^{-1}') + '. For ' + M('BA') + ' the order reverses the other way: ' + M('(BA)^{-1} = A^{-1}B^{-1}') + '.');
+  const A = inv(P), B = inv(Qm);
+  return {
+    prompt: '<p>' + M('A') + ' and ' + M('B') + ' are invertible ' + M('2\\times2') + ' matrices with</p>' + D('A^{-1} = ' + texMat(P) + ',\\qquad B^{-1} = ' + texMat(Qm)) + part(1, 'Find ' + M('(AB)^{-1}') + '.') + part(2, 'Find ' + M('(BA)^{-1}') + '.'),
+    keys: [{ label: '(1)', type: 'mat', value: V1, fixed: true, traps: t1 }, { label: '(2)', type: 'mat', value: V2, fixed: true, traps: t2 }],
+    answer: D('(AB)^{-1} = B^{-1}A^{-1} = ' + texMat(V1) + ',\\qquad (BA)^{-1} = A^{-1}B^{-1} = ' + texMat(V2)),
+    steps: [
+      'The inverse of a product reverses the order, like taking off socks and shoes: ' + M('(AB)(B^{-1}A^{-1}) = A(BB^{-1})A^{-1} = AA^{-1} = I') + '. So' + D('(AB)^{-1} = B^{-1}A^{-1} = ' + X.exprMat(Qm, P) + ' = ' + texMat(V1)),
+      'In the same way ' + M('(BA)^{-1} = A^{-1}B^{-1}') + ':' + D('(BA)^{-1} = ' + X.exprMat(P, Qm) + ' = ' + texMat(V2)),
+      'Since ' + M('A^{-1}B^{-1} \\ne B^{-1}A^{-1}') + ' here, writing ' + M('(AB)^{-1} = A^{-1}B^{-1}') + ' would give the wrong matrix.'
+    ],
+    check: X.check([['(AB)·V₁ = I and (BA)·V₂ = I with A and B themselves', isIdentity(mul(mul(A, B), V1)) && isIdentity(mul(mul(B, A), V2))]])
+  };
+});
+
+MK('mk.inv2', 'The 2×2 inverse formula', 'm3', false, (R) => {
+  const A = X.randDetMatrix(R, 2, R.pick([2, -2, 3, -3, 4, 5]), 6);
+  return A ? { A } : null;
+}, (p) => {
+  const A = mat(p.A), d = det(A), [[a, b], [c, e]] = A, Ai = LA.inv2(A), k = d.inv(), traps = [];
+  trapM(traps, adj(A), Ai, 'That is the adjugate ' + M('\\begin{pmatrix} d & -b \\\\ -c & a \\end{pmatrix}') + ': divide every entry by ' + M('|A| = ' + tex(d)) + '.');
+  trapM(traps, scale(k, mat([[e, b], [c, a]])), Ai, 'The off-diagonal entries change sign: ' + M('A^{-1} = \\frac{1}{ad-bc}\\begin{pmatrix} d & -b \\\\ -c & a \\end{pmatrix}') + '.');
+  trapM(traps, scale(k, mat([[a, b.neg()], [c.neg(), e]])), Ai, 'The diagonal entries swap places: ' + M('a') + ' and ' + M('d') + ' trade.');
+  trapM(traps, neg(Ai), Ai, 'Check the sign of ' + M('|A| = ad - bc') + '.');
+  const f = X.factored(Ai), shownBoth = f === texMat(Ai) ? texMat(Ai) : f + ' = ' + texMat(Ai);
+  return {
+    prompt: '<p>Find the inverse of</p>' + D('A = ' + texMat(A)),
+    keys: [{ label: M('A^{-1}'), type: 'mat', value: Ai, fixed: true, traps }],
+    answer: D('A^{-1} = ' + shownBoth),
+    steps: [
+      M('|A| = ad - bc = ' + X.det2Expr(A) + ' = ' + tex(d)) + ', not ' + M('0') + ', so ' + M('A') + ' is invertible.',
+      'Swap the diagonal entries, change the sign of the other two, and divide by ' + M('|A|') + ':' + D('A^{-1} = \\frac{1}{' + tex(d) + '}' + texMat([[e, b.neg()], [c.neg(), a]]) + ' = ' + texMat(Ai)),
+      'Check: ' + D('AA^{-1} = ' + texMat(mul(A, Ai)) + '\\ ✓')
+    ],
+    check: X.check([['A·A⁻¹ = A⁻¹·A = I', isIdentity(mul(A, Ai)) && isIdentity(mul(Ai, A))], ['The formula agrees with Gauss–Jordan', eqM(Ai, inv(A))]])
+  };
+});
+
+MK('mk.volume', 'A negative triple product', 'm1', false, (R) => volumeMake(R, true), volumeBuild);
+
+MK('mk.square', '(A + B)² is not A² + 2AB + B²', 'm1', false, (R) => {
+  const A = R.mat(2, 2, -2, 3, 0.1), B = R.mat(2, 2, -2, 3, 0.1);
+  if (eqM(mul(A, B), mul(B, A)) || big(mul(add(A, B), add(A, B)), 25)) return null;
+  return { A, B };
+}, (p) => {
+  const A = mat(p.A), B = mat(p.B), S = add(A, B), Df = sub(A, B), V1 = mul(S, S), V2 = mul(S, Df), A2 = mul(A, A), B2 = mul(B, B), AB_ = mul(A, B), t1 = [], t2 = [];
+  trapM(t1, add(add(A2, scale(2, AB_)), B2), V1, M('(A + B)^{2} = A^{2} + AB + BA + B^{2}') + '. That is ' + M('A^{2} + 2AB + B^{2}') + ' only when ' + M('AB = BA') + ', and here ' + M('AB \\ne BA') + '.');
+  trapM(t2, sub(A2, B2), V2, M('(A + B)(A - B) = A^{2} - AB + BA - B^{2}') + ': the middle terms cancel only when ' + M('AB = BA') + '.');
+  return {
+    prompt: AB(A, B) + part(1, 'Calculate ' + M('(A + B)^{2}') + '.') + part(2, 'Calculate ' + M('(A + B)(A - B)') + '.'),
+    keys: [{ label: '(1)', type: 'mat', value: V1, fixed: true, traps: t1 }, { label: '(2)', type: 'mat', value: V2, fixed: true, traps: t2 }],
+    answer: D('(A + B)^{2} = ' + texMat(V1) + ',\\qquad (A + B)(A - B) = ' + texMat(V2)),
+    steps: [
+      'Add first, then multiply: it is the quickest and safe.' + D('A + B = ' + texMat(S) + ',\\qquad A - B = ' + texMat(Df)),
+      D('(A + B)^{2} = ' + X.exprMat(S, S) + ' = ' + texMat(V1)),
+      D('(A + B)(A - B) = ' + X.exprMat(S, Df) + ' = ' + texMat(V2)),
+      'Expanding is fine too, but keep the order of every product: ' + M('(A + B)^{2} = A^{2} + AB + BA + B^{2}') + '. Here ' + M('AB = ' + texMat(AB_)) + ' and ' + M('BA = ' + texMat(mul(B, A))) + ' differ, so ' + M('A^{2} + 2AB + B^{2}') + ' would be wrong.'
+    ],
+    check: X.check([['Expanded in order: A² + AB + BA + B² and A² − AB + BA − B²', eqM(add(add(A2, AB_), add(mul(B, A), B2)), V1) && eqM(sub(add(A2, mul(B, A)), add(AB_, B2)), V2)]])
+  };
+});
+
+/* A real question's shape: its kind's sizes and parts, without its numbers. "Like Quiz N" draws from it, so it is
+   public while the sheet is sealed; seal-quizzes.mjs and tests.mjs check it against the sheet's own numbers. */
+Q.shapeOf = (kind, p) => (kind === 'q.lincomb'
+  ? { size: dims(p.A), parts: p.parts.slice(), form: p.comb[0] === 1 && p.comb[1] === 1 && p.comb[2] === 0 ? 'minus' : 'brackets', names: (p.names || ['A', 'B']).slice() }
+  : kind === 'q.allprod' ? { sizes: p.mats.map(dims), names: p.names.slice() } : {});
+
+/* ===================================================================
+   The sealed sheets (Q.box, written by seal-quizzes.mjs): AES-GCM over gzip'd JSON, the key from PBKDF2-SHA256
+   over the normalised password with the study site's salt, as in src/shared/build-lib.mjs and src/math/page.js.
+   So the site's password opens them, and a key the site remembered (cla1-unlock-key) opens them too.
+   =================================================================== */
+const unb64 = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
+Q.normalize = (pw) => String(pw).toLowerCase().replace(/[\s-]+/g, ''); // case, spaces and hyphens don't count
+Q.canOpen = () => !!(Q.box && G.crypto && G.crypto.subtle && typeof DecompressionStream === 'function');
+Q.lockedNos = () => Q.sheets.filter((s) => !s.qs).map((s) => s.no);
+Q.keyFromPassword = async (pw) => {
+  const c = G.crypto.subtle, b = Q.box;
+  const base = await c.importKey('raw', new TextEncoder().encode(Q.normalize(pw)), 'PBKDF2', false, ['deriveKey']);
+  return c.deriveKey({ name: 'PBKDF2', salt: unb64(b.salt), iterations: b.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, true, ['decrypt']);
+};
+Q.keyFromRaw = (raw) => G.crypto.subtle.importKey('raw', unb64(raw), { name: 'AES-GCM' }, true, ['decrypt']);
+Q.rawOf = async (key) => { let t = ''; new Uint8Array(await G.crypto.subtle.exportKey('raw', key)).forEach((x) => { t += String.fromCharCode(x); }); return btoa(t); };
+/* Opens the box (it throws on a wrong key) and puts each sheet's questions in place. */
+Q.openWith = async (key) => {
+  const b = Q.box, zipped = await G.crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(b.iv) }, key, unb64(b.ct));
+  const data = JSON.parse(await new Response(new Blob([zipped]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+  for (const s of Q.sheets) if (data.quizzes && data.quizzes[s.no]) s.qs = data.quizzes[s.no];
+  return data;
+};
+
+/* ===================================================================
+   Templates and quizzes
+   =================================================================== */
+Q.sheet = (no) => Q.sheets.find((s) => s.no === String(no)) || null;
+Q.templates = () => Q.sheets.map((s) => ({ id: 'like:' + s.no, label: 'Like Quiz ' + s.no, sub: s.shape.length + ' questions of the kinds Quiz ' + s.no + ' asked (' + s.covers + '), with new numbers' }))
+  .concat([{ id: 'mixed', label: 'Mixed', sub: 'Three questions from ' + Q.coveredText },
+    { id: 'mistakes', label: 'Common mistakes', sub: 'Five questions built around the usual slips: AB and BA, the order in (AB)ᵀ, undefined products, cofactor signs, |2A| and more' }]);
+const MODNO = (id) => 'Module ' + String(id).replace(/^m/, '');
+function draw(R, sp) {
+  for (let t = 0; t < 80; t++) {
+    let q;
+    try {
+      if (sp.gen) {
+        const g = LA.GEN[sp.gen], p = g.make(R);
+        if (!p || !p.keys) continue;
+        q = { prompt: p.prompt, keys: p.keys, answer: p.answer, steps: p.steps, check: p.check, tag: MODNO(g.module) + ' · ' + g.label, src: sp.gen };
+      } else {
+        const k = Q.kinds[sp.kind], params = k.make(R, sp.like);
+        if (!params) continue;
+        q = Object.assign(k.build(params), { tag: (k.mistake ? 'Common mistake · ' : MODNO(k.module) + ' · ') + k.label, src: sp.kind, params });
+      }
+    } catch (e) { continue; }
+    withKeys(q);
+    if (q.check.ok) return q;
+  }
+  return null;
+}
+function mixedPool() { // by module: the real quizzes' kinds and every module generator with answer boxes
+  const pool = {};
+  for (const m of Q.covered) pool[m] = [];
+  const seen = new Set();
+  for (const s of Q.sheets.slice().reverse()) for (const q of s.shape) {
+    const k = Q.kinds[q.kind];
+    if (k && pool[k.module] && !seen.has(q.kind)) { seen.add(q.kind); pool[k.module].push({ kind: q.kind, like: q.like }); }
+  }
+  for (const key of Object.keys(LA.GEN)) { const g = LA.GEN[key]; if (g.quiz && pool[g.module]) pool[g.module].push({ gen: key }); }
+  return pool;
+}
+Q.mixedPool = mixedPool;
+Q.make = function (tpl, seed) {
+  seed = seed >>> 0;
+  if (/^(sheet|fu):/.test(tpl)) return realQuiz(tpl);
+  const R = LA.rng(seed || 1);
+  let specs, title, sub;
+  if (tpl.startsWith('like:')) {
+    const s = Q.sheet(tpl.slice(5)); if (!s) return null;
+    specs = s.shape.map((q) => ({ kind: q.kind, like: q.like })); title = 'Like Quiz ' + s.no; sub = 'New numbers, the kinds of questions Quiz ' + s.no + ' asked';
+  } else if (tpl === 'mixed') {
+    const pool = mixedPool(), mods = Q.covered.filter((m) => pool[m].length);
+    const pick = []; let order = R.shuffle(mods);
+    while (pick.length < 3 && mods.length) { if (!order.length) order = R.shuffle(mods); pick.push(order.shift()); }
+    const used = new Set();
+    specs = pick.map((m) => { const left = pool[m].filter((x) => !used.has(x.kind || x.gen)), x = R.pick(left.length ? left : pool[m]); used.add(x.kind || x.gen); return x; });
+    title = 'Mixed quiz'; sub = 'From ' + Q.coveredText;
+  } else if (tpl === 'mistakes') {
+    const ids = Object.keys(Q.kinds).filter((k) => Q.kinds[k].mistake);
+    const main = R.shuffle(ids.filter((k) => Q.kinds[k].mistake === 'main')).slice(0, 3), extra = R.shuffle(ids.filter((k) => Q.kinds[k].mistake === 'extra')).slice(0, 2);
+    specs = R.shuffle(main.concat(extra)).map((kind) => ({ kind }));
+    title = 'Common mistakes'; sub = 'Each question is built around a usual slip';
+  } else return null;
+  const questions = [];
+  for (const sp of specs) { const q = draw(R, sp); if (!q) return null; questions.push(q); }
+  questions.forEach((q, i) => { q.label = '[' + (i + 1) + ']'; });
+  return { tpl, seed, title, sub, questions };
+};
+/* A real sheet or one of its follow-ups, as a quiz: its own retyped text, with answer boxes from its kind. */
+function realQuiz(tpl) {
+  const [what, no, which] = tpl.split(':'), s = Q.sheet(no); if (!s) return null;
+  const src = what === 'sheet' ? (s.qs ? s : null) : s.followups && s.followups[which]; if (!src) return null; // a sheet still locked: null
+  return {
+    tpl, seed: 0, real: true, title: 'Quiz ' + no + (what === 'sheet' ? '' : ' · Follow-up ' + which),
+    sub: what === 'sheet' ? 'The in-class sheet of ' + s.date : which === 'A' ? 'Same skills, new numbers' : 'Targets the usual slips',
+    questions: src.qs.map((q) => Q.realQuestion(q))
+  };
+}
+Q.realQuestion = (q) => {
+  const b = Q.kinds[q.kind].build(q.params);
+  return {
+    label: q.label, tag: '', src: q.kind,
+    prompt: Q.md(q.stem) + (q.parts || []).map((x, i) => part(i + 1, inline(x))).join(''),
+    keys: b.keys, answer: q.answer.map((a) => '<p>' + inline(a) + '</p>').join(''), steps: Q.mdSteps(q.sol), check: b.check
+  };
+};
+/* The checks of a retyped question against its own numbers (tests.mjs runs them on every sheet and follow-up). */
+Q.verifyReal = (q) => {
+  const k = Q.kinds[q.kind], b = k.build(q.params), out = [];
+  const stem = norm(q.stem + (q.parts || []).join(' ')), ans = norm(q.answer.join(' ')), sol = norm(q.sol);
+  out.push(['its own self-check: ' + b.check.failed.join('; '), b.check.ok]);
+  if (q.kind === 'q.lincomb') {
+    out.push(['the stem shows A and B', stem.includes(norm(texMat(mat(q.params.A)))) && stem.includes(norm(texMat(mat(q.params.B))))]);
+    if (q.params.parts.includes('comb')) out.push(['the stem shows the combination', stem.includes(norm(combTeX(q.params.comb, q.params.names || ['A', 'B'])))]);
+    out.push(['the parts are the ones listed', (q.parts || []).length === q.params.parts.length]);
+  } else if (q.kind === 'q.volume') {
+    out.push(['the stem shows a, b and c', ['a', 'b', 'c'].every((x) => stem.includes(norm(texCol(vec(q.params[x])))))]);
+    const t = dot(vec(q.params.a), cross(vec(q.params.b), vec(q.params.c)));
+    out.push(['the answer and the steps give the triple product ' + t, ans.includes(norm(tex(t))) && sol.includes(norm(tex(t)))]);
+  } else if (q.kind === 'q.allprod') {
+    out.push(['the stem shows the three matrices', q.params.mats.every((A) => stem.includes(norm(texMat(mat(A)))))]);
+    const nulls = b.keys.filter((x) => x.value === null), words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+    const named = nulls.every((x) => ans.includes(norm(x.label.replace(/\$/g, ''))));
+    out.push(['the answer says which ' + nulls.length + ' are not defined', named || ans.includes('other' + words[nulls.length])]);
+  }
+  b.keys.forEach((x) => {
+    const t = Q.keyTeX(x); if (!t) return;
+    out.push([x.label.replace(/\$/g, '') + ': the answer shows ' + t, shows(ans, x)]);
+    if (x.type === 'mat' || x.type === 'prod') out.push([x.label.replace(/\$/g, '') + ': the solution shows it too', sol.includes(norm(t))]);
+  });
+  return out;
+};
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<!-- ===================================================================
+     la-quiz-data: the in-class quizzes, one entry per quiz: what each covers, its questions' shapes and its
+     follow-ups A and B; the sheets themselves are sealed with the site password (seal-quizzes.mjs writes them).
+     =================================================================== -->
+<script id="la-quiz-data">
+(function (G) {
+'use strict';
+/* One entry per in-class quiz, in order: when and what it covers, its questions' shapes, and follow-ups A and B.
+   The sheet itself is sealed (Q.box): its questions name their kind (in la-quiz) and their own numbers (`params`),
+   from which the app builds the answer boxes and the tests check the retyped answers. A follow-up question has the
+   same fields in the open: `stem`, `parts`, `answer` and `sol` are retyped text ($…$ and $$…$$ for maths, **bold**,
+   "- " list items, a blank line between blocks; each **(k)** block of `sol` is one step).
+   To add a quiz: push one more entry here, then run seal-quizzes.mjs (see CLAUDE.md). */
+const Q = G.LA.QUIZ = G.LA.QUIZ || {};
+Q.sheets = Q.sheets || [];
+const R = String.raw;
+
+Q.sheets.push({
+  no: '11', title: 'QUIZ 11 (from L35 & L36)', date: 'Fri 27 Nov', set: 'Class 37',
+  covers: 'Classes 35 & 36', coversWhen: '24 & 26 Nov', modules: ['m1'],
+  topics: 'The size and transpose of a matrix, sums and scalar multiples, a parallelepiped’s volume from the scalar triple product, and which products of matrices are defined.',
+  // The questions' kinds and shapes (sizes and parts, no numbers), which "Like Quiz 11" draws from. The sheet itself,
+  // retyped with worked answers, is sealed in Q.box below and opens with the site's password.
+  shape: [
+    { label: '[1]', kind: 'q.lincomb', like: { size: [2, 3], parts: ['size', 'T', 'diff', 'comb'], form: 'brackets', names: ['A', 'B'] } },
+    { label: '[2]', kind: 'q.volume', like: {} },
+    { label: '[3]', kind: 'q.allprod', like: { sizes: [[3, 2], [2, 2], [1, 3]], names: ['A', 'B', 'C'] } }
+  ],
+  // Follow-ups A and B are public on the study site too (src/math/linear-algebra/followups.mjs), so they stay open here.
+  followups: {
+    A: { focus: 'Each question mirrors Quiz 11 with new numbers.', qs: [
+      { label: '[1]', kind: 'q.lincomb',
+        params: { A: [[3, -1, 2], [0, 4, -1]], B: [[1, 2, -2], [-3, 0, 1]], parts: ['size', 'T', 'diff', 'comb'], comb: [3, 1, 1, -2, 2, -1] },
+        stem: R`Matrices $\mathord{A=\begin{pmatrix}3&-1&2\\0&4&-1\end{pmatrix}}$ and $\mathord{B=\begin{pmatrix}1&2&-2\\-3&0&1\end{pmatrix}}$ are given.`,
+        parts: [R`What is the size of matrix $A$?`, R`Write the transposed matrix of $A$.`, R`Calculate $A-B$.`, R`Calculate $3(A+B)-2(2A-B)$.`],
+        answer: [R`(1) $2\times3$`, R`(2) $\mathord{A^T=\begin{pmatrix}3&0\\-1&4\\2&-1\end{pmatrix}}$`, R`(3) $\begin{pmatrix}2&-3&4\\3&4&-2\end{pmatrix}$`,
+                 R`(4) $\begin{pmatrix}2&11&-12\\-15&-4&6\end{pmatrix}$`],
+        sol: R`
+**(1)** $2$ rows and $3$ columns: a $2\times3$ matrix.
+
+**(2)** Rows become columns, so $A^T$ is $3\times2$:
+$$A^T=\begin{pmatrix}3&0\\-1&4\\2&-1\end{pmatrix}$$
+
+**(3)** Subtract matching entries:
+$$\begin{aligned}A-B&=\begin{pmatrix}3-1&-1-2&2+2\\0+3&4-0&-1-1\end{pmatrix}\\[4pt]&=\begin{pmatrix}2&-3&4\\3&4&-2\end{pmatrix}\end{aligned}$$
+
+**(4)** Simplify first:
+$$\begin{aligned}&3(A+B)-2(2A-B)\\&=3A+3B-4A+2B\\&=-A+5B\end{aligned}$$
+Then entry by entry:
+$$\begin{aligned}-A+5B&=\begin{pmatrix}-3+5&1+10&-2-10\\0-15&-4+0&1+5\end{pmatrix}\\[4pt]&=\begin{pmatrix}2&11&-12\\-15&-4&6\end{pmatrix}\end{aligned}$$` },
+      { label: '[2]', kind: 'q.volume', params: { a: [1, 2, 0], b: [0, 1, 3], c: [2, 1, 1] },
+        stem: R`A parallelepiped has the edges $\mathord{\mathbf a=\begin{pmatrix}1\\2\\0\end{pmatrix}}$, $\mathord{\mathbf b=\begin{pmatrix}0\\1\\3\end{pmatrix}}$ and $\mathord{\mathbf c=\begin{pmatrix}2\\1\\1\end{pmatrix}}$ from one corner. Find its volume with the scalar triple product.`,
+        parts: [],
+        answer: [R`$10$ (the scalar triple product $\mathbf a\cdot(\mathbf b\times\mathbf c)$ is $10$)`],
+        sol: R`
+**(1)** The cross product:
+$$\mathbf b\times\mathbf c=\begin{pmatrix}1\cdot1-3\cdot1\\3\cdot2-0\cdot1\\0\cdot1-1\cdot2\end{pmatrix}=\begin{pmatrix}-2\\6\\-2\end{pmatrix}$$
+
+**(2)** The dot product with $\mathbf a=(1,2,0)$:
+$$\mathbf a\cdot(\mathbf b\times\mathbf c)=-2+12+0=10$$
+It is the determinant with rows $\mathbf a$, $\mathbf b$, $\mathbf c$ too.
+
+**(3)** It is positive already, so the volume is $10$.` },
+      { label: '[3]', kind: 'q.allprod', params: { names: ['A', 'B', 'C'], mats: [[[1, 0, -1], [2, 1, 0]], [[0, 1], [-1, 2]], [[3], [-1]]] },
+        stem: R`Matrices $\mathord{A=\begin{pmatrix}1&0&-1\\2&1&0\end{pmatrix}}$, $\mathord{B=\begin{pmatrix}0&1\\-1&2\end{pmatrix}}$ and $\mathord{C=\begin{pmatrix}3\\-1\end{pmatrix}}$ are given. Calculate every product of two of them (squares included) that can be defined.`,
+        parts: [],
+        answer: [R`$\mathord{BA=\begin{pmatrix}2&1&0\\3&2&1\end{pmatrix}}$, $\mathord{B^2=\begin{pmatrix}-1&2\\-2&3\end{pmatrix}}$ and $\mathord{BC=\begin{pmatrix}-1\\-5\end{pmatrix}}$; the other six are not defined.`],
+        sol: R`
+**(1)** The sizes: $A$ is $2\times3$, $B$ is $2\times2$ and $C$ is $2\times1$. Only $B$ has $2$ columns, and every matrix has $2$ rows, so a product is defined exactly when $B$ is on the left.
+
+- $BA$: $(2\times2)(2\times3)$, a $2\times3$ matrix
+- $B^2$: $(2\times2)(2\times2)$, a $2\times2$ matrix
+- $BC$: $(2\times2)(2\times1)$, a $2\times1$ matrix
+- $A^2$, $AB$, $AC$, $CA$, $CB$ and $C^2$: not defined
+
+**(2)** Row by column. For example, the top-left entry of $BA$ is $0\cdot1+1\cdot2=2$:
+$$BA=\begin{pmatrix}2&1&0\\3&2&1\end{pmatrix}$$
+
+**(3)** The square of $B$:
+$$B^2=\begin{pmatrix}0&1\\-1&2\end{pmatrix}\begin{pmatrix}0&1\\-1&2\end{pmatrix}=\begin{pmatrix}-1&2\\-2&3\end{pmatrix}$$
+
+**(4)** $BC$ has one column: $0\cdot3+1\cdot(-1)=-1$ and $(-1)\cdot3+2\cdot(-1)=-5$, so $\mathord{BC=\begin{pmatrix}-1\\-5\end{pmatrix}}$.` }
+    ] },
+    B: { focus: 'Targets the usual slips: rows and columns swapped in a size or a transpose, a minus sign that has to reach every term, a negative triple product given as the volume, and the order of a product (PQ and QP can even have different sizes).', qs: [
+      { label: '[1]', kind: 'q.lincomb',
+        params: { A: [[2, -1], [0, 3], [-4, 1]], B: [[1, 1], [-2, 0], [3, -1]], parts: ['size', 'T', 'comb'], comb: [1, 1, 0, -3, 1, -1] },
+        stem: R`Matrices $\mathord{A=\begin{pmatrix}2&-1\\0&3\\-4&1\end{pmatrix}}$ and $\mathord{B=\begin{pmatrix}1&1\\-2&0\\3&-1\end{pmatrix}}$ are given.`,
+        parts: [R`What is the size of matrix $A$?`, R`Write the transposed matrix of $A$.`, R`Calculate $A-3(A-B)$.`],
+        answer: [R`(1) $3\times2$`, R`(2) $\mathord{A^T=\begin{pmatrix}2&0&-4\\-1&3&1\end{pmatrix}}$`, R`(3) $\begin{pmatrix}-1&5\\-6&-6\\17&-5\end{pmatrix}$`],
+        sol: R`
+**(1)** $3$ rows and $2$ columns: a $3\times2$ matrix. Rows always come first, so it is not $2\times3$.
+
+**(2)** The columns of $A$ become the rows of $A^T$, a $2\times3$ matrix:
+$$A^T=\begin{pmatrix}2&0&-4\\-1&3&1\end{pmatrix}$$
+
+**(3)** The minus sign reaches both terms in the bracket: $A-3(A-B)=A-3A+3B=-2A+3B$. Then
+$$\begin{aligned}-2A+3B&=\begin{pmatrix}-4+3&2+3\\0-6&-6+0\\8+9&-2-3\end{pmatrix}\\[4pt]&=\begin{pmatrix}-1&5\\-6&-6\\17&-5\end{pmatrix}\end{aligned}$$
+A common slip is $A-3A-3B$, which gives $-2A-3B$ instead.` },
+      { label: '[2]', kind: 'q.volume', params: { a: [1, 0, 2], b: [0, 1, 1], c: [1, 1, 0] },
+        stem: R`Find the volume of the parallelepiped with the edges $\mathord{\mathbf a=\begin{pmatrix}1\\0\\2\end{pmatrix}}$, $\mathord{\mathbf b=\begin{pmatrix}0\\1\\1\end{pmatrix}}$ and $\mathord{\mathbf c=\begin{pmatrix}1\\1\\0\end{pmatrix}}$ from one corner.`,
+        parts: [],
+        answer: [R`$3$ (the scalar triple product is $-3$)`],
+        sol: R`
+**(1)** The cross product:
+$$\mathbf b\times\mathbf c=\begin{pmatrix}1\cdot0-1\cdot1\\1\cdot1-0\cdot0\\0\cdot1-1\cdot1\end{pmatrix}=\begin{pmatrix}-1\\1\\-1\end{pmatrix}$$
+
+**(2)** The dot product with $\mathbf a=(1,0,2)$:
+$$\mathbf a\cdot(\mathbf b\times\mathbf c)=-1+0-2=-3$$
+
+**(3)** A volume is never negative: it is $|-3|=3$. The minus sign only means that $\mathbf a$, $\mathbf b$, $\mathbf c$ turn the other way round, so the answer is $3$, not $-3$.` },
+      { label: '[3]', kind: 'q.allprod', params: { names: ['P', 'Q', 'R'], mats: [[[1, 2]], [[3], [-1]], [[1, 0], [2, -1]]] },
+        stem: R`Matrices $\mathord{P=\begin{pmatrix}1&2\end{pmatrix}}$, $\mathord{Q=\begin{pmatrix}3\\-1\end{pmatrix}}$ and $\mathord{R=\begin{pmatrix}1&0\\2&-1\end{pmatrix}}$ are given. Calculate every product of two of them (squares included) that can be defined.`,
+        parts: [],
+        answer: [R`$\mathord{PQ=\begin{pmatrix}1\end{pmatrix}}$, $\mathord{PR=\begin{pmatrix}5&-2\end{pmatrix}}$, $\mathord{QP=\begin{pmatrix}3&6\\-1&-2\end{pmatrix}}$, $\mathord{RQ=\begin{pmatrix}3\\7\end{pmatrix}}$ and $\mathord{R^2=\begin{pmatrix}1&0\\0&1\end{pmatrix}}$; $P^2$, $Q^2$, $QR$ and $RP$ are not defined.`],
+        sol: R`
+**(1)** The sizes: $P$ is $1\times2$, $Q$ is $2\times1$ and $R$ is $2\times2$. Check every pair in both orders, since $XY$ and $YX$ are different products:
+
+- $PQ$: $(1\times2)(2\times1)$, a $1\times1$ matrix
+- $QP$: $(2\times1)(1\times2)$, a $2\times2$ matrix
+- $PR$: $(1\times2)(2\times2)$, a $1\times2$ matrix
+- $RQ$: $(2\times2)(2\times1)$, a $2\times1$ matrix
+- $R^2$: $(2\times2)(2\times2)$, a $2\times2$ matrix
+- $P^2$, $Q^2$, $QR$ and $RP$: not defined. A square needs a square matrix.
+
+**(2)** $PQ$ is one number in brackets: $1\cdot3+2\cdot(-1)=1$, so $\mathord{PQ=\begin{pmatrix}1\end{pmatrix}}$. The other way round, $QP$ is a whole $2\times2$ matrix:
+$$QP=\begin{pmatrix}3\cdot1&3\cdot2\\-1\cdot1&-1\cdot2\end{pmatrix}=\begin{pmatrix}3&6\\-1&-2\end{pmatrix}$$
+
+**(3)** $PR$ has one row: $1\cdot1+2\cdot2=5$ and $1\cdot0+2\cdot(-1)=-2$, so $\mathord{PR=\begin{pmatrix}5&-2\end{pmatrix}}$. $RQ$ has one column: $1\cdot3+0\cdot(-1)=3$ and $2\cdot3+(-1)\cdot(-1)=7$, so $\mathord{RQ=\begin{pmatrix}3\\7\end{pmatrix}}$.
+
+**(4)** The square of $R$ is the identity matrix:
+$$R^2=\begin{pmatrix}1&0\\2&-1\end{pmatrix}\begin{pmatrix}1&0\\2&-1\end{pmatrix}=\begin{pmatrix}1&0\\0&1\end{pmatrix}$$` }
+    ] }
+  }
+});
+/* The sealed sheets, written by linear-algebra-app/seal-quizzes.mjs (never by hand). */
+/* SEALED:BEGIN */
+Q.box = {"v":1,"kdf":"PBKDF2-SHA256","iter":600000,"salt":"TCbMpW7oKqaNkyepgdDnyQ==","iv":"TOqhy/g/C6b7O9ah","zip":"gzip","ct":"xrLA80Zufi8qseXNu1gaP/cPV2VYejyWVJ5uBwHU1gagj/YynX4tos8nWvAtOkrhWsFHyu/YPrLqVfXvg1F/t18tWeOCiFiLPav85RchG+dh9nZ6aNFycGG70dCNV+i/lAikfFvJmPl+zhocfotzbaWY633Wfgc5vt5a1NTRdQkf8B5TeJIC/GIBfIazVNrYE6z/iSxv/JZmuk4GfJghLAWy9g0aHCPI5FlHPs+szp5ui1o5kr/Zm3RX4Qpo5uZiPYzXOiy48r+loLZ8SuzgYjGQdR3rzSyUBgk800ldmisxdlC+5mnBoZrfhgMwwDhaqMWqOQ7CuhTew8oleDAG0dH1wh2ly9+JnhCPkYyKauXTvFXqqC+pS6RXSWUHdW7uIuIExc7RxAfGxDf5XQdwoNtHp+/jdNbNZGzJsdDWuc7VA+6L38xeh8rQIVcSGBKzGBUD2gokFHwf3sW45ILMBeey5dhGYZSgn6/rNwD6WeIJ8FuA5UI06zQ/89/8/Dzpe3yeMEwEdssxLAJCxtO9TK377MdSRfiHufILFJGVvLCiOQY5TBPUOjsTMA024RILH+TAuyxf9kEbmEp69VSO9TcwbLCTrT1UFlpWiIT/s4BybMJDhLMO2w/lbWU1R5SltqFvy74fnt4P+Bx0XoQJ8IE/QF/bBltHPCOy6uszhoKOkaFTVadUHjmO1G7kKU8Ot2Qsl661Bh8SdvMkH9ZKjcTk1a01/hh7inqGVtvta5Z8RBQ7YHMHRcmWqZAnMtuFPnuoO+3Gm5v33w7aPXt009PKpJlhBGbda7ZtK02G2BWmqTYyPGGFNsUCHRk6lhIEcZImcX743pf0bZdQhZlVz/WK40FrPNogrz0AWhItDmnCuDcKzJPQMWfP2nDKkCwCaflDeAEYCQs9auEd8tFn8kfoDPYXWinT9S3RDvcnNcpShA2k2tPfI0pj7xr6/0mQUw03r5NyHUEtT9XCfw1FwWCP40IxZFlWWbD6Y13UaiuzrF7rdJD0yJ7kIRwwJgLsM1D3qxaHCI62+790wofsctbA1efhwL1OUnpTjCk5mBgdqRNZl3/JnIwWXjSvJ8NpvDphz3g+afLGeCE+t5oeGNbEODPmpvTeHfGCZAGqa2LyMbdPMOEGThnbcesrX5eVdl3tt8kz/gab5Cd1hvgneV8poZZKD2sqJoPAAA5q+ckSy6V1NH3jFn/M0347Cfi8+r85P2aIwQSX058wN/xQAhv6zXET2EEJMJ9NFZ90JELDOUaqB5RW13VIsxTqrEnldZ79LfhUZsse79oMKOFBzcf9nsMrd1HHVx/avxD7cENAS4Jiwwa+E5YWbSSe/nWtt/GiZvOT+bddZfZKQ3IGvxEGnFnjuYyqtcCJVbxItd+8TCFo1RTXQh+kymPIRgXxc4qmulUdON7Wlt3Mi4MPT1jc4DFXzkDbCSumlhr68LYs5WUYuO7JlIy7J7f6GcJUIVK/wTMwVPwOMdpIQ9446sTyD3liHUUIQ0ec8NFfi7DFkOPyiU1LFZN0sqwR4Lfd/2VGTryMcdhmcitUqEqpuPDWDs2hNZTGAzA6pDRHgbyYSaYZAKvSMWvkwQ38Y7eY2QosQsy9d469XSejSa1lqgUSTB+zIEboM23S4RRiXpQ4IrTL7Va/EHjCEaGzbZwQRuF6IHPYLgNwIX8Lk5SCFPkSNGBzWh6G4RjbzEGQ+A7YWxDRhrB808AUx1BX83p7Crii6vSoq4DWnV3j4C5q8JHmV1hjlp6RmUYd0CV8uzGdHDG3F8hKxFPHMTjI1C3NTrK8osXBr37yIlUHUXROJg7ZVmRUVV8lE2zeG0kV5tjVwfePL8HeNN1QdDAMX7I48guXBee1RwV/t5sRI9kKXAbLbAUyFf61TBgEMBwrv1Uotl0t54oxcVFKbR91ZB3/ujzhj1YgMruNMfOqnw35wz20k33skokXFoxC/mkKaP3HEPG7ryCWaXVxKlLsHlZCTVGlTjyax9z03WdBkN5/dNtH2/Cdvb/B02hzMFzhIaio8D0adp/Z+TFClv6/GzerRL9Pp+YFa6Djl1bTNCYCmzfiuMC/nYE/h6v/2vdj6TT0oJ4xn6kwaIzEpbhsENSohlfpEJzkCE2YndReSyT17s2Aob06b7ux6Rhb6tSHG46Mu9kz2cTUEdl4S7YGFr4bzPw="};
+/* SEALED:END */
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<!-- ===================================================================
      la-app: the user interface (sidebar, router, pages, practice, storage).
      =================================================================== -->
 <script id="la-app">
@@ -4491,7 +5383,7 @@ function renderSidebar() {
         '<div class="mt-2 h-2 rounded-full bg-slate-500/15 overflow-hidden" role="progressbar" aria-label="Modules done" aria-valuemin="0" aria-valuemax="' + MODS.length + '" aria-valuenow="' + n + '"><div class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all" style="width:' + pct + '%"></div></div>' +
       '</div>' +
     '</div>' +
-    '<nav class="flex-1 overflow-y-auto px-2.5 pb-4" aria-label="Modules, labs and exam">' +
+    '<nav class="flex-1 overflow-y-auto px-2.5 pb-4" aria-label="Modules, labs and practice">' +
       navLink('#/', 'Overview', { icon: 'home' }) +
       navHead('Block 1 · ' + C.blocks.intro.name) + byBlock('intro') +
       navHead('Block 2 · ' + C.blocks.det.name) + byBlock('det') +
@@ -4500,7 +5392,7 @@ function renderSidebar() {
       navHead('Block 4 · ' + C.blocks.app.name) + byBlock('app') +
       navHead('Tools') + byBlock('tools') +
       navHead('Interactive labs') + LABS.map((l) => navLink('#/lab/' + l.id, l.title, { icon: 'flask', soon: !labUI(l.id) })).join('') +
-      navHead('Exam') + navLink('#/exam', 'Exam-style practice', { icon: 'clock', soon: !LA.EXAMUI }) +
+      navHead('Practice') + navLink('#/quizzes', 'Quizzes', { icon: 'pencil', soon: !LA.QUIZUI }) + navLink('#/exam', 'Exam-style practice', { icon: 'clock', soon: !LA.EXAMUI }) +
     '</nav>' +
     '<div class="p-3 border-t border-slate-500/15">' +
       '<button type="button" data-action="theme" class="w-full ' + btnGlass + ' justify-center">' + svg(dark ? IC.sun : IC.moon, 'w-4 h-4') + '<span>' + (dark ? 'Light mode' : 'Dark mode') + '</span></button>' +
@@ -4509,7 +5401,7 @@ function renderSidebar() {
   markCurrent();
 }
 function markCurrent() {
-  const h = location.hash || '#/';
+  const h0 = location.hash || '#/', h = /^#\/quizzes(\/|$)/.test(h0) ? '#/quizzes' : h0;
   document.querySelectorAll('#sidebar [data-nav]').forEach((a) => {
     if (a.getAttribute('data-nav') === (h === '#' ? '#/' : h)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
@@ -4580,6 +5472,7 @@ function homePage() {
       'Rules, the standard question types with their methods and tricks, full worked examples, and endless practice with exact answers that work out by hand. Built for paper exams: no calculator, no decimals.',
       '') +
     '<div class="mt-5 flex flex-wrap gap-2"><a href="#/m1" class="' + btnPrimary + '">Start with Module 1 ' + svg(IC.arrow, 'w-4 h-4') + '</a>' +
+      '<a href="#/quizzes" class="' + btnGlass + '">' + svg(IC.pencil, 'w-4 h-4') + 'Quizzes</a>' +
       '<a href="#/exam" class="' + btnGlass + '">' + svg(IC.clock, 'w-4 h-4') + 'Exam-style practice</a>' +
       '<span class="' + btnGlass + ' cursor-default">' + n + '/' + MODS.length + ' modules done</span></div>' +
     card('roadmap', 'list', 'Course roadmap', '<ol class="list-none pl-0 m-0">' + road + '</ol>', 'sky') +
@@ -4640,7 +5533,7 @@ function practiceCard(mid) {
     '<div id="prob-' + mid + '" class="mt-4" aria-live="polite"></div>', 'rose');
 }
 
-LA.UI = { card, pageHead, btnPrimary, btnGlass, svg, IC, typeset, esc };
+LA.UI = { card, pageHead, btnPrimary, btnGlass, svg, IC, typeset, esc, store, save, render };
 
 /* ---------- Practice problems ---------- */
 const current = {}, lastKey = {};
@@ -4700,6 +5593,7 @@ function parse() {
   if (MODS.some((m) => m.id === parts[0])) return { page: 'module', id: parts[0] };
   if (parts[0] === 'lab' && LABS.some((l) => l.id === parts[1])) return { page: 'lab', id: parts[1] };
   if (parts[0] === 'exam') return { page: 'exam' };
+  if (parts[0] === 'quizzes') return { page: 'quizzes', sub: parts[1] || '' };
   return { page: 'missing' };
 }
 let labCleanup = null;
@@ -4712,6 +5606,7 @@ function render() {
   else if (r.page === 'module') { const m = MODS.find((x) => x.id === r.id); html = modulePage(r.id); title = m.n + '. ' + m.title + ' · CLA1 Linear Algebra'; }
   else if (r.page === 'lab') { const l = LABS.find((x) => x.id === r.id), ui = labUI(r.id); html = ui ? ui.html() : placeholderPage(l.title, 'Interactive lab', l.desc, [l.desc], l.phase); title = l.title + ' · CLA1 Linear Algebra'; }
   else if (r.page === 'exam' && LA.EXAMUI) { html = LA.EXAMUI.html(); title = 'Exam-style practice · CLA1 Linear Algebra'; }
+  else if (r.page === 'quizzes' && LA.QUIZUI) { html = LA.QUIZUI.html(r.sub); title = LA.QUIZUI.title(r.sub); }
   else if (r.page === 'exam') {
     html = placeholderPage('Exam-style practice', 'Exam', 'Full questions in the style of past Christmas exams and finals, with new numbers.',
       ['Products, Hermitian conjugates, determinants and inverses of 3–4 matrices', 'A linear transformation from images of points; rotation', 'A 4-equation system with parameters', 'A 4×4 determinant and a patterned n×n one', 'A system with constants a, k', 'Hermitian parameters; true/false on determinants and unitary matrices', 'A block 6×6 determinant', 'LDU of a symmetric 3×3 and its inverse', 'Christmas exam mode (Modules 1–6), Final mode (everything), optional 60/90-minute timer'], 'd');
@@ -4723,6 +5618,7 @@ function render() {
   typeset(main);
   if (r.page === 'lab' && labUI(r.id)) labCleanup = labUI(r.id).init(main) || null;
   if (r.page === 'exam' && LA.EXAMUI) labCleanup = LA.EXAMUI.init(main) || null;
+  if (r.page === 'quizzes' && LA.QUIZUI) labCleanup = LA.QUIZUI.init(main, r.sub) || null;
   markCurrent();
   closeDrawer(false);
   window.scrollTo(0, 0);
@@ -5227,5 +6123,398 @@ const EXUI = LA.EXAMUI = {
 };
 })();
 </script>
+<!-- ===================================================================
+     la-app-quiz: the Quizzes pages (DOM): the in-class sheets, the quiz generator, test mode and the scores.
+     =================================================================== -->
+<script id="la-app-quiz">
+(function () {
+'use strict';
+const LA = window.LA, U = LA.UI, Q = LA.QUIZ, { M } = LA.H_, esc = U.esc;
+
+/* ---------- Saved choices and scores (store is la-app's, saved in try/catch) ---------- */
+const store = U.store;
+if (!store.quiz || typeof store.quiz !== 'object' || Array.isArray(store.quiz)) store.quiz = {};
+const QS = store.quiz;
+if (!Array.isArray(QS.hist)) QS.hist = [];
+QS.hist = QS.hist.filter((h) => h && typeof h === 'object' && Number.isFinite(h.got) && Number.isFinite(h.total));
+if (!QS.prefs || typeof QS.prefs !== 'object') QS.prefs = {};
+const TIMERS = [0, 5, 10, 15, 20, 25, 30, 45, 60], HMAX = 50;
+const tplIds = () => Q.templates().map((t) => t.id);
+const st = {
+  tpl: tplIds().includes(QS.prefs.tpl) ? QS.prefs.tpl : tplIds()[0],
+  mode: QS.prefs.mode === 'test' ? 'test' : 'practice',
+  timer: TIMERS.includes(QS.prefs.timer) ? QS.prefs.timer : 20,
+  quiz: null, mode0: 'practice', inputs: [], marks: null, self: {}, running: false, finished: false, timeUp: false,
+  startAt: 0, endAt: 0, timer0: 0, usedSecs: 0, histId: 0, armed: false, showAll: false, clearArmed: false, scrollTo: ''
+};
+const savePrefs = () => { QS.prefs = { tpl: st.tpl, mode: st.mode, timer: st.timer }; U.save(); };
+
+/* ---------- The sealed sheets open with the study site's password. The key is kept like the site keeps it
+   (cla1-unlock-key: this tab, or this device with "Remember"), and it is the same key, so one unlock opens both. ---------- */
+U.IC.lock = '<rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>';
+const LKEY = 'cla1-unlock-key';
+const storedKey = () => { try { return localStorage.getItem(LKEY) || sessionStorage.getItem(LKEY); } catch (e) { return null; } };
+const keepKey = (raw, remember) => {
+  try { sessionStorage.setItem(LKEY, raw); } catch (e) { /* ignore */ }
+  if (remember) { try { localStorage.setItem(LKEY, raw); } catch (e) { /* ignore */ } }
+};
+const forgetKey = () => {
+  try { localStorage.removeItem(LKEY); } catch (e) { /* ignore */ }
+  try { sessionStorage.removeItem(LKEY); } catch (e) { /* ignore */ }
+};
+let opening = false;
+(function reopen() {
+  const raw = storedKey();
+  if (!raw || !Q.canOpen() || !Q.lockedNos().length) return;
+  opening = true;
+  const done = () => {
+    opening = false;
+    if (/^#\/quizzes(\/\d+)?$/.test(location.hash)) U.render(); // the hub or a sheet: draw it again, opened or not
+  };
+  Q.keyFromRaw(raw).then((k) => Q.openWith(k)).then(done, done); // a key for other files (an older salt): the form stays
+})();
+
+const fmt = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+const when = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + ', ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); };
+const plain = (s) => String(s).replace(/\$/g, '').replace(/\\[a-z]+/gi, '').replace(/[{}]/g, '');
+const chev = '<span class="chev">' + U.svg(U.IC.chev, 'w-4 h-4') + '</span>';
+const small = U.btnGlass + ' !px-3 !py-1 text-[13px]';
+const pill = (t, cls) => '<span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ' + cls + '">' + t + '</span>';
+
+/* ---------- A question with its answer and steps (practice, and after marking) ---------- */
+function answerHTML(q, open) {
+  const o = open ? ' open' : '';
+  return '<details class="mt-3 rounded-2xl tint overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + q.answer + '</div></details>' +
+    '<details class="mt-2 rounded-2xl inset overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold">' + chev + 'Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3 prose-la min-w-0"><ol class="steps">' + q.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>';
+}
+function qHead(q) {
+  return '<div class="flex flex-wrap items-center gap-2"><h2 class="m-0 text-lg font-semibold tracking-tight">' + q.label + '</h2>' + (q.tag ? pill(esc(q.tag), 'bg-rose-500/10 text-rose-700 dark:text-rose-300') : '') + '</div>';
+}
+const sectionQ = (id, inner, cls = 'glass rounded-3xl p-4 sm:p-6 mt-4') => '<section id="' + id + '" class="' + cls + ' min-w-0 fade-in">' + inner + '</section>';
+const promptHTML = (q) => '<div class="prose-la mt-2 text-[15px] leading-relaxed min-w-0">' + q.prompt + '</div>';
+
+/* ---------- Answer boxes ---------- */
+function box(i, j, f, val, aria, ok, done, wide) {
+  return '<input type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" class="cell qz-in' + (wide ? ' cell-wide' : '') +
+    (ok === true ? ' cell-ok' : ok === false ? ' cell-bad' : '') + '" data-q="' + i + '" data-k="' + j + '" data-f="' + f + '" value="' + esc(val == null ? '' : val) + '" aria-label="' + esc(aria) + '"' + (done ? ' readonly' : '') + '>';
+}
+function sizeCtl(i, j, s, done) {
+  if (done) return '';
+  const b = (d, t, lab) => '<button type="button" data-qz="dim" data-d="' + d + '" data-q="' + i + '" data-k="' + j + '" class="grid place-items-center w-8 h-8 rounded-full hover:bg-slate-500/15 text-base font-semibold" aria-label="' + lab + '">' + t + '</button>';
+  const one = (dim, n, word) => '<span class="inline-flex items-center rounded-full inset">' + b(dim + '-', '−', 'One ' + word + ' fewer') +
+    '<span class="min-w-[1.5rem] text-center tabular-nums font-semibold" aria-label="' + n + ' ' + word + (n === 1 ? '' : 's') + '">' + n + '</span>' + b(dim + '+', '+', 'One ' + word + ' more') + '</span>';
+  return '<div class="flex flex-wrap items-center gap-1.5 mb-2 text-sm"><span class="text-slate-500 dark:text-slate-400 mr-0.5">Size</span>' + one('r', s.r, 'row') + '<span class="text-slate-400">×</span>' + one('c', s.c, 'column') + '</div>';
+}
+function matWidget(i, j, s, fixed, done, cells, lab, pre) {
+  const ctl = fixed ? '' : sizeCtl(i, j, s, done);
+  let body = '';
+  for (let r = 0; r < s.r; r++) for (let c = 0; c < s.c; c++) body += box(i, j, (pre || 'm') + r + '_' + c, s.cells[r][c], lab + ', row ' + (r + 1) + ', column ' + (c + 1), cells && cells[r] ? cells[r][c] : undefined, done);
+  return ctl + '<div class="scroll-x py-1"><div class="matwrap" style="grid-template-columns:repeat(' + s.c + ',auto)">' + body + '</div></div>';
+}
+function toggle(i, j, s, done, labels) {
+  return '<div class="flex flex-wrap gap-1.5 mb-2" role="group">' + labels.map(([v, t]) => {
+    const on = s.def === v;
+    return '<button type="button" data-qz="def" data-v="' + (v ? 1 : 0) + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + on + '" class="' + small + (on ? ' ring-2 ring-emerald-500 tint' : '') + '"' + (done ? ' disabled' : '') + '>' + t + '</button>';
+  }).join('') + '</div>';
+}
+function widget(k, s, i, j, done, mk) {
+  const lab = 'Question ' + (i + 1) + ' ' + plain(k.label), cells = mk && mk.cells;
+  switch (k.type) {
+    case 'num': return '<div class="flex flex-wrap items-center gap-2">' + (k.pre ? M(k.pre) : '') + box(i, j, 'v', s, lab, mk ? mk.ok : undefined, done, true) + '</div>';
+    case 'nums': return '<div class="flex flex-wrap items-center gap-x-4 gap-y-2">' + k.names.map((n, t) => '<span class="inline-flex items-center gap-2">' + M(n + ' =') + box(i, j, t, s[t], lab + ' ' + n, cells ? cells[t] : undefined, done, true) + '</span>').join('') + '</div>';
+    case 'vec': return '<div class="flex flex-wrap items-center gap-1.5"><span class="text-2xl font-light">(</span>' + s.map((v, t) => box(i, j, t, v, lab + ' component ' + (t + 1), cells ? cells[t] : undefined, done) + (t < s.length - 1 ? '<span>,</span>' : '')).join('') + '<span class="text-2xl font-light">)</span></div>';
+    case 'size': return '<div class="flex flex-wrap items-center gap-2">' + box(i, j, 0, s[0], lab + ' rows', cells ? cells[0] : undefined, done) + '<span>×</span>' + box(i, j, 1, s[1], lab + ' columns', cells ? cells[1] : undefined, done) + '<span>matrix</span></div>';
+    case 'mat': return matWidget(i, j, s, k.fixed, done, cells, lab);
+    case 'prod': return toggle(i, j, s, done, [[true, 'Defined'], [false, 'Not defined']]) + (s.def === true ? matWidget(i, j, s.mat, false, done, cells, lab) : '');
+    case 'psize': return toggle(i, j, s, done, [[true, 'Defined'], [false, 'Not defined']]) + (s.def === true ? '<div class="flex flex-wrap items-center gap-2">' + box(i, j, 's0', s.size[0], lab + ' rows', cells ? cells[0] : undefined, done) + '<span>×</span>' + box(i, j, 's1', s.size[1], lab + ' columns', cells ? cells[1] : undefined, done) + '<span>matrix</span></div>' : '');
+    case 'choice': return '<div class="flex flex-wrap gap-1.5" role="group">' + k.options.map((o, t) => '<button type="button" data-qz="choice" data-v="' + t + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + (s === t) + '" class="' + small + (s === t ? ' ring-2 ring-emerald-500 tint' : '') + '"' + (done ? ' disabled' : '') + '>' + o + '</button>').join('') + '</div>';
+    default: // self
+      if (!done) return '<p class="m-0 text-sm text-slate-600 dark:text-slate-300">Work this part on paper. After you finish, compare it with the solution and mark it yourself.</p>';
+      return '<div class="flex flex-wrap gap-1.5" role="group" aria-label="Mark it yourself">' + [[1, 'I got it'], [0, 'I missed it']].map(([v, t]) => { const cur = st.self[i + '-' + j], on = cur !== undefined && cur === !!v; return '<button type="button" data-qz="self" data-v="' + v + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + on + '" class="' + small + (on ? ' ring-2 ring-emerald-500 tint' : '') + '">' + t + '</button>'; }).join('') + '</div>';
+  }
+}
+function keyRow(i, j) {
+  const q = st.quiz.questions[i], k = q.keys[j], s = st.inputs[i][j], done = st.finished, mk = done ? st.marks[i][j] : null;
+  let res = '';
+  if (mk) {
+    res = mk.ok ? '<p class="m-0 mt-2 text-sm font-semibold text-emerald-700 dark:text-emerald-400">✓ Right</p>'
+      : k.type === 'self' ? (st.self[i + '-' + j] === false ? '<p class="m-0 mt-2 text-sm font-semibold text-rose-700 dark:text-rose-400">✗ Marked as missed</p>' : '<p class="m-0 mt-2 text-sm text-slate-500 dark:text-slate-400">Not marked yet: it counts as missed until you tick it.</p>')
+      : '<p class="m-0 mt-2 text-sm font-semibold text-rose-700 dark:text-rose-400">✗ Not right</p>' + (mk.msg ? '<p class="m-0 mt-1 text-sm">' + mk.msg + '</p>' : '') + '<p class="m-0 mt-1 text-sm">Answer: ' + Q.keyHTML(k) + '</p>';
+  }
+  const tone = mk ? (mk.ok ? ' ring-1 ring-emerald-500/50' : ' ring-1 ring-rose-500/40') : '';
+  return '<div id="kw-' + i + '-' + j + '" class="rounded-2xl inset p-3 min-w-0' + tone + '"><p class="m-0 mb-2 text-sm font-semibold">' + k.label + '</p>' + widget(k, s, i, j, done, mk) + res + '</div>';
+}
+
+/* ---------- Pages ---------- */
+function templateBtn(t) {
+  const on = st.tpl === t.id;
+  return '<button type="button" data-qz="tpl" data-v="' + t.id + '" aria-pressed="' + on + '" class="text-left rounded-2xl px-4 py-3 transition min-w-0 ' + (on ? 'tint ring-2 ring-emerald-500' : 'inset hover:shadow-md') + '"><span class="block font-semibold">' + esc(t.label) + '</span><span class="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">' + esc(t.sub) + '</span></button>';
+}
+function setupHTML() {
+  const sel = 'inset rounded-full pl-3 pr-7 py-1.5 text-sm font-medium';
+  const modeBtn = (k, t, sub) => '<button type="button" data-qz="mode" data-v="' + k + '" aria-pressed="' + (st.mode === k) + '" class="text-left rounded-2xl px-4 py-3 transition min-w-0 ' + (st.mode === k ? 'tint ring-2 ring-emerald-500' : 'inset hover:shadow-md') + '"><span class="block font-semibold">' + t + '</span><span class="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">' + sub + '</span></button>';
+  const cont = st.quiz && !st.finished ? '<a href="#/quizzes/run" class="' + U.btnGlass + '">Back to the current quiz' + (st.running ? ' (running)' : '') + '</a>' : '';
+  return '<p class="m-0 mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Template</p><div class="grid sm:grid-cols-3 gap-2">' + Q.templates().map(templateBtn).join('') + '</div>' +
+    '<p class="m-0 mt-4 mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Mode</p><div class="grid sm:grid-cols-2 gap-2">' +
+      modeBtn('practice', 'Practice', 'A step-by-step solution under each question') + modeBtn('test', 'Test', 'Type each final answer; it is marked when you finish') + '</div>' +
+    (st.mode === 'test' ? '<label class="block mt-4 text-sm"><span class="block mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Timer</span><select data-qz="timer" class="' + sel + '">' +
+      TIMERS.map((v) => '<option value="' + v + '"' + (st.timer === v ? ' selected' : '') + '>' + (v ? v + ' minutes' : 'Off') + '</option>').join('') + '</select></label>' : '') +
+    '<div class="flex flex-wrap items-center gap-2 mt-4"><button type="button" data-qz="new" class="' + U.btnPrimary + '">' + U.svg(U.IC.refresh, 'w-4 h-4') + 'New quiz</button>' + cont + '</div>' +
+    '<p class="m-0 mt-3 text-xs text-slate-500 dark:text-slate-400">Every question is checked against its own numbers before it is shown. In Test mode, type fractions as ' + '<code class="inl">-3/2</code>' + '; a matrix goes in a grid of boxes, and you set its size.</p>';
+}
+function historyHTML() {
+  if (!QS.hist.length) return '<p class="m-0 text-sm text-slate-600 dark:text-slate-300">No scores yet. Take a quiz in Test mode: its score and date are saved here, on this device.</p>';
+  const shown = QS.hist.slice(0, st.showAll ? HMAX : 8);
+  const rows = shown.map((h) => {
+    const pct = h.total ? Math.round((100 * h.got) / h.total) : 0, tone = pct >= 80 ? 'text-emerald-700 dark:text-emerald-400' : pct >= 50 ? 'text-amber-700 dark:text-amber-300' : 'text-rose-700 dark:text-rose-400';
+    return '<li class="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-2.5 border-t border-slate-500/15 first:border-t-0">' +
+      '<span class="flex-1 min-w-[10rem]"><span class="block font-medium">' + esc(h.title) + '</span><span class="block text-xs text-slate-500 dark:text-slate-400 tabular-nums">' + when(h.at) + ' · ' + fmt((h.secs || 0) * 1000) + (h.timer ? ' of ' + h.timer + ' min' : '') + (h.timeUp ? ' · time ran out' : '') + '</span></span>' +
+      '<span class="font-semibold tabular-nums ' + tone + '">' + h.got + '/' + h.total + ' · ' + pct + '%</span>' +
+      '<button type="button" data-qz="retake" data-id="' + h.id + '" class="' + small + '">Retake</button></li>';
+  }).join('');
+  return '<ul class="list-none pl-0 m-0">' + rows + '</ul><div class="flex flex-wrap gap-2 mt-3">' +
+    (QS.hist.length > 8 ? '<button type="button" data-qz="showall" class="' + small + '">' + (st.showAll ? 'Show fewer' : 'Show all ' + QS.hist.length) + '</button>' : '') +
+    '<button type="button" data-qz="clear" class="' + small + (st.clearArmed ? ' ring-2 ring-rose-500' : '') + '">' + (st.clearArmed ? 'Press again to clear' : 'Clear scores') + '</button></div>';
+}
+function hubHTML() {
+  const list = Q.sheets.map((s) => '<a href="#/quizzes/' + s.no + '" class="group inset rounded-2xl p-3.5 sm:p-4 hover:shadow-md hover:-translate-y-0.5 transition block min-w-0 no-underline">' +
+    '<span class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5"><span class="font-semibold text-base">Quiz ' + s.no + '</span><span class="text-xs text-slate-500 dark:text-slate-400">' + esc(s.date) + ' · ' + esc(s.set) + '</span></span>' +
+    '<span class="block mt-1 text-sm">Covers ' + esc(s.covers) + ' (' + esc(s.coversWhen) + ') · ' + s.shape.length + ' questions · follow-ups A and B</span>' +
+    (s.qs ? '' : '<span class="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-violet-700 dark:text-violet-300">' + U.svg(U.IC.lock, 'w-3.5 h-3.5') + 'The sheet opens with the site password; the follow-ups are open</span>') +
+    '<span class="block mt-1 text-xs text-slate-500 dark:text-slate-400">' + esc(s.topics) + '</span></a>').join('');
+  return U.pageHead('Practice', 'Quizzes', 'The real in-class quizzes with worked answers and their follow-ups, and new quizzes in the same style. Practise with the steps open, or take one as a test: type each answer and get it marked.') +
+    U.card('qz-sheets', 'list', 'In-class quizzes', '<div class="grid gap-2.5">' + list + '</div><p class="mb-0 text-sm text-slate-600 dark:text-slate-300">Each one is added here, retyped with worked answers, after it is handed out.</p>', 'sky') +
+    U.card('qz-new', 'dice', 'New quiz', '<div id="qz-setup">' + setupHTML() + '</div>', 'rose') +
+    U.card('qz-history', 'clock', 'Scores', '<div id="qz-hist">' + historyHTML() + '</div>', 'amber');
+}
+function sheetHTML(no) {
+  const s = Q.sheet(no);
+  if (!s) return U.pageHead('Quizzes', 'No such quiz', 'There is no in-class quiz ' + esc(no) + ' yet.') + '<p class="mt-4"><a class="' + U.btnPrimary + '" href="#/quizzes">All quizzes</a></p>';
+  const take = (tpl, t) => '<button type="button" data-qz="take" data-v="' + tpl + '" class="' + U.btnPrimary + '">' + U.svg(U.IC.clock, 'w-4 h-4') + t + '</button>';
+  const fu = (w, tone) => {
+    const f = s.followups && s.followups[w]; if (!f) return '';
+    const body = '<p class="mt-0">' + esc(f.focus) + '</p><div class="no-print">' + take('fu:' + s.no + ':' + w, 'Take Follow-up ' + w + ' as a test') + '</div>' +
+      f.qs.map((q, i) => { const rq = Q.realQuestion(q); return sectionQ('fu' + w + '-' + i, qHead(rq) + promptHTML(rq) + answerHTML(rq, false), 'inset rounded-2xl p-3.5 sm:p-4 mt-3'); }).join('');
+    return U.card('fu-' + w, 'pencil', 'Follow-up ' + w + ': ' + (w === 'A' ? 'same skills, new numbers' : 'common mistakes'), body, tone);
+  };
+  return U.pageHead('Quizzes · In-class quiz', 'Quiz ' + s.no, 'Handed out on ' + esc(s.date) + ' (' + esc(s.set) + '). It covers ' + esc(s.covers) + ' (' + esc(s.coversWhen) + '): ' + esc(s.topics.charAt(0).toLowerCase() + s.topics.slice(1))) +
+    '<div class="mt-5 flex flex-wrap gap-2 no-print">' + (s.qs ? take('sheet:' + s.no, 'Take it as a test') : '') +
+      '<button type="button" data-qz="like" data-v="like:' + s.no + '" class="' + U.btnGlass + '">' + U.svg(U.IC.dice, 'w-4 h-4') + 'New quiz like it</button>' +
+      '<a href="#/quizzes" class="' + U.btnGlass + '">All quizzes</a></div>' +
+    (s.qs ? '<p class="mt-5 mb-0 text-sm text-slate-500 dark:text-slate-400">' + esc(s.title) + ' · the sheet retyped, with worked answers</p>' +
+      s.qs.map((q, i) => { const rq = Q.realQuestion(q); return sectionQ('sq-' + i, qHead(rq) + promptHTML(rq) + answerHTML(rq, false)); }).join('') +
+      '<p class="mt-3 mb-0 flex flex-wrap items-center gap-2 text-sm text-slate-500 dark:text-slate-400 no-print">The sheet is open in this browser.<button type="button" data-qz="lockagain" class="' + small + '">Lock again</button></p>'
+      : lockPanel(s)) +
+    fu('A', 'emerald') + fu('B', 'violet');
+}
+function lockPanel(s) {
+  const form = !Q.canOpen() ? '<p class="mb-0 text-sm text-rose-700 dark:text-rose-400">This browser can’t open the locked sheets. Try a recent Chrome, Safari or Firefox.</p>'
+    : '<form id="qz-unlock" class="mt-3" novalidate><div class="flex flex-wrap items-center gap-2">' +
+      '<span class="relative flex-1 min-w-[11rem] max-w-xs"><label class="sr-only" for="qz-pw">Password</label>' +
+        '<input id="qz-pw" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Password" class="w-full inset rounded-full pl-4 pr-16 py-2 text-base">' +
+        '<button type="button" data-qz="showpw" aria-pressed="false" aria-controls="qz-pw" class="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full px-2.5 py-1 text-xs font-semibold hover:bg-slate-500/10">Show</button></span>' +
+      '<button type="submit" class="' + U.btnPrimary + '">Unlock</button></div>' +
+      '<p id="qz-umsg" class="m-0 mt-2 min-h-[1.25rem] text-sm" role="status" aria-live="polite">' + (opening ? 'Opening…' : '') + '</p>' +
+      '<label class="mt-1 inline-flex items-center gap-2 text-sm"><input type="checkbox" name="remember" class="w-4 h-4 accent-emerald-600"><span>Remember on this device</span></label></form>';
+  return U.card('qz-lock', 'lock', 'Password needed', '<p class="mt-0">The sheet, retyped with worked answers, opens with the study site’s password: the one for its locked in-class sheets. Follow-ups A and B below are open to everyone, and so is <strong>New quiz like it</strong>.</p>' + form, 'violet');
+}
+function score() {
+  const all = st.marks ? st.marks.flat() : [];
+  return { got: all.filter((m) => m.ok).length, total: all.length };
+}
+function barHTML() {
+  const z = st.quiz, nk = z.questions.reduce((s, q) => s + q.keys.length, 0);
+  let status;
+  if (st.running) {
+    status = '<span class="inline-flex items-baseline gap-1.5"><span id="qz-clock" class="font-mono text-lg font-semibold tabular-nums">' + (st.endAt ? fmt(st.endAt - Date.now()) : fmt(Date.now() - st.startAt)) + '</span><span class="text-xs text-slate-500 dark:text-slate-400">' + (st.endAt ? 'left' : 'so far') + '</span></span>' +
+      '<button type="button" data-qz="finish" class="' + U.btnPrimary + ' !px-3 !py-1 ml-auto">' + (st.armed ? 'Finish anyway' : 'Finish') + '</button>';
+  } else if (st.finished) {
+    const { got, total } = score();
+    status = '<span id="qz-state" class="text-sm font-semibold text-emerald-700 dark:text-emerald-400">' + (st.timeUp ? 'Time is up. ' : '') + 'Marked: ' + got + ' of ' + total + ' right</span>';
+  } else status = '<span class="text-sm text-slate-600 dark:text-slate-300">Practice: open the answer and the steps under each question.</span>';
+  return '<div id="qz-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-5 rounded-2xl border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + esc(z.title) + '</span><span class="text-sm text-slate-500 dark:text-slate-400">' + z.questions.length + ' questions' + (st.mode0 === 'test' ? ' · ' + nk + ' answers' : '') + '</span>' + status + '<span id="qz-msg" class="w-full text-xs text-rose-600 dark:text-rose-400" aria-live="polite"></span></div>';
+}
+function scoreHTML() {
+  const z = st.quiz, again = '<button type="button" data-qz="again" class="' + U.btnPrimary + '">' + U.svg(U.IC.refresh, 'w-4 h-4') + (z.real ? 'New quiz like it' : 'New quiz, same template') + '</button>';
+  const back = '<a href="#/quizzes" class="' + U.btnGlass + '">All quizzes</a>';
+  if (st.mode0 !== 'test') return '<div class="mt-5 flex flex-wrap gap-2 no-print">' + again + '<button type="button" data-qz="astest" class="' + U.btnGlass + '">' + U.svg(U.IC.clock, 'w-4 h-4') + 'Take these as a test</button>' + back + '</div>';
+  if (!st.finished) return '<div class="mt-5 flex flex-wrap gap-2 no-print"><button type="button" data-qz="finish" class="' + U.btnPrimary + '">' + (st.armed ? 'Finish anyway' : 'Finish and mark') + '</button>' + back + '</div>';
+  const { got, total } = score(), pct = total ? Math.round((100 * got) / total) : 0;
+  const per = z.questions.map((q, i) => { const m = st.marks[i], g = m.filter((x) => x.ok).length; return '<span class="inline-flex items-center rounded-full inset px-2.5 py-0.5 text-sm tabular-nums">' + q.label + ' ' + g + '/' + m.length + '</span>'; }).join(' ');
+  return '<div id="qz-score" class="glass rounded-3xl p-4 sm:p-6 mt-5 min-w-0"><p class="m-0 text-lg">Score: <strong class="tabular-nums">' + got + ' / ' + total + '</strong> <span class="text-slate-500 dark:text-slate-400">(' + pct + '%)</span></p>' +
+    '<p class="m-0 mt-1 text-sm text-slate-600 dark:text-slate-300">Time: ' + fmt(st.usedSecs * 1000) + (st.timer0 ? ' of ' + st.timer0 + ' minutes' : '') + (st.timeUp ? ' (the time ran out)' : '') + '. Saved with today’s date under Scores.</p>' +
+    '<div class="mt-3 flex flex-wrap gap-1.5">' + per + '</div>' +
+    '<div class="mt-4 flex flex-wrap gap-2 no-print">' + again + '<button type="button" data-qz="retry" class="' + U.btnGlass + '">Retake the same questions</button>' + back + '</div></div>';
+}
+function runQuestion(q, i) {
+  const test = st.mode0 === 'test';
+  const body = test ? '<div class="mt-4 grid gap-2.5">' + q.keys.map((_, j) => keyRow(i, j)).join('') + '</div>' + (st.finished ? answerHTML(q, true) : '') : answerHTML(q, false);
+  return sectionQ('qq-' + i, qHead(q) + promptHTML(q) + body);
+}
+function runHTML() {
+  const z = st.quiz;
+  if (!z) return U.pageHead('Quizzes', 'No quiz yet', 'Choose a template and press New quiz.') + '<p class="mt-4"><a class="' + U.btnPrimary + '" href="#/quizzes">Go to Quizzes</a></p>';
+  const kicker = 'Quizzes · ' + (st.mode0 === 'test' ? 'Test' : 'Practice');
+  return U.pageHead(kicker, esc(z.title), esc(z.sub) + (z.real ? '' : ' <span class="text-slate-400 dark:text-slate-500 text-sm">#' + z.seed.toString(36) + '</span>')) +
+    '<div id="qz-run">' + barHTML() + z.questions.map(runQuestion).join('') + '<div id="qz-end">' + scoreHTML() + '</div></div>';
+}
+
+/* ---------- Running a quiz ---------- */
+let tick = 0;
+function newSeed() { return (Math.random() * 4294967296) >>> 0 || 1; }
+function makeQuiz(tpl, seed) {
+  for (let t = 0; t < 4; t++) { const z = Q.make(tpl, seed == null ? newSeed() : seed); if (z) return z; if (seed != null) break; }
+  return null;
+}
+function begin(quiz, mode, timer) {
+  clearInterval(tick); tick = 0;
+  Object.assign(st, { quiz, mode0: mode, inputs: quiz.questions.map((q) => q.keys.map(Q.blank)), marks: null, self: {}, running: mode === 'test', finished: false, timeUp: false,
+    startAt: Date.now(), timer0: mode === 'test' ? timer : 0, usedSecs: 0, histId: 0, armed: false });
+  st.endAt = st.timer0 ? st.startAt + st.timer0 * 60000 : 0;
+  if (st.running) tick = setInterval(onTick, 500);
+  if (location.hash === '#/quizzes/run') U.render(); else location.hash = '#/quizzes/run';
+}
+function onTick() {
+  if (!st.running) { clearInterval(tick); tick = 0; return; }
+  const c = document.getElementById('qz-clock');
+  if (st.endAt) {
+    const left = st.endAt - Date.now();
+    if (c) { c.textContent = fmt(left); c.classList.toggle('text-amber-600', left < 2 * 60000); }
+    if (left <= 0) finish(true);
+  } else if (c) c.textContent = fmt(Date.now() - st.startAt);
+}
+function markAll() {
+  st.marks = st.quiz.questions.map((q, i) => q.keys.map((k, j) => (k.type === 'self' ? Q.mark(k, st.self[i + '-' + j] === true) : Q.mark(k, st.inputs[i][j]))));
+}
+function saveScore() {
+  const { got, total } = score(), z = st.quiz;
+  const h = QS.hist.find((x) => x.id === st.histId);
+  if (h) { h.got = got; h.total = total; }
+  else {
+    st.histId = Date.now();
+    QS.hist.unshift({ id: st.histId, at: new Date().toISOString(), tpl: z.tpl, seed: z.seed, title: z.title, got, total, secs: st.usedSecs, timer: st.timer0, timeUp: st.timeUp });
+    if (QS.hist.length > HMAX) QS.hist.length = HMAX;
+  }
+  U.save();
+}
+function finish(timeUp) {
+  if (!st.running) return;
+  st.running = false; st.finished = true; st.timeUp = !!timeUp; st.armed = false;
+  clearInterval(tick); tick = 0;
+  st.usedSecs = Math.max(0, Math.round((Math.min(Date.now(), st.endAt || Infinity) - st.startAt) / 1000));
+  markAll(); saveScore();
+  const run = document.getElementById('qz-run');
+  if (run) { const y = window.scrollY; run.parentElement.innerHTML = runHTML(); U.typeset(document.getElementById('main')); window.scrollTo(0, y); const b = document.getElementById('qz-bar'); if (b) b.scrollIntoView({ block: 'nearest' }); }
+}
+function emptyCount() {
+  let n = 0;
+  st.quiz.questions.forEach((q, i) => q.keys.forEach((k, j) => { if (k.type !== 'self' && Q.mark(k, st.inputs[i][j]).msg === 'No answer.') n++; }));
+  return n;
+}
+function redrawKey(i, j, focusSel) {
+  const el = document.getElementById('kw-' + i + '-' + j); if (!el) return;
+  const tmp = document.createElement('div'); tmp.innerHTML = keyRow(i, j);
+  const nw = tmp.firstChild; el.replaceWith(nw); U.typeset(nw);
+  if (focusSel) { const f = nw.querySelector(focusSel); if (f) f.focus({ preventScroll: true }); }
+}
+function setField(i, j, f, val) {
+  const k = st.quiz.questions[i].keys[j], s = st.inputs[i][j];
+  if (k.type === 'num') st.inputs[i][j] = val;
+  else if (/^\d+$/.test(f)) s[+f] = val;
+  else if (f[0] === 'm') { const [r, c] = f.slice(1).split('_').map(Number); (k.type === 'prod' ? s.mat : s).cells[r][c] = val; }
+  else if (f[0] === 's') s.size[+f[1]] = val;
+}
+
+/* ---------- The UI object the router calls ---------- */
+LA.QUIZUI = {
+  title(sub) { return (sub === 'run' && st.quiz ? st.quiz.title : sub && sub !== 'run' ? 'Quiz ' + sub : 'Quizzes') + ' · CLA1 Linear Algebra'; },
+  html(sub) { return !sub ? hubHTML() : sub === 'run' ? runHTML() : sheetHTML(sub); },
+  init(root) {
+    if (st.running && st.endAt && Date.now() >= st.endAt) finish(true);
+    if (st.scrollTo) { const t = root.querySelector('#' + st.scrollTo); st.scrollTo = ''; if (t) setTimeout(() => t.scrollIntoView({ block: 'start' }), 0); }
+    const drawSetup = () => { const b = root.querySelector('#qz-setup'); if (b) { b.innerHTML = setupHTML(); U.typeset(b); } };
+    const drawHist = () => { const b = root.querySelector('#qz-hist'); if (b) { b.innerHTML = historyHTML(); U.typeset(b); } };
+    const drawEnd = () => { const b = root.querySelector('#qz-end'); if (b) { b.innerHTML = scoreHTML(); U.typeset(b); } const bar = root.querySelector('#qz-bar'); if (bar) { const t = document.createElement('div'); t.innerHTML = barHTML(); bar.replaceWith(t.firstChild); } };
+    const onClick = (e) => {
+      const b = e.target.closest('[data-qz]'); if (!b || b.tagName === 'SELECT') return;
+      const a = b.dataset.qz, i = +b.dataset.q, j = +b.dataset.k;
+      if (a === 'tpl') { st.tpl = b.dataset.v; savePrefs(); drawSetup(); root.querySelector('[data-qz="tpl"][data-v="' + st.tpl + '"]').focus({ preventScroll: true }); }
+      else if (a === 'mode') { st.mode = b.dataset.v; savePrefs(); drawSetup(); root.querySelector('[data-qz="mode"][data-v="' + st.mode + '"]').focus({ preventScroll: true }); }
+      else if (a === 'new' || a === 'again') {
+        const tpl = a === 'again' ? (st.quiz.real ? 'like:' + st.quiz.tpl.split(':')[1] : st.quiz.tpl) : st.tpl;
+        const mode = a === 'again' ? st.mode0 : st.mode, timer = a === 'again' ? st.timer0 : st.timer;
+        const z = makeQuiz(tpl);
+        if (!z) { const m = root.querySelector('#qz-msg') || root.querySelector('#qz-setup'); if (m) m.insertAdjacentHTML('beforeend', '<p class="text-sm text-rose-600">Could not make a quiz just now. Press the button again.</p>'); return; }
+        begin(z, mode, mode === 'test' ? timer : 0);
+      } else if (a === 'take') { const z = Q.make(b.dataset.v, 0); if (z) begin(z, 'test', st.timer); else location.hash = '#/quizzes/' + b.dataset.v.split(':')[1]; }
+      else if (a === 'showpw') { const pw = root.querySelector('#qz-pw'), show = pw.type === 'password'; pw.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide' : 'Show'; b.setAttribute('aria-pressed', String(show)); pw.focus(); }
+      else if (a === 'lockagain') { forgetKey(); location.reload(); }
+      else if (a === 'like') { st.tpl = b.dataset.v; savePrefs(); st.scrollTo = 'qz-new'; location.hash = '#/quizzes'; }
+      else if (a === 'astest') { const z = st.quiz.real ? Q.make(st.quiz.tpl, 0) : Q.make(st.quiz.tpl, st.quiz.seed); if (z) begin(z, 'test', st.timer); }
+      else if (a === 'retry') { const z = st.quiz.real ? Q.make(st.quiz.tpl, 0) : Q.make(st.quiz.tpl, st.quiz.seed); if (z) begin(z, 'test', st.timer0); }
+      else if (a === 'retake') {
+        const h = QS.hist.find((x) => String(x.id) === b.dataset.id), z = h && Q.make(h.tpl, h.seed);
+        if (z) begin(z, 'test', TIMERS.includes(h.timer) ? h.timer : 0); else if (h && /^sheet:/.test(h.tpl)) location.hash = '#/quizzes/' + h.tpl.split(':')[1];
+      }
+      else if (a === 'showall') { st.showAll = !st.showAll; drawHist(); }
+      else if (a === 'clear') {
+        if (!st.clearArmed) { st.clearArmed = true; drawHist(); const c = root.querySelector('[data-qz="clear"]'); if (c) c.focus({ preventScroll: true }); return; }
+        QS.hist = []; st.clearArmed = false; U.save(); drawHist();
+      } else if (a === 'finish') {
+        if (!st.running) return;
+        const empty = emptyCount();
+        if (empty && !st.armed) {
+          st.armed = true; drawEnd();
+          const m = root.querySelector('#qz-msg'); if (m) m.textContent = empty + (empty === 1 ? ' answer is' : ' answers are') + ' still empty. Press Finish again to mark anyway.';
+          const f = root.querySelector('#qz-bar [data-qz="finish"]'); if (f) f.focus({ preventScroll: true });
+          return;
+        }
+        finish(false);
+      } else if (a === 'dim' && st.running) {
+        const k = st.quiz.questions[i].keys[j], s = k.type === 'prod' ? st.inputs[i][j].mat : st.inputs[i][j], d = b.dataset.d;
+        const key = d[0] === 'r' ? 'r' : 'c'; s[key] = Math.max(1, Math.min(4, s[key] + (d[1] === '+' ? 1 : -1)));
+        redrawKey(i, j, '[data-qz="dim"][data-d="' + d + '"]');
+      } else if (a === 'def' && st.running) { st.inputs[i][j].def = b.dataset.v === '1'; redrawKey(i, j, '[data-qz="def"][data-v="' + b.dataset.v + '"]'); }
+      else if (a === 'choice' && st.running) { st.inputs[i][j] = +b.dataset.v; redrawKey(i, j, '[data-qz="choice"][data-v="' + b.dataset.v + '"]'); }
+      else if (a === 'self' && st.finished) {
+        st.self[i + '-' + j] = b.dataset.v === '1'; markAll(); saveScore(); redrawKey(i, j, '[data-qz="self"][data-v="' + b.dataset.v + '"]'); drawEnd();
+      }
+    };
+    const onInput = (e) => {
+      const el = e.target.closest('.qz-in'); if (!el || !st.running) return;
+      setField(+el.dataset.q, +el.dataset.k, el.dataset.f, el.value);
+      if (st.armed) { st.armed = false; drawEnd(); }
+    };
+    const onSubmit = async (e) => {
+      const form = e.target; if (!form || form.id !== 'qz-unlock') return;
+      e.preventDefault();
+      const pw = form.querySelector('#qz-pw'), go = form.querySelector('[type="submit"]'), msg = form.querySelector('#qz-umsg');
+      const say = (t, err) => { msg.textContent = t; msg.classList.toggle('text-rose-700', !!err); msg.classList.toggle('dark:text-rose-400', !!err); };
+      if (go.disabled) return;
+      if (!Q.normalize(pw.value)) { say('Enter the password first.', true); pw.focus(); return; }
+      go.disabled = true; go.textContent = 'Unlocking…'; say('');
+      let key = null;
+      try { key = await Q.keyFromPassword(pw.value); await Q.openWith(key); } catch (err) { key = null; say('That password didn’t work. Check it and try again.', true); }
+      go.disabled = false; go.textContent = 'Unlock';
+      if (!key) { pw.focus(); pw.select(); return; }
+      try { keepKey(await Q.rawOf(key), form.querySelector('input[name="remember"]').checked); } catch (err) { /* open for this visit only */ }
+      U.render();
+      const t = document.getElementById('sq-0'); if (t) { t.tabIndex = -1; t.focus({ preventScroll: true }); t.scrollIntoView({ block: 'start' }); }
+    };
+    const onChange = (e) => { if (e.target.dataset && e.target.dataset.qz === 'timer') { st.timer = +e.target.value; savePrefs(); } };
+    const onKey = (e) => {
+      if (e.key !== 'Enter' || !e.target.classList || !e.target.classList.contains('qz-in')) return;
+      e.preventDefault();
+      const all = Array.from(root.querySelectorAll('.qz-in:not([readonly])')), n = all[all.indexOf(e.target) + 1];
+      if (n) n.focus(); else e.target.blur();
+    };
+    root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange); root.addEventListener('keydown', onKey); root.addEventListener('submit', onSubmit);
+    return () => { root.removeEventListener('click', onClick); root.removeEventListener('input', onInput); root.removeEventListener('change', onChange); root.removeEventListener('keydown', onKey); root.removeEventListener('submit', onSubmit); };
+  },
+  state: () => st // for the browser check
+};
+})();
+</script>
+
 </body>
 </html>
