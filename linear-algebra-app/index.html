@@ -5394,7 +5394,8 @@ function renderSidebar() {
       navHead('Interactive labs') + LABS.map((l) => navLink('#/lab/' + l.id, l.title, { icon: 'flask', soon: !labUI(l.id) })).join('') +
       navHead('Practice') + navLink('#/quizzes', 'Quizzes', { icon: 'pencil', soon: !LA.QUIZUI }) + navLink('#/exam', 'Exam-style practice', { icon: 'clock', soon: !LA.EXAMUI }) +
     '</nav>' +
-    '<div class="p-3 border-t border-slate-500/15">' +
+    '<div class="p-3 border-t border-slate-500/15 grid gap-2">' +
+      '<a href="../" class="w-full ' + btnGlass + ' justify-center" id="home-link">← Study Notes home</a>' +
       '<button type="button" data-action="theme" class="w-full ' + btnGlass + ' justify-center">' + svg(dark ? IC.sun : IC.moon, 'w-4 h-4') + '<span>' + (dark ? 'Light mode' : 'Dark mode') + '</span></button>' +
     '</div>';
   $('#top-progress').textContent = n + '/' + MODS.length + ' done';

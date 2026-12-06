@@ -453,6 +453,14 @@ try {
     }
   }
 
+  console.log('The link back to the study site');
+  {
+    const { ctx, page } = await newPage(browser, { width: 1280, height: 900 });
+    await page.goto(BASE + '#/'); await settle(page);
+    if ((await page.getAttribute('#home-link', 'href')) !== '../' || !(await page.isVisible('#home-link'))) bad('the sidebar has no link back to the study site');
+    await ctx.close();
+  }
+
   console.log('Drawer, theme and progress (phone 390)');
   {
     const { ctx, page } = await newPage(browser, { width: 390, height: 844 });
