@@ -1,7 +1,8 @@
 // Tests for the maths in index.html. Run: node linear-algebra-app/tests.mjs
 // It runs every <script id="la-…"> block except la-app (the UI) in a Node sandbox,
-// then checks the library, every practice generator and the worked examples.
+// then checks the library, every practice generator, the worked examples and the quizzes.
 // If the repository's vendored KaTeX is present, every formula is also parsed by KaTeX.
+// With SITE_PASSWORD set it also opens the sealed in-class sheets and checks every retyped answer.
 import { readFileSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
@@ -9,7 +10,7 @@ import vm from 'node:vm';
 const here = new URL('.', import.meta.url);
 const html = readFileSync(new URL('index.html', here), 'utf8');
 const blocks = [...html.matchAll(/<script id="(la-[\w-]+)">([\s\S]*?)<\/script>/g)].filter((m) => !m[1].startsWith('la-app'));
-const ctx = vm.createContext({ console });
+const ctx = vm.createContext({ console, crypto: globalThis.crypto, TextEncoder, Response, Blob, DecompressionStream, atob, btoa }); // what opening the sealed sheets needs
 for (const [, id, code] of blocks) vm.runInContext(code, ctx, { filename: id + '.js' });
 const LA = ctx.LA;
 const { F, F0, F1, Frac, Cx, mat, mul, add, sub, scale, T, H, eqM, det, detCofactor, inv, invAdj, inv2, eye, zeros, rowReduce, applyOps,
@@ -432,6 +433,11 @@ for (const key of genKeys) {
       ok(Array.isArray(p.steps) && p.steps.length >= 2, 'needs steps');
       checkMarkup(p.prompt, key + ' prompt'); checkMarkup(p.answer, key + ' answer');
       p.steps.forEach((s, i) => checkMarkup(s, key + ' step ' + (i + 1)));
+      if (LA.GEN[key].quiz) { // answer boxes for the quizzes: each key is what the answer shows, and typing it marks it right
+        ok(Array.isArray(p.keys) && p.keys.length > 0, 'seed ' + seed * 7919 + ': no answer keys');
+        ok(LA.QUIZ.consistent(p), 'seed ' + seed * 7919 + ': a key is not what the answer shows');
+        for (const k of p.keys) { checkMarkup(k.label, key + ' key label'); ok(LA.QUIZ.mark(k, LA.QUIZ.solved(k)).ok, 'seed ' + seed * 7919 + ': typing the key of ' + k.label + ' is not marked right'); }
+      }
     }
     ok(made >= 200, key + ': too many degenerate draws (' + nulls + ' of 300)');
   });
@@ -578,6 +584,167 @@ for (const id of Object.keys(LA.WORKED).filter((k) => typeof LA.WORKED[k].verify
     ok(res.length > 0 && !bad.length, 'failed: ' + bad.join('; '));
   });
 }
+
+/* ---------- Quizzes ---------- */
+const QZ = LA.QUIZ;
+// The sealed sheets open only with the password; without it, the checks that need them are skipped (and said so).
+const PW = process.env.SITE_PASSWORD || '';
+let opened = false, openErr = '';
+if (PW) { try { await QZ.openWith(await QZ.keyFromPassword(PW)); opened = true; } catch (e) { openErr = e.message || String(e); } }
+test('Quizzes: the sealed sheets' + (PW ? ' open with SITE_PASSWORD' : ' (SITE_PASSWORD not set: not opened)'), () => {
+  const b = QZ.box;
+  ok(b && b.v === 1 && b.kdf === 'PBKDF2-SHA256' && b.iter >= 100000 && b.salt && b.iv && b.zip === 'gzip' && b.ct, 'the sealed box is missing or malformed');
+  ok(QZ.sheets.every((s) => PW ? !!s.qs : !s.qs), PW ? 'a sheet did not open' : 'a sheet is readable without the password');
+  if (PW) ok(opened, 'SITE_PASSWORD does not open the sealed sheets: ' + openErr);
+  const site = JSON.parse(readFileSync(new URL('../math/linear-algebra/locked.json', here), 'utf8'));
+  ok(b.salt === site.salt && b.iter === site.iter, "sealed with another salt than the study site's: a key the site remembered would not open it (run seal-quizzes.mjs)");
+  ok(QZ.normalize(' AB-cd ef ') === 'abcdef', 'case, spaces and hyphens are ignored, as on the site');
+});
+if (opened) test('Quizzes: nothing of a sealed sheet is readable in index.html', () => {
+  const open = html.replace(/\/\* SEALED:BEGIN \*\/[\s\S]*?\/\* SEALED:END \*\//, '').replace(/\s+/g, '');
+  for (const s of QZ.sheets) for (const q of s.qs) {
+    const text = [q.stem, ...q.answer, q.sol].join(' ');
+    const bits = [q.stem, q.sol, ...[...text.matchAll(/\\begin\{[pv]matrix\}[\s\S]*?\\end\{[pv]matrix\}/g)].map((m) => m[0]), ...Object.values(q.params).filter(Array.isArray).map((v) => JSON.stringify(v))];
+    for (const bit of bits) ok(!open.includes(bit.replace(/\s+/g, '')), 'Quiz ' + s.no + ' ' + q.label + ' is readable outside the sealed box: ' + bit.slice(0, 60));
+  }
+});
+test('Quizzes: each sheet\'s public entry (when, what, shapes, follow-ups)', () => {
+  for (const s of QZ.sheets) {
+    ok(Array.isArray(s.shape) && s.shape.length && s.shape.every((x) => x.label && QZ.kinds[x.kind] && x.like && typeof x.like === 'object'), 'Quiz ' + s.no + ': shapes');
+    if (opened) s.shape.forEach((x, i) => ok(x.label === s.qs[i].label && x.kind === s.qs[i].kind && JSON.stringify(x.like) === JSON.stringify(QZ.shapeOf(s.qs[i].kind, s.qs[i].params)), 'Quiz ' + s.no + ' ' + x.label + ': the public shape is not the sheet\'s'));
+  }
+});
+const asTyped = (k, v) => QZ.solved(Object.assign({}, k, { value: v })); // what typing the value v into k's boxes gives
+test('Quizzes: reading typed numbers', () => {
+  const v = (s) => QZ.parseNum(s).v;
+  ok(v('-3/2').eq(F(-3, 2)) && v('−3/2').eq(F(-3, 2)) && v(' 4 ').eq(F(4)) && v('1.5').eq(F(3, 2)) && v('6/4').eq(F(3, 2)) && v('+2').eq(F(2)), 'plain forms');
+  ok(v('(-3)/2').eq(F(-3, 2)) && v('-(3/2)').eq(F(-3, 2)) && v('3/(-2)').eq(F(-3, 2)) && v('３／２').eq(F(3, 2)) && v('- 3 / 2').eq(F(-3, 2)), 'brackets, full-width, spaces');
+  ok(QZ.parseNum('').empty && QZ.parseNum('   ').empty, 'empty');
+  for (const bad of ['x', '1/0', '1/2/3', '--1', '2a', '√2', '/3', '3/', 'pi']) ok(QZ.parseNum(bad).bad, 'should not read "' + bad + '"');
+});
+test('Quizzes: marking answer boxes, slips and hints', () => {
+  const n = { type: 'num', value: F(4), traps: [{ value: F(-4), msg: 'TRAP' }] };
+  ok(QZ.mark(n, '4').ok && QZ.mark(n, '8/2').ok && QZ.mark(n, '4.0').ok, 'num right');
+  ok(QZ.mark(n, '-4').msg === 'TRAP' && QZ.mark(n, '').msg === 'No answer.' && /Couldn/.test(QZ.mark(n, 'abc').msg) && !QZ.mark(n, '5').ok, 'num wrong');
+  ok(/Check the sign/.test(QZ.mark({ type: 'num', value: F(3) }, '-3').msg), 'sign hint');
+  const sz = { type: 'size', value: [2, 3] };
+  ok(QZ.mark(sz, ['2', '3']).ok && /Rows come first/.test(QZ.mark(sz, ['3', '2']).msg) && !QZ.mark(sz, ['2', '2']).ok, 'size');
+  const V = mat([[1, 2], [3, 4]]), mk = { type: 'mat', value: V, traps: [{ value: mat([[4, 3], [2, 1]]), msg: 'TRAP' }] };
+  ok(QZ.mark(mk, QZ.solved(mk)).ok, 'mat right');
+  ok(QZ.mark(mk, asTyped(mk, mat([[4, 3], [2, 1]]))).msg === 'TRAP', 'mat trap');
+  ok(/flipped/.test(QZ.mark(mk, asTyped(mk, mat([[-1, -2], [-3, -4]]))).msg), 'mat sign');
+  ok(/swapped/.test(QZ.mark(mk, asTyped(mk, mat([[1, 3], [2, 4]]))).msg), 'mat transpose');
+  const one = QZ.mark(mk, asTyped(mk, mat([[1, 2], [3, 5]])));
+  ok(!one.ok && /1 of 4 entries is wrong/.test(one.msg) && one.cells[1][1] === false && one.cells[0][0] === true, 'one entry wrong: ' + one.msg);
+  ok(/answer is/.test(QZ.mark(mk, asTyped(mk, mat([[1, 2, 3], [3, 4, 5]]))).msg), 'wrong size');
+  const half = asTyped(mk, V); half.cells[1][1] = ''; ok(/every entry/.test(QZ.mark(mk, half).msg), 'an empty entry');
+  const resized = asTyped(mk, mat([[1, 2, 9], [3, 4, 9]])); resized.c = 2; ok(QZ.mark(mk, resized).ok, 'boxes outside the chosen size are ignored');
+  const pn = { type: 'prod', value: null, why: 'WHY' }, pv = { type: 'prod', value: V, why: 'WHY' };
+  ok(QZ.mark(pn, { def: false }).ok && QZ.mark(pn, { def: true, mat: QZ.solved(mk) }).msg === 'WHY' && QZ.mark(pn, { def: null }).msg === 'No answer.', 'prod not defined');
+  ok(QZ.mark(pv, QZ.solved(pv)).ok && QZ.mark(pv, { def: false }).msg === 'WHY', 'prod defined');
+  const ps = { type: 'psize', value: [2, 1], why: 'WHY' };
+  ok(QZ.mark(ps, { def: true, size: ['2', '1'] }).ok && !QZ.mark(ps, { def: true, size: ['1', '2'] }).ok && QZ.mark(ps, { def: false }).msg === 'WHY', 'psize');
+  const ch = { type: 'choice', options: ['a', 'b'], value: 1, why: 'WHY' };
+  ok(QZ.mark(ch, 1).ok && QZ.mark(ch, 0).msg === 'WHY' && !QZ.mark(ch, null).ok, 'choice');
+  ok(QZ.mark({ type: 'self' }, true).ok && !QZ.mark({ type: 'self' }, false).ok && !QZ.mark({ type: 'self' }, undefined).ok, 'self');
+  const vk = { type: 'vec', value: [F(1), F(-2)], traps: [{ value: [F(-1), F(2)], msg: 'TRAP' }] };
+  ok(QZ.mark(vk, ['1', '-2']).ok && QZ.mark(vk, ['-1', '2']).msg === 'TRAP' && /every box/.test(QZ.mark(vk, ['1', '']).msg), 'vec');
+});
+test('Quizzes: the markup of the retyped sheets', () => {
+  ok(QZ.md('**(1)** a $x<y$ and b\n\n- one\n- two\ncontinued') === '<p><strong>(1)</strong> a $x\\lt y$ and b</p><ul><li>one</li><li>two continued</li></ul>', QZ.md('**(1)** a $x<y$ and b\n\n- one\n- two\ncontinued'));
+  const st = QZ.mdSteps('**(1)** first\n\nmore of it\n\n**(2)** second');
+  ok(st.length === 2 && st[0] === '<p>first</p><p>more of it</p>' && st[1] === '<p>second</p>', JSON.stringify(st));
+});
+test('Quizzes: every retyped ' + (opened ? 'in-class sheet and ' : '') + 'follow-up is right', () => {
+  ok(QZ.sheets.length >= 1, 'no sheets');
+  const nos = QZ.sheets.map((s) => +s.no);
+  ok(nos.every((x, i) => i === 0 || x > nos[i - 1]), 'sheets in order: ' + nos);
+  for (const s of QZ.sheets) {
+    ok(s.no && s.date && s.set && s.covers && s.coversWhen && s.topics && s.shape.length, 'Quiz ' + s.no + ': its details');
+    ok(s.followups && s.followups.A && s.followups.B, 'Quiz ' + s.no + ': follow-ups A and B');
+    for (const [nm, src] of [['sheet', s.qs ? s : null], ['follow-up A', s.followups.A], ['follow-up B', s.followups.B]]) for (const q of src ? src.qs : []) {
+      const where = 'Quiz ' + s.no + ' ' + nm + ' ' + q.label;
+      ok(QZ.kinds[q.kind], where + ': unknown kind ' + q.kind);
+      const bad = QZ.verifyReal(q).filter((r) => !r[1]).map((r) => r[0]);
+      ok(!bad.length, where + ': ' + bad.join('; '));
+      const rq = QZ.realQuestion(q);
+      checkMarkup(rq.prompt, where + ' prompt'); checkMarkup(rq.answer, where + ' answer'); rq.steps.forEach((x, i) => checkMarkup(x, where + ' step ' + (i + 1)));
+      ok(rq.steps.length >= 2, where + ': steps');
+      for (const k of rq.keys) { checkMarkup(k.label, where + ' key'); ok(QZ.mark(k, QZ.solved(k)).ok, where + ': its own answer is not marked right'); }
+    }
+  }
+});
+test('Quizzes: a wrong retyped answer or a wrong number in a stem is caught', () => {
+  const q = QZ.sheets[0].followups.A.qs[0];
+  const t1 = Object.assign({}, q, { answer: q.answer.map((a) => a.replace('-15&-4&6', '-15&-4&7')) });
+  ok(QZ.verifyReal(t1).some((r) => !r[1]), 'a changed answer entry');
+  const t2 = Object.assign({}, q, { params: Object.assign({}, q.params, { A: q.params.A.map((r, i) => r.map((x, j) => (i === 0 && j === 0 ? x + 1 : x))) }) });
+  ok(QZ.verifyReal(t2).some((r) => !r[1]), 'numbers that differ from the stem');
+  const v = QZ.sheets[0].followups.B.qs[1], t3 = Object.assign({}, v, { answer: ['$-3$ (the volume)'] });
+  ok(QZ.verifyReal(t3).some((r) => !r[1]), 'a negative volume');
+});
+const realTpls = QZ.sheets.flatMap((s) => (s.qs ? ['sheet:' + s.no] : []).concat(Object.keys(s.followups || {}).map((w) => 'fu:' + s.no + ':' + w)));
+for (const tpl of QZ.templates().map((t) => t.id).concat(realTpls)) {
+  const real = /^(sheet|fu):/.test(tpl);
+  test('Quiz template ' + tpl + ': ' + (real ? 'its questions' : '300 quizzes') + ' check themselves, render, and mark typed answers', () => {
+    for (let seed = 1; seed <= (real ? 1 : 300); seed++) {
+      const z = QZ.make(tpl, seed * 104723);
+      ok(z && z.questions.length, 'seed ' + seed * 104723 + ': no quiz');
+      const want = tpl.startsWith('like:') ? QZ.sheet(tpl.slice(5)).shape.length : tpl === 'mixed' ? 3 : tpl === 'mistakes' ? 5 : z.questions.length;
+      ok(z.questions.length === want, 'seed ' + seed + ': ' + z.questions.length + ' questions');
+      z.questions.forEach((q, i) => {
+        const where = tpl + ' seed ' + seed * 104723 + ' ' + (q.src || '') + ' ' + q.label;
+        ok(q.label === '[' + (i + 1) + ']', where + ': label');
+        ok(q.check && q.check.ok, where + ': self-check failed: ' + (q.check && q.check.failed.join('; ')));
+        checkMarkup(q.prompt, where + ' prompt'); checkMarkup(q.answer, where + ' answer'); q.steps.forEach((x, j) => checkMarkup(x, where + ' step ' + (j + 1)));
+        ok(q.keys.length > 0, where + ': no answer boxes');
+        if (!real) ok(QZ.consistent(q), where + ': a key is not what the answer shows');
+        for (const k of q.keys) {
+          checkMarkup(k.label, where + ' key label'); checkMarkup(QZ.keyHTML(k), where + ' key');
+          ok(QZ.mark(k, QZ.solved(k)).ok, where + ': typing ' + k.label + ' right is not marked right');
+          ok(!QZ.mark(k, QZ.blank(k)).ok, where + ': an empty box is marked right');
+          if (k.why) checkMarkup(k.why, where + ' why');
+          for (const t of k.traps || []) {
+            checkMarkup(t.msg, where + ' slip note');
+            const r = QZ.mark(k, asTyped(k, t.value));
+            ok(!r.ok && r.msg === t.msg, where + ': the slip of ' + k.label + ' is not named (' + r.msg + ')');
+          }
+        }
+      });
+    }
+  });
+}
+test('Quizzes: "Like Quiz N" keeps the kinds, matrix sizes and parts of the sheet, sealed or not', () => {
+  for (const s of QZ.sheets) for (let seed = 1; seed <= 60; seed++) {
+    const z = QZ.make('like:' + s.no, seed);
+    s.shape.forEach((x, i) => {
+      const g = z.questions[i], got = QZ.shapeOf(g.src, g.params);
+      ok(g.src === x.kind, 'kind');
+      if (x.kind === 'q.allprod') { const key = (a) => a.map((d) => d.join('x')).sort().join(); ok(key(got.sizes) === key(x.like.sizes) && got.names.join() === x.like.names.join(), 'sizes ' + key(got.sizes)); }
+      else ok(JSON.stringify(got) === JSON.stringify(x.like), 'shape ' + JSON.stringify(got));
+    });
+  }
+  ok(QZ.sheets.every((s) => !!QZ.make('sheet:' + s.no, 0) === !!s.qs), 'a sheet can be taken as a test exactly when it is open');
+});
+test('Quizzes: Mixed uses only the modules taught so far; Common mistakes mixes its slips', () => {
+  const modOf = (q) => (QZ.kinds[q.src] ? QZ.kinds[q.src].module : LA.GEN[q.src].module);
+  const seenMixed = new Set(), seenMk = new Set();
+  for (let seed = 1; seed <= 150; seed++) {
+    const z = QZ.make('mixed', seed);
+    ok(z.questions.every((q) => QZ.covered.includes(modOf(q))), 'mixed module');
+    ok(new Set(z.questions.map((q) => q.src)).size === 3, 'mixed: three different kinds');
+    ok(new Set(z.questions.map(modOf)).size === Math.min(3, QZ.covered.length), 'mixed: one per module');
+    z.questions.forEach((q) => seenMixed.add(q.src));
+    const m = QZ.make('mistakes', seed), kinds = m.questions.map((q) => QZ.kinds[q.src]);
+    ok(kinds.every((k) => k && k.mistake) && new Set(m.questions.map((q) => q.src)).size === 5, 'mistakes: five different slips');
+    ok(kinds.filter((k) => k.mistake === 'main').length === 3, 'mistakes: three of the main slips');
+    m.questions.forEach((q) => seenMk.add(q.src));
+  }
+  const pool = Object.values(QZ.mixedPool()).flat().map((x) => x.kind || x.gen);
+  ok(pool.length >= 12 && pool.every((x) => seenMixed.has(x)), 'every Mixed source is used: missing ' + pool.filter((x) => !seenMixed.has(x)));
+  ok(Object.keys(QZ.kinds).filter((k) => QZ.kinds[k].mistake).every((k) => seenMk.has(k)), 'every slip is used');
+  ok(['mk.order', 'mk.transpose', 'mk.defined', 'mk.cofactor', 'mk.scalar'].every((k) => QZ.kinds[k] && QZ.kinds[k].mistake === 'main'), 'the five slips asked for');
+});
 
 console.log((katex ? 'KaTeX parsing on. ' : 'KaTeX not found: skipped the parse checks. ') + pass + ' passed, ' + fail + ' failed.');
 if (fail) { for (const f of failures) console.log('  ✗ ' + f); process.exit(1); }

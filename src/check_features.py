@@ -1121,6 +1121,8 @@ with sync_playwright() as p:
     pg.wait_for_selector('#news li')
     phys = pg.locator('#exam-list .tl-row.physics').first
     check('home: the Physics midterm shows its Practice progress', '2 of 103 got it' in phys.inner_text() and '1 to review' in phys.inner_text(), phys.inner_text())
+    check('home: a row under Subjects opens the Linear Algebra study app', pg.locator('#la-app-link').is_visible()
+          and pg.locator('#la-app-link').get_attribute('href') == 'linear-algebra-app/' and 'Linear Algebra study app' in pg.locator('#la-app-link').inner_text())
     check('home: "Pick up where you left off" names the page, tab and problem', pg.locator('#resume').is_visible()
           and pg.locator('#resume-where').inner_text().startswith('Physics midterm · Practice · Chapter 4 · Q.7'), pg.locator('#resume-where').inner_text())
     pg.click('#resume')

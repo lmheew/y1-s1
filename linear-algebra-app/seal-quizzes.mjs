@@ -1,0 +1,82 @@
+// Seals the in-class quiz sheets into the app (the Q.box line of la-quiz-data in index.html) with the study site's
+// password and salt, so the site's password opens them, and so does a key the site remembered on a device.
+//   SITE_PASSWORD='…' node src/math/build.mjs open            (once: decrypts src/math/private/)
+//   SITE_PASSWORD='…' node linear-algebra-app/seal-quizzes.mjs
+// It joins each sheet retyped in src/math/private/inclass-linear-algebra.mjs (the site's copy) with its kinds and
+// numbers from src/math/private/app-quizzes.mjs, and seals nothing if a sheet's answers don't check against its own
+// numbers, if the public shapes in la-quiz-data aren't the sheet's, or if any of the sheet is readable elsewhere in
+// index.html. It leaves index.html as it is when the sealed sheets haven't changed. Run it again after a `rekey`.
+// Never commit src/math/private/ or the password.
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import vm from 'node:vm';
+import path from 'node:path';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { deriveKey, sealBox, openBox, unb64, normalize, readJSON } from '../src/shared/build-lib.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..');
+const fail = (m) => { console.error('seal-quizzes: ' + m); process.exit(1); };
+const PW = process.env.SITE_PASSWORD || '';
+if (!normalize(PW)) fail("set SITE_PASSWORD (the study site's password).");
+
+// the key: the site's salt, and a password that opens the site's own locked file (a typo can't seal the sheets away)
+const site = readJSON(path.join(root, 'math/linear-algebra/locked.json'));
+if (!site) fail('math/linear-algebra/locked.json is missing.');
+const ring = { salt: unb64(site.salt), iter: site.iter };
+ring.key = await deriveKey(PW, ring.salt, ring.iter);
+try { await openBox(ring.key, site); } catch { fail("that password does not open the study site's locked files. Check it for typos."); }
+
+const PRIV = path.join(root, 'src/math/private'), inclassF = path.join(PRIV, 'inclass-linear-algebra.mjs'), appF = path.join(PRIV, 'app-quizzes.mjs');
+if (!existsSync(inclassF) || !existsSync(appF)) fail('src/math/private/ is not open (or has no app-quizzes.mjs): run `SITE_PASSWORD=… node src/math/build.mjs open` first.');
+const { quizzes } = await import(pathToFileURL(inclassF).href);
+const { appQuizzes } = await import(pathToFileURL(appF).href);
+
+const FILE = path.join(here, 'index.html');
+let html = readFileSync(FILE, 'utf8');
+const ctx = vm.createContext({ console });
+for (const [, id, code] of html.matchAll(/<script id="(la-[\w-]+)">([\s\S]*?)<\/script>/g)) if (!id.startsWith('la-app')) vm.runInContext(code, ctx, { filename: id + '.js' });
+const Q = ctx.LA.QUIZ;
+
+const data = { quizzes: {} }, problems = [];
+for (const s of Q.sheets) {
+  const sq = quizzes.find((x) => x.no === s.no), aq = appQuizzes[s.no], where = 'Quiz ' + s.no;
+  if (!sq) { problems.push(where + ': not retyped in inclass-linear-algebra.mjs'); continue; }
+  if (!aq) { problems.push(where + ': no kinds and numbers in app-quizzes.mjs'); continue; }
+  const qs = sq.qs.map((q) => (aq[q.label] ? { label: q.label, kind: aq[q.label].kind, params: aq[q.label].params, stem: q.stem, parts: q.parts || [], answer: q.answer, sol: q.sol } : null));
+  if (qs.some((q) => !q)) { problems.push(where + ': a question has no kind and numbers in app-quizzes.mjs'); continue; }
+  if (qs.length !== s.shape.length) problems.push(where + ': the sheet has ' + qs.length + ' questions, its public shape ' + s.shape.length);
+  qs.forEach((q, i) => {
+    const sh = s.shape[i], got = JSON.stringify(Q.shapeOf(q.kind, q.params));
+    if (!sh || sh.label !== q.label || sh.kind !== q.kind) problems.push(where + ' ' + q.label + ': its public shape names another question or kind');
+    else if (got !== JSON.stringify(sh.like)) problems.push(where + ' ' + q.label + ': the public shape should be ' + got);
+    for (const [what, ok] of Q.verifyReal(q)) if (!ok) problems.push(where + ' ' + q.label + ': ' + what);
+  });
+  data.quizzes[s.no] = qs;
+}
+
+// nothing of a sheet may be readable outside the sealed box: its stems, its solutions, its matrices, its numbers
+const SEAL = /(\/\* SEALED:BEGIN \*\/\n)Q\.box = (.*);(\n\/\* SEALED:END \*\/)/;
+if (!SEAL.test(html)) fail('index.html has no SEALED:BEGIN … SEALED:END slot in la-quiz-data.');
+const squash = (t) => String(t).replace(/\s+/g, '');
+const open = squash(html.replace(SEAL, ''));
+for (const [no, qs] of Object.entries(data.quizzes)) for (const q of qs) {
+  const text = [q.stem, ...q.answer, q.sol].join(' ');
+  const bits = [['the stem', q.stem], ['the solution', q.sol], ...[...text.matchAll(/\\begin\{[pv]matrix\}[\s\S]*?\\end\{[pv]matrix\}/g)].map((m) => ['a matrix', m[0]]),
+    ...Object.values(q.params).filter(Array.isArray).map((v) => ['its numbers', JSON.stringify(v)])];
+  for (const [what, b] of bits) if (open.includes(squash(b))) problems.push('Quiz ' + no + ' ' + q.label + ': ' + what + ' is readable in index.html outside the sealed box: ' + b.slice(0, 60));
+}
+if (problems.length) fail('nothing sealed:\n  ' + problems.join('\n  '));
+
+const cur = SEAL.exec(html)[2];
+if (cur !== 'null') {
+  try {
+    const box = JSON.parse(cur);
+    if (box.salt === site.salt && box.iter === site.iter && JSON.stringify(await openBox(ring.key, box)) === JSON.stringify(data)) {
+      console.log('The sealed sheets in index.html are up to date (Quiz ' + Object.keys(data.quizzes).join(', ') + ').');
+      process.exit(0);
+    }
+  } catch { /* another key or salt: seal again */ }
+}
+const box = await sealBox(ring, data);
+html = html.replace(SEAL, (m, a, b, c) => a + 'Q.box = ' + JSON.stringify(box) + ';' + c);
+writeFileSync(FILE, html);
+console.log('Sealed Quiz ' + Object.keys(data.quizzes).join(', ') + ' into linear-algebra-app/index.html, every answer checked.');
