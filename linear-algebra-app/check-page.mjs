@@ -92,7 +92,7 @@ if (PW) {
 }
 const opened = (page) => page.waitForFunction(() => window.LA && LA.QUIZ && !LA.QUIZ.lockedNos().length, null, { timeout: 20000 });
 
-const ROUTES = ['#/', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/lab/transform', '#/lab/rref', '#/lab/det', '#/exam', '#/quizzes', '#/quizzes/11', '#/quizzes/run', '#/quizzes/99', '#/nope'];
+const ROUTES = ['#/', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/lab/transform', '#/lab/rref', '#/lab/det', '#/exam', '#/quizzes', '#/quizzes/11', '#/quizzes/12', '#/quizzes/run', '#/quizzes/99', '#/nope'];
 const browser = await chromium.launch();
 try {
   for (const [label, vp, dark] of [['phone 360', { width: 360, height: 760 }, false], ['phone 390 dark', { width: 390, height: 844 }, true], ['desktop', { width: 1280, height: 900 }, false]]) {
@@ -317,13 +317,16 @@ try {
       if (RAW ? !(await page.$('#sq-2')) || (await page.$('#qz-unlock')) : !(await page.$('#qz-unlock')) || (await page.$('#sq-0'))) bad(label + ' Quiz 11 page: the sheet should be ' + (RAW ? 'open' : 'locked'));
       if (!(await page.$('#sidebar [data-nav="#/quizzes"][aria-current="page"]'))) bad(label + ': Quizzes not marked on the Quiz 11 page');
       await audit(page, label + ' Quiz 11 page, every answer open');
-      for (const tpl of ['like:11', 'mixed', 'mistakes']) {
+      await page.goto(BASE + '#/quizzes/12'); await settle(page);
+      if (RAW ? !(await page.$('#sq-2')) : !(await page.$('#qz-unlock'))) bad(label + ' Quiz 12 page: the sheet should be ' + (RAW ? 'open' : 'locked'));
+      await audit(page, label + ' Quiz 12 page, every answer open');
+      for (const tpl of ['like:11', 'like:12', 'mixed', 'mistakes']) {
         await start(page, tpl, 'practice');
         if ((await page.$$('#qz-run input.qz-in')).length) bad(label + ' ' + tpl + ': practice mode shows answer boxes');
         await audit(page, label + ' ' + tpl + ' practice, every solution open');
       }
       // a test: right answers typed in → full marks, saved under Scores
-      const tpl = ['like:11', 'mistakes', 'mixed'][(vp.width + (dark ? 1 : 0)) % 3];
+      const tpl = ['like:11', 'mistakes', 'mixed', 'like:12'][(vp.width + (dark ? 1 : 0)) % 4];
       await start(page, tpl, 'test', 20);
       if (!(await page.$('#qz-clock'))) bad(label + ': no clock in Test mode');
       if (await page.$('#qz-run details')) bad(label + ': solutions shown before the test is marked');
@@ -340,13 +343,15 @@ try {
     // every template and every real sheet through the boxes, then slips, the timer, storage (phone 390)
     const { ctx, page } = await newPage(browser, { width: 390, height: 844 }, { unlockKey: RAW });
     if (page.clock) await page.clock.install();
-    for (const tpl of ['like:11', 'mistakes', 'mistakes', 'mixed', 'mixed', 'mixed', 'mixed']) {
+    const TPLS = ['like:11', 'like:12', 'like:12', 'mistakes', 'mistakes', 'mixed', 'mixed', 'mixed', 'mixed'];
+    for (const tpl of TPLS) {
       await start(page, tpl, 'test', 0);
       if (!/so far/.test(await page.$eval('#qz-bar', (e) => e.textContent))) bad(tpl + ': with the timer off the clock should count up');
       await finishAndCheck(page, 'phone 390', await answerAll(page));
     }
-    for (const v of (RAW ? ['sheet:11'] : []).concat(['fu:11:A', 'fu:11:B'])) {
-      await page.goto(BASE + '#/quizzes/11'); await settle(page);
+    const REAL = (RAW ? ['sheet:11', 'sheet:12'] : []).concat(['fu:11:A', 'fu:11:B', 'fu:12:A', 'fu:12:B']);
+    for (const v of REAL) {
+      await page.goto(BASE + '#/quizzes/' + v.split(':')[1]); await settle(page);
       await page.click('[data-qz="take"][data-v="' + v + '"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await page.waitForTimeout(150);
       await finishAndCheck(page, 'phone 390 ' + v, await answerAll(page));
     }
@@ -379,7 +384,7 @@ try {
     // scores are kept after a reload; Retake starts the same quiz; Clear asks twice
     await page.reload(); await settle(page); await page.goto(BASE + '#/quizzes'); await settle(page);
     const nh = await page.evaluate(() => LA.UI.store.quiz.hist.length), rows = await page.$$eval('#qz-hist li', (l) => l.length);
-    if (nh < (RAW ? 12 : 11)) bad('scores not kept after a reload: ' + nh);
+    if (nh < TPLS.length + REAL.length + 2) bad('scores not kept after a reload: ' + nh);
     if (rows !== 8) bad('the Scores list should show the newest 8 at first, shows ' + rows);
     await page.click('[data-qz="showall"]'); if ((await page.$$('#qz-hist li')).length !== nh) bad('Show all does not list every score');
     if (page.clock && !/time ran out/.test(await page.$eval('#qz-hist li', (e) => e.textContent))) bad('the newest score should say the time ran out');

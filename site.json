@@ -60,6 +60,13 @@
   ],
   "news": [
     {
+      "date": "2026-12-08",
+      "subject": "math",
+      "title": "Linear Algebra: Quiz 12 and its follow-ups",
+      "text": "Quiz 12 (3 Dec, on Classes 37 to 39) is in the Linear Algebra page's Quizzes (password needed), with two open follow-ups: the inverse of a 2 × 2 matrix, the Hermitian conjugate, an orthogonal matrix with unknowns, a linear transformation from the images of two points, and a Hermitian matrix with unknowns. The Linear Algebra study app has it too, under Quizzes, with new quizzes like it.",
+      "link": "math/linear-algebra/#quizzes"
+    },
+    {
       "date": "2026-11-30",
       "subject": "math",
       "title": "Linear Algebra: inverses, special matrices and linear transformations",

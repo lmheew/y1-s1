@@ -109,7 +109,11 @@ with sync_playwright() as p:
         newest = max(n['date'] for n in all_news)
         check(f'{label}: home footer says when the site was last updated', pg.locator('#updated').is_visible()
               and pg.locator('#updated time').get_attribute('datetime') == newest)
-        check(f'{label}: Math and Physics cards have a New label', pg.locator('#card-math .new-pill').count() == 1 and pg.locator('#card-physics .new-pill').count() == 1)
+        # a subject's card is New while any of its What's new days is (on a first visit nothing has been seen): worked out from today
+        fresh = lambda subj: any(n['subject'] in (subj, 'all') and -1 <= (today - datetime.date.fromisoformat(n['date'])).days < 14 for n in all_news)
+        check(f'{label}: the Math and Physics cards have a New label exactly while one of their days is New',
+              pg.locator('#card-math .new-pill').count() == int(fresh('math')) and pg.locator('#card-physics .new-pill').count() == int(fresh('physics')),
+              (fresh('math'), fresh('physics')))
         subs = pg.locator('#exam-list .tl-row:not(.nodate) .tl-sub').all_inner_texts()
         check(f'{label}: home exams name their subject (the next exam its course), and dates stay whole',
               len(subs) == len(dated) and all('Math · CLA1' in t or 'Physics · EP1' in t for t in subs)

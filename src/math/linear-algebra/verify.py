@@ -828,6 +828,73 @@ for s in ('PQ=' + tex(mul(P, Q)), 'PR=' + tex(mul(P, R)), 'QP=' + tex(mul(Q, P))
     fon('F11B [3]', x, s, ('answer',))
 checked.add('F11B[3]')
 
+# Follow-up 12-A and 12-B: complex entries are Gaussian integers (Python complex with integer parts, exact)
+def cfmt(z):
+    re, im = int(z.real), int(z.imag)
+    if im == 0:
+        return str(re)
+    imt = ('' if abs(im) == 1 else str(abs(im))) + 'i'
+    return (('-' if im < 0 else '') + imt) if re == 0 else str(re) + ('-' if im < 0 else '+') + imt
+def ctex(A):
+    return r'\begin{pmatrix}' + r'\\'.join('&'.join(cfmt(v) for v in row) for row in A) + r'\end{pmatrix}'
+def hconj(A):
+    return [[A[i][j].conjugate() for i in range(len(A))] for j in range(len(A[0]))]
+def apply(A, v):
+    return tuple(sum(A[i][k] * v[k] for k in range(len(v))) for i in range(len(A)))
+def herm_ok(H):
+    return all(H[j][i] == H[i][j].conjugate() for i in range(3) for j in range(3))
+x = fq('12', 0, '[1]')
+A = M([[2, 3], [1, 4]])
+check("F12A [1](1): A^-1 = (1/5)(4 -3; -1 2) by Gauss-Jordan", inv(A) == scale(Fr(1, 5), M([[4, -3], [-1, 2]])) and r'\frac{1}{5}' + tex(M([[4, -3], [-1, 2]])) in x['answer'][0]
+      and tex(A) in x['stem'])
+B = [[2 + 1j, -1], [3j, 4], [0, 1 - 1j]]
+check("F12A [1](2): B* = conjugate transpose, 2 x 3", ctex(B) in x['stem'] and ctex(hconj(B)) == r'\begin{pmatrix}2-i&-3i&0\\-1&4&1+i\end{pmatrix}' and ctex(hconj(B)) in x['answer'][1])
+Mc = M([[3, 4], [4, -3]])
+check("F12A [1](3): b = 4 (12 - 3b = 0), M^T M = 25 I, a = 5", mul(T(Mc), Mc) == scale(25, eye(2)) and 12 - 3 * 4 == 0 and x['answer'][2] == r'(3) $a=5$, $b=4$'
+      and r'\begin{pmatrix}9+b^2&12-3b\\12-3b&25\end{pmatrix}' in x['sol'])
+checked.add('F12A[1]')
+x = fq('12', 0, '[2]')
+Af = M([[2, -1], [1, 1]]); P, Q = (2, 1), (1, 3)
+check("F12A [2]: f(P) = (3, 3), f(Q) = (-1, 4), so a = 3, b = 4; R = (3, 4) goes to (2, 7)", apply(Af, P) == (3, 3) and apply(Af, Q) == (-1, 4) and apply(Af, (3, 4)) == (2, 7)
+      and x['answer'][0] == r'(1) $\mathrm R(3,4)$' and x['answer'][1] == r'(2) $a=3$, $b=4$')
+Mm, Mp = M([[2, 1], [1, 3]]), M([[3, -1], [3, 4]])
+check("F12A [2](3): A = M'M^-1", inv(Mm) == scale(Fr(1, 5), M([[3, -1], [-1, 2]])) and mul(Mp, inv(Mm)) == Af and tex(Af) in x['answer'][2]
+      and r'\begin{pmatrix}9+1&-3-2\\9-4&-3+8\end{pmatrix}' in x['sol'])
+check("F12A [2](4): S = A^-1 (4, 5) = (3, 2)", inv(Af) == scale(Fr(1, 3), M([[1, 1], [-1, 2]])) and apply(inv(Af), (4, 5)) == (3, 2) and apply(Af, (3, 2)) == (4, 5)
+      and x['answer'][3] == r'(4) $\mathrm S(3,2)$')
+checked.add('F12A[2]')
+x = fq('12', 0, '[3]')
+def HA(a, b, c, d, e):
+    return [[complex(a + 2), complex(b, c), complex(0, 2 * a)], [complex(d, -a * b), complex(3 * c, e), complex(a * d, b)], [complex(0, c), complex(b - 2, -d), complex(c + d)]]
+sols = [(a, b, c, d, e) for a in range(-6, 7) for b in range(-6, 7) for c in range(-9, 10) for d in range(-6, 7) for e in range(-3, 4) if herm_ok(HA(a, b, c, d, e))]
+check("F12A [3]: a search over small integers finds exactly the two answers", sols == [(0, 2, 0, 2, 0), (2, -2, -4, -2, 0)], sols)
+check("F12A [3]: the answers as written", x['answer'] == [r'(1) $b=2$, $c=0$, $d=2$, $e=0$', r'(2) $a=2$, $b=-2$, $c=-4$, $d=-2$, $e=0$']
+      and r'\begin{pmatrix}a+2&b+ci&2ai\\d-abi&3c+ei&ad+bi\\ci&b-2-di&c+d\end{pmatrix}' in x['stem'])
+checked.add('F12A[3]')
+x = fq('12', 1, '[1]')
+A = M([[4, 2], [3, 1]])
+check("F12B [1](1): |A| = -2 and A^-1 = (-1/2 1; 3/2 -2), not its negative", det2(A) == -2 and inv(A) == M([[Fr(-1, 2), 1], [Fr(3, 2), -2]]) and tex(inv(A)) in x['answer'][0]
+      and tex(scale(-1, inv(A))) not in x['answer'][0])
+B = [[1 + 1j, 2j], [3, -1j]]
+check("F12B [1](2)(3): B^T and B* differ, and the sheet has both", ctex(T(B)) == r'\begin{pmatrix}1+i&3\\2i&-i\end{pmatrix}' and ctex(T(B)) in x['answer'][1]
+      and ctex(hconj(B)) == r'\begin{pmatrix}1-i&3\\-2i&i\end{pmatrix}' and ctex(hconj(B)) in x['answer'][2] and ctex(B) in x['stem'])
+checked.add('F12B[1]')
+x = fq('12', 1, '[2]')
+Mc = M([[1, 2], [2, -1]])
+C = [[v / math.sqrt(5) for v in row] for row in [[1, 2], [2, -1]]]
+check("F12B [2]: b = 2, a^2 = 5, a = sqrt 5 makes C orthogonal (and a = 5 doesn't)", mul(T(Mc), Mc) == scale(5, eye(2))
+      and all(abs(sum(C[k][i] * C[k][j] for k in range(2)) - (i == j)) < 1e-12 for i in range(2) for j in range(2))
+      and abs(sum(v * v for v in (1 / 5, 2 / 5)) - 1) > 0.1 and x['answer'][0] == r'$a=\sqrt{5}$, $b=2$')
+checked.add('F12B[2]')
+x = fq('12', 1, '[3]')
+Mm, Mp = M([[1, 1], [1, 2]]), M([[3, 4], [1, 0]])
+A = mul(Mp, inv(Mm))
+check("F12B [3](1): A = M'M^-1 = (2 1; 2 -1), while M^-1 M' = (5 8; -2 -4) is the slip", A == M([[2, 1], [2, -1]]) and mul(inv(Mm), Mp) == M([[5, 8], [-2, -4]])
+      and apply(A, (1, 1)) == (3, 1) and apply(mul(inv(Mm), Mp), (1, 1)) != (3, 1) and tex(A) in x['answer'][0] and tex(inv(Mm)) in x['sol'])
+check("F12B [3](2): S = A^-1 (5, 1) = (3/2, 2), not A(5, 1) = (11, 9)", apply(inv(A), (5, 1)) == (Fr(3, 2), 2) and apply(A, (Fr(3, 2), 2)) == (5, 1)
+      and apply(A, (5, 1)) == (11, 9) and x['answer'][1] == r'(2) $\mathrm S\bigl(\frac{3}{2},2\bigr)$')
+checked.add('F12B[3]')
+
 # ================= every problem, follow-up question and formula row has a check, every problem its tags =================
 missing = [pid for pid in PROBS if pid not in checked]
 check("every practice problem has a check", not missing, missing)
