@@ -4337,7 +4337,7 @@ L.randomSquare = function (R, n, singular) {
   if (n === 1) return [[F(R.nz(-6, 7))]];
   if (singular) { const A = R.mat(n, n, -3, 4, 0.15); const k = F(R.nz(-2, 2)); A[n - 1] = A[0].map((x, j) => (n === 2 ? x.mul(k) : x.mul(k).add(A[1][j]))); return A; }
   const A = X.randDetMatrix(R, n, R.pick([1, -1, 2, -2, 3, 4, -5]), 6);
-  if (!A) return R.mat(n, n, -3, 4, 0.2);
+  if (!A) return LA.randUnimodular(R, n, 4); // determinant ±1: invertible, like the button says
   if (R.chance(0.5)) { const i = R.int(0, n - 1), j = R.int(0, n - 1); if (!det(A.map((r, p) => r.map((x, q) => (p === i && q === j ? F0 : x)))).isZero()) A[i][j] = F0; }
   return A;
 };
@@ -4352,22 +4352,24 @@ L.randomSquare = function (R, n, singular) {
 (function (G) {
 'use strict';
 const LA = G.LA, X = LA.H_, { D, M } = X;
+const { Cx, Sq, H: HC, conjM, simp, surd, texCoefSurd, isHermitian } = LA;
 const { F, F0, F1, Frac, mat, vec, mul, add, sub, scale, neg, T, eqM, det, detCofactor, minor, cofactor, cross, dot, inv, adj,
-  tex, texP, texMat, texDet, texCol, texLin, dims, isZeroM, isIdentity } = LA;
+  tex, texP, texMat, texDet, texCol, texLin, texTerm, dims, isZeroM, isIdentity } = LA;
 
 const Q = LA.QUIZ = LA.QUIZ || {};
 Q.sheets = Q.sheets || []; // the real in-class sheets, one entry per quiz (la-quiz-data pushes them; their questions arrive sealed)
 Q.kinds = {};
 /* The modules taught so far, for the Mixed quiz. Update after each class. */
-Q.covered = ['m1', 'm3', 'm4'];
-Q.coveredText = 'Modules 1, 3 and 4, taught in Classes 35–40 (24 Nov – 3 Dec)';
+Q.covered = ['m1', 'm2', 'm3', 'm4'];
+Q.coveredText = 'Modules 1–4, taught in Classes 35–40 (24 Nov – 3 Dec)';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const norm = (s) => String(s).replace(/\s+/g, '').replace(/\^\{(\w)\}/g, '^$1');
+const norm = (s) => String(s).replace(/(^|[^\\])\\[ ,;!]/g, '$1').replace(/\s+/g, '').replace(/\\(bigl|bigr|Bigl|Bigr|left|right)(?![a-z])/g, '').replace(/\^\{(\w)\}/g, '^$1');
 const sz = (A) => dims(A)[0] + '\\times ' + dims(A)[1];
 const big = (A, k) => A.flat().some((x) => Math.abs(x.toNumber()) > k);
 const nameOf = (names, i, j) => (i === j ? names[i] + '^{2}' : names[i] + names[j]);
-const sameV = (u, v) => u.length === v.length && u.every((x, i) => x.eq(v[i]));
+const same = (x, y) => { try { return !!x && !!y && x.eq(y); } catch (e) { return false; } }; // a + b√d with another d can't compare: not equal
+const sameV = (u, v) => u.length === v.length && u.every((x, i) => same(x, v[i]));
 function trapM(list, value, V, msg) { if (!eqM(value, V) && !list.some((t) => eqM(t.value, value))) list.push({ value, msg }); }
 function trapN(list, value, V, msg) { if (!value.eq(V) && !list.some((t) => t.value.eq(value))) list.push({ value, msg }); }
 function cellsTeX(rows) { return texMat(rows, { cell: (s) => s }); }
@@ -4406,10 +4408,18 @@ Q.mdSteps = (s) => {
 };
 
 /* ---------- Reading typed answers ---------- */
+function parseSurd(t) { // [sign][coefficient]√n[/denominator], with sqrt(n) for √n: 2√3, -√29, √3/2, 3sqrt(5)/2
+  const m = /^([+-]?)(\d+)?\*?(?:√|sqrt)\(?(\d+)\)?(?:\/(\d+))?$/.exec(t);
+  if (!m || (m[4] && +m[4] === 0)) return { bad: true };
+  const r = surd(F(m[3])), c = r.c.mul(F(m[2] || 1)).div(F(m[4] || 1)).mul(F(m[1] === '-' ? -1 : 1));
+  return { v: r.m === 1n || c.isZero() ? c : new Sq(F0, c, r.m) };
+}
 function parseNum(s) {
   let t = String(s == null ? '' : s).replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
-    .replace(/[−–—]/g, '-').replace(/\s+/g, '');
+    .replace(/[−–—]/g, '-').replace(/[×·]/g, '*').replace(/\s+/g, '');
   if (t === '') return { empty: true };
+  if (/√|sqrt/.test(t)) return parseSurd(t);
+  if (/[ij]/.test(t)) { if (!/[ij]$/.test(t)) return { bad: true }; try { return { v: simp(Cx.parse(t)) }; } catch (e) { return { bad: true }; } } // 2-3i, -i, 1/2i
   let sign = 1n;
   if (/^[+-]\(.*\)$/.test(t)) { if (t[0] === '-') sign = -1n; t = t.slice(2, -1); }
   const parts = t.split('/').map((p) => p.replace(/^\((.*)\)$/, '$1'));
@@ -4421,9 +4431,16 @@ function parseNum(s) {
   } catch (e) { return { bad: true }; }
 }
 Q.parseNum = parseNum;
-const badMsg = (s) => 'Couldn’t read “' + esc(String(s).trim()) + '”. Type a whole number, a fraction such as -3/2, or a decimal.';
+const badMsg = (s) => 'Couldn’t read “' + esc(String(s).trim()) + '”. Type a whole number, a fraction such as -3/2, a decimal, a root such as sqrt(29) or a complex number such as 2-3i.';
+/* A value as it is typed (what a perfect answer types): 3/2, 2-3i, √29, -3√5/2 */
+const typed = (x) => {
+  x = simp(x);
+  if (!(x instanceof Sq)) return x.toString();
+  const c = x.b, n = c.n < 0n ? -c.n : c.n, root = (n === 1n ? '' : n.toString()) + '√' + x.d + (c.d === 1n ? '' : '/' + c.d);
+  return (x.a.isZero() ? '' : x.a.toString() + (c.sign() < 0 ? '' : '+')) + (c.sign() < 0 ? '-' : '') + root;
+};
 const grid = (r, c, f = () => '') => Array.from({ length: r }, (_, i) => Array.from({ length: c }, (_, j) => f(i, j)));
-const gridOf = (V) => ({ r: V.length, c: V[0].length, cells: V.map((row) => row.map((x) => x.toString())) });
+const gridOf = (V) => ({ r: V.length, c: V[0].length, cells: V.map((row) => row.map(typed)) });
 const MAXDIM = 4;
 
 /* The empty answer state of a key, and the state a perfect answer gives (tests type it). */
@@ -4441,8 +4458,8 @@ Q.blank = (k) => {
 Q.solved = (k) => {
   const g = (V) => { const s = gridOf(V); s.cells = grid(MAXDIM, MAXDIM, (i, j) => (i < s.r && j < s.c ? s.cells[i][j] : '')); return s; };
   switch (k.type) {
-    case 'num': return k.value.toString();
-    case 'nums': case 'vec': return k.value.map((x) => x.toString());
+    case 'num': return typed(k.value);
+    case 'nums': case 'vec': return k.value.map(typed);
     case 'size': return k.value.map(String);
     case 'mat': return g(k.value);
     case 'prod': return k.value === null ? { def: false, mat: { r: 2, c: 2, cells: grid(MAXDIM, MAXDIM) } } : { def: true, mat: g(k.value) };
@@ -4486,7 +4503,7 @@ function markMat(k, st, V) {
     const swapped = U && st.r === n && st.c === m && eqM(T(U), V);
     return out(false, 'Your matrix is ' + M(st.r + '\\times ' + st.c) + '; the answer is ' + M(m + '\\times ' + n) + '.' + (swapped ? ' It is the answer with rows and columns swapped.' : ''));
   }
-  const cells = ps.map((r, i) => r.map((p, j) => !!p.v && p.v.eq(V[i][j])));
+  const cells = ps.map((r, i) => r.map((p, j) => same(p.v, V[i][j])));
   if (cells.flat().every(Boolean)) return out(true, '', cells);
   if (badAt >= 0) return out(false, badMsg(st.cells[Math.floor(badAt / st.c)][badAt % st.c]), cells);
   if (!full) return out(false, 'Fill in every entry.', cells);
@@ -4503,16 +4520,16 @@ Q.mark = function mark(k, s) {
       const p = parseNum(s);
       if (p.empty) return out(false, 'No answer.');
       if (p.bad) return out(false, badMsg(s));
-      if (p.v.eq(k.value)) return out(true);
-      const tr = (k.traps || []).find((t) => p.v.eq(t.value));
+      if (same(p.v, k.value)) return out(true);
+      const tr = (k.traps || []).find((t) => same(p.v, t.value));
       if (tr) return out(false, tr.msg);
-      if (!k.value.isZero() && p.v.eq(k.value.neg())) return out(false, 'Check the sign.');
+      if (!k.value.isZero() && same(p.v, k.value.neg())) return out(false, 'Check the sign.');
       return out(false);
     }
     case 'nums': case 'vec': {
       const ps = s.map(parseNum);
       if (ps.every((p) => p.empty)) return out(false, 'No answer.');
-      const cells = ps.map((p, i) => !!p.v && p.v.eq(k.value[i]));
+      const cells = ps.map((p, i) => same(p.v, k.value[i]));
       if (cells.every(Boolean)) return out(true, '', cells);
       const b = ps.findIndex((p) => p.bad);
       if (b >= 0) return out(false, badMsg(s[b]), cells);
@@ -4546,6 +4563,8 @@ Q.mark = function mark(k, s) {
 const shows = (text, k) => {
   const t = norm(Q.keyTeX(k));
   if (!t) return true;
+  if (k.type === 'nums') return k.names.every((n, i) => text.includes(norm(n + '=' + tex(k.value[i]))));
+  if (k.type === 'mat' && k.shown) return text.includes(t) || text.includes(norm(texMat(k.value)));
   if (k.type !== 'num' || k.shown) return text.includes(t);
   return new RegExp('(^|[^-\\d.{])' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\d.}])').test(text);
 };
@@ -4713,6 +4732,220 @@ Q.kinds['q.allprod'] = {
       ['Defined / not defined agrees with actually multiplying', sizeOk],
       ['Every product agrees with the column-by-column method', defd.every(([[i, j], P]) => eqM(P, X.colMethod(Ms[i], Ms[j])))],
       ['(XY)ᵀ = YᵀXᵀ for every product', defd.every(([[i, j], P]) => eqM(T(P), mul(T(Ms[j]), T(Ms[i]))))]
+    ]);
+    return { prompt, keys, answer, steps, check };
+  }
+};
+
+/* Quiz 12 [1]: the inverse of a 2×2, the transpose and the Hermitian conjugate, an orthogonal matrix with unknowns.
+   `parts` lists which of them a question asks ('inv', 'T', 'herm', 'orth'). */
+const sqrtOf = (n) => { const r = surd(F(n)); return r.m === 1n ? r.c : new Sq(F0, r.c, r.m); };
+const cell = (x) => (typeof x === 'string' ? x : tex(x));
+const SHORT = { inv: M('A^{-1}'), T: M('B^{T}'), herm: M('B^{*}'), orth: M('a,\\ b') };
+const gauss = (R) => simp(new Cx(F(R.int(-3, 3)), F(R.chance(0.6) ? R.nz(-3, 3) : 0)));
+Q.kinds['q.invhermorth'] = {
+  module: 'm2', label: 'Inverse, Hermitian conjugate, orthogonal matrix',
+  make(R, like) {
+    const parts = like ? like.parts.slice() : ['inv', 'herm', 'orth'], p = { parts };
+    if (parts.includes('inv')) {
+      const A = X.randDetMatrix(R, 2, R.pick([2, -2, 3, -3, 4, 5, -5, 6, 7, 10]), 6);
+      if (!A || A.flat().some((x) => x.isZero())) return null;
+      p.A = A;
+    }
+    if (parts.includes('herm') || parts.includes('T')) {
+      const [m, n] = like && like.sizeB ? like.sizeB : R.pick([[3, 2], [2, 3], [2, 2]]);
+      const B = Array.from({ length: m }, () => Array.from({ length: n }, () => gauss(R)));
+      const cx = B.flat().filter((z) => z instanceof Cx).length;
+      if (cx < 2 || cx === m * n) return null;
+      p.B = B;
+    }
+    if (parts.includes('orth')) {
+      const a = R.int(1, 4), b = R.int(1, 6);
+      if (a === b) return null;
+      const form = like && like.form ? like.form : R.pick(['minus', 'plus']);
+      p.C = { p: a, q: b, s: form === 'minus' ? -a : a };
+    }
+    return p;
+  },
+  build(P) {
+    const parts = P.parts, A = P.A ? mat(P.A) : null, B = P.B ? mat(P.B) : null;
+    const show = [], keys = [], steps = [], ans = [], ask = [];
+    if (A) show.push('A = ' + texMat(A));
+    if (B) show.push('B = ' + texMat(B));
+    let C = null;
+    if (P.C) {
+      const { p, q, s: sC } = P.C, b = F(-p * q).div(F(sC)), a2 = F(q * q + sC * sC);
+      C = { p, q, s: sC, b, a2, a: sqrtOf(q * q + sC * sC), Msym: [[F(p), F(q)], ['b', F(sC)]], Mn: mat([[p, q], [b, sC]]) };
+      show.push('C = \\frac{1}{a}' + texMat(C.Msym, { cell }));
+    }
+    const one = parts.length === 1;
+    parts.forEach((kind, i) => {
+      const lab = (one ? '' : '(' + (i + 1) + ') ') + SHORT[kind], head = one ? '' : '<strong>(' + (i + 1) + ')</strong> ';
+      if (kind === 'inv') {
+        const Ai = LA.inv2(A), d = det(A), [[a, b], [c, e]] = A, traps = [];
+        trapM(traps, neg(Ai), Ai, 'Every sign is flipped: check the sign of ' + M('|A| = ad - bc = ' + tex(d)) + '.');
+        trapM(traps, adj(A), Ai, 'That is ' + M('\\operatorname{adj}A') + ': divide every entry by ' + M('|A| = ' + tex(d)) + '.');
+        trapM(traps, scale(d.inv(), mat([[e, b], [c, a]])), Ai, 'The entries off the diagonal change sign: ' + M('A^{-1} = \\frac{1}{ad-bc}\\begin{pmatrix} d & -b \\\\ -c & a \\end{pmatrix}') + '.');
+        ask.push(head + 'Show the inverse matrix of ' + M('A') + '.');
+        keys.push({ label: lab, type: 'mat', value: Ai, fixed: true, shown: X.factored(Ai), traps });
+        steps.push(M('|A| = ad - bc = ' + X.det2Expr(A) + ' = ' + tex(d)) + ', not ' + M('0') + ', so ' + M('A') + ' is invertible. Swap the diagonal entries, change the sign of the other two and divide by ' + M('|A|') + ':' +
+          D('A^{-1} = \\frac{1}{' + tex(d) + '}' + texMat([[e, b.neg()], [c.neg(), a]]) + (X.factored(Ai) === '\\frac{1}{' + tex(d) + '}' + texMat([[e, b.neg()], [c.neg(), a]]) ? '' : ' = ' + X.factored(Ai))) +
+          'Check: ' + M('AA^{-1} = ' + texMat(mul(A, Ai))) + ' ✓');
+        ans.push(D('A^{-1} = ' + X.factored(Ai)));
+      } else if (kind === 'T') {
+        const BT = T(B), traps = [];
+        trapM(traps, HC(B), BT, 'That is ' + M('B^{*}') + ': the transpose alone doesn’t conjugate anything.');
+        ask.push(head + 'Show the transposed matrix ' + M('B^{T}') + '.');
+        keys.push({ label: lab, type: 'mat', value: BT, traps });
+        steps.push('The transpose only swaps rows and columns: ' + M(dims(B).join('\\times ')) + ' becomes ' + M(dims(BT).join('\\times ')) + '.' + D('B^{T} = ' + texMat(BT)));
+        ans.push(D('B^{T} = ' + texMat(BT)));
+      } else if (kind === 'herm') {
+        const Bs = HC(B), traps = [];
+        trapM(traps, T(B), Bs, 'That is only the transpose: ' + M('B^{*}') + ' also conjugates every entry (' + M('i \\to -i') + ').');
+        trapM(traps, conjM(B), Bs, 'That is ' + M('\\overline{B}') + ': ' + M('B^{*}') + ' also swaps rows and columns.');
+        ask.push(head + 'Show the Hermitian conjugate of ' + M('B') + '.');
+        keys.push({ label: lab, type: 'mat', value: Bs, traps });
+        steps.push('The Hermitian conjugate is the transpose with every entry conjugated, ' + M('B^{*} = \\overline{B}^{\\,T}') + ': the rows of ' + M('B') + ' become the columns, and each ' + M('i') + ' changes sign. ' +
+          M('B') + ' is ' + M(dims(B).join('\\times ')) + ', so ' + M('B^{*}') + ' is ' + M(dims(Bs).join('\\times ')) + ':' + D('B^{*} = ' + texMat(Bs)));
+        ans.push(D('B^{*} = ' + texMat(Bs)));
+      } else {
+        const { p, q, s: sC, b, a2, a } = C, traps = [];
+        const off = texLin([[F(sC), 'b']], F(p * q)), d11 = (p * p) + ' + b^{2}';
+        if (!a2.eq(a)) traps.push({ value: [a2, b], msg: 'That is ' + M('a^{2}') + ': ' + M('a') + ' is its square root.' });
+        traps.push({ value: [a.neg(), b], msg: 'The question asks for ' + M('a > 0') + '.' });
+        ask.push(head + 'Find real numbers ' + M('a') + ' and ' + M('b') + ', when ' + M('C') + ' is the orthogonal matrix. Let ' + M('a') + ' be a positive number. (Hint: calculate ' + M('C^{T}C') + '.)');
+        keys.push({ label: lab, type: 'nums', names: ['a', 'b'], value: [a, b], traps });
+        steps.push(M('C') + ' is orthogonal when ' + M('C^{T}C = I') + '. With ' + M('C = \\frac{1}{a}M') + ':' +
+          D('\\begin{aligned}C^{T}C &= \\frac{1}{a^{2}}' + texMat(T(C.Msym), { cell }) + texMat(C.Msym, { cell }) + ' \\\\ &= \\frac{1}{a^{2}}' + texMat([[d11, off], [off, String(q * q + sC * sC)]], { cell: (x) => x }) + '\\end{aligned}'));
+        steps.push('The entries off the diagonal must be ' + M('0') + ': ' + M(off + ' = 0') + ', so ' + M('b = ' + tex(b)) + '. Then both diagonal entries are ' + M('\\frac{' + tex(a2) + '}{a^{2}} = 1') + ', so ' + M('a^{2} = ' + tex(a2)) + ', and ' + M('a > 0') + ' gives ' + M('a = ' + tex(a)) + '.');
+        ans.push('<p>' + M('a = ' + tex(a)) + ', ' + M('b = ' + tex(b)) + '</p>');
+      }
+    });
+    const prompt = one && P.C ? '<p>Find the real numbers ' + M('a > 0') + ' and ' + M('b') + ' that make</p>' + D(show[0]) + '<p>an orthogonal matrix.</p>'
+      : (show.length > 2 ? '<p>3 matrices are given as follows.</p>' + D(show.join(',\\qquad ')) : '<p>Matrices</p>' + D(show.join(',\\qquad ')) + '<p>are given.</p>') + ask.map((x) => '<p>' + x + '</p>').join('');
+    const checks = [];
+    if (A) { const Ai = LA.inv2(A); checks.push(['A·A⁻¹ = A⁻¹·A = I, and the formula agrees with Gauss–Jordan', LA.isIdentity(mul(A, Ai)) && LA.isIdentity(mul(Ai, A)) && eqM(Ai, inv(A))]); }
+    if (B) checks.push(['B* is the conjugate of Bᵀ, and (B*)* = B', eqM(HC(B), conjM(T(B))) && eqM(HC(HC(B)), B)]);
+    if (C) checks.push(['With these a and b, CᵀC = I (a² = ' + C.a2 + ')', eqM(mul(T(C.Mn), C.Mn), scale(C.a2, LA.eye(2))) && same(C.a.mul(C.a), C.a2) && C.a.sign() > 0]);
+    return { prompt, keys, answer: ans.join(''), steps, check: X.check(checks) };
+  }
+};
+
+/* Quiz 12 [2]: a linear map from the images of two points, with unknown coordinates, its matrix and a preimage.
+   `hide` names the hidden coordinates ([point, index, letter]); `parts` lists 'R', 'ab', 'A' and 'S'. */
+const pt = (name, v, hidden) => name + '(' + v.map((x, i) => (hidden && hidden[i] ? hidden[i] : tex(x))).join(',') + ')';
+const RM = (s) => s.replace(/(^|[^\\a-z])([PQRS])(?='?\()/g, '$1\\mathrm $2');
+Q.kinds['q.linmap'] = {
+  module: 'm4', label: 'A linear map from the images of two points',
+  make(R, like) {
+    const parts = like ? like.parts.slice() : ['R', 'ab', 'A', 'S'];
+    const A = X.randDetMatrix(R, 2, R.pick([1, -1]), 3);
+    if (!A || A.flat().filter((x) => x.isZero()).length > 1) return null;
+    const P = [R.int(-3, 3), R.nz(-3, 4)], Q2 = [R.nz(-3, 3), R.int(-3, 4)], dM = P[0] * Q2[1] - Q2[0] * P[1];
+    if (!dM || Math.abs(dM) > 16) return null;
+    const S = [R.nz(-3, 4), R.int(-3, 4)], Sp = X.apply(A, vec(S));
+    const im = [X.apply(A, vec(P)), X.apply(A, vec(Q2)), Sp, X.apply(A, vec([P[0] + Q2[0], P[1] + Q2[1]]))];
+    if (im.flat().some((x) => Math.abs(x.toNumber()) > 14)) return null;
+    const hide = (like ? like.hide : [['P', R.int(0, 1)], ['Q', R.int(0, 1)]]).map((h, i) => [h[0], h[1], 'ab'[i]]);
+    return { P, Q: Q2, A, hide, Sp: Sp.map((x) => Number(x.n)), parts };
+  },
+  build(p) {
+    const A = mat(p.A), P = vec(p.P), Qv = vec(p.Q), Pp = X.apply(A, P), Qp = X.apply(A, Qv), Rv = LA.vadd(P, Qv), Rp = X.apply(A, Rv);
+    const Sp = vec(p.Sp), Ai = inv(A), S = X.apply(Ai, Sp), Mm = [[P[0], Qv[0]], [P[1], Qv[1]]], Mp = [[Pp[0], Qp[0]], [Pp[1], Qp[1]]];
+    const hid = { P: [null, null], Q: [null, null] };
+    for (const [w, i, l] of p.hide) hid[w][i] = l;
+    const letters = p.hide.map((h) => h[2]), vals = p.hide.map(([w, i]) => (w === 'P' ? Pp : Qp)[i]);
+    const one = p.parts.length === 1, keys = [], steps = [], ans = [], ask = [];
+    const prompt0 = '<p>On the ' + M('xy') + '-plane, the points ' + M(RM(pt('P', P))) + ' and ' + M(RM(pt('Q', Qv))) + ' move to ' + M(RM(pt("P'", Pp, hid.P))) + ' and ' + M(RM(pt("Q'", Qp, hid.Q))) + ', respectively, by a linear transformation ' + M('f') + '.</p>';
+    p.parts.forEach((kind, i) => {
+      const head = one ? '' : '<strong>(' + (i + 1) + ')</strong> ', lab = one ? '' : '(' + (i + 1) + ') ';
+      if (kind === 'R') {
+        ask.push(head + 'A point ' + M('\\mathrm R') + ' is located, where ' + M('\\overrightarrow{\\mathrm{OR}} = \\overrightarrow{\\mathrm{OP}} + \\overrightarrow{\\mathrm{OQ}}') + '. What is the coordinate of ' + M('\\mathrm R') + '?');
+        keys.push({ label: lab + M('\\mathrm R'), type: 'vec', value: Rv });
+        steps.push('Add the position vectors: ' + M('\\overrightarrow{\\mathrm{OR}} = ' + LA.texTuple(P) + ' + ' + LA.texTuple(Qv) + ' = ' + LA.texTuple(Rv)) + '.');
+        ans.push('<p>' + M(RM(pt('R', Rv))) + '</p>');
+      } else if (kind === 'ab') {
+        ask.push(head + 'The point ' + M('\\mathrm R') + ' moves to ' + M(RM(pt("R'", Rp))) + ' by ' + M('f') + '. Give the values of ' + letters.map(M).join(' and ') + '.');
+        keys.push({ label: lab + M(letters.join(',\\ ')), type: 'nums', names: letters, value: vals });
+        const sumT = (k) => [Pp, Qp].map((v, j) => (hid[['P', 'Q'][j]][k] || tex(v[k]))).join(' + ');
+        steps.push(M('f') + ' is linear, so it keeps sums: ' + M('f(\\mathrm R) = f(\\mathrm P) + f(\\mathrm Q)') + '. Coordinate by coordinate:' +
+          D('\\begin{aligned}' + tex(Rp[0]) + ' &= ' + sumT(0) + ' \\\\ ' + tex(Rp[1]) + ' &= ' + sumT(1) + '\\end{aligned}') + 'so ' + letters.map((l, j) => M(l + ' = ' + tex(vals[j]))).join(' and ') + '.');
+        ans.push('<p>' + letters.map((l, j) => M(l + ' = ' + tex(vals[j]))).join(', ') + '</p>');
+      } else if (kind === 'A') {
+        const traps = []; trapM(traps, mul(inv(Mm), Mp), A, 'That is ' + M("M^{-1}M'") + '. From ' + M("AM = M'") + ', ' + M("A = M'M^{-1}") + ', with ' + M('M^{-1}') + ' on the right.');
+        ask.push(head + 'Find the representation matrix for ' + M('f') + '.');
+        keys.push({ label: lab + M('A'), type: 'mat', value: A, fixed: true, traps });
+        steps.push('Put the points in the columns of ' + M('M') + ' and their images in the columns of ' + M("M'") + '. Then ' + M("AM = M'") + ', so ' + M("A = M'M^{-1}") + ':' +
+          D("M = " + texMat(Mm) + ",\\qquad M' = " + texMat(Mp)) + M('|M| = ' + tex(det(Mm))) + ', so' + D('M^{-1} = ' + X.factored(inv(Mm))));
+        steps.push(D("A = M'M^{-1} = " + texMat(A)) + 'Check: ' + M('A') + ' sends ' + M(LA.texTuple(P)) + ' to ' + M(LA.texTuple(Pp)) + ' and ' + M(LA.texTuple(Qv)) + ' to ' + M(LA.texTuple(Qp)) + ' ✓');
+        ans.push(D('A = ' + texMat(A)));
+      } else {
+        const traps = [];
+        const fS = X.apply(A, Sp);
+        if (!sameV(fS, S)) traps.push({ value: fS, msg: 'That is ' + M('f') + ' applied to ' + M("\\mathrm S'") + '. ' + M('\\mathrm S') + ' is the point ' + M('f') + ' sends to ' + M("\\mathrm S'") + ': undo ' + M('f') + ' with ' + M('A^{-1}') + '.' });
+        ask.push(head + 'Calculate the coordinate of point ' + M('\\mathrm S') + ' moving to ' + M(RM(pt("S'", Sp))) + ' by ' + M('f') + '.');
+        keys.push({ label: lab + M('\\mathrm S'), type: 'vec', value: S, traps });
+        steps.push(M('\\mathrm S') + ' is the point with ' + M("f(\\mathrm S) = " + LA.texTuple(Sp)) + ', so undo ' + M('f') + ': ' + M('|A| = ' + tex(det(A))) + ' and' +
+          D('A^{-1} = ' + X.factored(Ai) + ',\\qquad A^{-1}' + LA.texCol(Sp) + ' = ' + LA.texCol(S)) + 'Check: ' + M('A') + ' sends ' + M(LA.texTuple(S)) + ' to ' + M(LA.texTuple(X.apply(A, S))) + ' ✓');
+        ans.push('<p>' + M(RM(pt('S', S))) + '</p>');
+      }
+    });
+    const check = X.check([
+      ['A sends P and Q to P′ and Q′, and R = P + Q to R′', sameV(X.apply(A, P), Pp) && sameV(X.apply(A, Qv), Qp) && sameV(X.apply(A, Rv), LA.vadd(Pp, Qp))],
+      ["M′M⁻¹ = A, and M is invertible", !det(Mm).isZero() && eqM(mul(Mp, inv(Mm)), A)],
+      ['A sends S to S′', sameV(X.apply(A, S), Sp)]
+    ]);
+    return { prompt: prompt0 + ask.map((x) => '<p>' + x + '</p>').join(''), keys, answer: ans.join(''), steps, check };
+  }
+};
+
+/* Quiz 12 [3]: the unknowns that make a 3×3 matrix Hermitian, in the two cases a = 0 and a ≠ 0. The matrix is
+   ( a−p, b+ci, kai ; d−abi, qc+ei, ad+bi ; ci, b+m−di, c+rd ): Hermitian when e = 0, d = b, c = ab, c = −ka and ad = b + m. */
+const hEntries = ({ p, q, k, m, r }) => [
+  [texLin([[1, 'a']], F(-p)), 'b + ci', texTerm(F(k), 'ai', true)],
+  ['d - abi', texTerm(F(q), 'c', true) + ' + ei', 'ad + bi'],
+  ['ci', 'b' + texTerm(F(m), '', false) + ' - di', 'c' + (r > 0 ? ' + d' : ' - d')]];
+const hMatrix = ({ p, q, k, m, r }, a, b, c, d, e) => [
+  [simp(a.sub(F(p))), simp(new Cx(b, c)), simp(new Cx(F0, F(k).mul(a)))],
+  [simp(new Cx(d, a.mul(b).neg())), simp(new Cx(F(q).mul(c), e)), simp(new Cx(a.mul(d), b))],
+  [simp(new Cx(F0, c)), simp(new Cx(b.add(F(m)), d.neg())), simp(c.add(F(r).mul(d)))]];
+Q.kinds['q.hermparams'] = {
+  module: 'm2', label: 'Unknowns that make a matrix Hermitian',
+  make(R, like) {
+    const k = R.pick([1, -1, 2, -2, 3, -3, 4]), m = R.pick([1, -1, 2, -2, 3, -3]);
+    if (m === k) return null;
+    return { p: R.pick([1, -1, 2, -2, 3]), q: R.pick([2, 3, -1]), k, m, r: like && like.r ? like.r : R.pick([1, -1]) };
+  },
+  build(P) {
+    const { k, m } = P, E = hEntries(P);
+    const z = [F0, F(-m), F0, F(-m), F0], a2 = F(k - m).div(F(k)), w = [a2, F(-k), F(m - k), F(-k), F0];
+    const cv = (k2, v) => '\\overline{' + k2 + '}', c12 = M('d - abi = \\overline{b + ci} = b - ci'), kai = texTerm(F(k), 'ai', true), nkai = texTerm(F(-k), 'ai', true);
+    const prompt = '<p>A Hermitian matrix ' + M('H') + ' is given by</p>' + D('H = ' + texMat(E, { cell: (x) => x })) + '<p>Let all ' + M('a') + ', ' + M('b') + ', ' + M('c') + ', ' + M('d') + ' and ' + M('e') + ' be real numbers.</p>' +
+      '<p><strong>(1)</strong> When ' + M('a = 0') + ', find the values of ' + M('b') + ', ' + M('c') + ', ' + M('d') + ' and ' + M('e') + '.</p><p><strong>(2)</strong> When ' + M('a \\ne 0') + ', find the values of ' + M('a') + ', ' + M('b') + ', ' + M('c') + ', ' + M('d') + ' and ' + M('e') + '.</p>';
+    const keys = [
+      { label: '(1) ' + M('b, c, d, e'), type: 'nums', names: ['b', 'c', 'd', 'e'], value: z.slice(1) },
+      { label: '(2) ' + M('a, b, c, d, e'), type: 'nums', names: ['a', 'b', 'c', 'd', 'e'], value: w }];
+    const list = (v, n) => n.map((x, i) => M(x + ' = ' + tex(v[i]))).join(', ');
+    const steps = [
+      M('H') + ' is Hermitian when ' + M('H^{*} = H') + ': the diagonal entries are real, and each entry below the diagonal is the conjugate of its mirror image above it.<ul>' +
+        '<li>' + M('(2,2)') + ': ' + M(E[1][1]) + ' is real, so ' + M('e = 0') + '</li>' +
+        '<li>' + M('(1,2)') + ' and ' + M('(2,1)') + ': ' + c12 + ', so ' + M('d = b') + ' and ' + M('ab = c') + '</li>' +
+        '<li>' + M('(1,3)') + ' and ' + M('(3,1)') + ': ' + M('ci = ' + cv(kai) + ' = ' + nkai) + ', so ' + M('c = ' + texTerm(F(-k), 'a', true)) + '</li>' +
+        '<li>' + M('(2,3)') + ' and ' + M('(3,2)') + ': ' + M(E[2][1] + ' = \\overline{ad + bi} = ad - bi') + ', so ' + M('b' + texTerm(F(m), '', false) + ' = ad') + ' and ' + M('d = b') + '</li></ul>',
+      'When ' + M('a = 0') + ': ' + M('c = ' + texTerm(F(-k), 'a', true) + ' = 0') + ' (and ' + M('c = ab = 0') + ' agrees), and ' + M('b' + texTerm(F(m), '', false) + ' = ad = 0') + ' gives ' + M('b = ' + tex(F(-m))) + ', so ' + M('d = ' + tex(F(-m))) + '. So ' + list(z.slice(1), ['b', 'c', 'd', 'e']) + '.',
+      'When ' + M('a \\ne 0') + ': ' + M('ab = c = ' + texTerm(F(-k), 'a', true)) + ', and dividing by ' + M('a') + ' gives ' + M('b = ' + tex(F(-k))) + ', so ' + M('d = ' + tex(F(-k))) + '. Then ' + M('b' + texTerm(F(m), '', false) + ' = ad') + ' reads ' + M(tex(F(m - k)) + ' = ' + texTerm(F(-k), 'a', true)) + ', so ' + M('a = ' + tex(a2)) + ', and ' + M('c = ' + tex(F(m - k))) + '. So ' + list(w, ['a', 'b', 'c', 'd', 'e']) + '.',
+      'Check: with these values' + D('H = ' + texMat(hMatrix(P, ...w))) + 'Its diagonal is real, and each entry below the diagonal is the conjugate of its mirror image.'
+    ];
+    const answer = '<p>(1) ' + list(z.slice(1), ['b', 'c', 'd', 'e']) + '</p><p>(2) ' + list(w, ['a', 'b', 'c', 'd', 'e']) + '</p>';
+    let only = true; // a search over small values finds no other answer
+    const grid5 = [-3, -2, -1, 0, 1, 2, 3].map((x) => F(x));
+    for (const a of [F0, a2, F(1), F(-1)]) for (const b of grid5) for (const c of grid5) for (const d of grid5) {
+      if (isHermitian(hMatrix(P, a, b, c, d, F0)) && !((a.isZero() && b.eq(z[1]) && c.eq(z[2]) && d.eq(z[3])) || (a.eq(a2) && b.eq(w[1]) && c.eq(w[2]) && d.eq(w[3])))) only = false;
+    }
+    const check = X.check([
+      ['Both answers make H Hermitian', isHermitian(hMatrix(P, ...z)) && isHermitian(hMatrix(P, ...w))],
+      ['a ≠ 0 in the second answer', !a2.isZero()],
+      ['A search over small values finds no other answer', only]
     ]);
     return { prompt, keys, answer, steps, check };
   }
@@ -4927,6 +5160,9 @@ MK('mk.inv2', 'The 2×2 inverse formula', 'm3', false, (R) => {
 
 MK('mk.volume', 'A negative triple product', 'm1', false, (R) => volumeMake(R, true), volumeBuild);
 
+MK('mk.herm', 'B* is not just the transpose', 'm2', false, (R) => Q.kinds['q.invhermorth'].make(R, { parts: ['T', 'herm'], sizeB: R.pick([[2, 2], [2, 3], [3, 2]]) }),
+  (p) => Q.kinds['q.invhermorth'].build(p));
+
 MK('mk.square', '(A + B)² is not A² + 2AB + B²', 'm1', false, (R) => {
   const A = R.mat(2, 2, -2, 3, 0.1), B = R.mat(2, 2, -2, 3, 0.1);
   if (eqM(mul(A, B), mul(B, A)) || big(mul(add(A, B), add(A, B)), 25)) return null;
@@ -4953,7 +5189,10 @@ MK('mk.square', '(A + B)² is not A² + 2AB + B²', 'm1', false, (R) => {
    public while the sheet is sealed; seal-quizzes.mjs and tests.mjs check it against the sheet's own numbers. */
 Q.shapeOf = (kind, p) => (kind === 'q.lincomb'
   ? { size: dims(p.A), parts: p.parts.slice(), form: p.comb[0] === 1 && p.comb[1] === 1 && p.comb[2] === 0 ? 'minus' : 'brackets', names: (p.names || ['A', 'B']).slice() }
-  : kind === 'q.allprod' ? { sizes: p.mats.map(dims), names: p.names.slice() } : {});
+  : kind === 'q.allprod' ? { sizes: p.mats.map(dims), names: p.names.slice() }
+  : kind === 'q.invhermorth' ? { parts: p.parts.slice(), sizeB: p.B ? dims(p.B) : null, form: p.C ? (p.C.s === -p.C.p ? 'minus' : 'plus') : null }
+  : kind === 'q.linmap' ? { parts: p.parts.slice(), hide: p.hide.map((h) => [h[0], h[1]]) }
+  : kind === 'q.hermparams' ? { r: p.r } : {});
 
 /* ===================================================================
    The sealed sheets (Q.box, written by seal-quizzes.mjs): AES-GCM over gzip'd JSON, the key from PBKDF2-SHA256
@@ -5075,6 +5314,22 @@ Q.verifyReal = (q) => {
     out.push(['the stem shows a, b and c', ['a', 'b', 'c'].every((x) => stem.includes(norm(texCol(vec(q.params[x])))))]);
     const t = dot(vec(q.params.a), cross(vec(q.params.b), vec(q.params.c)));
     out.push(['the answer and the steps give the triple product ' + t, ans.includes(norm(tex(t))) && sol.includes(norm(tex(t)))]);
+  } else if (q.kind === 'q.invhermorth') {
+    const p = q.params;
+    if (p.A) out.push(['the stem shows A', stem.includes(norm(texMat(mat(p.A))))]);
+    if (p.B) out.push(['the stem shows B', stem.includes(norm(texMat(mat(p.B))))]);
+    if (p.C) out.push(['the stem shows C', stem.includes(norm('\\frac{1}{a}' + texMat([[F(p.C.p), F(p.C.q)], ['b', F(p.C.s)]], { cell })))]);
+    out.push(['the parts are the ones listed', (q.parts || []).length === (p.parts.length === 1 ? 0 : p.parts.length)]);
+  } else if (q.kind === 'q.linmap') {
+    const p = q.params, A = mat(p.A), P = vec(p.P), Qv = vec(p.Q), hid = { P: [null, null], Q: [null, null] };
+    for (const [w, i, l] of p.hide) hid[w][i] = l;
+    const st = stem.replace(/\\mathrm\{?([A-Za-z]+)\}?/g, '$1');
+    const want = [pt('P', P), pt('Q', Qv), pt("P'", X.apply(A, P), hid.P), pt("Q'", X.apply(A, Qv), hid.Q), pt("S'", vec(p.Sp))]
+      .concat(p.parts.includes('ab') ? [pt("R'", X.apply(A, LA.vadd(P, Qv)))] : []);
+    out.push(['the stem shows ' + want.join(', '), want.every((w) => st.includes(norm(w)))]);
+    out.push(['the parts are the ones listed', (q.parts || []).length === p.parts.length]);
+  } else if (q.kind === 'q.hermparams') {
+    out.push(['the stem shows H', stem.includes(norm(texMat(hEntries(q.params), { cell: (x) => x })))]);
   } else if (q.kind === 'q.allprod') {
     out.push(['the stem shows the three matrices', q.params.mats.every((A) => stem.includes(norm(texMat(mat(A)))))]);
     const nulls = b.keys.filter((x) => x.value === null), words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
@@ -5084,7 +5339,7 @@ Q.verifyReal = (q) => {
   b.keys.forEach((x) => {
     const t = Q.keyTeX(x); if (!t) return;
     out.push([x.label.replace(/\$/g, '') + ': the answer shows ' + t, shows(ans, x)]);
-    if (x.type === 'mat' || x.type === 'prod') out.push([x.label.replace(/\$/g, '') + ': the solution shows it too', sol.includes(norm(t))]);
+    if (x.type === 'mat' || x.type === 'prod') out.push([x.label.replace(/\$/g, '') + ': the solution shows it too', shows(sol, x)]);
   });
   return out;
 };
@@ -5225,9 +5480,125 @@ $$R^2=\begin{pmatrix}1&0\\2&-1\end{pmatrix}\begin{pmatrix}1&0\\2&-1\end{pmatrix}
     ] }
   }
 });
+Q.sheets.push({
+  no: '12', title: 'QUIZ 12 (from L37-L39)', date: 'Thu 3 Dec', set: 'Class 40',
+  covers: 'Classes 37–39', coversWhen: '27 Nov – 1 Dec', modules: ['m2', 'm3', 'm4'],
+  topics: 'The inverse of a 2 × 2 matrix, the Hermitian conjugate, an orthogonal matrix with unknowns, a linear transformation from the images of two points, and a Hermitian matrix with unknowns.',
+  // The questions' kinds and shapes (which parts, sizes and hidden coordinates; no numbers), which "Like Quiz 12" draws
+  // from. The sheet itself, retyped with worked answers, is sealed in Q.box below and opens with the site's password.
+  shape: [
+    { label: '[1]', kind: 'q.invhermorth', like: { parts: ['inv', 'herm', 'orth'], sizeB: [3, 2], form: 'minus' } },
+    { label: '[2]', kind: 'q.linmap', like: { parts: ['R', 'ab', 'A', 'S'], hide: [['P', 0], ['Q', 1]] } },
+    { label: '[3]', kind: 'q.hermparams', like: { r: -1 } }
+  ],
+  // Follow-ups A and B are public on the study site too (src/math/linear-algebra/followups.mjs), so they stay open here.
+  followups: {
+    A: { focus: "Each question mirrors Quiz 12 with new numbers.", qs: [
+      { label: "[1]", kind: "q.invhermorth",
+        params: {"A": [[2, 3], [1, 4]], "B": [["2+i", "-1"], ["3i", "4"], ["0", "1-i"]], "C": {"p": 3, "q": 4, "s": -3}, "parts": ["inv", "herm", "orth"]},
+        stem: R`3 matrices are given as follows.
+$$\begin{gathered}A=\begin{pmatrix}2&3\\1&4\end{pmatrix},\qquad B=\begin{pmatrix}2+i&-1\\3i&4\\0&1-i\end{pmatrix},\\[4pt]C=\frac{1}{a}\begin{pmatrix}3&4\\b&-3\end{pmatrix}\end{gathered}$$`,
+        parts: [R`Find the inverse matrix of $A$.`, R`Find the Hermitian conjugate of $B$.`, R`Find the real numbers $a$ and $b$ that make $C$ an orthogonal matrix, with $a>0$.`],
+        answer: [R`(1) $\mathord{A^{-1}=\frac{1}{5}\begin{pmatrix}4&-3\\-1&2\end{pmatrix}}$`, R`(2) $\mathord{B^*=\begin{pmatrix}2-i&-3i&0\\-1&4&1+i\end{pmatrix}}$`, R`(3) $a=5$, $b=4$`],
+        sol: R`
+**(1)** $|A|=2\cdot4-3\cdot1=5$. Swap the diagonal entries, change the sign of the other two and divide by $5$:
+$$A^{-1}=\frac{1}{5}\begin{pmatrix}4&-3\\-1&2\end{pmatrix}$$
+
+**(2)** Transpose, then conjugate every entry ($i\to-i$). $B$ is $3\times2$, so $B^*$ is $2\times3$:
+$$B^*=\begin{pmatrix}2-i&-3i&0\\-1&4&1+i\end{pmatrix}$$
+
+**(3)** With $\mathord{C=\frac{1}{a}M}$:
+$$\begin{aligned}C^TC&=\frac{1}{a^2}\begin{pmatrix}3&b\\4&-3\end{pmatrix}\begin{pmatrix}3&4\\b&-3\end{pmatrix}\\&=\frac{1}{a^2}\begin{pmatrix}9+b^2&12-3b\\12-3b&25\end{pmatrix}\end{aligned}$$
+
+**(4)** $12-3b=0$ gives $b=4$; then $\frac{25}{a^2}=1$, so $a^2=25$ and $a=5$ (as $a>0$).` },
+      { label: "[2]", kind: "q.linmap",
+        params: {"P": [2, 1], "Q": [1, 3], "A": [[2, -1], [1, 1]], "hide": [["P", 0, "a"], ["Q", 1, "b"]], "Sp": [4, 5], "parts": ["R", "ab", "A", "S"]},
+        stem: R`On the $xy$-plane, the points $\mathrm P(2,1)$ and $\mathrm Q(1,3)$ move to $\mathrm P'(a,3)$ and $\mathrm Q'(-1,b)$ by a linear transformation $f$.`,
+        parts: [R`Find the point $\mathrm R$ with $\overrightarrow{\mathrm{OR}}=\overrightarrow{\mathrm{OP}}+\overrightarrow{\mathrm{OQ}}$.`, R`$f$ moves $\mathrm R$ to $\mathrm R'(2,7)$. Find $a$ and $b$.`, R`Find the representation matrix of $f$.`, R`Find the point $\mathrm S$ that $f$ moves to $\mathrm S'(4,5)$.`],
+        answer: [R`(1) $\mathrm R(3,4)$`, R`(2) $a=3$, $b=4$`, R`(3) $\mathord{A=\begin{pmatrix}2&-1\\1&1\end{pmatrix}}$`, R`(4) $\mathrm S(3,2)$`],
+        sol: R`
+**(1)** $\overrightarrow{\mathrm{OR}}=(2,1)+(1,3)=(3,4)$.
+
+**(2)** $f$ is linear, so $f(\mathrm R)=f(\mathrm P)+f(\mathrm Q)$: $(2,7)=(a-1,\,3+b)$. So $a=3$ and $b=4$.
+
+**(3)** $A=M'M^{-1}$ with the points in the columns of $M$ and their images in those of $M'$:
+$$M=\begin{pmatrix}2&1\\1&3\end{pmatrix},\qquad M'=\begin{pmatrix}3&-1\\3&4\end{pmatrix}$$
+$|M|=6-1=5$, so
+$$M^{-1}=\frac{1}{5}\begin{pmatrix}3&-1\\-1&2\end{pmatrix}$$
+
+**(4)** Multiply:
+$$\begin{aligned}A=M'M^{-1}&=\frac{1}{5}\begin{pmatrix}9+1&-3-2\\9-4&-3+8\end{pmatrix}\\&=\begin{pmatrix}2&-1\\1&1\end{pmatrix}\end{aligned}$$
+
+**(5)** $|A|=2+1=3$, so
+$$A^{-1}=\frac{1}{3}\begin{pmatrix}1&1\\-1&2\end{pmatrix},\qquad A^{-1}\begin{pmatrix}4\\5\end{pmatrix}=\begin{pmatrix}3\\2\end{pmatrix}$$
+So $\mathrm S(3,2)$. Check: $A$ sends $(3,2)$ to $(6-2,\,3+2)=(4,5)$.` },
+      { label: "[3]", kind: "q.hermparams",
+        params: {"p": -2, "q": 3, "k": 2, "m": -2, "r": 1},
+        stem: R`The matrix
+$$H=\begin{pmatrix}a+2&b+ci&2ai\\d-abi&3c+ei&ad+bi\\ci&b-2-di&c+d\end{pmatrix}$$
+is Hermitian, and $a$, $b$, $c$, $d$ and $e$ are real numbers.`,
+        parts: [R`When $a=0$, find $b$, $c$, $d$ and $e$.`, R`When $a\ne0$, find $a$, $b$, $c$, $d$ and $e$.`],
+        answer: [R`(1) $b=2$, $c=0$, $d=2$, $e=0$`, R`(2) $a=2$, $b=-2$, $c=-4$, $d=-2$, $e=0$`],
+        sol: R`
+**(1)** Hermitian: the diagonal is real, and each entry below the diagonal is the conjugate of its mirror image.
+
+- $(2,2)$: $3c+ei$ is real, so $e=0$
+- $(1,2)$ and $(2,1)$: $d-abi=b-ci$, so $d=b$ and $ab=c$
+- $(1,3)$ and $(3,1)$: $ci=-2ai$, so $c=-2a$
+- $(2,3)$ and $(3,2)$: $b-2-di=ad-bi$, so $b-2=ad$ and $d=b$
+
+**(2)** When $a=0$: $c=0$, and $b-2=0$, so $b=d=2$, $e=0$.
+
+**(3)** When $a\ne0$: $ab=-2a$ gives $b=-2$, so $d=-2$; then $b-2=ad$ reads $-4=-2a$, so $a=2$, and $c=-2a=-4$, $e=0$.` }
+    ] },
+    B: { focus: "Targets the usual slips: the sign of |A| in a 2 × 2 inverse, a Hermitian conjugate that is only transposed, a² = 5 read as a = 5, the order in M′M⁻¹, and a point found by applying f instead of undoing it.", qs: [
+      { label: "[1]", kind: "q.invhermorth",
+        params: {"A": [[4, 2], [3, 1]], "B": [["1+i", "2i"], ["3", "-i"]], "parts": ["inv", "T", "herm"]},
+        stem: R`Matrices $\mathord{A=\begin{pmatrix}4&2\\3&1\end{pmatrix}}$ and $\mathord{B=\begin{pmatrix}1+i&2i\\3&-i\end{pmatrix}}$ are given.`,
+        parts: [R`Find the inverse matrix of $A$.`, R`Find the transposed matrix $B^T$.`, R`Find the Hermitian conjugate $B^*$.`],
+        answer: [R`(1) $\mathord{A^{-1}=\begin{pmatrix}-\frac{1}{2}&1\\\frac{3}{2}&-2\end{pmatrix}}$`, R`(2) $\mathord{B^T=\begin{pmatrix}1+i&3\\2i&-i\end{pmatrix}}$`, R`(3) $\mathord{B^*=\begin{pmatrix}1-i&3\\-2i&i\end{pmatrix}}$`],
+        sol: R`
+**(1)** $|A|=4\cdot1-2\cdot3=-2$: negative, and the sign matters.
+$$A^{-1}=\frac{1}{-2}\begin{pmatrix}1&-2\\-3&4\end{pmatrix}=\begin{pmatrix}-\frac{1}{2}&1\\\frac{3}{2}&-2\end{pmatrix}$$
+A common slip is to divide by $2$ and get the right matrix with every sign flipped.
+
+**(2)** The transpose only swaps rows and columns:
+$$B^T=\begin{pmatrix}1+i&3\\2i&-i\end{pmatrix}$$
+
+**(3)** The Hermitian conjugate also conjugates every entry, so it is not $B^T$ here:
+$$B^*=\overline{B}^{\,T}=\begin{pmatrix}1-i&3\\-2i&i\end{pmatrix}$$` },
+      { label: "[2]", kind: "q.invhermorth",
+        params: {"C": {"p": 1, "q": 2, "s": -1}, "parts": ["orth"]},
+        stem: R`Find the real numbers $a>0$ and $b$ that make $\mathord{C=\frac{1}{a}\begin{pmatrix}1&2\\b&-1\end{pmatrix}}$ an orthogonal matrix.`,
+        parts: [],
+        answer: [R`$a=\sqrt{5}$, $b=2$`],
+        sol: R`
+**(1)** With $\mathord{C=\frac{1}{a}M}$:
+$$\begin{aligned}C^TC&=\frac{1}{a^2}\begin{pmatrix}1&b\\2&-1\end{pmatrix}\begin{pmatrix}1&2\\b&-1\end{pmatrix}\\&=\frac{1}{a^2}\begin{pmatrix}1+b^2&2-b\\2-b&5\end{pmatrix}\end{aligned}$$
+
+**(2)** For $C^TC=I$: $2-b=0$, so $b=2$, and $\frac{5}{a^2}=1$, so $a^2=5$.
+
+**(3)** So $a=\sqrt{5}$, not $5$: the factor in front of $M$ is squared in $C^TC$. And $a=-\sqrt{5}$ is ruled out by $a>0$.` },
+      { label: "[3]", kind: "q.linmap",
+        params: {"P": [1, 1], "Q": [1, 2], "A": [[2, 1], [2, -1]], "hide": [], "Sp": [5, 1], "parts": ["A", "S"]},
+        stem: R`A linear transformation $f$ moves $\mathrm P(1,1)$ to $\mathrm P'(3,1)$ and $\mathrm Q(1,2)$ to $\mathrm Q'(4,0)$.`,
+        parts: [R`Find the representation matrix of $f$.`, R`Find the point $\mathrm S$ that $f$ moves to $\mathrm S'(5,1)$.`],
+        answer: [R`(1) $\mathord{A=\begin{pmatrix}2&1\\2&-1\end{pmatrix}}$`, R`(2) $\mathrm S\bigl(\frac{3}{2},2\bigr)$`],
+        sol: R`
+**(1)** $AM=M'$, so $A=M'M^{-1}$, with $M^{-1}$ on the right:
+$$M=\begin{pmatrix}1&1\\1&2\end{pmatrix},\quad M^{-1}=\begin{pmatrix}2&-1\\-1&1\end{pmatrix},\quad M'=\begin{pmatrix}3&4\\1&0\end{pmatrix}$$
+$$A=M'M^{-1}=\begin{pmatrix}2&1\\2&-1\end{pmatrix}$$
+The other order, $M^{-1}M'$, gives $\mathord{\begin{pmatrix}5&8\\-2&-4\end{pmatrix}}$, which does not send $(1,1)$ to $(3,1)$.
+
+**(2)** $\mathrm S$ is the point with $f(\mathrm S)=(5,1)$: undo $f$, don't apply it. $|A|=-2-2=-4$, so
+$$A^{-1}=\frac{1}{-4}\begin{pmatrix}-1&-1\\-2&2\end{pmatrix},\qquad A^{-1}\begin{pmatrix}5\\1\end{pmatrix}=\begin{pmatrix}\frac{3}{2}\\2\end{pmatrix}$$
+Check: $A$ sends $\bigl(\frac{3}{2},2\bigr)$ to $(3+2,\,3-2)=(5,1)$. Applying $f$ to $(5,1)$ instead gives $(11,9)$, a different point.` }
+    ] }
+  }
+});
 /* The sealed sheets, written by linear-algebra-app/seal-quizzes.mjs (never by hand). */
 /* SEALED:BEGIN */
-Q.box = {"v":1,"kdf":"PBKDF2-SHA256","iter":600000,"salt":"TCbMpW7oKqaNkyepgdDnyQ==","iv":"TOqhy/g/C6b7O9ah","zip":"gzip","ct":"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"};
+Q.box = {"v":1,"kdf":"PBKDF2-SHA256","iter":600000,"salt":"TCbMpW7oKqaNkyepgdDnyQ==","iv":"eHFoyVs37AOAHwXx","zip":"gzip","ct":"e0nyClrKCMBpH/munGl7owlfHdmMU40mCehYIpdK+xLmcKY3lQapRWcT5VmAySglYqlqD8WLlTRhcjwU8h70hqTPYpZ+5tQ3kfHsHpTEVpqDwSNb3I4+g2U3hdjBJdovHjAi7p0AbmpUJSO7UBVeF24SNWZpJZXjMAUwacYENgIptegfhTigrz2v3KwmwOLq6xrjVgBD9TcCLJssK6OQCVyiDbNCvDS7rwiYxkWMINcLheQC5zWG3VjLkb5apA3QclJgiThQ9+LNknEXelvTnR5+jk0wrEAShTRsWRW8iDmY84TCMpg6OfJEa3ycq17X8G1cHooxU1YY1+OYNrBZ5Oy+LYIeKqv12jBwMdKy703ZtVU7bhrRDsTAPYkvZIr18kPep15j2geAkaW4h8vCD6y9DWHgYrOhc6dpWE31eovbB5QEPBewNawl+xaOQ6MBzWVIgt4qqPjuzaoYVU7ugcwJAaShYx953Smyt2MhSe0M+YgswaVBds2W56ktYbrL4CbhRgu8HX7OSJtGb/2QoPm3yKJ5sTQPgpvVlgttnLFKjhslEidgbRNHOxuxLKCTJ5okybfkMH9pp68J/gEQPuzfWuZvY2geUCSOVxt6vxLCgMxIvpS4JEex181HG/2Y5w6UackB3x12XHmAlL7Q0qgFEckBDLs322wQjsE2TjcP+vgi2xw6u9TeuGeqX2LnkpEGP4SL77UCof7fGRd19HBieF4XXRwiTO76sb92MBMVQD0fe8v2N6615WdVJ6bY1T2bGM/v5/yG/10htbMGYptHWbZPF+3OiyE7yoeXZUnHnEs4rPU9nCNddBCQ0RDQSWwnw8DOM9UFlSptcNDRe4OaQWqdZR84An9RhCEk5Rg2GNeuy1douYtFGimPgC+/NjrO5vmQigW1FuLXvjdNwR5Vlt08Ytf5qJYqPa85xV6Tc1O5GoT9PBdUem5TnNTmBkW2dUKKRuDFFJTb+tZGMB7c1CFElqJJkBDz6TIsWsFT0R5hB7x3kvjZnhFPDvtxRcSK6tjHLzgPs0uBMTtgwjMgPEFPkouNMPowC+k0SzVTPH+pObDSHcnJKnRD2WIV65IkfPgCuXpPQKWOyiv9ZgwIJjT1mm2uIEcfGjJESEnSwt+EygFFGUSyxi1uWceoXtsSfcRcDBHFzU85lw1VjpgkqthqssQMm0LPyfHhZrTuXTexVpnSWcHX/dcSx50iPaxTuLhLrGyImVIrfFiq05zuzIXgfH85ASxdt+MQXcTSBiee6RN1kMBcMJMSsxskZhzAwnOUcT0WS3o1mYKE4JrGBpdqt6F386Z5E3YmgXxHfQmHnusyuhwL5fm6QrX9NurUj8b/ceN5Rw4qEQU2CTnZxL7O1M8jbpK8Xt2W2XnC1JI98lW5zejDF69izjF393lf48T99mZKWB5y6f7DVT+0mh6ERL0YDKWbskO9fY4YWBkOF4ic82JLs/ZJRRf21lSpuijGVEabBy6pP8y5zwo+S4bw23iPhiBMVfe6j0RHfZmfgAhDrBSfXGnmV0UW9WWHR2YQfcy65SF+HPB7HsZIiQcPkF03eiq3LL3qLiO0QsMK26yU8d09nZi8hqqiHW8XUh+NOiog8cJGsXknDbYRKV82q7/xOth0y3A6xvWjYwsif3gorWmyVwVrRC+o2oO6bl7dDppXxdn5W3UO6SMZu2MgRo1QUacjS/tX4YcVL3QQ2aEHSfwX8KsfyykT7vamU5yGj7wNRWKI3x7dC20HG0mfyczuhiHU9Fxw3n8IwaAjlIVxNUSUEggYiGpBic1PUfkQ9kBfdOkDhPwYtOInrDozJzsWgWYDxCSw4hXPpCJcP3dXG6DXZakmj9oEDN+/zt18alR9D4YMFknJOo6NBfdZRQphMp6kRFsFk6q96QGzalJjjcmcOUOV1z+OyNCu5tc1C8NquFDrdLZNnTm+L+xjhK3WqWxnQP0lpwOZLCYVqgF8BspbDQneADIPNsh5oMoLyfWgs2rXYjltcirN5fJX/oyEAbFxC0YUxW5QthYEBaAn1hz5s5VFxljyMG8jo+GjY2Dii3Hc542LDGR6Zk0+Q4L+TtKcDIYdoNUONnQ5L+yBcnUWaBigPzKIKFJagFMfyJ89Gp45/U9IuE3Wms8lXE1TtizH/KcvOoKLJ29PtQlwDsYInnkqpblAsAwN1QVH8zMjLfGL8rOx+JfTIn5wlc+2yLhW81xZfONxfdP8vj+BIR6Gk98Drwd2rhb1D/bU9XNlQippFFGG+S3UMypTCrP9TDGb1gYbHaabecNPZgGuwB3wGGOi8rfX/9P17Wj6F98yEAJq4iKtfD7FEwdKEo6hItluWS/w49685r7mISYzRwA8Mbt+JenwF5wGReP+Z4+4KYUPSkAxldEnak1NYxPm2i0vvOcByY4Wrxr8bNyJ9kW6bwU39UjA+hR5MPSEs6qN7K8wZf8SAebPkmifBXW40wQVRPO5uB16BWAcJYvsKhx472DvD5tXXYWX0X0f7DGvawafFdTiNde+6FQ10+wGGNF++BtFGjUwGkVbZLTPto7+gR1w/UMIpUR1NMY7qqb6TtHhuSRod+/haunyzwKOpSQvHJmXxna4y7eVYf87OSTbO0lD8BhMdfBgmKyabSWh/5ZeCALsKvux29IrjcToSUicK2p9SJOsa4J5ruGv8dzBIyfYQZ7822qMgd57C1yidf2sAqlyDQjb/ZXzVPZQu7aR/8cX0P0O+xZVVRLz9oP4nkI90u7QQXXkmAMHYr78SmPb20s3dPxBIU0cqs07BVtgxjeJKMdZ+ObsWoPUFJxIiH0SoUcdF5QvZiSrWLe0gtiuxzpN+Nc04nqNyvc6s+gYvII/vmnRkcp4vW6yYM6xL8xNeKLILSTB7MJTd3vZnT6I6Ai7IvPmSzbcN7DaWm3h8cOTbhcCdiTaRDwTcXUzms4Wx5LZNISjFNS5X8OeIPi6njLoua2lvJQF/s0CKdeNP9Wr/zFMDOX0Oy/p6/re08IDTfaphk7+bJn4VF2nEoDQiZGZe14zFuTREGiaI/akMgTT7riRLjqM8RqGIC3D/0o5T26GP7kggxZGkq0JP4r6DirsmPavx++s31PKngOM2TAhfuAAFOqmwrSDttqwtTi9k8N3jTezOo1YfFT4x1vsvK9SEib/L9IAujhagpGLCdD4DBXgNLMUjzfLZnATXx/vexQ5jm39BNpbVfYbCCzGFWu6fn6/JK10klgfOVADa50/FA6NlTFX9Lskwhs3CB5rFB1zmhHzBDs08ak5mjv7biz+utY0fzNguP334iB74mlREKsxj06yyn5FoV4nR08GGOMvOnSdJfK33NfIJbVti1ync/iNAo4Wmlxp69cIwanJ8X3e5wwXC8rSYXyyO7+kgcPpPEu2f+RQ0a76WzOjmPkmU6n4pQ7mPPbr5yJPP+Ng59IqMJvqmsopVyqwztJaRQWsJkm05iFaJgS695KMWeWrjI1WaMaaoPZ6hZ4JBr92G6xCryDz7f/8qvZ8Ct4b0NBRolTjcoZPQMmv24cRjmjmBHtiZBs9MJ4jQ81lMpQ/WJhONDzWS7irfdL8uZXrr1773+3BatC+RE0pbSpzXu+1MA+pIy9LkpK2ExYo0gbi3Esu+DQdGJ6I94b1zg1+pKhi9NhbJv8MsCIWD1DQZDHTL7T2RRiE4MdlUnGxf3yftLJVeRB4axdteQ9+tp9G9U8SJhcioE9PvW5uwRFcJfjuJe/LrbNmvOSnlUvG/4rl20zt1yykYkfy4o/v/tkgGdPA/gYiMeO/dKrHXWf4sGdbcGc8wC+18S3Wl+qfPr4SGPpKNKfI/cG7LO40H7wNTaFCX4T0p8Xkz4Y2hjT/baLQTtbXea26Hw7cTnKJOMaeZPmUyLeMP6SsbI/dw+mxp2ZKSIL621gg/DHvf9Fk+3VtOVfTnOxNlFOKQurlm5uKTyByz772KJq8aG34Gt9YYfHS9/rOr8oi0e0rTptkygCs787YWkYyXiT2V9Gac+gEj3XXH8+ALQC0g0hlN+AEcs+bJ7vk4rYoWfsLoataCAOXcvCHKUcSkJg9sAuukUdEIb+UFknSWfrEBcJdWJkxAE2AramwKafeUp5JdVxkS88O4dSUIBmXkCZuKnDvCsNngMJOeP68KYtJ4nXzFAZG8qS4bP+AJEyWMJwiMj+qtshG6Vk0qFzDWPqV7CSsQd7R7MFEiel0xuPUB+7dItxzfB3zRwR77JwIpqVmIC4HN6qLqHipQXioHyfeyyly9h4tLiTTU/b2rnQr2s0CzxMEGTl4ETdzHNoCf+JHnaXt9tD1jl7vCBI4N6kwjA61W8xBgySHDdSzW0MEcW8g1tQtOYVCsL6HQAWH9NH7EP6MsldQkBVuH6be41Qv6hsROlQgOBXBMJgWyaU6i1M6/o/nwqvwB1ecTHfXwgdlgEPHxzf7Kb3fZDF7H/3naXmvzayB4T3R3wXky8fvD1sdkOCozU+krV4EZb1z9lVEZFEk9qnCM5+m9mLgBpj1mXRu2L8HuvYVTFy7xRjHvoRhJgqRUu4vz1nA1YJFRm7rz8amTxnFW7mxHQ9SLRS3Mzl2TfJsbwwzrvWX8UgRgAM/L0PmoT2HMU6cD93Oz8jF0LS95rssEHc5on6n1G8jI3IHIOFZGh2dXv0Kgxn3JDqTFixG+JeeEUH3rQSYK5X/4oVOjSu+DxVCfTLRO1nSaisIWrol5gxkLXcUit8m9aLJQ4XMW9SXPX1fTzDy90GiGClpLZuyT4cDgPWgiD1eEUdbHAoEYDY="};
 /* SEALED:END */
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -6261,7 +6632,7 @@ function setupHTML() {
     (st.mode === 'test' ? '<label class="block mt-4 text-sm"><span class="block mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Timer</span><select data-qz="timer" class="' + sel + '">' +
       TIMERS.map((v) => '<option value="' + v + '"' + (st.timer === v ? ' selected' : '') + '>' + (v ? v + ' minutes' : 'Off') + '</option>').join('') + '</select></label>' : '') +
     '<div class="flex flex-wrap items-center gap-2 mt-4"><button type="button" data-qz="new" class="' + U.btnPrimary + '">' + U.svg(U.IC.refresh, 'w-4 h-4') + 'New quiz</button>' + cont + '</div>' +
-    '<p class="m-0 mt-3 text-xs text-slate-500 dark:text-slate-400">Every question is checked against its own numbers before it is shown. In Test mode, type fractions as ' + '<code class="inl">-3/2</code>' + '; a matrix goes in a grid of boxes, and you set its size.</p>';
+    '<p class="m-0 mt-3 text-xs text-slate-500 dark:text-slate-400">Every question is checked against its own numbers before it is shown. In Test mode, type fractions as <code class="inl">-3/2</code>, roots as <code class="inl">sqrt(29)</code> and complex numbers as <code class="inl">2-3i</code>; a matrix goes in a grid of boxes, and you set its size.</p>';
 }
 function historyHTML() {
   if (!QS.hist.length) return '<p class="m-0 text-sm text-slate-600 dark:text-slate-300">No scores yet. Take a quiz in Test mode: its score and date are saved here, on this device.</p>';

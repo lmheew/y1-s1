@@ -24,7 +24,7 @@ const NOV30 = '2026-11-30';
 
 export const units = [
   {
-    id: 'u1', quiz: 'Quiz 11', quizDays: { '11': 'Classes 35 & 36' }, starred: true, days: 'Classes 35–40', dates: '24 Nov – 3 Dec', added: NOV30,
+    id: 'u1', quiz: 'Quizzes 11 & 12', quizDays: { '11': 'Classes 35 & 36', '12': 'Classes 37–39' }, starred: true, days: 'Classes 35–40', dates: '24 Nov – 3 Dec', added: NOV30,
     title: 'Introduction to matrices',
     intro: R`Six classes, 24 Nov to 3 Dec. Notes so far: Classes 35 and 36 (24 and 26 Nov), on sums, differences and scalar multiples, the transpose, products of matrices and a first look at determinants. Class 37 (27 Nov) was a MATLAB session for Introduction to Numerical Analysis Programming, with Quiz 11 on Classes 35 and 36. Class 38 (30 Nov) follows the sections set for it in the textbook (Anton, Elementary Linear Algebra, 1.4 and 1.7): inverses and the rules of matrix algebra, then diagonal, triangular and symmetric matrices. Class 39 (1 Dec), linear transformations, is written ahead of the class from its section, 1.8. The rest follow after each class.`,
     ideas: R`

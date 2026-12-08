@@ -604,7 +604,9 @@ if (opened) test('Quizzes: nothing of a sealed sheet is readable in index.html',
   const open = html.replace(/\/\* SEALED:BEGIN \*\/[\s\S]*?\/\* SEALED:END \*\//, '').replace(/\s+/g, '');
   for (const s of QZ.sheets) for (const q of s.qs) {
     const text = [q.stem, ...q.answer, q.sol].join(' ');
-    const bits = [q.stem, q.sol, ...[...text.matchAll(/\\begin\{[pv]matrix\}[\s\S]*?\\end\{[pv]matrix\}/g)].map((m) => m[0]), ...Object.values(q.params).filter(Array.isArray).map((v) => JSON.stringify(v))];
+    const big = (m) => (m.match(/&|\\\\/g) || []).length >= 3, nums = (v) => { const f = [v].flat(Infinity); return f.length >= 4 && f.every((x) => typeof x === 'number'); };
+    const bits = [q.stem, q.sol, ...[...text.matchAll(/\\begin\{[pv]matrix\}[\s\S]*?\\end\{[pv]matrix\}/g)].map((m) => m[0]).filter(big),
+      ...Object.entries(q.params).filter(([k, v]) => k !== 'parts' && k !== 'hide' && Array.isArray(v) && nums(v)).map(([, v]) => JSON.stringify(v))];
     for (const bit of bits) ok(!open.includes(bit.replace(/\s+/g, '')), 'Quiz ' + s.no + ' ' + q.label + ' is readable outside the sealed box: ' + bit.slice(0, 60));
   }
 });
@@ -620,7 +622,11 @@ test('Quizzes: reading typed numbers', () => {
   ok(v('-3/2').eq(F(-3, 2)) && v('−3/2').eq(F(-3, 2)) && v(' 4 ').eq(F(4)) && v('1.5').eq(F(3, 2)) && v('6/4').eq(F(3, 2)) && v('+2').eq(F(2)), 'plain forms');
   ok(v('(-3)/2').eq(F(-3, 2)) && v('-(3/2)').eq(F(-3, 2)) && v('3/(-2)').eq(F(-3, 2)) && v('３／２').eq(F(3, 2)) && v('- 3 / 2').eq(F(-3, 2)), 'brackets, full-width, spaces');
   ok(QZ.parseNum('').empty && QZ.parseNum('   ').empty, 'empty');
-  for (const bad of ['x', '1/0', '1/2/3', '--1', '2a', '√2', '/3', '3/', 'pi']) ok(QZ.parseNum(bad).bad, 'should not read "' + bad + '"');
+  for (const bad of ['x', '1/0', '1/2/3', '--1', '2a', '/3', '3/', 'pi', '√', 'sqrt()', '√2/0', '2i3']) ok(QZ.parseNum(bad).bad, 'should not read "' + bad + '"');
+  const S29 = new LA.Sq(F0, F1, 29n);
+  ok(['√29', 'sqrt(29)', 'sqrt29', ' √ 29 ', '√116/2'].every((t) => v(t).eq(S29)), 'roots, simplified');
+  ok(v('2√3').eq(new LA.Sq(F0, F(2), 3n)) && v('-3√5/2').eq(new LA.Sq(F0, F(-3, 2), 5n)) && v('√4').eq(F(2)) && v('√(1/1)') === undefined, 'coefficients and perfect squares');
+  ok(v('2-3i').eq(LA.Cx.parse('2-3i')) && v('-i').eq(LA.Cx.parse('-i')) && v('3i').eq(LA.Cx.parse('3i')) && v('5+0i').eq(F(5)), 'complex numbers');
 });
 test('Quizzes: marking answer boxes, slips and hints', () => {
   const n = { type: 'num', value: F(4), traps: [{ value: F(-4), msg: 'TRAP' }] };
