@@ -14,6 +14,9 @@
 // Class 38 (30 Nov) follows the reading set for it, Anton's Elementary Linear Algebra 1.4 (inverses, the rules of
 // matrix algebra) and 1.7 (diagonal, triangular and symmetric matrices), as its slides weren't seen. Class 39 (1 Dec),
 // linear transformations, was written the day before the class from its reading, 1.8. Match both to the slides.
+// Class 40 (3 Dec) and the Determinants block so far (Classes 41–43, 4, 7 and 8 Dec) were written on 10 Dec from what
+// Quizzes 13 and 14 ask (the Cayley–Hamilton theorem; |A| by expansion, triangles and row operations, |AB| = |A||B|)
+// and the textbook's chapter on determinants (Anton 2.1–2.3), as their slides weren't seen. Match them to the slides.
 // A block still to come has `upcoming: true` and shows as a greyed-out Summary tile.
 // Markup: $inline$, $$display$$, **bold**, "- " list items (continuation lines join the item),
 // blank line = new block. Every answer here is checked in verify.py (this folder).
@@ -21,12 +24,13 @@ const R = String.raw;
 const NOV24 = '2026-11-24';
 const NOV29 = '2026-11-29';
 const NOV30 = '2026-11-30';
+const DEC10 = '2026-12-10';
 
 export const units = [
   {
-    id: 'u1', quiz: 'Quizzes 11 & 12', quizDays: { '11': 'Classes 35 & 36', '12': 'Classes 37–39' }, starred: true, days: 'Classes 35–40', dates: '24 Nov – 3 Dec', added: NOV30,
+    id: 'u1', quiz: 'Quizzes 11 & 12', quizDays: { '11': 'Classes 35 & 36', '12': 'Classes 37–39' }, starred: true, days: 'Classes 35–40', dates: '24 Nov – 3 Dec', added: DEC10,
     title: 'Introduction to matrices',
-    intro: R`Six classes, 24 Nov to 3 Dec. Notes so far: Classes 35 and 36 (24 and 26 Nov), on sums, differences and scalar multiples, the transpose, products of matrices and a first look at determinants. Class 37 (27 Nov) was a MATLAB session for Introduction to Numerical Analysis Programming, with Quiz 11 on Classes 35 and 36. Class 38 (30 Nov) follows the sections set for it in the textbook (Anton, Elementary Linear Algebra, 1.4 and 1.7): inverses and the rules of matrix algebra, then diagonal, triangular and symmetric matrices. Class 39 (1 Dec), linear transformations, is written ahead of the class from its section, 1.8. The rest follow after each class.`,
+    intro: R`Six classes, 24 Nov to 3 Dec. Notes so far: Classes 35 and 36 (24 and 26 Nov), on sums, differences and scalar multiples, the transpose, products of matrices and a first look at determinants. Class 37 (27 Nov) was a MATLAB session for Introduction to Numerical Analysis Programming, with Quiz 11 on Classes 35 and 36. Class 38 (30 Nov) follows the sections set for it in the textbook (Anton, Elementary Linear Algebra, 1.4 and 1.7): inverses and the rules of matrix algebra, then diagonal, triangular and symmetric matrices. Class 39 (1 Dec), linear transformations, was written ahead of the class from its section, 1.8. Class 40 (3 Dec), with Quiz 12 on Classes 37–39, ended the block with the Cayley–Hamilton theorem for $2\times2$ matrices, which Quiz 13 asks; its slides weren't seen either.`,
     ideas: R`
 - **A matrix** is a rectangular array of numbers. An $m\times n$ matrix has $m$ rows and $n$ columns, and $a_{ij}$ is its entry in row $i$ and column $j$ (row first). We write $A=(a_{ij})$:
 $$A=\begin{pmatrix}a_{11}&a_{12}&a_{13}\\a_{21}&a_{22}&a_{23}\end{pmatrix}\quad(2\times3)$$
@@ -116,7 +120,13 @@ $$\begin{pmatrix}1&0\\0&0\end{pmatrix},\quad\begin{pmatrix}0&0\\0&1\end{pmatrix}
 - **Rotation** about the origin through an angle $\theta$, anticlockwise: $\mathbf e_1$ goes to $(\cos\theta,\sin\theta)$ and $\mathbf e_2$ to $(-\sin\theta,\cos\theta)$, so
 $$R_\theta=\begin{pmatrix}\cos\theta&-\sin\theta\\\sin\theta&\cos\theta\end{pmatrix}$$
 A quarter turn, $\theta=\frac{\pi}{2}$, sends $(x,y)$ to $(-y,x)$.
-- **Scaling** by a number $k\ge0$, $\mathbf x\mapsto k\mathbf x$, has the standard matrix $kI$: a dilation when $k>1$, a contraction when $0\le k<1$.`,
+- **Scaling** by a number $k\ge0$, $\mathbf x\mapsto k\mathbf x$, has the standard matrix $kI$: a dilation when $k>1$, a contraction when $0\le k<1$.
+- **The Cayley–Hamilton theorem** (Class 40): every $\mathord{A=\begin{pmatrix}a&b\\c&d\end{pmatrix}}$ satisfies
+$$A^2-(a+d)A+(ad-bc)I=O$$
+$a+d$ is the sum of the diagonal (the trace) and $ad-bc=|A|$. For $\mathord{A=\begin{pmatrix}4&1\\2&3\end{pmatrix}}$ it reads $A^2-7A+10I=O$.
+- **Using it:** it turns $A^2$ into $(a+d)A-(ad-bc)I$, so any power of $A$, and any polynomial $p(A)$, comes down to $rA+sI$. Divide $p(x)$ by $x^2-(a+d)x+(ad-bc)$; the bracket becomes $O$ at $A$, and only the remainder is left:
+$$\begin{aligned}p(x)&=q(x)\big(x^2-(a+d)x+(ad-bc)\big)+r(x)\\p(A)&=r(A)\end{aligned}$$
+When $ad-bc\ne0$ it also gives the inverse: $A\big((a+d)I-A\big)=(ad-bc)I$, so $A^{-1}=\frac{1}{ad-bc}\big((a+d)I-A\big)$, the $2\times2$ formula again.`,
     watch: R`
 - Matrices of different sizes can't be added, subtracted or equal: $A+B$ for a $2\times3$ and a $3\times2$ matrix is not defined. Don't fill the gaps with zeros.
 - $a_{ij}$ is row $i$, column $j$: $a_{23}$ is in the second row and the third column, not the other way round.
@@ -140,9 +150,38 @@ A quarter turn, $\theta=\frac{\pi}{2}$, sends $(x,y)$ to $(-y,x)$.
 - An $m\times n$ matrix maps $\mathbb{R}^n$ to $\mathbb{R}^m$: its number of columns is the size of the input.
 - To test whether $T$ is linear, try $T(\mathbf 0)$ first: if it isn't $\mathbf 0$, $T$ isn't linear. If it is, check both conditions: a square or a product of the variables breaks them.
 - $T(\mathbf e_1)$, $T(\mathbf e_2)$, … go into the standard matrix as columns, not rows.
-- In the rotation matrix the minus sign is at the top right, $-\sin\theta$, for an anticlockwise turn.`,
+- In the rotation matrix the minus sign is at the top right, $-\sin\theta$, for an anticlockwise turn.
+- In the Cayley–Hamilton equation the last term is $+(ad-bc)I$ with the sign of $ad-bc$ inside: when $ad-bc=-4$ the equation is $A^2-(a+d)A-4I=O$. And the constant is a multiple of $I$, never a bare number.
+- To find $p(A)$ with the theorem, divide $p(x)$ and keep the remainder: don't drop terms of $p$ or put numbers in for $A$.`,
   },
-  { id: 'u2', upcoming: true, days: 'Classes 41–46', dates: '4–14 Dec', title: 'Determinants' },
+  {
+    id: 'u2', quiz: 'Quizzes 13 & 14', quizDays: { '13': 'Classes 40 & 41', '14': 'Classes 42 & 43' }, starred: true, days: 'Classes 41–46', dates: '4–14 Dec', added: DEC10,
+    title: 'Determinants',
+    intro: R`Six classes, 4 to 14 Dec. Notes so far: Classes 41–43 (4, 7 and 8 Dec). Their slides weren't seen, so these notes follow what Quizzes 13 and 14 ask and the textbook's chapter on determinants (Anton, Elementary Linear Algebra, 2.1–2.3): cofactor expansion, triangular matrices, row operations, and the rules for products, transposes and inverses. Quiz 13 (7 Dec, Class 42) covers Classes 40 and 41, and Quiz 14 (10 Dec, Class 44) Classes 42 and 43. The rest follow after each class.`,
+    ideas: R`
+- **The determinant** of a square matrix $A$, written $|A|$ or $\det A$, is one number. For a $2\times2$ matrix it is $ad-bc$. For a $3\times3$ matrix, expand along row 1 with the signs $+,-,+$, each entry times the $2\times2$ determinant left when its row and column are crossed out:
+$$\begin{aligned}|A|&=a_{11}\begin{vmatrix}a_{22}&a_{23}\\a_{32}&a_{33}\end{vmatrix}-a_{12}\begin{vmatrix}a_{21}&a_{23}\\a_{31}&a_{33}\end{vmatrix}\\&\quad+a_{13}\begin{vmatrix}a_{21}&a_{22}\\a_{31}&a_{32}\end{vmatrix}\end{aligned}$$
+- **Minors and cofactors:** the minor $M_{ij}$ is the determinant left when row $i$ and column $j$ are deleted, and the cofactor is $C_{ij}=(-1)^{i+j}M_{ij}$. The signs $(-1)^{i+j}$ make a checkerboard that starts with $+$ in the top left corner:
+$$\begin{pmatrix}+&-&+&\cdots\\-&+&-&\cdots\\+&-&+&\cdots\\\vdots&\vdots&\vdots&\ddots\end{pmatrix}$$
+- **Cofactor expansion:** $|A|$ is the sum of the entries of any one row, or any one column, each times its cofactor:
+$$|A|=\sum_{j=1}^{n}a_{ij}C_{ij}=\sum_{i=1}^{n}a_{ij}C_{ij}$$
+Every row and every column gives the same number, so pick the one with the most zeros. If it has only one entry that isn't $0$, the determinant is that entry times its cofactor, and the size drops by one; repeat until the matrix is small.
+- **Triangular matrices:** when every entry below the main diagonal is $0$ (upper triangular), or every entry above it (lower triangular), the determinant is the product of the diagonal entries. So $|I|=1$, and $\begin{vmatrix}3&1&5\\0&-2&4\\0&0&1\end{vmatrix}=3\cdot(-2)\cdot1=-6$.
+- **Row operations:** swapping two rows changes the sign of the determinant; multiplying one row by $k$ multiplies the determinant by $k$ (so a common factor of a row can be taken out in front); adding a multiple of one row to another doesn't change it. The same holds for columns. To evaluate a big determinant, clear a column under a $1$ with the third operation (no change), then expand along that column, or reduce all the way to a triangle, counting the swaps and the factors.
+- **When it is $0$:** a row or column of zeros, two equal rows (or columns), or one row a multiple of another give $|A|=0$: one row operation makes a row of zeros. This works for complex entries too: if row 3 is $i$ times row 1, then row 3 $-\,i\times$ row 1 is zero. Look for this before expanding a big determinant.
+- **Products, transposes and inverses:** for $n\times n$ matrices $A$ and $B$,
+$$\begin{gathered}|AB|=|A||B|,\qquad|A^T|=|A|\\|kA|=k^n|A|,\qquad|A^{-1}|=\frac{1}{|A|}\end{gathered}$$
+So $|B|=\frac{|AB|}{|A|}$ can be found from $|AB|$ when $AB$ is easier to evaluate, for example triangular.
+- **Invertible matrices:** $A$ has an inverse exactly when $|A|\ne0$. A matrix with $|A|=0$ is singular: the $2\times2$ formula would divide by $ad-bc=0$.`,
+    watch: R`
+- Each cofactor carries the sign of its place, $(-1)^{i+j}$, whatever the sign of the entry: along row 2 of a $3\times3$ the signs are $-,+,-$.
+- A row swap changes the sign: count the swaps you make while reducing.
+- Multiplying a row by $k$ to avoid fractions multiplies the determinant by $k$: divide it back out at the end.
+- $|kA|=k^n|A|$, not $k|A|$: every one of the $n$ rows is multiplied by $k$.
+- $|A+B|$ is not $|A|+|B|$ in general; only products split: $|AB|=|A||B|$.
+- Zeros above the other diagonal (from the top right to the bottom left) don't make a triangular matrix: expand instead of multiplying the main diagonal.
+- The rule of Sarrus (the six diagonal products) works only for $3\times3$ determinants: a $4\times4$ needs expansion or row operations.`,
+  },
   { id: 'u3', upcoming: true, days: 'Classes 47–52', dates: '15–24 Dec', title: 'Simultaneous linear equations' },
   { id: 'u4', upcoming: true, days: 'Classes 54–59', dates: '4–15 Jan', title: 'Application' },
 ];
@@ -155,7 +194,9 @@ export const habits = R`
 - For "all products of two matrices", check every pair in both orders, squares included, before calculating anything.
 - Keep entries exact: fractions such as $\frac{3}{2}$, not decimals.
 - After finding an inverse, multiply it back: $AA^{-1}$ must come out as $I$.
-- For a standard matrix, work out $T(\mathbf e_1)$, $T(\mathbf e_2)$, … first, then write them side by side as columns.`;
+- For a standard matrix, work out $T(\mathbf e_1)$, $T(\mathbf e_2)$, … first, then write them side by side as columns.
+- Before expanding a determinant, look for a triangle, a row or column with one entry that isn't $0$, and rows or columns that are multiples of each other.
+- Write the sign of each cofactor before its minor, and the operations you use next to the rows (row 2 $+\,2\times$ row 1).`;
 
 // ---------------- Practice ----------------
 // ids are unit number.n (1.1, 1.2 …), kept in this page's own store: append new problems and never renumber.
@@ -610,5 +651,122 @@ $$[T]=\begin{pmatrix}2&1\\3&-2\end{pmatrix}$$
 Check: it sends $(1,1)$ to $(2+1,3-2)=(3,1)$ and $(1,-1)$ to $(2-1,3+2)=(1,5)$.
 
 **(3)** $T(4,2)=(2\cdot4+1\cdot2,\ 3\cdot4-2\cdot2)=(10,8)$. Or, without $[T]$: $(4,2)=3(1,1)+(1,-1)$, so $T(4,2)=3(3,1)+(1,5)=(10,8)$.` },
+    // Class 40 (3 Dec), added 10 Dec: the Cayley–Hamilton theorem
+    { src: 'The Cayley–Hamilton theorem', added: DEC10,
+      stem: R`Let $\mathord{A=\begin{pmatrix}2&1\\-1&3\end{pmatrix}}$.`,
+      parts: [R`Write the Cayley–Hamilton equation for $A$.`, R`Write $A^3$ as $rA+sI$, and find it.`, R`Use (1) to find $A^{-1}$.`],
+      hint: R`$A^2-(a+d)A+(ad-bc)I=O$. Then $A^2=(a+d)A-(ad-bc)I$, and $A^3=A\cdot A^2$.`,
+      answer: [R`(1) $A^2-5A+7I=O$`, R`(2) $\mathord{A^3=18A-35I=\begin{pmatrix}1&18\\-18&19\end{pmatrix}}$`, R`(3) $\mathord{A^{-1}=\frac{1}{7}(5I-A)=\frac{1}{7}\begin{pmatrix}3&-1\\1&2\end{pmatrix}}$`],
+      sol: R`
+**(1)** $a+d=2+3=5$ and $ad-bc=6+1=7$, so $A^2-5A+7I=O$. Check: $\mathord{A^2=\begin{pmatrix}3&5\\-5&8\end{pmatrix}}$, and $3-10+7=0$, $5-5=0$, $-5+5=0$, $8-15+7=0$.
+
+**(2)** From (1), $A^2=5A-7I$. Multiply by $A$:
+$$\begin{aligned}A^3&=5A^2-7A=5(5A-7I)-7A\\&=18A-35I=\begin{pmatrix}1&18\\-18&19\end{pmatrix}\end{aligned}$$
+
+**(3)** (1) gives $A(5I-A)=7I$, so
+$$A^{-1}=\frac{1}{7}(5I-A)=\frac{1}{7}\begin{pmatrix}3&-1\\1&2\end{pmatrix}$$
+the same as the $2\times2$ formula with $|A|=7$.` },
+    { src: 'A polynomial in A', added: DEC10,
+      stem: R`Let $\mathord{A=\begin{pmatrix}1&2\\2&-2\end{pmatrix}}$.`,
+      parts: [R`Write the Cayley–Hamilton equation for $A$.`, R`Calculate $A^4+A^3-5A^2+2A+I$ by use of (1).`],
+      hint: R`Divide $x^4+x^3-5x^2+2x+1$ by $x^2+x-6$ and keep the remainder.`,
+      answer: [R`(1) $A^2+A-6I=O$`, R`(2) $\mathord{A+7I=\begin{pmatrix}8&2\\2&5\end{pmatrix}}$`],
+      sol: R`
+**(1)** $a+d=-1$ and $ad-bc=-2-4=-6$, so $A^2-(-1)A+(-6)I=A^2+A-6I=O$.
+
+**(2)** Divide:
+$$\begin{aligned}&x^4+x^3-5x^2+2x+1\\&=(x^2+x-6)(x^2+1)+x+7\end{aligned}$$
+At $A$ the bracket is $O$, so the answer is the remainder:
+$$A+7I=\begin{pmatrix}8&2\\2&5\end{pmatrix}$$` },
+  ],
+  // Determinants (Classes 41–43, 4–8 Dec), added 10 Dec
+  u2: [
+    { src: 'Triangular determinants', added: DEC10,
+      stem: R`Find each determinant.`,
+      parts: [R`$\begin{vmatrix}3&0&0\\-2&-1&0\\5&4&2\end{vmatrix}$`, R`$\begin{vmatrix}2&7&-1&4\\0&-3&5&1\\0&0&1&8\\0&0&0&-2\end{vmatrix}$`, R`$\begin{vmatrix}4&1&3\\0&0&2\\0&0&5\end{vmatrix}$`],
+      hint: R`A triangular determinant is the product of its diagonal.`,
+      answer: [R`(1) $-6$`, R`(2) $12$`, R`(3) $0$`],
+      sol: R`
+**(1)** Lower triangular: $3\cdot(-1)\cdot2=-6$.
+
+**(2)** Upper triangular: $2\cdot(-3)\cdot1\cdot(-2)=12$.
+
+**(3)** Upper triangular with a $0$ on the diagonal: $4\cdot0\cdot5=0$. (Rows 2 and 3 are also multiples of each other.)` },
+    { src: 'Minors, cofactors and expansion', added: DEC10,
+      stem: R`Let $\mathord{A=\begin{pmatrix}1&0&3\\2&-1&4\\0&5&-2\end{pmatrix}}$.`,
+      parts: [R`Find the minor $M_{23}$ and the cofactor $C_{23}$.`, R`Find $|A|$ by expanding along row 1.`, R`Find $|A|$ again by expanding along column 1.`],
+      hint: R`$C_{ij}=(-1)^{i+j}M_{ij}$. Place $(2,3)$ has the sign $(-1)^5=-1$.`,
+      answer: [R`(1) $M_{23}=5$, $C_{23}=-5$`, R`(2) $12$`, R`(3) $12$`],
+      sol: R`
+**(1)** Delete row 2 and column 3: $M_{23}=\begin{vmatrix}1&0\\0&5\end{vmatrix}=5$, and $C_{23}=(-1)^{2+3}\cdot5=-5$.
+
+**(2)** Along row 1, signs $+,-,+$; the $0$ drops out:
+$$\begin{aligned}|A|&=1\begin{vmatrix}-1&4\\5&-2\end{vmatrix}+3\begin{vmatrix}2&-1\\0&5\end{vmatrix}\\&=(2-20)+3\cdot10=12\end{aligned}$$
+
+**(3)** Along column 1, signs $+,-,+$; the $0$ drops out:
+$$\begin{aligned}|A|&=1\begin{vmatrix}-1&4\\5&-2\end{vmatrix}-2\begin{vmatrix}0&3\\5&-2\end{vmatrix}\\&=-18-2(0-15)=12\end{aligned}$$
+Every row and column gives the same number.` },
+    { src: 'Pick the best column', added: DEC10,
+      stem: R`Find $\begin{vmatrix}2&0&1&-1\\3&0&-2&4\\1&5&0&2\\-1&0&3&1\end{vmatrix}$.`,
+      parts: [],
+      hint: R`Column 2 has only one entry that isn't $0$.`,
+      answer: [R`$210$`],
+      sol: R`
+**(1)** Column 2 has only the $5$, in place $(3,2)$, with the sign $(-1)^{3+2}=-1$. Crossing out row 3 and column 2:
+$$|A|=-5\begin{vmatrix}2&1&-1\\3&-2&4\\-1&3&1\end{vmatrix}$$
+
+**(2)** Along row 1:
+$$\begin{aligned}&2(-2-12)-1(3+4)+(-1)(9-2)\\&=-28-7-7=-42\end{aligned}$$
+So $|A|=-5\cdot(-42)=210$.` },
+    { src: 'Row reduce to a triangle', added: DEC10,
+      stem: R`Find $\begin{vmatrix}1&2&1&3\\-2&-3&0&-1\\-2&-3&1&3\\2&2&-3&1\end{vmatrix}$ with row operations.`,
+      parts: [],
+      hint: R`Adding a multiple of one row to another doesn't change the determinant. Clear column 1 under the $1$, then column 2.`,
+      answer: [R`$9$`],
+      sol: R`
+**(1)** Row 2 $+\,2\times$ row 1, row 3 $+\,2\times$ row 1, row 4 $-\,2\times$ row 1:
+$$\begin{vmatrix}1&2&1&3\\0&1&2&5\\0&1&3&9\\0&-2&-5&-5\end{vmatrix}$$
+
+**(2)** Row 3 $-$ row 2 and row 4 $+\,2\times$ row 2, then row 4 $+$ row 3:
+$$\begin{vmatrix}1&2&1&3\\0&1&2&5\\0&0&1&4\\0&0&-1&5\end{vmatrix}=\begin{vmatrix}1&2&1&3\\0&1&2&5\\0&0&1&4\\0&0&0&9\end{vmatrix}$$
+
+**(3)** None of these operations changes the determinant, and the last one is triangular: $1\cdot1\cdot1\cdot9=9$.` },
+    { src: 'Spot the zero', added: DEC10,
+      stem: R`Find each determinant, without expanding where you can.`,
+      parts: [R`$\begin{vmatrix}1&2&3\\4&5&6\\2&4&6\end{vmatrix}$`, R`$\begin{vmatrix}2&-1&4\\0&3&1\\0&6&2\end{vmatrix}$`, R`$\begin{vmatrix}1&3&-1\\2&1&-2\\4&0&-4\end{vmatrix}$`, R`$\begin{vmatrix}1&2&3\\2&4&7\\0&1&5\end{vmatrix}$`],
+      hint: R`Look for a row or column that is a multiple of another. In (4), check every entry.`,
+      answer: [R`(1) $0$`, R`(2) $0$`, R`(3) $0$`, R`(4) $-1$`],
+      sol: R`
+**(1)** Row 3 is $2\times$ row 1, so the determinant is $0$.
+
+**(2)** Row 3 is $2\times$ row 2, so the determinant is $0$.
+
+**(3)** Column 3 is $-1$ times column 1, so the determinant is $0$.
+
+**(4)** Rows 1 and 2 look alike, but $2\cdot3=6\ne7$: they are not multiples of each other. Expand along row 1:
+$$\begin{aligned}&1(20-7)-2(10-0)+3(2-0)\\&=13-20+6=-1\end{aligned}$$` },
+    { src: 'Rules of determinants', added: DEC10,
+      stem: R`$A$ and $B$ are $3\times3$ matrices with $|A|=2$ and $|B|=-3$. Find`,
+      parts: [R`$|AB|$`, R`$|2A|$`, R`$|A^{-1}B|$`, R`$|B^TA^3|$`],
+      hint: R`$|AB|=|A||B|$, $|kA|=k^3|A|$ for a $3\times3$, $|A^{-1}|=\frac{1}{|A|}$ and $|B^T|=|B|$.`,
+      answer: [R`(1) $-6$`, R`(2) $16$`, R`(3) $-\frac{3}{2}$`, R`(4) $-24$`],
+      sol: R`
+**(1)** $|AB|=|A||B|=2\cdot(-3)=-6$.
+
+**(2)** All three rows are doubled: $|2A|=2^3\cdot2=16$.
+
+**(3)** $|A^{-1}B|=\frac{1}{|A|}\cdot|B|=\frac{-3}{2}=-\frac{3}{2}$.
+
+**(4)** $|B^TA^3|=|B|\cdot|A|^3=-3\cdot8=-24$.` },
+    { src: 'When is it invertible?', added: DEC10,
+      stem: R`Let $\mathord{A=\begin{pmatrix}k&2&1\\2&k&1\\1&1&1\end{pmatrix}}$.`,
+      parts: [R`Find $|A|$ in terms of $k$.`, R`For which $k$ does $A$ have no inverse?`],
+      hint: R`$A$ has an inverse exactly when $|A|\ne0$.`,
+      answer: [R`(1) $|A|=k^2-2k=k(k-2)$`, R`(2) $k=0$ and $k=2$`],
+      sol: R`
+**(1)** Along row 1:
+$$\begin{aligned}|A|&=k(k-1)-2(2-1)+1(2-k)\\&=k^2-k-2+2-k=k^2-2k\end{aligned}$$
+
+**(2)** $A$ has no inverse when $|A|=k(k-2)=0$: $k=0$ or $k=2$. Check: with $k=2$, rows 1 and 2 are both $(2,2,1)$.` },
   ],
 };

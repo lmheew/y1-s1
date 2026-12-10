@@ -4,6 +4,7 @@
 const R = String.raw;
 const NOV29 = '2026-11-29';
 const DEC8 = '2026-12-08';
+const DEC10 = '2026-12-10';
 
 export const followups = {
   '11': [
@@ -191,6 +192,125 @@ The other order, $M^{-1}M'$, gives $\mathord{\begin{pmatrix}5&8\\-2&-4\end{pmatr
 **(2)** $\mathrm S$ is the point with $f(\mathrm S)=(5,1)$: undo $f$, don't apply it. $|A|=-2-2=-4$, so
 $$A^{-1}=\frac{1}{-4}\begin{pmatrix}-1&-1\\-2&2\end{pmatrix},\qquad A^{-1}\begin{pmatrix}5\\1\end{pmatrix}=\begin{pmatrix}\frac{3}{2}\\2\end{pmatrix}$$
 Check: $A$ sends $\bigl(\frac{3}{2},2\bigr)$ to $(3+2,\,3-2)=(5,1)$. Applying $f$ to $(5,1)$ instead gives $(11,9)$, a different point.` },
+    ] },
+  ],
+  '13': [
+    { added: DEC10, focus: 'Each question mirrors Quiz 13 with new numbers.', qs: [
+      { label: '[1]', pts: '', stem: R`Square matrices $A$ and $B$ are given by
+$$A=\begin{pmatrix}-1&1&0\\0&2&2\\0&0&-1\end{pmatrix};\qquad B=\begin{pmatrix}-3&2&2\\-1&2&2\\2&-3&-2\end{pmatrix}.$$`,
+        parts: [R`Calculate $|A|$.`, R`Calculate the product $AB$.`, R`Calculate $|B|$ by use of (2).`],
+        answer: [R`(1) $|A|=2$`, R`(2) $\mathord{AB=\begin{pmatrix}2&0&0\\2&-2&0\\-2&3&2\end{pmatrix}}$`, R`(3) $|B|=-4$`],
+        sol: R`
+**(1)** $A$ is upper triangular, so $|A|$ is the product of the diagonal: $(-1)\cdot2\cdot(-1)=2$.
+
+**(2)** Row by column. Row 1 of $A$, $(-1,1,0)$, gives $3-1=2$, $-2+2=0$ and $-2+2=0$. Row 2, $(0,2,2)$, gives $-2+4=2$, $4-6=-2$ and $4-4=0$. Row 3, $(0,0,-1)$, gives $-2$, $3$ and $2$:
+$$AB=\begin{pmatrix}2&0&0\\2&-2&0\\-2&3&2\end{pmatrix}$$
+
+**(3)** $AB$ is lower triangular: $|AB|=2\cdot(-2)\cdot2=-8$. From $|AB|=|A||B|$:
+$$|B|=\frac{|AB|}{|A|}=\frac{-8}{2}=-4$$
+Check, along row 1 of $B$: $-3(-4+6)-2(2-4)+2(3-4)=-6+4-2=-4$.` },
+      { label: '[2]', pts: '', stem: R`A $2\times2$ matrix is given by $\mathord{A=\begin{pmatrix}3&1\\4&2\end{pmatrix}}$.`,
+        parts: [R`Give the inverse matrix of $A$.`, R`Give a matrix equation of the Cayley–Hamilton theorem for $A$.`, R`Calculate $A^5-5A^4+4A^3-11A^2+11A+I$ by use of (2).`],
+        answer: [R`(1) $\mathord{A^{-1}=\frac{1}{2}\begin{pmatrix}2&-1\\-4&3\end{pmatrix}}$`, R`(2) $A^2-5A+2I=O$`, R`(3) $\begin{pmatrix}9&2\\8&7\end{pmatrix}$`],
+        sol: R`
+**(1)** $|A|=3\cdot2-1\cdot4=2$, so
+$$A^{-1}=\frac{1}{2}\begin{pmatrix}2&-1\\-4&3\end{pmatrix}=\begin{pmatrix}1&-\frac{1}{2}\\-2&\frac{3}{2}\end{pmatrix}$$
+
+**(2)** $A^2-(a+d)A+(ad-bc)I=O$ with $a+d=5$ and $ad-bc=2$:
+$$A^2-5A+2I=O$$
+Check: $\mathord{A^2=\begin{pmatrix}13&5\\20&8\end{pmatrix}}$, and $13-15+2=0$, $5-5=0$, $20-20=0$, $8-10+2=0$.
+
+**(3)** Divide by $x^2-5x+2$:
+$$\begin{aligned}&x^5-5x^4+4x^3-11x^2+11x+1\\&=(x^2-5x+2)(x^3+2x-1)+2x+3\end{aligned}$$
+
+**(4)** With $A$ for $x$ the bracket is $O$, so the answer is the remainder:
+$$2A+3I=\begin{pmatrix}6+3&2\\8&4+3\end{pmatrix}=\begin{pmatrix}9&2\\8&7\end{pmatrix}$$` },
+    ] },
+    { added: DEC10, focus: 'Targets the usual slips: |2A| for a 3 × 3 (the 2 comes out three times), |A + B| taken as |A| + |B|, the sign of the |A| term in the Cayley–Hamilton equation, and a power put in for x instead of reduced by the equation.', qs: [
+      { label: '[1]', pts: '', stem: R`A $3\times3$ matrix is given by $\mathord{A=\begin{pmatrix}2&0&0\\5&-1&0\\3&4&3\end{pmatrix}}$.`,
+        parts: [R`Calculate $|A|$.`, R`Calculate $|2A|$.`, R`Calculate $|A^{-1}|$ and $|A^T|$.`, R`Calculate $|A+I|$. Is it equal to $|A|+|I|$?`],
+        answer: [R`(1) $|A|=-6$`, R`(2) $|2A|=-48$`, R`(3) $|A^{-1}|=-\frac{1}{6}$, $|A^T|=-6$`, R`(4) $|A+I|=0$; no: $|A|+|I|=-5$`],
+        sol: R`
+**(1)** $A$ is lower triangular: $|A|=2\cdot(-1)\cdot3=-6$.
+
+**(2)** $2A$ doubles every row, and each of the $3$ rows brings a factor $2$ out of the determinant: $|2A|=2^3|A|=8\cdot(-6)=-48$, not $2\cdot(-6)=-12$.
+
+**(3)** $|A||A^{-1}|=|AA^{-1}|=|I|=1$, so $|A^{-1}|=\frac{1}{|A|}=-\frac{1}{6}$. A transpose has the same determinant: $|A^T|=|A|=-6$.
+
+**(4)** $\mathord{A+I=\begin{pmatrix}3&0&0\\5&0&0\\3&4&4\end{pmatrix}}$ is lower triangular with a $0$ on its diagonal, so $|A+I|=3\cdot0\cdot4=0$. But $|A|+|I|=-6+1=-5$: the determinant of a sum is not the sum of the determinants.` },
+      { label: '[2]', pts: '', stem: R`A $2\times2$ matrix is given by $\mathord{A=\begin{pmatrix}2&-1\\3&-2\end{pmatrix}}$.`,
+        parts: [R`Give a matrix equation of the Cayley–Hamilton theorem for $A$.`, R`Find $A^{-1}$ by use of (1).`, R`Calculate $A^7-2A^6+3A$.`],
+        answer: [R`(1) $A^2-I=O$`, R`(2) $\mathord{A^{-1}=A=\begin{pmatrix}2&-1\\3&-2\end{pmatrix}}$`, R`(3) $\begin{pmatrix}6&-4\\12&-10\end{pmatrix}$`],
+        sol: R`
+**(1)** $a+d=2-2=0$ and $ad-bc=-4+3=-1$. The equation is $A^2-(a+d)A+(ad-bc)I=O$, so the $|A|$ term comes in with a plus sign and its own sign, $-1$:
+$$A^2-0\cdot A+(-1)I=A^2-I=O$$
+Writing $A^2+I=O$ is the usual slip.
+
+**(2)** From (1), $AA=I$, so $A$ is its own inverse: $\mathord{A^{-1}=A=\begin{pmatrix}2&-1\\3&-2\end{pmatrix}}$. The formula agrees: $\frac{1}{-1}\begin{pmatrix}-2&1\\-3&2\end{pmatrix}=A$.
+
+**(3)** $A^2=I$, so $A^6=(A^2)^3=I$ and $A^7=A^6A=A$:
+$$\begin{aligned}A^7-2A^6+3A&=A-2I+3A=4A-2I\\&=\begin{pmatrix}6&-4\\12&-10\end{pmatrix}\end{aligned}$$` },
+    ] },
+  ],
+  '14': [
+    { added: DEC10, focus: 'Each part mirrors Quiz 14 with new numbers.', qs: [
+      { label: '', pts: '', stem: R`Calculate the following determinants. Include the calculation process as necessary.`,
+        parts: [R`$\begin{vmatrix}3&-1&2\\4&2&-3\\-1&5&1\end{vmatrix}$`,
+                R`$\begin{vmatrix}2&0&0&0\\-5&-1&0&0\\3&7&4&0\\1&-2&6&3\end{vmatrix}$`,
+                R`$\begin{vmatrix}1&-3&1&1\\-2&-2&-3&-3\\3&3&-1&3\\3&-1&-1&3\end{vmatrix}$`,
+                R`$\begin{vmatrix}1-i&2&-i&3+i\\2+i&-1&3&1-2i\\1+i&2i&1&-1+3i\\-2&1+3i&4-i&2i\end{vmatrix}$`,
+                R`$\begin{vmatrix}0&0&0&3&0\\1&2&-1&4&5\\0&-1&0&2&0\\2&3&1&-1&0\\0&4&0&6&2\end{vmatrix}$`],
+        answer: [R`(1) $96$`, R`(2) $-24$`, R`(3) $16$`, R`(4) $0$`, R`(5) $18$`],
+        sol: R`
+**(1)** Along row 1, signs $+,-,+$:
+$$\begin{aligned}&3\begin{vmatrix}2&-3\\5&1\end{vmatrix}-(-1)\begin{vmatrix}4&-3\\-1&1\end{vmatrix}+2\begin{vmatrix}4&2\\-1&5\end{vmatrix}\\&=3(2+15)+(4-3)+2(20+2)\\&=51+1+44=96\end{aligned}$$
+
+**(2)** Lower triangular: the product of the diagonal, $2\cdot(-1)\cdot4\cdot3=-24$.
+
+**(3)** Row 2 $+\,2\times$ row 1, row 3 $-\,3\times$ row 1, row 4 $-\,3\times$ row 1:
+$$\begin{aligned}&\begin{vmatrix}1&-3&1&1\\0&-8&-1&-1\\0&12&-4&0\\0&8&-4&0\end{vmatrix}\\&=\begin{vmatrix}-8&-1&-1\\12&-4&0\\8&-4&0\end{vmatrix}\end{aligned}$$
+Column 3 has only the $-1$ in place $(1,3)$, sign $+$:
+$$-1\begin{vmatrix}12&-4\\8&-4\end{vmatrix}=-1(-48+32)=16$$
+
+**(4)** Row 3 is $i$ times row 1: $i(1-i)=1+i$, $i\cdot2=2i$, $i(-i)=1$, $i(3+i)=-1+3i$. Row 3 $-\,i\times$ row 1 is a row of zeros, so the determinant is $0$.
+
+**(5)** Row 1 has only the $3$ in place $(1,4)$, sign $-$. Then row 2 of what is left, $(0,-1,0,0)$, has only the $-1$ in place $(2,2)$, sign $+$:
+$$\begin{aligned}&-3\begin{vmatrix}1&2&-1&5\\0&-1&0&0\\2&3&1&0\\0&4&0&2\end{vmatrix}\\&=-3\cdot(-1)\begin{vmatrix}1&-1&5\\2&1&0\\0&0&2\end{vmatrix}\end{aligned}$$
+Along row 3: $\begin{vmatrix}1&-1&5\\2&1&0\\0&0&2\end{vmatrix}=2\begin{vmatrix}1&-1\\2&1\end{vmatrix}=2\cdot3=6$, so the determinant is $3\cdot6=18$.` },
+    ] },
+    { added: DEC10, focus: 'Targets the usual slips: the checkerboard sign of a cofactor, a reversed triangle taken as a triangle, factors taken out of rows, and what each row operation does to a determinant.', qs: [
+      { label: '[1]', pts: '', stem: R`Calculate the following determinants.`,
+        parts: [R`$\begin{vmatrix}2&-3&1\\1&0&4\\-2&0&3\end{vmatrix}$ (expand along column 2)`,
+                R`$\begin{vmatrix}0&0&3\\0&-2&5\\4&1&7\end{vmatrix}$`,
+                R`$\begin{vmatrix}6&-3&9\\2&5&1\\-4&2&4\end{vmatrix}$`,
+                R`$\begin{vmatrix}0&-2&-3&-3\\1&0&1&1\\-1&1&1&-1\\-1&-3&3&-1\end{vmatrix}$`],
+        answer: [R`(1) $33$`, R`(2) $24$`, R`(3) $360$`, R`(4) $30$`],
+        sol: R`
+**(1)** Column 2 has only the $-3$, in place $(1,2)$. Its sign is $(-1)^{1+2}=-1$:
+$$-(-3)\begin{vmatrix}1&4\\-2&3\end{vmatrix}=3(3+8)=33$$
+Without the checkerboard sign you get $-33$.
+
+**(2)** The zeros are above the other diagonal, so this is not a triangular matrix, and the answer is not $0\cdot(-2)\cdot7$. Along row 1, only the $3$ in place $(1,3)$ is left, sign $+$:
+$$3\begin{vmatrix}0&-2\\4&1\end{vmatrix}=3(0+8)=24$$
+
+**(3)** Take $3$ out of row 1 and $2$ out of row 3: each factor of a row comes out once.
+$$\begin{aligned}&6\begin{vmatrix}2&-1&3\\2&5&1\\-2&1&2\end{vmatrix}\\&=6\bigl(2(10-1)+(4+2)+3(2+10)\bigr)\\&=6\cdot60=360\end{aligned}$$
+
+**(4)** Swap rows 1 and 2 to get a $1$ in the corner: a swap changes the sign. Then row 3 $+$ row 1 and row 4 $+$ row 1:
+$$\begin{aligned}&-\begin{vmatrix}1&0&1&1\\0&-2&-3&-3\\0&1&2&0\\0&-3&4&0\end{vmatrix}\\&=-\begin{vmatrix}-2&-3&-3\\1&2&0\\-3&4&0\end{vmatrix}\end{aligned}$$
+Column 3 has only the $-3$ in place $(1,3)$, sign $+$:
+$$-\Bigl(-3\begin{vmatrix}1&2\\-3&4\end{vmatrix}\Bigr)=-(-3\cdot10)=30$$` },
+      { label: '[2]', pts: '', stem: R`A $3\times3$ matrix $A$ has $|A|=5$. Find the determinant of the matrix made from $A$ by`,
+        parts: [R`swapping rows 1 and 2;`, R`multiplying row 1 by $2$;`, R`adding $3$ times row 1 to row 2;`, R`multiplying every entry by $3$, that is $|3A|$.`],
+        answer: [R`(1) $-5$`, R`(2) $10$`, R`(3) $5$`, R`(4) $135$`],
+        sol: R`
+**(1)** A swap of two rows changes the sign: $-5$.
+
+**(2)** One row times $2$ multiplies the determinant by $2$: $10$.
+
+**(3)** Adding a multiple of one row to another changes nothing: $5$.
+
+**(4)** All $3$ rows are multiplied by $3$: $|3A|=3^3\cdot5=135$, not $15$.` },
     ] },
   ],
 };

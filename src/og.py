@@ -20,16 +20,16 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-BADGE = ('<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#3D8A4D"/>'
+BADGE = ('<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4A7C59"/>'
          '<path d="M6 24Q16 -6 26 24" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>'
-         '<path d="M5.5 21L16.5 4.5" fill="none" stroke="#9CC34C" stroke-width="2.2" stroke-linecap="round"/>'
-         '<circle cx="11" cy="12.75" r="2.4" fill="#9CC34C"/></svg>')
+         '<path d="M5.5 21L16.5 4.5" fill="none" stroke="#A3C49A" stroke-width="2.2" stroke-linecap="round"/>'
+         '<circle cx="11" cy="12.75" r="2.4" fill="#A3C49A"/></svg>')
 # the Physics badge: a pendulum (as in src/shared/icons.mjs)
-BADGE_PHYS = ('<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1F4B8F"/>'
+BADGE_PHYS = ('<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#3D5F94"/>'
               '<path d="M8.5 6.5h15" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>'
               '<path d="M16 6.5L21.2 19.2" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>'
-              '<path d="M9 20.5Q16 27 23 20.5" fill="none" stroke="#8FB4EC" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="1.6 2.6"/>'
-              '<circle cx="21.9" cy="21" r="3.3" fill="#8FB4EC"/></svg>')
+              '<path d="M9 20.5Q16 27 23 20.5" fill="none" stroke="#A9BFE3" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="1.6 2.6"/>'
+              '<circle cx="21.9" cy="21" r="3.3" fill="#A9BFE3"/></svg>')
 
 # a faint graph in the corner, the badge's idea drawn large: the bump y = 300 - 250 exp(-((x - 250) / 95)^2) (SVG y grows
 # downwards), its true tangent line at x = 185 and that point, over a light grid
@@ -88,43 +88,41 @@ GRAPH_WAVE = ('<svg class="graph" viewBox="0 0 420 330" aria-hidden="true">'
 CSS = """
 * { box-sizing: border-box; margin: 0; }
 html, body { width: 1200px; height: 630px; }
-body { position: relative; overflow: hidden; background: #FFFFFF; color: #17201A;
+/* the site's look (src/shared/looks.css): ivory paper, a serif title, the subject's muted colour in small places */
+body { position: relative; overflow: hidden; background: #FAF9F5; color: #1F1E1D;
   font-family: "Noto Sans CJK JP", "Noto Sans JP", "Hiragino Sans", sans-serif; }
-.band { position: absolute; inset: 0 0 auto 0; height: 470px; background: #DEE6DD; border-bottom: 10px solid #3D8A4D; }
+.band { position: absolute; inset: 0 0 auto 0; height: 470px; background: #F0EEE6; border-bottom: 2px solid #E8E6DC; }
 .graph { position: absolute; right: 40px; top: 70px; width: 420px; height: 330px; }
-.grid { stroke: #C9D6C8; stroke-width: 1.5; }
-.curve { fill: none; stroke: #3D8A4D; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
-.tangent { stroke: #9CC34C; stroke-width: 7; stroke-linecap: round; }
-.dot { fill: #9CC34C; }
+.grid { stroke: #DEDBCF; stroke-width: 1.5; }
+.curve { fill: none; stroke: #4A7C59; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+.tangent { stroke: #A3C49A; stroke-width: 7; stroke-linecap: round; }
+.dot { fill: #A3C49A; }
 .main { position: absolute; left: 72px; top: 64px; width: 720px; }
 .brand { display: flex; align-items: center; gap: 24px; }
 .brand svg { width: 104px; height: 104px; flex: none; }
-.title { font-size: 76px; font-weight: 900; line-height: 1.05; letter-spacing: .005em; }
-.kicker { margin-top: 8px; font-size: 30px; font-weight: 700; color: #2F7340; }
-.lede { margin-top: 34px; font-size: 32px; line-height: 1.45; color: #3B463E; text-wrap: balance; }
+.title { font-family: "DejaVu Serif", "Noto Serif CJK JP", Georgia, serif; font-size: 74px; font-weight: 500; line-height: 1.05; letter-spacing: -.01em; }
+.kicker { margin-top: 8px; font-size: 30px; font-weight: 600; color: #2F6141; }
+.lede { margin-top: 34px; font-size: 32px; line-height: 1.45; color: #5E5D59; text-wrap: balance; }
 .pills { position: absolute; left: 72px; top: 382px; display: flex; gap: 14px; }
-.pill { padding: 8px 22px; border-radius: 999px; background: #FFFFFF; color: #2F7340; font-size: 24px; font-weight: 700;
-  box-shadow: inset 0 0 0 2.5px #3D8A4D; }
-.pill.on { background: #377E46; color: #FFFFFF; box-shadow: none; }
-.pill.soon { color: #1F4B8F; box-shadow: inset 0 0 0 2.5px #1F4B8F; background: #FFFFFF; }
-.pill.later { color: #545C55; box-shadow: none; border: 2.5px dashed #3D8A4D; padding: 5.5px 19.5px; }
-.ground { stroke: #9AA9C0; stroke-width: 4; stroke-linecap: round; }
-.strip { fill: #9CC34C; fill-opacity: .5; stroke: #3D8A4D; stroke-width: 3; }
-.baseline { stroke: #7E9A7F; stroke-width: 4; stroke-linecap: round; }
+.pill { padding: 8px 22px; border-radius: 999px; background: #FFFFFF; color: #2F6141; font-size: 24px; font-weight: 600;
+  box-shadow: inset 0 0 0 2px #E8E6DC; }
+.pill.on { background: #1F1E1D; color: #FAF9F5; box-shadow: none; }
+.pill.soon { color: #2E4D7D; box-shadow: inset 0 0 0 2px #E8E6DC; background: #FFFFFF; }
+.pill.later { color: #5E5D59; box-shadow: none; border: 2px dashed #C9C5B8; padding: 6px 20px; }
+.ground { stroke: #B5B2A8; stroke-width: 4; stroke-linecap: round; }
+.strip { fill: #A3C49A; fill-opacity: .5; stroke: #4A7C59; stroke-width: 3; }
+.baseline { stroke: #9A978D; stroke-width: 4; stroke-linecap: round; }
 .head { fill: none; stroke-linejoin: round; }
-/* Physics: the same card in the Physics blue */
-body.phys .band { background: #DCE4F0; border-bottom-color: #1F4B8F; }
-body.phys .grid { stroke: #C5D0E0; }
-body.phys .curve { stroke: #1F4B8F; }
-body.phys .tangent { stroke: #4F7EC2; }
-body.phys .dot { fill: #8FB4EC; }
-body.phys .kicker, body.phys .foot b { color: #1C437F; }
-body.phys .pill { color: #1C437F; box-shadow: inset 0 0 0 2.5px #1F4B8F; }
-body.phys .pill.on { background: #1F4B8F; color: #FFFFFF; box-shadow: none; }
-body.phys .pill.later { color: #525B69; box-shadow: none; border-color: #1F4B8F; }
+/* Physics: the same card in its muted blue */
+body.phys .curve { stroke: #3D5F94; }
+body.phys .tangent { stroke: #5B7FB8; }
+body.phys .dot { fill: #A9BFE3; }
+body.phys .kicker, body.phys .foot b { color: #2E4D7D; }
+body.phys .pill { color: #2E4D7D; }
+body.phys .pill.on { background: #1F1E1D; color: #FAF9F5; }
 .foot { position: absolute; left: 72px; right: 72px; bottom: 50px; display: flex; justify-content: space-between; align-items: baseline;
-  font-size: 26px; color: #545C55; }
-.foot b { color: #2F7340; font-weight: 700; }
+  font-size: 26px; color: #5E5D59; }
+.foot b { color: #2F6141; font-weight: 600; }
 """
 
 CARDS = {

@@ -2482,7 +2482,7 @@ X.sarrus = sarrus;
 
 /* 1. 3×3 by cofactors along the best line, checked by Sarrus */
 LA.GEN['m5.det3'] = {
-  module: 'm5', label: '3×3: expand along the line with most zeros',
+  quiz: true, module: 'm5', label: '3×3: expand along the line with most zeros',
   make(R) {
     const A = R.mat(3, 3, -3, 4, 0);
     const z = R.int(1, 2), line = R.pick(['row', 'col']), k = R.int(0, 2), cellsZ = R.shuffle([0, 1, 2]).slice(0, z);
@@ -2497,13 +2497,13 @@ LA.GEN['m5.det3'] = {
     ];
     const answer = D('|A| = ' + tex(e.value));
     const check = X.check([['Expansion = cofactor along row 1 = row reduction', e.value.eq(detCofactor(A)) && e.value.eq(det(A))], ['Sarrus agrees', s.value.eq(det(A))]]);
-    return { prompt, answer, steps, check };
+    return { prompt, answer, steps, check, keys: [{ label: M('|A|'), type: 'num', value: e.value }] };
   }
 };
 
 /* 2. 4×4 by row operations to triangular form */
 LA.GEN['m5.det4'] = {
-  module: 'm5', label: '4×4 by row operations',
+  quiz: true, module: 'm5', label: '4×4 by row operations',
   make(R) {
     const L = eye(4), U = eye(4);
     for (let i = 0; i < 4; i++) for (let j = 0; j < i; j++) { L[i][j] = F(R.int(-2, 2)); U[j][i] = F(R.int(-2, 2)); }
@@ -2521,13 +2521,13 @@ LA.GEN['m5.det4'] = {
     ];
     const answer = D('|A| = ' + tex(d));
     const check = X.check([['Triangular product = cofactor expansion = row reduction', d.eq(detCofactor(A)) && d.eq(det(A))], ['The final matrix really is triangular', LA.isUpper(Up)]]);
-    return { prompt, answer, steps, check };
+    return { prompt, answer, steps, check, keys: [{ label: M('|A|'), type: 'num', value: d }] };
   }
 };
 
 /* 3. Rules: |cA|, |A⁻¹|, |AB|, |Aᵀ| */
 LA.GEN['m5.rules'] = {
-  module: 'm5', label: 'Rules: |cA|, |AB|, |Aᵀ|, |A⁻¹|',
+  quiz: true, module: 'm5', label: 'Rules: |cA|, |AB|, |Aᵀ|, |A⁻¹|',
   make(R) {
     const n = R.pick([2, 3, 3, 4]), a = R.pick([2, -2, 3, -3, 4, 5, -1]), b = R.pick([2, -1, 3, -2, 5]), c = R.pick([2, 3, -2, -1]);
     const A = X.randDetMatrix(R, n, a, 6), B = X.randDetMatrix(R, n, b, 6);
@@ -2549,7 +2549,7 @@ LA.GEN['m5.rules'] = {
     ];
     const answer = D(pick.map((t) => t[0] + ' = ' + tex(t[1])).join(',\\quad '));
     const check = X.check([['Built A and B with these determinants and computed each one directly', pick.every((t) => t[1].eq(t[3]))]]);
-    return { prompt, answer, steps, check };
+    return { prompt, answer, steps, check, keys: [{ label: 'Each value', type: 'nums', names: pick.map((t) => t[0]), value: pick.map((t) => t[1]) }] };
   }
 };
 
@@ -4360,8 +4360,8 @@ const Q = LA.QUIZ = LA.QUIZ || {};
 Q.sheets = Q.sheets || []; // the real in-class sheets, one entry per quiz (la-quiz-data pushes them; their questions arrive sealed)
 Q.kinds = {};
 /* The modules taught so far, for the Mixed quiz. Update after each class. */
-Q.covered = ['m1', 'm2', 'm3', 'm4'];
-Q.coveredText = 'Modules 1–4, taught in Classes 35–40 (24 Nov – 3 Dec)';
+Q.covered = ['m1', 'm2', 'm3', 'm4', 'm5'];
+Q.coveredText = 'Modules 1–5, taught in Classes 35–43 (24 Nov – 8 Dec)';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const norm = (s) => String(s).replace(/(^|[^\\])\\[ ,;!]/g, '$1').replace(/\s+/g, '').replace(/\\(bigl|bigr|Bigl|Bigr|left|right)(?![a-z])/g, '').replace(/\^\{(\w)\}/g, '^$1');
@@ -4563,7 +4563,7 @@ Q.mark = function mark(k, s) {
 const shows = (text, k) => {
   const t = norm(Q.keyTeX(k));
   if (!t) return true;
-  if (k.type === 'nums') return k.names.every((n, i) => text.includes(norm(n + '=' + tex(k.value[i]))));
+  if (k.type === 'nums' && !k.shown) return k.names.every((n, i) => text.includes(norm(n + '=' + tex(k.value[i]))));
   if (k.type === 'mat' && k.shown) return text.includes(t) || text.includes(norm(texMat(k.value)));
   if (k.type !== 'num' || k.shown) return text.includes(t);
   return new RegExp('(^|[^-\\d.{])' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\d.}])').test(text);
@@ -4952,6 +4952,341 @@ Q.kinds['q.hermparams'] = {
 };
 
 /* ===================================================================
+   Quizzes 13 and 14: determinants (of a product, by expansion, by row
+   operations, at a glance) and the Cayley–Hamilton theorem
+   =================================================================== */
+const ints = (A) => A.map((r) => r.map((x) => Number(x.toString())));
+const prodTeX = (xs) => xs.map(texP).join('\\cdot ');
+const place = (i, j) => M('(' + (i + 1) + ',' + (j + 1) + ')');
+
+/* Quiz 13 [1]: |A| of a triangular A, the product AB (triangular too), and |B| = |AB|/|A| */
+Q.kinds['q.detprod'] = {
+  module: 'm5', label: 'The determinant of a product',
+  make(R) {
+    for (let t = 0; t < 300; t++) {
+      const A = LA.eye(3), L = LA.eye(3);
+      for (let i = 0; i < 3; i++) {
+        A[i][i] = F(R.pick([1, -1, 2, -2, 3])); L[i][i] = F(R.pick([1, -1, 2, -2, 3, -3, 4]));
+        for (let j = i + 1; j < 3; j++) { A[i][j] = F(R.int(-3, 4)); L[j][i] = F(R.int(-4, 4)); }
+      }
+      const dA = det(A);
+      if (dA.abs().lt(F(2))) continue;
+      const B = mul(inv(A), L);
+      if (B.flat().some((x) => !x.isInt() || Math.abs(x.toNumber()) > 5) || B.flat().filter((x) => x.isZero()).length > 1 || LA.isUpper(B) || LA.isLower(B)) continue;
+      return { A: ints(A), B: ints(B) };
+    }
+    return null;
+  },
+  build(P) {
+    const A = mat(P.A), B = mat(P.B), AB = mul(A, B), dA = det(A), dAB = det(AB), dB = dAB.div(dA);
+    const up = LA.isUpper(AB), diagA = A.map((r, i) => r[i]), diagAB = AB.map((r, i) => r[i]);
+    const tA = [], tB = [];
+    const tr = diagA.reduce((s, x) => s.add(x), F0);
+    if (!tr.eq(dA)) trapN(tA, tr, dA, 'That is the sum of the diagonal: a triangular determinant is the product of the diagonal.');
+    trapN(tB, dAB, dB, 'That is ' + M('|AB|') + ': divide it by ' + M('|A|') + '.');
+    trapN(tB, dAB.mul(dA), dB, M('|AB| = |A||B|') + ', so divide by ' + M('|A|') + ', don’t multiply.');
+    const tM = [];
+    trapM(tM, mul(B, A), AB, 'That is ' + M('BA') + ': in ' + M('AB') + ' take the rows of ' + M('A') + ' with the columns of ' + M('B') + '.');
+    const e = X.expandLine(B, 'row', 0);
+    return {
+      prompt: '<p>Square matrices ' + M('A') + ' and ' + M('B') + ' are given by</p>' + D('A = ' + texMat(A) + ';\\qquad B = ' + texMat(B)) +
+        part(1, 'Calculate ' + M('|A|') + '.') + part(2, 'Calculate the product ' + M('AB') + '.') + part(3, 'Calculate ' + M('|B|') + ' by use of (2).'),
+      keys: [{ label: '(1) ' + M('|A|'), type: 'num', value: dA, traps: tA }, { label: '(2) ' + M('AB'), type: 'mat', value: AB, fixed: true, traps: tM },
+        { label: '(3) ' + M('|B|'), type: 'num', value: dB, traps: tB }],
+      answer: '<p>(1) ' + M('|A| = ' + tex(dA)) + '</p>' + D('(2)\\quad AB = ' + texMat(AB)) + '<p>(3) ' + M('|B| = ' + tex(dB)) + '</p>',
+      steps: [
+        M('A') + ' is upper triangular (every entry below the diagonal is ' + M('0') + '), so its determinant is the product of the diagonal:' + D('|A| = ' + prodTeX(diagA) + ' = ' + tex(dA)),
+        'Each entry of ' + M('AB') + ' is a row of ' + M('A') + ' times a column of ' + M('B') + ':' + D('AB = ' + X.exprMat(A, B) + ' = ' + texMat(AB)),
+        M('AB') + ' is ' + (up ? 'upper' : 'lower') + ' triangular, so ' + M('|AB| = ' + prodTeX(diagAB) + ' = ' + tex(dAB)) + '. The determinant of a product is the product of the determinants, ' + M('|AB| = |A||B|') + ', so' +
+          D('|B| = \\frac{|AB|}{|A|} = \\frac{' + tex(dAB) + '}{' + tex(dA) + '} = ' + tex(dB)) +
+          'Check, expanding ' + M('|B|') + ' along row 1: ' + M(e.l2 + ' = ' + tex(e.value)) + '.'
+      ],
+      check: X.check([['A is triangular, and AB is triangular', LA.isUpper(A) && (LA.isUpper(AB) || LA.isLower(AB))], ['|AB|/|A| = |B| by cofactors and by row reduction', dB.eq(det(B)) && dB.eq(detCofactor(B))]])
+    };
+  }
+};
+
+/* Quiz 13 [2]: the inverse of a 2×2, its Cayley–Hamilton equation, and a polynomial in A reduced with it.
+   `p` lists the polynomial's coefficients, highest power first; `parts` orders 'inv', 'ch' and 'poly'. */
+const polyIn = (c, sym) => { // c0 x^n + … + cn, with I for the constant term when sym is A
+  const n = c.length - 1; let s = '', first = true;
+  c.forEach((x, k) => {
+    const e = n - k; x = F(x); if (x.isZero()) return;
+    const term = e === 0 ? (sym === 'A' ? 'I' : '') : e === 1 ? sym : sym + '^{' + e + '}';
+    s += term ? texTerm(x, term, first) : (first ? tex(x) : (x.sign() < 0 ? ' - ' + tex(x.neg()) : ' + ' + tex(x)));
+    first = false;
+  });
+  return s || '0';
+};
+function pdiv(p, d) { // polynomials as coefficient lists, highest first: p = q·d + r
+  const r = p.map((x) => F(x)), q = [];
+  for (let k = 0; k + d.length <= r.length; k++) {
+    const c = r[k].div(d[0]); q.push(c);
+    d.forEach((x, j) => { r[k + j] = r[k + j].sub(c.mul(x)); });
+  }
+  return { q, r: r.slice(r.length - (d.length - 1)) };
+}
+const CHN = ['\\text{coefficient of }A', '\\text{coefficient of }I'];
+Q.kinds['q.cayley'] = {
+  module: 'm3', label: 'The Cayley–Hamilton theorem',
+  make(R, like) {
+    const A = R.mat(2, 2, -3, 4, 0.1);
+    const d = det(A);
+    if (d.isZero() || A.flat().filter((x) => x.isZero()).length > 1) return null;
+    const s = LA.trace(A), deg = like && like.deg ? like.deg : R.pick([4, 5, 5, 6]);
+    const q = [F1].concat(Array.from({ length: deg - 2 }, () => F(R.int(-2, 2)))), r1 = F(R.nz(-3, 3)), r0 = F(R.int(-5, 5));
+    const phi = [F1, s.neg(), d], p = Array(deg + 1).fill(F0);
+    q.forEach((x, i) => phi.forEach((y, j) => { p[i + j] = p[i + j].add(x.mul(y)); }));
+    p[deg - 1] = p[deg - 1].add(r1); p[deg] = p[deg].add(r0);
+    if (p.some((x) => Math.abs(x.toNumber()) > 15)) return null;
+    return { A: ints(A), p: p.map((x) => x.toNumber()), parts: like && like.parts ? like.parts.slice() : ['inv', 'ch', 'poly'] };
+  },
+  build(P) {
+    const A = mat(P.A), [[a, b], [c, e]] = A, s = LA.trace(A), d = det(A), I = LA.eye(2);
+    const phi = [F1, s.neg(), d], { r } = pdiv(P.p, phi), [r1, r0] = r;
+    const Ai = LA.inv2(A), A2 = mul(A, A), Z = add(sub(A2, scale(s, A)), scale(d, I));
+    let pA = LA.zeros(2, 2);
+    P.p.forEach((x) => { pA = add(mul(pA, A), scale(F(x), I)); });
+    const rA = add(scale(r1, A), scale(r0, I));
+    const chTeX = 'A^{2}' + texTerm(s.neg(), 'A', false) + texTerm(d, 'I', false) + ' = O', pTeX = polyIn(P.p, 'A'), no = (k) => P.parts.indexOf(k) + 1;
+    const qr = pdiv(P.p, phi), divTeX = '\\begin{aligned}&' + polyIn(P.p, 'x') + ' \\\\ &= \\bigl(' + polyIn(phi, 'x') + '\\bigr)\\bigl(' + polyIn(qr.q, 'x') + '\\bigr)' + (r1.isZero() && r0.isZero() ? '' : polyIn([r1, r0], 'x').replace(/^(?!-)/, ' + ')) + '\\end{aligned}';
+    const tCH = [{ value: [s.neg(), d.neg()], msg: 'The last term is ' + M('+(ad - bc)I') + ' with the sign of ' + M('ad - bc = ' + tex(d)) + ' inside.' },
+      { value: [s, d], msg: 'The middle term is ' + M('-(a + d)A') + ': with ' + M('a + d = ' + tex(s)) + ' its coefficient is ' + M(tex(s.neg())) + '.' }].filter((t) => !sameV(t.value, [s.neg(), d]));
+    const tInv = []; trapM(tInv, neg(Ai), Ai, 'Every sign is flipped: check the sign of ' + M('|A| = ' + tex(d)) + '.');
+    const ask = { inv: 'Give the inverse matrix of ' + M('A') + '.', ch: 'Give a matrix equation of the Cayley–Hamilton theorem for ' + M('A') + '. (Boxes: write it as ' + M('A^{2} + pA + qI = O') + ' and give ' + M('p') + ' and ' + M('q') + '.)',
+      poly: 'Calculate ' + M(pTeX) + ' by use of (' + no('ch') + ').' };
+    const key = {
+      inv: { label: '(' + no('inv') + ') ' + M('A^{-1}'), type: 'mat', value: Ai, fixed: true, shown: X.factored(Ai), traps: tInv },
+      ch: { label: '(' + no('ch') + ') Cayley–Hamilton', type: 'nums', names: CHN, value: [s.neg(), d], shown: chTeX, traps: tCH },
+      poly: { label: '(' + no('poly') + ') ' + M('p(A)'), type: 'mat', value: pA, fixed: true }
+    };
+    const step = {
+      inv: M('|A| = ' + X.det2Expr(A) + ' = ' + tex(d)) + ', not ' + M('0') + '. Swap the diagonal entries, change the sign of the other two and divide by ' + M('|A|') + ':' + D('A^{-1} = \\frac{1}{' + tex(d) + '}' + texMat([[e, b.neg()], [c.neg(), a]]) + ' = ' + X.factored(Ai)),
+      ch: 'For ' + M('A = \\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}') + ' the theorem says ' + M('A^{2} - (a+d)A + (ad-bc)I = O') + '. Here ' + M('a + d = ' + tex(s)) + ' and ' + M('ad - bc = ' + tex(d)) + ':' + D(chTeX) +
+        'Check: ' + M('A^{2} = ' + texMat(A2)) + ', and the left side is ' + M(texMat(Z)) + '.',
+      poly: 'Divide by ' + M(polyIn(phi, 'x')) + ':' + D(divTeX) + 'Put ' + M('A') + ' in for ' + M('x') + ': the bracket becomes ' + M('O') + ', so only the remainder is left:' + D(pTeX + ' = ' + polyIn([r1, r0], 'A') + ' = ' + texMat(pA))
+    };
+    const ans = { inv: D('A^{-1} = ' + X.factored(Ai)), ch: '<p>' + M(chTeX) + '</p>', poly: D(pTeX + ' = ' + texMat(pA)) };
+    return {
+      prompt: '<p>A ' + M('2\\times2') + ' matrix is given by ' + M('A = ' + texMat(A)) + '.</p>' + P.parts.map((k, i) => part(i + 1, ask[k])).join(''),
+      keys: P.parts.map((k) => key[k]), answer: P.parts.map((k) => ans[k]).join(''), steps: P.parts.map((k) => step[k]),
+      check: X.check([['A·A⁻¹ = I', LA.isIdentity(mul(A, Ai))], ['A² − (a+d)A + (ad−bc)I = O', LA.isZeroM(Z)], ['p(A) from the powers of A equals the remainder r(A)', eqM(pA, rA)]])
+    };
+  }
+};
+
+/* Quiz 13 follow-up B [1]: |A|, |kA|, |A⁻¹| and |Aᵀ|, and |A + I| against |A| + |I| for a triangular 3×3 */
+Q.kinds['q.detrules'] = {
+  module: 'm5', label: 'Rules of determinants',
+  make(R) {
+    const A = LA.eye(3), low = R.chance(0.5);
+    const dg = R.shuffle([-1, R.pick([2, -2, 3]), R.pick([2, 3, -3, 4])]);
+    for (let i = 0; i < 3; i++) { A[i][i] = F(dg[i]); for (let j = i + 1; j < 3; j++) (low ? (A[j][i] = F(R.int(-4, 5))) : (A[i][j] = F(R.int(-4, 5)))); }
+    return { A: ints(A), k: R.pick([2, 3, -2]), parts: ['det', 'k', 'invT', 'sumI'] };
+  },
+  build(P) {
+    const A = mat(P.A), n = A.length, k = F(P.k), d = det(A), dk = k.pow(n).mul(d), I = LA.eye(n), S = add(A, I), dS = det(S), up = LA.isUpper(A);
+    const tk = []; trapN(tk, k.mul(d), dk, 'Each of the ' + n + ' rows is multiplied by ' + M(tex(k)) + ': ' + M('|' + tex(k) + 'A| = ' + texP(k) + '^{' + n + '}|A|') + '.');
+    const kA = '|' + tex(k) + 'A|';
+    return {
+      prompt: '<p>A ' + M(n + '\\times' + n) + ' matrix is given by ' + M('A = ' + texMat(A)) + '.</p>' + part(1, 'Calculate ' + M('|A|') + '.') + part(2, 'Calculate ' + M(kA) + '.') +
+        part(3, 'Calculate ' + M('|A^{-1}|') + ' and ' + M('|A^{T}|') + '.') + part(4, 'Calculate ' + M('|A+I|') + '. Is it equal to ' + M('|A|+|I|') + '?'),
+      keys: [{ label: '(1) ' + M('|A|'), type: 'num', value: d }, { label: '(2) ' + M(kA), type: 'num', value: dk, traps: tk },
+        { label: '(3)', type: 'nums', names: ['|A^{-1}|', '|A^{T}|'], value: [d.inv(), d] }, { label: '(4)', type: 'nums', names: ['|A+I|', '|A|+|I|'], value: [dS, d.add(F1)] }],
+      answer: '<p>(1) ' + M('|A| = ' + tex(d)) + '</p><p>(2) ' + M(kA + ' = ' + tex(dk)) + '</p><p>(3) ' + M('|A^{-1}| = ' + tex(d.inv())) + ', ' + M('|A^{T}| = ' + tex(d)) + '</p><p>(4) ' +
+        M('|A+I| = ' + tex(dS)) + '; ' + (dS.eq(d.add(F1)) ? 'here they happen to agree' : 'no') + ': ' + M('|A|+|I| = ' + tex(d.add(F1))) + '</p>',
+      steps: [
+        M('A') + ' is ' + (up ? 'upper' : 'lower') + ' triangular: ' + M('|A| = ' + prodTeX(A.map((r, i) => r[i])) + ' = ' + tex(d)) + '.',
+        M(tex(k) + 'A') + ' multiplies every row by ' + M(tex(k)) + ', and each of the ' + M(String(n)) + ' rows brings a factor ' + M(tex(k)) + ' out: ' + M(kA + ' = ' + texP(k) + '^{' + n + '}\\cdot ' + texP(d) + ' = ' + tex(dk)) + ', not ' + M(tex(k.mul(d))) + '.',
+        M('|A||A^{-1}| = |I| = 1') + ', so ' + M('|A^{-1}| = \\frac{1}{|A|} = ' + tex(d.inv())) + '. A transpose has the same determinant: ' + M('|A^{T}| = ' + tex(d)) + '.',
+        M('A + I = ' + texMat(S)) + ' is triangular too, so ' + M('|A+I| = ' + prodTeX(S.map((r, i) => r[i])) + ' = ' + tex(dS)) + '. But ' + M('|A| + |I| = ' + tex(d) + ' + 1 = ' + tex(d.add(F1))) + (dS.eq(d.add(F1)) ? '.' : ': the determinant of a sum is not the sum of the determinants.')
+      ],
+      check: X.check([['A is triangular with |A| ≠ 0', (LA.isUpper(A) || LA.isLower(A)) && !d.isZero()], ['|kA|, |A⁻¹| and |Aᵀ| computed directly', dk.eq(det(scale(k, A))) && d.inv().eq(det(inv(A))) && d.eq(det(T(A)))]])
+    };
+  }
+};
+
+/* Quiz 14 follow-up B [2]: what row operations, and 3A, do to a known |A| */
+const OPS_TEXT = {
+  swap: (o) => 'swapping rows ' + o[1] + ' and ' + o[2] + ';',
+  row: (o) => 'multiplying row ' + o[1] + ' by ' + M(String(o[2])) + ';',
+  add: (o) => 'adding ' + M(String(o[3])) + ' times row ' + o[2] + ' to row ' + o[1] + ';',
+  all: (o) => 'multiplying every entry by ' + M(String(o[1])) + ', that is ' + M('|' + o[1] + 'A|') + '.'
+};
+Q.kinds['q.detops'] = {
+  module: 'm5', label: 'What row operations do to |A|',
+  make(R, like) {
+    const n = like && like.n ? like.n : R.pick([3, 4]), types = like && like.ops ? like.ops : ['swap', 'row', 'add', 'all'];
+    const two = () => { const i = R.int(1, n); let j = R.int(1, n - 1); if (j >= i) j++; return [i, j]; };
+    const ops = types.map((t) => (t === 'swap' ? ['swap', ...two().sort()] : t === 'row' ? ['row', R.int(1, n), R.pick([2, 3, -2, 5])] : t === 'add' ? ['add', ...two(), R.pick([2, 3, -1, 4])] : ['all', R.pick([2, 3, -2])]));
+    return { d: R.pick([2, -2, 3, 4, 5, -5, 6, 7]), n, ops };
+  },
+  build(P) {
+    const d = F(P.d), n = P.n;
+    const val = (o) => (o[0] === 'swap' ? d.neg() : o[0] === 'row' ? F(o[2]).mul(d) : o[0] === 'add' ? d : F(o[1]).pow(n).mul(d));
+    const why = (o) => (o[0] === 'swap' ? 'A swap of two rows changes the sign: ' : o[0] === 'row' ? 'One row times ' + M(String(o[2])) + ' multiplies the determinant by ' + M(String(o[2])) + ': ' :
+      o[0] === 'add' ? 'Adding a multiple of one row to another changes nothing: ' : 'All ' + M(String(n)) + ' rows are multiplied by ' + M(String(o[1])) + ': ' + M('|' + o[1] + 'A| = ' + texP(F(o[1])) + '^{' + n + '}\\cdot ' + texP(d) + ' = ') + ' ');
+    const traps = (o) => { const t = [], v = val(o); if (o[0] === 'swap') trapN(t, d, v, 'A swap changes the sign.'); if (o[0] === 'all') trapN(t, F(o[1]).mul(d), v, 'Every one of the ' + n + ' rows is multiplied, so the factor comes out ' + n + ' times.'); if (o[0] === 'add') trapN(t, F(o[3]).mul(d), v, 'Adding a multiple of a row doesn’t change the determinant.'); return t; };
+    // check on random matrices with this determinant
+    const R = LA.rng(P.d * 7 + n);
+    let ok = true;
+    for (let t = 0; t < 5; t++) {
+      const A = X.randDetMatrix(R, n, P.d, 6); if (!A) continue;
+      for (const o of P.ops) {
+        const B = A.map((r) => r.slice());
+        if (o[0] === 'swap') { const x = B[o[1] - 1]; B[o[1] - 1] = B[o[2] - 1]; B[o[2] - 1] = x; }
+        else if (o[0] === 'row') B[o[1] - 1] = B[o[1] - 1].map((x) => x.mul(F(o[2])));
+        else if (o[0] === 'add') B[o[1] - 1] = B[o[1] - 1].map((x, j) => x.add(B[o[2] - 1][j].mul(F(o[3]))));
+        const got = o[0] === 'all' ? det(scale(F(o[1]), A)) : det(B);
+        ok = ok && got.eq(val(o));
+      }
+    }
+    return {
+      prompt: '<p>A ' + M(n + '\\times' + n) + ' matrix ' + M('A') + ' has ' + M('|A| = ' + tex(d)) + '. Find the determinant of the matrix made from ' + M('A') + ' by</p>' + P.ops.map((o, i) => part(i + 1, OPS_TEXT[o[0]](o))).join(''),
+      keys: P.ops.map((o, i) => ({ label: '(' + (i + 1) + ')', type: 'num', value: val(o), traps: traps(o) })),
+      answer: P.ops.map((o, i) => '<p>(' + (i + 1) + ') ' + M(tex(val(o))) + '</p>').join(''),
+      steps: P.ops.map((o) => why(o) + M(tex(val(o))) + '.'),
+      check: X.check([['Each operation applied to random matrices with this determinant', ok]])
+    };
+  }
+};
+
+/* Quiz 14: a list of determinants, each of a kind (`kinds`: exp3, tri4, rowops4, zero4c, sparse6, anti3, factor3, swap4,
+   a name and a size, c for complex entries) that says how it is best evaluated */
+function propPair(A) { // a zero row or column, or two rows (columns) one a multiple of the other
+  const n = A.length;
+  for (const [w, B] of [['Row', A], ['Column', T(A)]]) for (let i = 0; i < n; i++) {
+    if (B[i].every((x) => x.isZero())) return { w, i, zero: true };
+    const k = B[i].findIndex((x) => !x.isZero());
+    for (let j = 0; j < n; j++) if (j !== i) {
+      const c = simp(B[j][k].div(B[i][k]));
+      if (B[j].every((x, t) => simp(x).eq(simp(B[i][t].mul(c))))) return { w, i, j, c };
+    }
+  }
+  return null;
+}
+function peel(A) { // expand along rows or columns with one entry that isn't 0, while there is one
+  let B = A.map((r) => r.slice()), f = F1, rows = A.map((_, i) => i), cols = A.map((_, j) => j);
+  const out = [];
+  while (B.length > 2) {
+    let hit = null;
+    for (let i = 0; i < B.length && !hit; i++) { const nz = B[i].map((x, j) => (x.isZero() ? -1 : j)).filter((j) => j >= 0); if (nz.length === 1) hit = { w: 'Row', i, j: nz[0] }; }
+    for (let j = 0; j < B.length && !hit; j++) { const nz = B.map((r, i) => (r[j].isZero() ? -1 : i)).filter((i) => i >= 0); if (nz.length === 1) hit = { w: 'Column', i: nz[0], j }; }
+    if (!hit) break;
+    const a = B[hit.i][hit.j], sg = (hit.i + hit.j) % 2 ? -1 : 1;
+    out.push(Object.assign(hit, { a, sg, n: B.length, line: hit.w === 'Row' ? hit.i + 1 : hit.j + 1 }));
+    f = f.mul(a).mul(F(sg));
+    B = minor(B, hit.i, hit.j);
+  }
+  return { out, rest: B, f };
+}
+const detWays = {
+  tri(A) { const up = LA.isUpper(A), dg = A.map((r, i) => r[i]); return ['Every entry ' + (up ? 'below' : 'above') + ' the diagonal is ' + M('0') + ': the matrix is ' + (up ? 'upper' : 'lower') + ' triangular, so the determinant is the product of the diagonal entries, ' + M(prodTeX(dg) + ' = ' + tex(det(A))) + '.']; },
+  zero(A) {
+    const p = propPair(A);
+    if (!p) return null;
+    if (p.zero) return [p.w + ' ' + (p.i + 1) + ' is all zeros, so the determinant is ' + M('0') + '.'];
+    return [p.w + ' ' + (p.j + 1) + ' is ' + M(tex(p.c)) + ' times ' + p.w.toLowerCase() + ' ' + (p.i + 1) + '. Subtracting ' + M(tex(p.c)) + ' times ' + p.w.toLowerCase() + ' ' + (p.i + 1) + ' from it doesn’t change the determinant and leaves a ' + p.w.toLowerCase() + ' of zeros, so the determinant is ' + M('0') + '.'];
+  },
+  peel(A) {
+    const { out, rest, f } = peel(A);
+    if (!out.length) return null;
+    const lines = out.map((h) => h.w + ' ' + h.line + ' of the ' + M(h.n + '\\times' + h.n) + ' has one entry that isn’t ' + M('0') + ', the ' + M(tex(h.a)) + ' in place ' + place(h.i, h.j) + ', sign ' + M(h.sg < 0 ? '-' : '+') + '.');
+    const r = det(rest);
+    return [lines.join(' ') + ' What is left is' + D(texDet(rest) + ' = ' + tex(r)), 'Multiply the entries and signs on the way: ' + M(out.map((h) => (h.sg < 0 ? '(-1)\\cdot ' : '') + texP(h.a)).join('\\cdot ') + '\\cdot ' + texP(r) + ' = ' + tex(f.mul(r))) + '.'];
+  },
+  exp(A) { const b = X.bestLine(A), e = X.expandLine(A, b.line, b.k); return ['Expand along ' + (b.line === 'row' ? 'row ' : 'column ') + (b.k + 1) + ', the line with the most zeros, with the checkerboard signs:' + D('\\begin{aligned}&' + e.l1 + ' \\\\ &= ' + e.l2 + ' = ' + tex(e.value) + '\\end{aligned}')]; },
+  factor(A) {
+    const fs = A.map((r) => { let g = 0; r.forEach((x) => { let a = Math.abs(x.toNumber()), b = g; while (b) [a, b] = [b, a % b]; g = a; }); return g > 1 ? g : 1; });
+    const Bm = A.map((r, i) => r.map((x) => x.div(F(fs[i])))), k = fs.reduce((s, x) => s * x, 1), e = X.expandLine(Bm, 'row', 0);
+    return ['Take the common factor out of each row: ' + fs.map((g, i) => (g > 1 ? M(String(g)) + ' from row ' + (i + 1) : '')).filter(Boolean).join(' and ') + '. Each comes out once:' + D(k + texDet(Bm)),
+      'Expand along row 1: ' + M(e.l2 + ' = ' + tex(e.value)) + ', so the determinant is ' + M(k + '\\cdot ' + texP(e.value) + ' = ' + tex(det(A))) + '.'];
+  },
+  rows(A) {
+    const red = LA.rowReduce(A, { mode: 'ref', unit: false }), swaps = red.ops.filter((o) => o.t === 'swap').length, U = red.R, d = det(A);
+    return ['Adding a multiple of one row to another doesn’t change the determinant, and a swap changes its sign. Clear each column under its pivot:' + X.stepsHTML(red, null),
+      'The matrix is now triangular: the product of the diagonal' + (swaps ? ', times ' + M('(-1)^{' + swaps + '}') + ' for the swap' + (swaps > 1 ? 's' : '') : '') + ', ' + M((swaps % 2 ? '-' : '') + prodTeX(U.map((r, i) => r[i])) + ' = ' + tex(d)) + '.'];
+  }
+};
+const WAY = { exp: ['exp'], tri: ['tri'], rowops: ['rows'], swap: ['rows'], zero: ['zero'], sparse: ['peel', 'rows'], anti: ['peel', 'exp'], factor: ['factor'] };
+const parseKind = (s) => { const m = /^([a-z]+)(\d)(c?)$/.exec(s); return { t: m[1], n: +m[2], cx: !!m[3] }; };
+function makeDet(R, s) {
+  const { t, n, cx } = parseKind(s), small = (lo, hi) => F(R.int(lo, hi));
+  if (t === 'exp') { const A = R.mat(n, n, -3, 4, 0); const k = R.int(0, n - 1), line = R.chance(0.5); R.shuffle([...Array(n).keys()]).slice(0, R.int(1, n - 2)).forEach((j) => { if (line) A[k][j] = F0; else A[j][k] = F0; }); return det(A).isZero() ? null : A; }
+  if (t === 'tri' || t === 'anti') {
+    const up = R.chance(0.5), A = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? F(R.pick([1, -1, 2, -2, 3, -3, 4, 5, 6])) : (up ? j > i : j < i) ? small(-3, 7) : F0)));
+    if (A.flat().filter((x) => x.isZero()).length > n * (n - 1) / 2 + 1 || Math.abs(det(A).toNumber()) > 400) return null;
+    return t === 'anti' ? A.map((r) => r.slice().reverse()) : A;
+  }
+  if (t === 'rowops' || t === 'swap') {
+    const L = LA.eye(n), U = LA.eye(n);
+    for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) { L[i][j] = F(R.int(-3, 3)); U[j][i] = F(R.int(-3, 3)); }
+    for (let i = 1; i < n; i++) U[i][i] = F(R.pick([1, -1, 1, 2, -2, 3]));
+    let A = mul(L, U);
+    if (LA.maxAbs(A) > 9 || A.flat().filter((x) => x.isZero()).length > 2 || det(A).isZero()) return null;
+    if (t === 'swap') { const r1 = A[1].map((x, j) => x.sub(A[0][j].mul(A[1][0]))); A = [r1, A[0]].concat(A.slice(2)); if (LA.maxAbs(A) > 9) return null; }
+    return A;
+  }
+  if (t === 'zero') {
+    const z = () => (cx ? gauss(R) : small(-4, 5)), A = Array.from({ length: n }, () => Array.from({ length: n }, z));
+    const i = R.int(0, n - 1); let j = R.int(0, n - 2); if (j >= i) j++;
+    const c = cx ? R.pick([F(-1), simp(new Cx(F0, F1)), simp(new Cx(F0, F(-1))), F(2)]) : F(R.pick([-1, 2, -2, 3]));
+    const byCol = R.chance(0.5);
+    for (let t2 = 0; t2 < n; t2++) { if (byCol) A[t2][j] = simp(A[t2][i].mul(c)); else A[j][t2] = simp(A[i][t2].mul(c)); }
+    if (cx && A.flat().filter((x) => x instanceof Cx).length < n) return null;
+    return A.some((r) => r.every((x) => x.isZero())) ? null : A;
+  }
+  if (t === 'sparse') { // P·U·Q: an upper triangular U with its rows and columns shuffled
+    const U = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? F(R.pick([1, -1, 1, 2, -2, 3, 5, 6])) : j > i && R.chance(0.45) ? small(-3, 8) : F0)));
+    const pr = R.shuffle([...Array(n).keys()]), pc = R.shuffle([...Array(n).keys()]);
+    const A = pr.map((i) => pc.map((j) => U[i][j]));
+    if (Math.abs(det(A).toNumber()) > 300 || LA.isUpper(A) || LA.isLower(A)) return null;
+    return A;
+  }
+  if (t === 'factor') {
+    const B = R.mat(n, n, -3, 4, 0), fs = R.shuffle([R.pick([2, 3]), R.pick([2, 3, 5]), 1]).slice(0, n);
+    const A = B.map((r, i) => r.map((x) => x.mul(F(fs[i]))));
+    return det(A).isZero() || LA.maxAbs(A) > 15 ? null : A;
+  }
+  return null;
+}
+Q.kinds['q.dets'] = {
+  module: 'm5', label: 'Determinants: expansion, triangles, row operations, zeros',
+  make(R, like) {
+    const kinds = like && like.kinds ? like.kinds.slice() : R.shuffle(['exp3', 'tri4', 'rowops4', 'zero4c', 'sparse5', 'anti3', 'factor3', 'swap4']).slice(0, 4);
+    const mats = [];
+    for (const k of kinds) { const A = makeDet(R, k); if (!A) return null; mats.push(A.map((r) => r.map((x) => (x instanceof Cx ? typed(x) : x.toNumber())))); }
+    return { kinds, mats };
+  },
+  build(P) {
+    const As = P.mats.map((A) => mat(A)), vals = As.map((A) => simp(det(A)));
+    const steps = As.map((A, i) => {
+      const { t } = parseKind(P.kinds[i]);
+      let s = null;
+      for (const w of WAY[t] || ['rows']) { s = detWays[w](A); if (s) break; }
+      return '<p><strong>(' + (i + 1) + ')</strong></p>' + s.map((x) => '<p>' + x + '</p>').join('');
+    });
+    const traps = As.map((A, i) => {
+      const { t } = parseKind(P.kinds[i]), tl = [], dg = A.map((r, k) => r[k]).reduce((s, x) => s.mul(x), F1);
+      if ((t === 'anti' || t === 'rowops' || t === 'sparse' || t === 'swap') && !vals[i].isZero()) trapN(tl, dg, vals[i], 'That is the product of the main diagonal, but this matrix isn’t triangular.');
+      if (t === 'swap' || t === 'anti') trapN(tl, vals[i].neg(), vals[i], 'Check the sign: ' + (t === 'swap' ? 'a row swap changes it.' : 'the cofactor’s sign is ' + M('(-1)^{i+j}') + '.'));
+      return tl;
+    });
+    return {
+      prompt: '<p>Calculate the following determinants. Include the calculation process as necessary.</p>' + As.map((A, i) => '<p><strong>(' + (i + 1) + ')</strong></p>' + D(texDet(A))).join(''),
+      keys: vals.map((v, i) => ({ label: '(' + (i + 1) + ')', type: 'num', value: v, traps: traps[i] })),
+      answer: vals.map((v, i) => '<p>(' + (i + 1) + ') ' + M(tex(v)) + '</p>').join(''),
+      steps,
+      check: X.check([['Each determinant: row reduction = cofactor expansion', As.every((A, i) => vals[i].eq(simp(detCofactor(A))))],
+        ['Each kind is what it says (triangle, zero pair, a line with one entry)', As.every((A, i) => {
+          const { t } = parseKind(P.kinds[i]);
+          return t === 'tri' ? LA.isUpper(A) || LA.isLower(A) : t === 'zero' ? !!propPair(A) && vals[i].isZero() : t === 'sparse' || t === 'anti' ? peel(A).out.length > 0 : true;
+        })]])
+    };
+  }
+};
+
+/* ===================================================================
    Common mistakes: each kind is built around one usual slip. A typed
    answer equal to the slip gets a note that names it.
    =================================================================== */
@@ -5192,7 +5527,11 @@ Q.shapeOf = (kind, p) => (kind === 'q.lincomb'
   : kind === 'q.allprod' ? { sizes: p.mats.map(dims), names: p.names.slice() }
   : kind === 'q.invhermorth' ? { parts: p.parts.slice(), sizeB: p.B ? dims(p.B) : null, form: p.C ? (p.C.s === -p.C.p ? 'minus' : 'plus') : null }
   : kind === 'q.linmap' ? { parts: p.parts.slice(), hide: p.hide.map((h) => [h[0], h[1]]) }
-  : kind === 'q.hermparams' ? { r: p.r } : {});
+  : kind === 'q.hermparams' ? { r: p.r }
+  : kind === 'q.cayley' ? { parts: p.parts.slice(), deg: p.p.length - 1 }
+  : kind === 'q.dets' ? { kinds: p.kinds.slice() }
+  : kind === 'q.detops' ? { n: p.n, ops: p.ops.map((o) => o[0]) }
+  : kind === 'q.detrules' ? { parts: p.parts.slice() } : {});
 
 /* ===================================================================
    The sealed sheets (Q.box, written by seal-quizzes.mjs): AES-GCM over gzip'd JSON, the key from PBKDF2-SHA256
@@ -5330,6 +5669,17 @@ Q.verifyReal = (q) => {
     out.push(['the parts are the ones listed', (q.parts || []).length === p.parts.length]);
   } else if (q.kind === 'q.hermparams') {
     out.push(['the stem shows H', stem.includes(norm(texMat(hEntries(q.params), { cell: (x) => x })))]);
+  } else if (q.kind === 'q.detprod') {
+    out.push(['the stem shows A and B', stem.includes(norm(texMat(mat(q.params.A)))) && stem.includes(norm(texMat(mat(q.params.B))))]);
+  } else if (q.kind === 'q.cayley') {
+    out.push(['the stem shows A and the polynomial', stem.includes(norm(texMat(mat(q.params.A)))) && stem.includes(norm(polyIn(q.params.p, 'A')))]);
+    out.push(['the parts are the ones listed', (q.parts || []).length === q.params.parts.length]);
+  } else if (q.kind === 'q.detrules') {
+    out.push(['the stem shows A', stem.includes(norm(texMat(mat(q.params.A))))]);
+  } else if (q.kind === 'q.detops') {
+    out.push(['the stem gives |A| and the parts are the operations listed', stem.includes(norm('|A|=' + tex(F(q.params.d)))) && (q.parts || []).length === q.params.ops.length]);
+  } else if (q.kind === 'q.dets') {
+    out.push(['each part shows its determinant', q.params.mats.every((A, i) => norm((q.parts || [])[i] || '').includes(norm(texDet(mat(A)))))]);
   } else if (q.kind === 'q.allprod') {
     out.push(['the stem shows the three matrices', q.params.mats.every((A) => stem.includes(norm(texMat(mat(A)))))]);
     const nulls = b.keys.filter((x) => x.value === null), words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
@@ -5596,9 +5946,160 @@ Check: $A$ sends $\bigl(\frac{3}{2},2\bigr)$ to $(3+2,\,3-2)=(5,1)$. Applying $f
     ] }
   }
 });
+Q.sheets.push({
+  no: '13', title: 'QUIZ 13 (from L40-L41)', date: 'Mon 7 Dec', set: 'Class 42',
+  covers: 'Classes 40 and 41', coversWhen: '3 – 4 Dec', modules: ["m3","m5"],
+  topics: "The determinant of a triangular matrix and of a product (|AB| = |A||B|), the inverse of a 2 × 2 matrix, and the Cayley–Hamilton theorem used to reduce a polynomial in A.",
+  // The questions' kinds and shapes (no numbers), which "Like Quiz 13" draws from. The sheet itself, retyped with
+  // worked answers, is sealed in Q.box below and opens with the site's password.
+  shape: [
+    {label: '[1]',kind: 'q.detprod',like: {}},
+    {label: '[2]',kind: 'q.cayley',like: {parts: ['inv','ch','poly'],deg: 5}}
+  ],
+  // Follow-ups A and B are public on the study site too (src/math/linear-algebra/followups.mjs), so they stay open here.
+  followups: {
+    A: { focus: "Each question mirrors Quiz 13 with new numbers.", qs: [
+      { label: "[1]", kind: "q.detprod",
+        params: {"A":[[-1,1,0],[0,2,2],[0,0,-1]],"B":[[-3,2,2],[-1,2,2],[2,-3,-2]]},
+        stem: R`Square matrices $A$ and $B$ are given by
+$$A=\begin{pmatrix}-1&1&0\\0&2&2\\0&0&-1\end{pmatrix};\qquad B=\begin{pmatrix}-3&2&2\\-1&2&2\\2&-3&-2\end{pmatrix}.$$`,
+        parts: [R`Calculate $|A|$.`, R`Calculate the product $AB$.`, R`Calculate $|B|$ by use of (2).`],
+        answer: [R`(1) $|A|=2$`, R`(2) $\mathord{AB=\begin{pmatrix}2&0&0\\2&-2&0\\-2&3&2\end{pmatrix}}$`, R`(3) $|B|=-4$`],
+        sol: R`
+**(1)** $A$ is upper triangular, so $|A|$ is the product of the diagonal: $(-1)\cdot2\cdot(-1)=2$.
+
+**(2)** Row by column. Row 1 of $A$, $(-1,1,0)$, gives $3-1=2$, $-2+2=0$ and $-2+2=0$. Row 2, $(0,2,2)$, gives $-2+4=2$, $4-6=-2$ and $4-4=0$. Row 3, $(0,0,-1)$, gives $-2$, $3$ and $2$:
+$$AB=\begin{pmatrix}2&0&0\\2&-2&0\\-2&3&2\end{pmatrix}$$
+
+**(3)** $AB$ is lower triangular: $|AB|=2\cdot(-2)\cdot2=-8$. From $|AB|=|A||B|$:
+$$|B|=\frac{|AB|}{|A|}=\frac{-8}{2}=-4$$
+Check, along row 1 of $B$: $-3(-4+6)-2(2-4)+2(3-4)=-6+4-2=-4$.` },
+      { label: "[2]", kind: "q.cayley",
+        params: {"A":[[3,1],[4,2]],"p":[1,-5,4,-11,11,1],"parts":["inv","ch","poly"]},
+        stem: R`A $2\times2$ matrix is given by $\mathord{A=\begin{pmatrix}3&1\\4&2\end{pmatrix}}$.`,
+        parts: [R`Give the inverse matrix of $A$.`, R`Give a matrix equation of the Cayley–Hamilton theorem for $A$.`, R`Calculate $A^5-5A^4+4A^3-11A^2+11A+I$ by use of (2).`],
+        answer: [R`(1) $\mathord{A^{-1}=\frac{1}{2}\begin{pmatrix}2&-1\\-4&3\end{pmatrix}}$`, R`(2) $A^2-5A+2I=O$`, R`(3) $\begin{pmatrix}9&2\\8&7\end{pmatrix}$`],
+        sol: R`
+**(1)** $|A|=3\cdot2-1\cdot4=2$, so
+$$A^{-1}=\frac{1}{2}\begin{pmatrix}2&-1\\-4&3\end{pmatrix}=\begin{pmatrix}1&-\frac{1}{2}\\-2&\frac{3}{2}\end{pmatrix}$$
+
+**(2)** $A^2-(a+d)A+(ad-bc)I=O$ with $a+d=5$ and $ad-bc=2$:
+$$A^2-5A+2I=O$$
+Check: $\mathord{A^2=\begin{pmatrix}13&5\\20&8\end{pmatrix}}$, and $13-15+2=0$, $5-5=0$, $20-20=0$, $8-10+2=0$.
+
+**(3)** Divide by $x^2-5x+2$:
+$$\begin{aligned}&x^5-5x^4+4x^3-11x^2+11x+1\\&=(x^2-5x+2)(x^3+2x-1)+2x+3\end{aligned}$$
+
+**(4)** With $A$ for $x$ the bracket is $O$, so the answer is the remainder:
+$$2A+3I=\begin{pmatrix}6+3&2\\8&4+3\end{pmatrix}=\begin{pmatrix}9&2\\8&7\end{pmatrix}$$` }
+    ] },
+    B: { focus: "Targets the usual slips: |2A| for a 3 × 3 (the 2 comes out three times), |A + B| taken as |A| + |B|, the sign of the |A| term in the Cayley–Hamilton equation, and a power put in for x instead of reduced by the equation.", qs: [
+      { label: "[1]", kind: "q.detrules",
+        params: {"A":[[2,0,0],[5,-1,0],[3,4,3]],"k":2,"parts":["det","k","invT","sumI"]},
+        stem: R`A $3\times3$ matrix is given by $\mathord{A=\begin{pmatrix}2&0&0\\5&-1&0\\3&4&3\end{pmatrix}}$.`,
+        parts: [R`Calculate $|A|$.`, R`Calculate $|2A|$.`, R`Calculate $|A^{-1}|$ and $|A^T|$.`, R`Calculate $|A+I|$. Is it equal to $|A|+|I|$?`],
+        answer: [R`(1) $|A|=-6$`, R`(2) $|2A|=-48$`, R`(3) $|A^{-1}|=-\frac{1}{6}$, $|A^T|=-6$`, R`(4) $|A+I|=0$; no: $|A|+|I|=-5$`],
+        sol: R`
+**(1)** $A$ is lower triangular: $|A|=2\cdot(-1)\cdot3=-6$.
+
+**(2)** $2A$ doubles every row, and each of the $3$ rows brings a factor $2$ out of the determinant: $|2A|=2^3|A|=8\cdot(-6)=-48$, not $2\cdot(-6)=-12$.
+
+**(3)** $|A||A^{-1}|=|AA^{-1}|=|I|=1$, so $|A^{-1}|=\frac{1}{|A|}=-\frac{1}{6}$. A transpose has the same determinant: $|A^T|=|A|=-6$.
+
+**(4)** $\mathord{A+I=\begin{pmatrix}3&0&0\\5&0&0\\3&4&4\end{pmatrix}}$ is lower triangular with a $0$ on its diagonal, so $|A+I|=3\cdot0\cdot4=0$. But $|A|+|I|=-6+1=-5$: the determinant of a sum is not the sum of the determinants.` },
+      { label: "[2]", kind: "q.cayley",
+        params: {"A":[[2,-1],[3,-2]],"p":[1,-2,0,0,0,0,3,0],"parts":["ch","inv","poly"]},
+        stem: R`A $2\times2$ matrix is given by $\mathord{A=\begin{pmatrix}2&-1\\3&-2\end{pmatrix}}$.`,
+        parts: [R`Give a matrix equation of the Cayley–Hamilton theorem for $A$.`, R`Find $A^{-1}$ by use of (1).`, R`Calculate $A^7-2A^6+3A$.`],
+        answer: [R`(1) $A^2-I=O$`, R`(2) $\mathord{A^{-1}=A=\begin{pmatrix}2&-1\\3&-2\end{pmatrix}}$`, R`(3) $\begin{pmatrix}6&-4\\12&-10\end{pmatrix}$`],
+        sol: R`
+**(1)** $a+d=2-2=0$ and $ad-bc=-4+3=-1$. The equation is $A^2-(a+d)A+(ad-bc)I=O$, so the $|A|$ term comes in with a plus sign and its own sign, $-1$:
+$$A^2-0\cdot A+(-1)I=A^2-I=O$$
+Writing $A^2+I=O$ is the usual slip.
+
+**(2)** From (1), $AA=I$, so $A$ is its own inverse: $\mathord{A^{-1}=A=\begin{pmatrix}2&-1\\3&-2\end{pmatrix}}$. The formula agrees: $\frac{1}{-1}\begin{pmatrix}-2&1\\-3&2\end{pmatrix}=A$.
+
+**(3)** $A^2=I$, so $A^6=(A^2)^3=I$ and $A^7=A^6A=A$:
+$$\begin{aligned}A^7-2A^6+3A&=A-2I+3A=4A-2I\\&=\begin{pmatrix}6&-4\\12&-10\end{pmatrix}\end{aligned}$$` }
+    ] }
+  }
+});
+
+Q.sheets.push({
+  no: '14', title: 'QUIZ 14 (from L42-L43)', date: 'Thu 10 Dec', set: 'Class 44',
+  covers: 'Classes 42 and 43', coversWhen: '7 – 8 Dec', modules: ["m5"],
+  topics: "Five determinants: a 3 × 3 by expansion, a triangular 4 × 4, a 4 × 4 by row operations, a complex 4 × 4 that is 0 at a glance, and a 6 × 6 with lines of zeros.",
+  // The questions' kinds and shapes (no numbers), which "Like Quiz 14" draws from. The sheet itself, retyped with
+  // worked answers, is sealed in Q.box below and opens with the site's password.
+  shape: [
+    {label: '',kind: 'q.dets',like: {kinds: ['exp3','tri4','rowops4','zero4c','sparse6']}}
+  ],
+  // Follow-ups A and B are public on the study site too (src/math/linear-algebra/followups.mjs), so they stay open here.
+  followups: {
+    A: { focus: "Each part mirrors Quiz 14 with new numbers.", qs: [
+      { label: "", kind: "q.dets",
+        params: {"kinds":["exp3","tri4","rowops4","zero4c","sparse5"],"mats":[[[3,-1,2],[4,2,-3],[-1,5,1]],[[2,0,0,0],[-5,-1,0,0],[3,7,4,0],[1,-2,6,3]],[[1,-3,1,1],[-2,-2,-3,-3],[3,3,-1,3],[3,-1,-1,3]],[["1-i","2","-i","3+i"],["2+i","-1","3","1-2i"],["1+i","2i","1","-1+3i"],["-2","1+3i","4-i","2i"]],[[0,0,0,3,0],[1,2,-1,4,5],[0,-1,0,2,0],[2,3,1,-1,0],[0,4,0,6,2]]]},
+        stem: R`Calculate the following determinants. Include the calculation process as necessary.`,
+        parts: [R`$\begin{vmatrix}3&-1&2\\4&2&-3\\-1&5&1\end{vmatrix}$`, R`$\begin{vmatrix}2&0&0&0\\-5&-1&0&0\\3&7&4&0\\1&-2&6&3\end{vmatrix}$`, R`$\begin{vmatrix}1&-3&1&1\\-2&-2&-3&-3\\3&3&-1&3\\3&-1&-1&3\end{vmatrix}$`, R`$\begin{vmatrix}1-i&2&-i&3+i\\2+i&-1&3&1-2i\\1+i&2i&1&-1+3i\\-2&1+3i&4-i&2i\end{vmatrix}$`, R`$\begin{vmatrix}0&0&0&3&0\\1&2&-1&4&5\\0&-1&0&2&0\\2&3&1&-1&0\\0&4&0&6&2\end{vmatrix}$`],
+        answer: [R`(1) $96$`, R`(2) $-24$`, R`(3) $16$`, R`(4) $0$`, R`(5) $18$`],
+        sol: R`
+**(1)** Along row 1, signs $+,-,+$:
+$$\begin{aligned}&3\begin{vmatrix}2&-3\\5&1\end{vmatrix}-(-1)\begin{vmatrix}4&-3\\-1&1\end{vmatrix}+2\begin{vmatrix}4&2\\-1&5\end{vmatrix}\\&=3(2+15)+(4-3)+2(20+2)\\&=51+1+44=96\end{aligned}$$
+
+**(2)** Lower triangular: the product of the diagonal, $2\cdot(-1)\cdot4\cdot3=-24$.
+
+**(3)** Row 2 $+\,2\times$ row 1, row 3 $-\,3\times$ row 1, row 4 $-\,3\times$ row 1:
+$$\begin{aligned}&\begin{vmatrix}1&-3&1&1\\0&-8&-1&-1\\0&12&-4&0\\0&8&-4&0\end{vmatrix}\\&=\begin{vmatrix}-8&-1&-1\\12&-4&0\\8&-4&0\end{vmatrix}\end{aligned}$$
+Column 3 has only the $-1$ in place $(1,3)$, sign $+$:
+$$-1\begin{vmatrix}12&-4\\8&-4\end{vmatrix}=-1(-48+32)=16$$
+
+**(4)** Row 3 is $i$ times row 1: $i(1-i)=1+i$, $i\cdot2=2i$, $i(-i)=1$, $i(3+i)=-1+3i$. Row 3 $-\,i\times$ row 1 is a row of zeros, so the determinant is $0$.
+
+**(5)** Row 1 has only the $3$ in place $(1,4)$, sign $-$. Then row 2 of what is left, $(0,-1,0,0)$, has only the $-1$ in place $(2,2)$, sign $+$:
+$$\begin{aligned}&-3\begin{vmatrix}1&2&-1&5\\0&-1&0&0\\2&3&1&0\\0&4&0&2\end{vmatrix}\\&=-3\cdot(-1)\begin{vmatrix}1&-1&5\\2&1&0\\0&0&2\end{vmatrix}\end{aligned}$$
+Along row 3: $\begin{vmatrix}1&-1&5\\2&1&0\\0&0&2\end{vmatrix}=2\begin{vmatrix}1&-1\\2&1\end{vmatrix}=2\cdot3=6$, so the determinant is $3\cdot6=18$.` }
+    ] },
+    B: { focus: "Targets the usual slips: the checkerboard sign of a cofactor, a reversed triangle taken as a triangle, factors taken out of rows, and what each row operation does to a determinant.", qs: [
+      { label: "[1]", kind: "q.dets",
+        params: {"kinds":["exp3","anti3","factor3","swap4"],"mats":[[[2,-3,1],[1,0,4],[-2,0,3]],[[0,0,3],[0,-2,5],[4,1,7]],[[6,-3,9],[2,5,1],[-4,2,4]],[[0,-2,-3,-3],[1,0,1,1],[-1,1,1,-1],[-1,-3,3,-1]]]},
+        stem: R`Calculate the following determinants.`,
+        parts: [R`$\begin{vmatrix}2&-3&1\\1&0&4\\-2&0&3\end{vmatrix}$ (expand along column 2)`, R`$\begin{vmatrix}0&0&3\\0&-2&5\\4&1&7\end{vmatrix}$`, R`$\begin{vmatrix}6&-3&9\\2&5&1\\-4&2&4\end{vmatrix}$`, R`$\begin{vmatrix}0&-2&-3&-3\\1&0&1&1\\-1&1&1&-1\\-1&-3&3&-1\end{vmatrix}$`],
+        answer: [R`(1) $33$`, R`(2) $24$`, R`(3) $360$`, R`(4) $30$`],
+        sol: R`
+**(1)** Column 2 has only the $-3$, in place $(1,2)$. Its sign is $(-1)^{1+2}=-1$:
+$$-(-3)\begin{vmatrix}1&4\\-2&3\end{vmatrix}=3(3+8)=33$$
+Without the checkerboard sign you get $-33$.
+
+**(2)** The zeros are above the other diagonal, so this is not a triangular matrix, and the answer is not $0\cdot(-2)\cdot7$. Along row 1, only the $3$ in place $(1,3)$ is left, sign $+$:
+$$3\begin{vmatrix}0&-2\\4&1\end{vmatrix}=3(0+8)=24$$
+
+**(3)** Take $3$ out of row 1 and $2$ out of row 3: each factor of a row comes out once.
+$$\begin{aligned}&6\begin{vmatrix}2&-1&3\\2&5&1\\-2&1&2\end{vmatrix}\\&=6\bigl(2(10-1)+(4+2)+3(2+10)\bigr)\\&=6\cdot60=360\end{aligned}$$
+
+**(4)** Swap rows 1 and 2 to get a $1$ in the corner: a swap changes the sign. Then row 3 $+$ row 1 and row 4 $+$ row 1:
+$$\begin{aligned}&-\begin{vmatrix}1&0&1&1\\0&-2&-3&-3\\0&1&2&0\\0&-3&4&0\end{vmatrix}\\&=-\begin{vmatrix}-2&-3&-3\\1&2&0\\-3&4&0\end{vmatrix}\end{aligned}$$
+Column 3 has only the $-3$ in place $(1,3)$, sign $+$:
+$$-\Bigl(-3\begin{vmatrix}1&2\\-3&4\end{vmatrix}\Bigr)=-(-3\cdot10)=30$$` },
+      { label: "[2]", kind: "q.detops",
+        params: {"d":5,"n":3,"ops":[["swap",1,2],["row",1,2],["add",2,1,3],["all",3]]},
+        stem: R`A $3\times3$ matrix $A$ has $|A|=5$. Find the determinant of the matrix made from $A$ by`,
+        parts: [R`swapping rows 1 and 2;`, R`multiplying row 1 by $2$;`, R`adding $3$ times row 1 to row 2;`, R`multiplying every entry by $3$, that is $|3A|$.`],
+        answer: [R`(1) $-5$`, R`(2) $10$`, R`(3) $5$`, R`(4) $135$`],
+        sol: R`
+**(1)** A swap of two rows changes the sign: $-5$.
+
+**(2)** One row times $2$ multiplies the determinant by $2$: $10$.
+
+**(3)** Adding a multiple of one row to another changes nothing: $5$.
+
+**(4)** All $3$ rows are multiplied by $3$: $|3A|=3^3\cdot5=135$, not $15$.` }
+    ] }
+  }
+});
+
 /* The sealed sheets, written by linear-algebra-app/seal-quizzes.mjs (never by hand). */
 /* SEALED:BEGIN */
-Q.box = {"v":1,"kdf":"PBKDF2-SHA256","iter":600000,"salt":"TCbMpW7oKqaNkyepgdDnyQ==","iv":"eHFoyVs37AOAHwXx","zip":"gzip","ct":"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"};
+Q.box = {"v":1,"kdf":"PBKDF2-SHA256","iter":600000,"salt":"TCbMpW7oKqaNkyepgdDnyQ==","iv":"5N5wYYl2oDUvrRqf","zip":"gzip","ct":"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"};
 /* SEALED:END */
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -6560,7 +7061,7 @@ function answerHTML(q, open) {
     '<details class="mt-2 rounded-2xl inset overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold">' + chev + 'Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3 prose-la min-w-0"><ol class="steps">' + q.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>';
 }
 function qHead(q) {
-  return '<div class="flex flex-wrap items-center gap-2"><h2 class="m-0 text-lg font-semibold tracking-tight">' + q.label + '</h2>' + (q.tag ? pill(esc(q.tag), 'bg-rose-500/10 text-rose-700 dark:text-rose-300') : '') + '</div>';
+  return '<div class="flex flex-wrap items-center gap-2"><h2 class="m-0 text-lg font-semibold tracking-tight">' + (q.label || 'Question') + '</h2>' + (q.tag ? pill(esc(q.tag), 'bg-rose-500/10 text-rose-700 dark:text-rose-300') : '') + '</div>';
 }
 const sectionQ = (id, inner, cls = 'glass rounded-3xl p-4 sm:p-6 mt-4') => '<section id="' + id + '" class="' + cls + ' min-w-0 fade-in">' + inner + '</section>';
 const promptHTML = (q) => '<div class="prose-la mt-2 text-[15px] leading-relaxed min-w-0">' + q.prompt + '</div>';
@@ -6712,7 +7213,7 @@ function scoreHTML() {
   if (st.mode0 !== 'test') return '<div class="mt-5 flex flex-wrap gap-2 no-print">' + again + '<button type="button" data-qz="astest" class="' + U.btnGlass + '">' + U.svg(U.IC.clock, 'w-4 h-4') + 'Take these as a test</button>' + back + '</div>';
   if (!st.finished) return '<div class="mt-5 flex flex-wrap gap-2 no-print"><button type="button" data-qz="finish" class="' + U.btnPrimary + '">' + (st.armed ? 'Finish anyway' : 'Finish and mark') + '</button>' + back + '</div>';
   const { got, total } = score(), pct = total ? Math.round((100 * got) / total) : 0;
-  const per = z.questions.map((q, i) => { const m = st.marks[i], g = m.filter((x) => x.ok).length; return '<span class="inline-flex items-center rounded-full inset px-2.5 py-0.5 text-sm tabular-nums">' + q.label + ' ' + g + '/' + m.length + '</span>'; }).join(' ');
+  const per = z.questions.map((q, i) => { const m = st.marks[i], g = m.filter((x) => x.ok).length; return '<span class="inline-flex items-center rounded-full inset px-2.5 py-0.5 text-sm tabular-nums">' + (q.label || 'Question') + ' ' + g + '/' + m.length + '</span>'; }).join(' ');
   return '<div id="qz-score" class="glass rounded-3xl p-4 sm:p-6 mt-5 min-w-0"><p class="m-0 text-lg">Score: <strong class="tabular-nums">' + got + ' / ' + total + '</strong> <span class="text-slate-500 dark:text-slate-400">(' + pct + '%)</span></p>' +
     '<p class="m-0 mt-1 text-sm text-slate-600 dark:text-slate-300">Time: ' + fmt(st.usedSecs * 1000) + (st.timer0 ? ' of ' + st.timer0 + ' minutes' : '') + (st.timeUp ? ' (the time ran out)' : '') + '. Saved with today’s date under Scores.</p>' +
     '<div class="mt-3 flex flex-wrap gap-1.5">' + per + '</div>' +

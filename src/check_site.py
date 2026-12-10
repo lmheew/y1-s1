@@ -98,7 +98,7 @@ with sync_playwright() as p:
               and page.locator('.exam.soon').count() == 0)
         # Linear Algebra has notes since 24 Nov 2026 and keeps its past papers in two groups; the Calculus final has only past papers
         check(f'{label}: the Linear Algebra and Calculus final cards say what they hold', page.locator('#exam-linear-algebra .e-stats').inner_text().replace('\n', ' ')
-              == '1 of 4 lessons · 30 practice problems · 2 quizzes · 1 past midterm · 3 past finals'
+              == '2 of 4 lessons · 39 practice problems · 4 quizzes · 1 past midterm · 3 past finals'
               and 'Classes 35–59' in page.locator('#exam-linear-algebra .kicker').inner_text()
               and page.locator('#exam-calculus-final .e-stats').inner_text() == '2 past finals', page.locator('#exam-linear-algebra .e-stats').inner_text())
         check(f'{label}: exam picker has no sideways scroll', overflow(page) <= 0, overflow(page))
@@ -112,14 +112,14 @@ with sync_playwright() as p:
             check(f'{label}: {view} tab shows', page.locator(f'#view-{view}').is_visible())
             check(f'{label}: {view} has no sideways scroll', overflow(page) <= 0, overflow(page))
             shot(page, f'{label}-{view}')
-        # one button style: the main actions share one green, and the two app bar buttons look the same
+        # one button style: the main actions share one colour (ink), and the two app bar buttons look the same
         looks = page.evaluate("""(() => {
           const bg = (s) => { const e = document.querySelector(s); return e && getComputedStyle(e).backgroundColor; };
           const main = ['#ss-open', '#view-quizzes .t-go', '#view-quizzes .u-go'].map(bg);
           const bar = ['#theme-btn', '#search-btn'].map((s) => { const c = getComputedStyle(document.querySelector(s)); return [c.backgroundColor, c.borderTopWidth, c.width].join(' '); });
           return { main, bar };
         })()""")
-        check(f'{label}: the main buttons share one green, and the app bar buttons match',
+        check(f'{label}: the main buttons share one colour, and the app bar buttons match',
               all(c and c == looks['main'][0] for c in looks['main']) and looks['bar'][0] == looks['bar'][1], looks)
         locks = page.locator('.sheet.lock').count()
         check(f'{label}: in-class sheets are locked ({locks})', locks >= 1)
@@ -506,9 +506,9 @@ with sync_playwright() as p:
                 page.wait_for_selector('#view-summary .unit')
                 page.wait_for_load_state('load')
                 tiles = page.locator('#view-summary .tile')
-                check(f'{label}: {brand} opens on Summary: four lessons by class number (one taught, three to come), then the habits',
+                check(f'{label}: {brand} opens on Summary: four lessons by class number (two taught, two to come), then the habits',
                       page.locator('#view-summary').is_visible() and page.locator('.brand small').inner_text() == brand
-                      and tiles.count() == 5 and page.locator('#view-summary .tile.upcoming').count() == 3 and page.locator('#view-summary .unit').count() == 1
+                      and tiles.count() == 5 and page.locator('#view-summary .tile.upcoming').count() == 2 and page.locator('#view-summary .unit').count() == 2
                       and page.locator('#view-summary .tile[data-target="su-u1"] .tile-k').inner_text() == 'Classes 35–40'
                       and page.locator('#su-u1 .unit-head .kicker').inner_text().startswith('Classes 35–40 · 24 Nov – 3 Dec')
                       and 'Introduction to matrices' in page.locator('#su-u1 h2').inner_text() and 'Class 37' in page.locator('#su-u1 .unit-note').inner_text(),
@@ -517,8 +517,9 @@ with sync_playwright() as p:
                 shot(page, f'{label}-{slug}-summary')
                 page.click('#tab-practice')
                 page.wait_for_selector('#view-practice .prob')
-                check(f'{label}: {brand} Practice has the problems of 24, 26 and 30 Nov and 1 Dec, ids 1.1 to 1.30', page.locator('#pu1 .prob').count() == 30
-                      and page.locator('#prob-1-1').count() == 1 and page.locator('#prob-1-30').count() == 1 and page.locator('.uring-no').inner_text() == '35–40')
+                check(f'{label}: {brand} Practice has the problems of Classes 35–40 (ids 1.1 to 1.32) and of the determinants (2.1 to 2.7)', page.locator('#pu1 .prob').count() == 32
+                      and page.locator('#prob-1-1').count() == 1 and page.locator('#prob-1-32').count() == 1 and page.locator('#pu2 .prob').count() == 7
+                      and page.locator('#prob-2-7').count() == 1 and page.locator('.uring-no').first.inner_text() == '35–40')
                 page.click('#tab-formulas')
                 page.wait_for_selector('#view-formulas .frow')
                 check(f'{label}: {brand} Formulas has a group per class, labelled with the block and the date', page.locator('#fg-g1 .frow').count() == 9
@@ -657,7 +658,8 @@ with sync_playwright() as p:
         page.wait_for_selector('#view-quizzes .psheet')
         check(f'{label}: Physics quizzes have no sideways scroll', overflow(page) <= 0, overflow(page))
         shot(page, f'{label}-physics-quizzes')
-        check(f'{label}: Physics is drawn in its blue', page.evaluate("getComputedStyle(document.querySelector('#view-quizzes .t-go')).backgroundColor") == 'rgb(31, 75, 143)')
+        check(f'{label}: Physics keeps its blue (the kickers), with ink buttons', page.evaluate("[getComputedStyle(document.querySelector('#view-quizzes .kicker')).color, getComputedStyle(document.querySelector('#view-quizzes .t-go')).backgroundColor]")
+              == ['rgb(46, 77, 125)', 'rgb(31, 30, 29)'])
         check(f'{label}: three practice sets, each Problem 0 and ten problems',
               page.locator('#sets .psheet').count() == 3 and all(page.locator(f'#{s} .prq').count() == 11 for s in ('pa', 'pb', 'pc')))
         plocks = page.locator('#ex .sheet.lock').count()
@@ -739,8 +741,8 @@ with sync_playwright() as p:
         page.wait_for_timeout(300)
         dark = keys()
         page.emulate_media(color_scheme='light')
-        check(f'{label}: the Physics calculator is blue, in light and dark', light == ['rgb(31, 75, 143)', 'rgb(236, 241, 249)']
-              and dark == ['rgb(111, 155, 224)', 'rgb(26, 34, 48)'], (light, dark))
+        check(f'{label}: the calculator is in the page\'s ink and warm greys, in light and dark', light == ['rgb(31, 30, 29)', 'rgb(240, 238, 230)']
+              and dark == ['rgb(242, 240, 232)', 'rgb(48, 48, 46)'], (light, dark))
         page.click('.calc-fab')
         page.wait_for_selector('.calc-panel', state='hidden')
         if PASSWORD:

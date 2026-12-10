@@ -389,10 +389,10 @@ function render(P, { quizzes, past, locked, lockedNos = [], lockedPast = [] }) {
       // a quiz handed out on more than one sheet: `sheet` names each question's sheet, with a heading where one starts
       const part = x.sheet && (i === 0 || qs[i - 1].sheet !== x.sheet) ? `
     <p class="sheet-part">Sheet ${esc(x.sheet)}</p>` : '';
-      index.push(entry('Quizzes', 'quizzes', id, `${searchLabel}${x.sheet ? ` · Sheet ${x.sheet}` : ''} · ${x.label}`, plain([x.stem, ...x.parts].join(' ')), plain(x.answer.join(' ')) + ' ' + searchExtra));
+      index.push(entry('Quizzes', 'quizzes', id, `${searchLabel}${x.sheet ? ` · Sheet ${x.sheet}` : ''}${x.label ? ` · ${x.label}` : ''}`, plain([x.stem, ...x.parts].join(' ')), plain(x.answer.join(' ')) + ' ' + searchExtra));
       return `${part}
     <div class="rq" id="${id}">
-      <div class="stem">${blocks(withPts(x.stem, x.pts)).replace(/^<p>/, `<p><b class="ql">${x.label}</b> `)}</div>
+      <div class="stem">${blocks(withPts(x.stem, x.pts)).replace(/^<p>/, x.label ? `<p><b class="ql">${x.label}</b> ` : '<p>')}</div>
       ${partsList(x.parts)}
       <div class="reveal">${solToggle('Show answer', 'Hide answer', answerBox(x.answer) + `<div class="steps">${blocks(x.sol)}</div>`)}</div>
     </div>`;
