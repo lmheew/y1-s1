@@ -83,6 +83,10 @@ async function audit(page, where) {
   return r;
 }
 
+// A long glide (a deep link far down a page) takes more than a second: wait until the page has stopped moving for a dozen frames
+const stillScroll = (page) => page.evaluate(() => new Promise((res) => { let last = -1, same = 0; const t0 = performance.now();
+  const tick = () => { const y = window.scrollY; if (y === last) same++; else { same = 0; last = y; } if (same >= 12 || performance.now() - t0 > 5000) res(); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); }));
+
 // Contrast: every piece of visible text against the colours behind it (opacity included): 4.5:1, or 3:1 from 24 px (18.7 px bold).
 // Left out: text dimmed on purpose (a map node that doesn't match the search), disabled buttons, and KaTeX's hidden MathML copy.
 const CONTRAST = (sel) => {
@@ -598,7 +602,7 @@ try {
     await page.waitForFunction(() => location.hash === '#/m5/m5-type-7' && document.getElementById('m5-type-7')); await page.waitForTimeout(150);
     let d = await page.$eval('#m5-type-7', (el) => ({ open: el.open, pulse: el.classList.contains('la-pulse'), anim: getComputedStyle(el).animationName, first: !el.parentElement.querySelector('details').isSameNode(el) }));
     if (!d.open || !d.pulse || d.anim !== 'la-pulse' || !d.first) bad('the Cramer question type did not open with a pulse: ' + JSON.stringify(d));
-    await page.waitForTimeout(1000);
+    await stillScroll(page);
     d = await page.$eval('#m5-type-7', (el) => { const b = el.getBoundingClientRect(); return { top: Math.round(b.top), focus: document.activeElement === el, y: Math.round(scrollY) }; });
     if (d.top < 0 || d.top > 200 || !d.focus || d.y < 300) bad('the result did not land on its card: ' + JSON.stringify(d));
     if ((await current(page)) !== '#/m5') bad('#/m5/m5-type-7 does not mark Module 5');
@@ -695,7 +699,7 @@ try {
       if ((await current(page)) !== '#/exam') bad(h + ' does not mark Exam-style practice in the sidebar');
     }
     // A deep link opened directly: the module renders, the card is marked, the page has scrolled to it
-    await page.goto(BASE + '#/m5/m5-rule-3'); await settle(page); await page.waitForTimeout(1200);
+    await page.goto(BASE + '#/m5/m5-rule-3'); await settle(page); await page.waitForTimeout(200); await stillScroll(page);
     d = await page.$eval('#m5-rule-3', (el) => { const b = el.getBoundingClientRect(); return { top: Math.round(b.top), target: el.classList.contains('la-target') }; });
     if (!d.target || d.top < 0 || d.top > 200 || (await current(page)) !== '#/m5') bad('#/m5/m5-rule-3: ' + JSON.stringify(d));
     await audit(page, 'Overview interactions');
@@ -743,6 +747,120 @@ try {
       if (rp.anim !== 'none' || rp.border !== 'rgba(79, 70, 229, 0.55)' || rp.top < 0 || rp.top > 200 || !rp.open) bad('reduced motion deep link: ' + JSON.stringify(rp));
       for (const e of p.page.errors.splice(0)) bad('reduced motion: ' + e);
       await p.ctx.close();
+    }
+  }
+
+  console.log('Module pages with the 80/20 layer: their sections, the sticky section nav, deep links to Core, Shortcuts and Checks, phones, reduced motion, print');
+  {
+    const probe = await newPage(browser, { width: 1280, height: 800 });
+    await probe.page.goto(BASE + '#/'); await settle(probe.page);
+    const LAYERS = await probe.page.evaluate(() => Object.keys(LA.CONTENT).filter((k) => /^m\d$/.test(k) && LA.CONTENT[k].core).map((k) => ({ id: k, core: LA.CONTENT[k].core.length, shortcuts: LA.CONTENT[k].shortcuts.length, checks: LA.CONTENT[k].checks.length, types: LA.CONTENT[k].types.length })));
+    await probe.ctx.close();
+    if (!LAYERS.some((l) => l.id === 'm5')) bad('Module 5 has no 80/20 layer');
+    const NAV = 'Core 20%|Shortcuts|Checks|Rules|Question types|Worked example|Practice';
+    const navState = (page) => page.evaluate(() => {
+      const nav = document.querySelector('.secnav'), strip = nav.querySelector('.secnav-in'), cur = [...nav.querySelectorAll('a[aria-current="true"]')];
+      return { cur: cur.map((a) => a.dataset.sec).join(','), top: Math.round(nav.getBoundingClientRect().top), bottom: Math.round(nav.getBoundingClientRect().bottom),
+        pos: getComputedStyle(nav).position, inView: cur.length === 1 && (() => { const a = cur[0].getBoundingClientRect(), s = strip.getBoundingClientRect(); return a.left >= s.left - 1 && a.right <= s.right + 1; })() };
+    });
+    const topOf = (page, id) => page.evaluate((i) => Math.round(document.getElementById(i).getBoundingClientRect().top), id);
+    const still = stillScroll;
+    for (const L of LAYERS) for (const [w, h, dark] of [[1280, 800, false], [390, 844, true], [360, 760, false]]) {
+      const tag = L.id + ' at ' + w + (dark ? ' dark' : '');
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark });
+      await page.goto(BASE + '#/' + L.id); await settle(page); await page.waitForTimeout(150);
+      // the sections, in order, with every item at its own anchor
+      const st = await page.evaluate((mid) => {
+        const order = ['core', 'shortcuts', 'checks', 'big', 'rules', 'types', 'worked', 'practice'].map((id) => document.getElementById(id));
+        const ids = (pre) => [...document.querySelectorAll('[id^="' + mid + '-' + pre + '-"]')].map((e) => e.id);
+        return { all: order.every(Boolean), inOrder: order.every((el, i) => !i || (order[i - 1] && (order[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING))),
+          nav: [...document.querySelectorAll('.secnav a')].map((a) => a.textContent).join('|'), hrefs: [...document.querySelectorAll('.secnav a')].every((a) => a.getAttribute('href') === '#/' + mid + '/' + a.dataset.sec),
+          core: ids('core'), short: ids('short'), check: ids('check'), flow: [...document.querySelectorAll('#types details')].map((d) => [...d.querySelectorAll('.flow-step > .mlbl')].map((x) => x.textContent).join('>')),
+          links: [...document.querySelectorAll('.core-go')].map((a) => a.dataset.goto).filter((g) => !document.getElementById(g)), full: !!document.getElementById('full') };
+      }, L.id);
+      if (!st.all || !st.inOrder || !st.full) bad(tag + ': the sections are missing or out of order ' + JSON.stringify(st));
+      if (st.nav !== NAV || !st.hrefs) bad(tag + ': section nav ' + st.nav);
+      const want = (pre, n) => Array.from({ length: n }, (_, i) => L.id + '-' + pre + '-' + (i + 1)).join();
+      if (st.core.join() !== want('core', L.core) || st.short.join() !== want('short', L.shortcuts) || st.check.join() !== want('check', L.checks)) bad(tag + ': item anchors ' + JSON.stringify([st.core, st.short, st.check]));
+      if (st.flow.length !== L.types || st.flow.some((f) => f !== 'Method>Trick>Check>Common slip')) bad(tag + ': question types are not laid out Method → Trick → Check → Common slip: ' + st.flow.join(' / '));
+      if (st.links.length) bad(tag + ': Core links to nothing: ' + st.links.join(', '));
+      // the nav: sticky below the top bar; a click scrolls to its section, marks it, keeps the address
+      let n = await navState(page);
+      if (n.pos !== 'sticky') bad(tag + ': the section nav is not sticky');
+      for (const sec of ['types', 'checks', 'worked', 'core']) {
+        await page.click('.secnav a[data-sec="' + sec + '"]'); await still(page); await page.waitForTimeout(250);
+        n = await navState(page);
+        const t = await topOf(page, sec), hash = await page.evaluate(() => location.hash);
+        if (n.cur !== sec || !n.inView) bad(tag + ': after clicking ' + sec + ' the nav marks "' + n.cur + '"' + (n.inView ? '' : ' (its link is scrolled out of the strip)'));
+        if (t < n.bottom - 2 || t > n.bottom + 40) bad(tag + ': ' + sec + ' lands at ' + t + ', the nav ends at ' + n.bottom);
+        if (n.top !== (w < 1024 ? 56 : 0)) bad(tag + ': the nav sits at ' + n.top + ' while scrolled');
+        if (hash !== '#/' + L.id) bad(tag + ': a nav click changed the address to ' + hash);
+      }
+      // scrolling marks the section on screen; the end of the page marks the last one
+      await page.evaluate(() => { const el = document.getElementById('rules'), nb = document.querySelector('.secnav').getBoundingClientRect().bottom; window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - nb - 8); }); await page.waitForTimeout(250);
+      if ((await navState(page)).cur !== 'rules') bad(tag + ': scrolling the rules up to the nav marks "' + (await navState(page)).cur + '"');
+      await page.evaluate(() => { const el = document.getElementById('rules'), nb = document.querySelector('.secnav').getBoundingClientRect().bottom; window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - nb - 200); }); await page.waitForTimeout(250);
+      if ((await navState(page)).cur !== 'checks') bad(tag + ': above the rules (the big idea) the nav should still mark Checks, marks "' + (await navState(page)).cur + '"');
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await page.waitForTimeout(250);
+      n = await navState(page);
+      if (n.cur !== 'practice' || !n.inView) bad(tag + ': the end of the page marks "' + n.cur + '"');
+      await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(250);
+      if (!['', 'core'].includes((await navState(page)).cur)) bad(tag + ': the top of the page marks "' + (await navState(page)).cur + '"');
+      // a Core item's link opens its question type in place: no new page, the details open, the pulse
+      const goto = await page.$eval('#' + L.id + '-core-1 .core-go', (a) => a.dataset.goto);
+      await page.evaluate((g) => { const d = document.getElementById(g); if (d && d.tagName === 'DETAILS') d.open = false; }, goto);
+      const hist = await page.evaluate(() => history.length);
+      await page.click('#' + L.id + '-core-1 .core-go'); await still(page); await page.waitForTimeout(150);
+      const g = await page.evaluate((id) => { const el = document.getElementById(id), b = el.getBoundingClientRect(); return { open: el.tagName !== 'DETAILS' || el.open, pulse: el.classList.contains('la-target'), top: Math.round(b.top), hash: location.hash, hist: history.length }; }, goto);
+      if (!g.open || !g.pulse || g.top < 0 || g.top > 220 || g.hash !== '#/' + L.id || g.hist !== hist) bad(tag + ': the Core link to ' + goto + ': ' + JSON.stringify(g));
+      // Expand all opens every question type
+      await page.evaluate(() => document.querySelectorAll('#types details').forEach((d) => { d.open = false; }));
+      await page.click('#types [data-action="expand-all"]'); await page.waitForTimeout(150);
+      if (!(await page.evaluate(() => [...document.querySelectorAll('#types details')].every((d) => d.open)))) bad(tag + ': Expand all');
+      await audit(page, tag);
+      await ctx.close();
+    }
+    // deep links straight to the new anchors (and to a folded question type) land on them with the pulse
+    for (const L of LAYERS) for (const [w, h] of [[1280, 800], [390, 844]]) {
+      const { ctx, page } = await newPage(browser, { width: w, height: h });
+      for (const a of [L.id + '-core-2', L.id + '-short-' + L.shortcuts, L.id + '-check-1', L.id + '-type-' + L.types, 'shortcuts']) {
+        await page.goto(BASE + '#/' + L.id + '/' + a); await settle(page); await page.waitForTimeout(100); await still(page);
+        const d = await page.evaluate((id) => { const el = document.getElementById(id), b = el.getBoundingClientRect(), nav = document.querySelector('.secnav').getBoundingClientRect();
+          return { target: el.classList.contains('la-target'), open: el.tagName !== 'DETAILS' || el.open, top: Math.round(b.top), below: b.top >= nav.bottom - 2, cur: (document.querySelector('#sidebar [aria-current="page"]') || {}).dataset }; }, a);
+        if (!d.target || !d.open || d.top > 220 || !d.below) bad('#/' + L.id + '/' + a + ' at ' + w + ': ' + JSON.stringify(d));
+      }
+      await audit(page, L.id + ' deep links at ' + w);
+      await ctx.close();
+    }
+    // the Overview's search finds a shortcut and lands on it
+    {
+      const { ctx, page } = await newPage(browser, { width: 1280, height: 800 });
+      await page.goto(BASE + '#/'); await settle(page);
+      await page.click('#ov-q'); await page.keyboard.type('Sarrus'); await page.waitForTimeout(150);
+      const opt = await page.$('#ov-results [data-href="#/m5/m5-short-1"]');
+      if (!opt) bad('search "Sarrus" does not list the Sarrus shortcut');
+      else {
+        await opt.click(); await page.waitForTimeout(100); await still(page);
+        const d = await page.evaluate(() => ({ hash: location.hash, pulse: document.getElementById('m5-short-1').classList.contains('la-target'), top: Math.round(document.getElementById('m5-short-1').getBoundingClientRect().top) }));
+        if (d.hash !== '#/m5/m5-short-1' || !d.pulse || d.top < 0 || d.top > 220) bad('the Sarrus search result: ' + JSON.stringify(d));
+      }
+      await audit(page, 'search to a shortcut');
+      await ctx.close();
+    }
+    // reduced motion: a nav click jumps at once; print leaves the nav out
+    {
+      const { ctx, page } = await newPage(browser, { width: 390, height: 844 }, { reduce: true });
+      await page.goto(BASE + '#/m5'); await settle(page);
+      await page.click('.secnav a[data-sec="worked"]'); await page.waitForTimeout(60);
+      const t = await topOf(page, 'worked'), n = await navState(page);
+      if (t < n.bottom - 2 || t > n.bottom + 40 || n.cur !== 'worked') bad('reduced motion: the nav click does not jump at once: ' + t + ' / ' + JSON.stringify(n));
+      const tr = await page.$eval('.secnav a', (a) => getComputedStyle(a).transitionDuration);
+      if (tr !== '0s') bad('reduced motion: the nav links still animate (' + tr + ')');
+      await page.emulateMedia({ media: 'print' });
+      if ((await page.$eval('.secnav', (e) => getComputedStyle(e).display)) !== 'none') bad('print: the section nav is printed');
+      if ((await page.$eval('#core', (e) => getComputedStyle(e).display)) === 'none') bad('print: Core 20% is not printed');
+      await page.emulateMedia({ media: 'screen' });
+      await ctx.close();
     }
   }
 
@@ -873,15 +991,21 @@ try {
       ['phone-overview-light.png', { width: 390, height: 844 }, false, '#/', false], ['phone-overview-dark.png', { width: 390, height: 844 }, true, '#/', false],
       ['desktop-answer-dark.png', { width: 1280, height: 800 }, true, '#/m1', 'answer'], ['desktop-answer-light.png', { width: 1280, height: 800 }, false, '#/m1', 'answer'],
       ['desktop-m1-dark.png', { width: 1280, height: 900 }, true, '#/m1', false], ['phone-practice.png', { width: 390, height: 844 }, false, '#/m1', 'practice'],
-      ['phone-worked-dark.png', { width: 390, height: 844 }, true, '#/m1', 'worked'], ['desktop-types.png', { width: 1280, height: 900 }, false, '#/m1', 'types']];
+      ['phone-worked-dark.png', { width: 390, height: 844 }, true, '#/m1', 'worked'], ['desktop-types.png', { width: 1280, height: 900 }, false, '#/m1', 'types'],
+      ['m5-desktop-dark.png', { width: 1280, height: 800 }, true, '#/m5', false], ['m5-desktop-light.png', { width: 1280, height: 800 }, false, '#/m5', false],
+      ['m5-desktop-shortcuts-dark.png', { width: 1280, height: 800 }, true, '#/m5', 'shortcuts'], ['m5-desktop-checks-light.png', { width: 1280, height: 800 }, false, '#/m5', 'checks'],
+      ['m5-desktop-types-light.png', { width: 1280, height: 800 }, false, '#/m5', 'types'], ['m5-phone-light.png', { width: 390, height: 844 }, false, '#/m5', false],
+      ['m5-phone-dark.png', { width: 390, height: 844 }, true, '#/m5', false], ['m5-phone-shortcuts-dark.png', { width: 390, height: 844 }, true, '#/m5', 'shortcuts'],
+      ['m5-phone-shortcuts-light.png', { width: 390, height: 844 }, false, '#/m5', 'shortcuts']];
     for (const [file, vp, dark, h, jump] of shots) {
-      const { ctx, page } = await newPage(browser, vp, { dark, dsf: 2 });
+      const { ctx, page } = await newPage(browser, vp, { dark, dsf: 2, reduce: h === '#/m5' });
       await page.goto(BASE + h); await settle(page); await page.waitForTimeout(400);
       if (jump === 'search') { await page.click('#ov-q'); await page.keyboard.type('Cramer'); await page.waitForTimeout(250); }
       else if (jump === 'answer') { await page.evaluate(() => document.querySelector('#worked .tint').scrollIntoView({ block: 'center' })); await page.waitForTimeout(450); }
       else if (jump) {
         if (jump === 'practice') await page.evaluate(() => document.querySelectorAll('#prob-m1 details').forEach((d) => { d.open = true; }));
-        await page.evaluate((j) => document.getElementById(j).scrollIntoView({ block: 'start' }), jump);
+        if (h === '#/m5') await page.click('.secnav a[data-sec="' + jump + '"]'); // through the section nav, as a reader would
+        else await page.evaluate((j) => document.getElementById(j).scrollIntoView({ block: 'start' }), jump);
         await page.waitForTimeout(450);
       }
       await page.screenshot({ path: join(SHOTS, file) });

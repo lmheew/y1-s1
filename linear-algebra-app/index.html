@@ -59,7 +59,8 @@
     --answer-line: rgba(79, 70, 229, .24);
     --answer-glow: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px -18px rgba(79, 70, 229, .5);
     --warn-bg: #FFFBEB; --warn-line: rgba(217, 119, 6, .28);
-    --bad-bg: #FFF1F2; --bad-line: rgba(225, 29, 72, .22);
+    --bad-bg: #FFF1F2; --bad-line: rgba(225, 29, 72, .22); --bad-ink: #BE123C; /* "Not when" and "Common slip" labels */
+    --sub-bg: #FFFFFF;             /* an example box inside a box (shortcuts, checks) */
     --dot: rgba(0, 0, 0, .08);
     --wire: rgba(24, 24, 27, .22);
     --wire-hot: #4F46E5;
@@ -96,7 +97,8 @@
     --answer-line: rgba(129, 140, 248, .25);
     --answer-glow: 0 0 0 1px rgba(129, 140, 248, .04), 0 10px 32px -18px rgba(129, 140, 248, .45);
     --warn-bg: rgba(245, 158, 11, .06); --warn-line: rgba(245, 158, 11, .24);
-    --bad-bg: rgba(244, 63, 94, .06); --bad-line: rgba(244, 63, 94, .24);
+    --bad-bg: rgba(244, 63, 94, .06); --bad-line: rgba(244, 63, 94, .24); --bad-ink: #FDA4AF;
+    --sub-bg: #08080A;
     --dot: rgba(255, 255, 255, .07);
     --wire: rgba(255, 255, 255, .15);
     --wire-hot: rgba(129, 140, 248, .85);
@@ -172,6 +174,7 @@
   ol.steps > li::before { content: counter(st); position: absolute; left: .7rem; top: .62rem; width: 1.45rem; height: 1.45rem;
     border-radius: 99px; display: grid; place-items: center; font-size: .75rem; font-weight: 700;
     background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-line); }
+  @media (max-width: 639px) { ol.steps > li { padding-left: 2.3rem; padding-right: .6rem; } ol.steps > li::before { left: .5rem; } } /* phones: more room for formulas */
 
   #main:focus { outline: none; }
   /* MATLAB code and output, Live Script style */
@@ -306,7 +309,72 @@
     .ov-stage + .ov-stage::before { content: ''; display: block; width: 1px; height: 1.75rem; margin: .5rem auto; background: var(--line-strong); }
   }
 
+  /* ---------- Module pages: the sticky section nav, the 80/20 layer (Core 20%, Exam shortcuts, Fast checks), question types as a flow ---------- */
+  .mpage [id] { scroll-margin-top: 7.5rem; } /* below the phone's top bar and the section nav */
+  @media (min-width: 1024px) { .mpage [id] { scroll-margin-top: 4.75rem; } }
+  .secnav { position: sticky; top: 3.5rem; z-index: 20; margin: 1.25rem -1rem 0; padding: .5rem 1rem; background: var(--bar); border-bottom: 1px solid var(--line);
+    -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); }
+  @media (min-width: 640px) { .secnav { margin-left: -1.5rem; margin-right: -1.5rem; padding-left: 1.5rem; padding-right: 1.5rem; } }
+  @media (min-width: 1024px) { .secnav { top: 0; } }
+  .secnav-in { position: relative; display: flex; gap: .25rem; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .secnav-in::-webkit-scrollbar { display: none; }
+  .secnav a { flex: none; display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0 .8rem; border-radius: 99px; font-size: 13px; font-weight: 500;
+    color: var(--fg); white-space: nowrap; text-decoration: none; transition: color .3s var(--ease), background-color .3s var(--ease), box-shadow .3s var(--ease); }
+  .secnav a:hover { color: var(--fg-strong); }
+  .secnav a[aria-current="true"] { color: var(--accent-ink); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); }
+  .secnav a:focus-visible { outline-offset: -2px; }
+  .mlbl { margin: 0; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--fg); }
+  .mlbl-in { display: block; margin-bottom: .15rem; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--accent-ink); }
+  .core-list { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+  .core-list > li.core-item { margin: 0; padding: 1rem 1.1rem; }
+  .core-item { min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .875rem; border-radius: 1rem; background: var(--inset-bg); border: 1px solid var(--line); }
+  .core-n, .num-chip { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; flex: none; border-radius: .5rem; border: 1px solid var(--line-strong);
+    font-size: 12px; font-weight: 700; color: var(--fg-strong); font-variant-numeric: tabular-nums; }
+  .core-t, .sc-t { margin: .1rem 0 0; font-size: 15.5px; font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; }
+  .sc-t { display: flex; align-items: center; gap: .5rem; margin: 0; }
+  .core-l { margin: .3rem 0 0; }
+  .core-f .katex-display { margin: .5rem 0 .3rem; }
+  .core-why { margin: .4rem 0 0; font-size: 13.5px; line-height: 1.55; }
+  .core-go { display: inline-flex; align-items: center; gap: .35rem; margin-top: .6rem; font-size: 13px; font-weight: 600; line-height: 1.4; color: var(--accent-ink); text-decoration: none; }
+  .core-go:hover span { text-decoration: underline; text-underline-offset: 3px; }
+  .sc-list, .ck-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; margin-top: 1rem; }
+  .sc-item, .ck-item { min-width: 0; padding: 1rem 1.1rem; border-radius: 1rem; background: var(--inset-bg); border: 1px solid var(--line); }
+  .ck-item > p { margin-top: .45rem !important; }
+  .ck-ic { display: grid; place-items: center; width: 1.375rem; height: 1.375rem; flex: none; border-radius: 99px; border: 1px solid var(--accent-line); color: var(--accent-ink); }
+  .sc-dl { margin: .5rem 0 0; display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 1rem; }
+  .sc-dl dt { margin-top: .6rem; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--fg); }
+  .sc-dl dt.sc-not { color: var(--bad-ink); }
+  .sc-dl dd { margin: .15rem 0 0; min-width: 0; }
+  @media (min-width: 640px) { .sc-dl { grid-template-columns: 6.25rem minmax(0, 1fr); row-gap: .55rem; } .sc-dl dt { margin-top: .2rem; } .sc-dl dd { margin: 0; } }
+  .sc-ex { min-width: 0; padding: .55rem .85rem; border-radius: .75rem; background: var(--sub-bg); border: 1px solid var(--line); }
+  .sc-ex > p { margin: .3rem 0; }
+  .sc-ex .katex-display { margin: .35rem 0; }
+  .flow { list-style: none; margin: .9rem 0 0; padding: 0; }
+  .flow > li.flow-step { position: relative; margin: 0; padding: 0 0 .9rem 1.5rem; }
+  .flow > li.flow-step:last-child { padding-bottom: 0; }
+  .flow-step::before { content: ''; position: absolute; left: .3rem; top: 1.05rem; bottom: .15rem; width: 1px; background: var(--line-strong); }
+  .flow-step:last-child::before { display: none; }
+  .flow-step::after { content: ''; position: absolute; left: 0; top: .2rem; width: .65rem; height: .65rem; border-radius: 99px; background: var(--bg); border: 1.5px solid var(--accent); }
+  .flow-step.is-slip::after { border-color: var(--bad-ink); }
+  .flow-step.is-slip > .mlbl { color: var(--bad-ink); }
+  .flow-step > .mlbl { margin-bottom: .15rem; }
+  .flow-step > ul, .flow-step > ol { margin-top: .2rem; margin-bottom: 0; }
+  @media (max-width: 639px) { /* phones: the items share the card's box, with hairlines between them, so formulas keep their width */
+    .core-list, .sc-list, .ck-list { gap: 0; margin-top: .5rem; }
+    .core-list > li.core-item, .sc-item, .ck-item { padding: 1rem 0; background: none; border: 0; border-radius: 0; }
+    .core-list > li.core-item + li.core-item, .sc-item + .sc-item, .ck-item + .ck-item { border-top: 1px solid var(--line); }
+    .core-list > li.core-item:last-child, .sc-item:last-child, .ck-item:last-child { padding-bottom: 0; }
+    .core-item { display: block; }
+    .core-n { float: left; margin: 0 .6rem 0 0; }
+    .core-l { clear: left; padding-top: .2rem; }
+    .sc-ex { padding: .45rem .7rem; }
+  }
+  .full-head { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+  .full-head h2 { margin: 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
+  .full-head p { margin: .3rem 0 0; font-size: 14px; color: var(--fg); }
+
   @media (prefers-reduced-motion: reduce) {
+    .secnav a { transition: none; }
     .fade-in { animation: none; } #sidebar { transition: none; } details > summary .chev { transition: none; }
     .btn-1, .btn-2, .mnode, .mnode-ic, .ov-world, .ov-world.is-anim, .ov-canvas.is-anim, .ov-wire, .ov-anchor, .ov-zbtn { transition: none; }
     .btn-1:hover, .btn-2:hover, .mnode:hover, .mnode:focus-visible { transform: none; }
@@ -2946,46 +3014,191 @@ C.m5.rules = [
 C.m5.types = [
   { name: '2×2 and 3×3: expand where the zeros are',
     looks: String.raw`“Evaluate $\begin{vmatrix} 2 & 0 & 1\\ 3 & 0 & -1\\ 1 & 4 & 2\end{vmatrix}$.”`,
-    steps: [String.raw`Find the row or column with the most zeros.`, String.raw`Expand along it with chessboard signs; zero entries drop out.`, String.raw`Evaluate the $2\times2$ minors.`, String.raw`For a $3\times3$, check with Sarrus.`],
+    steps: [String.raw`Find the row or column with the most zeros.`, String.raw`Expand along it with chessboard signs; zero entries drop out.`, String.raw`Evaluate the $2\times2$ minors.`],
+    check: String.raw`Expand along a second line, or use Sarrus for a $3\times3$: the two values must agree.`,
     tricks: [String.raw`No zeros? Make some: a row addition is free.`, String.raw`A row that is a multiple of another ⇒ $0$ at once.`],
     mistakes: [String.raw`A wrong chessboard sign (it depends on the position, not on the entry).`, String.raw`Using Sarrus on a $4\times4$ — it only works for $3\times3$.`] },
   { name: '4×4 (and larger) by row operations',
     looks: String.raw`“Evaluate this $4\times4$ determinant.”`,
     steps: [String.raw`Use a pivot of $\pm1$ if you can (swap it up and change the sign).`, String.raw`Clear below each pivot with $R_i \leftarrow R_i + cR_j$.`, String.raw`Multiply the diagonal; apply $(-1)^{\text{swaps}}$.`],
+    check: String.raw`Recount the swaps. A matrix of integers must give an integer determinant.`,
     tricks: [String.raw`After clearing one column, expand along it: $4\times4 \to 3\times3$.`, String.raw`Column operations are allowed for determinants too.`, String.raw`If you scale a row to make life easier, divide the answer by that factor.`],
     mistakes: [String.raw`Forgetting the sign of a swap.`, String.raw`Doing $R_i \leftarrow 2R_i - R_j$ (it doubles the determinant).`] },
   { name: 'Rules: |cA|, |AB|, |Aᵀ|, |A⁻¹|',
     looks: String.raw`“$A$ is $3\times3$ with $|A| = 2$. Find $|3A|$, $|A^{-1}|$, $|A^{T}A|$, $|2A^{-1}|$.” True/false statements.`,
     steps: [String.raw`Split the expression into products, transposes and inverses.`, String.raw`Replace each by $|A|$, $1/|A|$, …; pull scalars out as $c^{n}$.`],
+    check: String.raw`Try a diagonal matrix with the same determinant, $\operatorname{diag}(|A|, 1, \dots, 1)$: it obeys every rule, and each value can be worked out for it in your head.`,
     tricks: [String.raw`$|B^{-1}AB| = |A|$: similar matrices share their determinant.`, String.raw`For an orthogonal $A$, $|A|^{2} = |A^{T}A| = 1$, so $|A| = \pm1$.`],
     mistakes: [String.raw`$|cA| = c|A|$.`, String.raw`$|A + B| = |A| + |B|$.`] },
   { name: 'Patterned n×n determinants',
     looks: String.raw`“Find $D_n$, the $n\times n$ determinant with $x$ on the diagonal and $1$ elsewhere”, or with entries $\min(i,j)$, or tridiagonal.`,
     steps: [String.raw`Look for equal row sums, rows that differ by a simple pattern, or many zeros.`, String.raw`Equal row sums: add every row into row 1 and factor the sum out.`,
-      String.raw`Subtract neighbouring rows (or row 1 from the others) to reach a triangular matrix.`, String.raw`Tridiagonal: expand along row 1 to get a recurrence like $D_n = 2D_{n-1} - D_{n-2}$.`, String.raw`Check $n = 1, 2, 3$ against the formula.`],
+      String.raw`Subtract neighbouring rows (or row 1 from the others) to reach a triangular matrix.`, String.raw`Tridiagonal: expand along row 1 to get a recurrence like $D_n = 2D_{n-1} - D_{n-2}$.`],
+    check: String.raw`Check $n = 1, 2, 3$ against the determinant itself.`,
     tricks: [String.raw`$a$ on the diagonal, $b$ elsewhere: $D_n = \bigl(a + (n-1)b\bigr)(a-b)^{n-1}$.`, String.raw`$\min(i,j)$: subtract each row from the next, bottom up: $D_n = 1$.`],
     mistakes: [String.raw`Forgetting the factor taken out of row 1.`, String.raw`A formula that fails for $n = 1$ or $2$ — always test small cases.`] },
   { name: 'Block determinants',
     looks: String.raw`“Solve $\begin{vmatrix} A & B\\ B & A\end{vmatrix} = 0$” with $3\times3$ blocks containing $x$ (a $6\times6$ equation).`,
     steps: [String.raw`Add the bottom block row to the top; subtract the left block column from the right.`, String.raw`Read off $|A+B|\,|A-B|$.`, String.raw`Compute each $3\times3$ (look for patterns) and factor.`, String.raw`Set each factor to $0$.`],
+    check: String.raw`Put each root back into $A + B$ or $A - B$: that block's determinant must be $0$.`,
     tricks: [String.raw`$\begin{vmatrix} A & O\\ C & D\end{vmatrix} = |A||D|$: a zero block makes it a product at once.`, String.raw`Factor as you go; never expand a $6\times6$ into a polynomial.`],
     mistakes: [String.raw`$\begin{vmatrix} A & B\\ C & D\end{vmatrix} = |A||D| - |B||C|$ — false in general.`] },
   { name: 'Vandermonde and factoring a determinant',
     looks: String.raw`“Show that $\begin{vmatrix} 1&a&a^{2}\\1&b&b^{2}\\1&c&c^{2}\end{vmatrix} = (b-a)(c-a)(c-b)$” or evaluate one with numbers.`,
     steps: [String.raw`Subtract row 1 from the others.`, String.raw`Factor $b - a$ and $c - a$ out of the new rows.`, String.raw`What is left is a $2\times2$ equal to $c - b$.`],
+    check: String.raw`Make two of the values equal: the determinant then has two equal rows, so your factored answer must vanish too.`,
     tricks: [String.raw`A determinant that vanishes when $a = b$ has a factor $(b - a)$: guess the factors, then match one coefficient.`],
     mistakes: [String.raw`Mixing up the order of the differences (it decides the sign).`] },
   { name: "Cramer's rule",
     looks: String.raw`“Solve by Cramer's rule”, or “find only $y$”.`,
-    steps: [String.raw`$|A|$; it must be non-zero.`, String.raw`$A_k$: replace column $k$ by $\mathbf b$; compute $|A_k|$.`, String.raw`$x_k = |A_k|/|A|$.`, String.raw`Substitute into one equation to check.`],
+    steps: [String.raw`$|A|$; it must be non-zero.`, String.raw`$A_k$: replace column $k$ by $\mathbf b$; compute $|A_k|$.`, String.raw`$x_k = |A_k|/|A|$.`],
+    check: String.raw`Substitute the roots into every equation.`,
     tricks: [String.raw`For one unknown only, Cramer beats elimination.`, String.raw`$|A| = 0$ ⇒ Cramer says nothing: use elimination (no roots or indeterminate).`],
     mistakes: [String.raw`Replacing a row instead of a column.`] },
   { name: 'Area and volume',
     looks: String.raw`“Area of the triangle with vertices $P, Q, R$.” “Area of the image of a figure under $T$.” “Volume of a parallelepiped.”`,
     steps: [String.raw`Edge vectors from one vertex.`, String.raw`Determinant of the edges; take its absolute value.`, String.raw`Triangle: half; tetrahedron: one sixth. Image under $T$: multiply by the absolute value of $|A|$.`],
+    check: String.raw`An area or a volume is never negative, and three collinear points give $0$.`,
     tricks: [String.raw`Area $0$ ⇔ the points are collinear: a quick test.`],
     mistakes: [String.raw`Using the vertices themselves instead of edge vectors.`, String.raw`A negative area.`] }
 ];
+/* ---------- The 80/20 layer: Core 20%, Exam shortcuts, Fast checks ----------
+   Each example is worked out here from its own matrix with the library, so its numbers are computed, never typed;
+   LA.SHORT.m5.verify() checks every claim the cards make, and tests.mjs checks the rules themselves on random matrices. */
+const SX = {}; // the examples' matrices, shared with verify()
+SX.sarrus = mat([[2, 1, 3], [1, 4, 2], [3, 2, 1]]);
+SX.tri = mat([[3, 1, -2, 5], [0, -2, 4, 1], [0, 0, 1, 7], [0, 0, 0, 2]]);
+SX.anti = mat([[0, 0, 2], [0, 3, 1], [4, 5, 6]]);
+SX.factor = mat([[6, -3, 9], [1, 0, 2], [2, 5, 1]]);
+SX.prop = mat([[1, -2, 3], [4, 0, 5], [-2, 4, -6]]);
+SX.propC = [[F1, LA.I, F(2)], [F(3), F1, F0], [LA.I, F(-1), simp(LA.I.mul(F(2)))]];
+SX.one = mat([[2, 0, 1, 3], [1, 0, -1, 2], [4, 5, 0, 1], [3, 0, 2, -1]]);
+SX.A = mat([[1, 2, -1], [0, 1, 3], [0, 0, -1]]);
+SX.AB = mat([[2, 0, 0], [1, 3, 0], [4, -1, 1]]);
+SX.B = mul(inv(SX.A), SX.AB);
+SX.sys = mat([[1, 2, -1], [2, -1, 1], [1, 1, 2]]);
+SX.rhs = [F(2), F(3), F(9)];
+const diagProd = (A) => A.reduce((p, r, i) => p.mul(r[i]), F1);
+const replaceCol = (A, k, b) => A.map((r, i) => r.map((x, j) => (j === k ? b[i] : x)));
+const sar = sarrus(SX.sarrus), sarLines = (A) => {
+  const [[a, b, c], [d, e, f], [g, h, i]] = A, p = (x, y, z) => texP(x) + '\\cdot ' + texP(y) + '\\cdot ' + texP(z), v = (t) => t[0].mul(t[1]).mul(t[2]);
+  const dn = [[a, e, i], [b, f, g], [c, d, h]], up = [[c, e, g], [a, f, h], [b, d, i]], sd = dn.reduce((s, t) => s.add(v(t)), F0), su = up.reduce((s, t) => s.add(v(t)), F0);
+  return '\\begin{aligned} \\searrow\\ & ' + dn.map((t) => p(...t)).join(' + ') + ' = ' + tex(sd) + ' \\\\ \\nearrow\\ & ' + up.map((t) => p(...t)).join(' + ') + ' = ' + tex(su) +
+    ' \\\\ |A| = {} & ' + tex(sd) + ' - ' + texP(su) + ' = ' + tex(sd.sub(su)) + ' \\end{aligned}';
+}, fac = SX.factor.map((r, i) => (i === 0 ? r.map((x) => x.div(F(3))) : r));
+const oneM = minor(SX.one, 2, 1), y2 = det(replaceCol(SX.sys, 1, SX.rhs)), dSys = det(SX.sys), sol = LA.solve(SX.sys, SX.rhs);
+const sysTeX = '\\begin{cases} ' + SX.sys.map((r, i) => texLin(r.map((a, j) => [a, 'xyz'[j]])) + ' = ' + tex(SX.rhs[i])).join(' \\\\ ') + ' \\end{cases}';
+const row2 = expandLine(SX.sarrus, 'row', 1);
+const rowTwo = (A) => { // row 2 of a 3×3, one cofactor per line so it fits a phone
+  const t = [0, 1, 2].map((j) => ({ a: A[1][j], s: j === 1 ? 1 : -1, m: minor(A, 1, j) })), term = (x, first) => {
+    const c = x.a.mul(F(x.s)), sg = c.sign() < 0 ? (first ? '-' : '- ') : (first ? '' : '+ ');
+    return sg + (c.abs().eq(F1) ? '' : tex(c.abs())) + texDet(x.m);
+  };
+  const val = (x, first) => { const c = x.a.mul(F(x.s)); return (c.sign() < 0 ? (first ? '-' : ' - ') : (first ? '' : ' + ')) + tex(c.abs()) + '\\cdot ' + texP(det(x.m)); };
+  return '\\begin{aligned} |A| &= ' + term(t[0], true) + ' ' + term(t[1]) + ' \\\\ &\\quad ' + term(t[2]) + ' \\\\ &= ' + t.map((x, k) => val(x, k === 0)).join('') + ' \\\\ &= ' + tex(det(A)) + ' \\end{aligned}';
+};
+
+C.m5.core = [
+  { title: '4×4 (and larger) by row operations',
+    line: String.raw`Clear each column below its pivot with row additions, then multiply the diagonal; every swap flips the sign.`,
+    formula: String.raw`R_i \leftarrow R_i + cR_j\ \text{keeps } |A|,\qquad |A| = (-1)^{s}\,u_{11}u_{22}\cdots u_{nn}`,
+    why: 'Quiz 14 asked a triangular 4×4 and a 4×4 by row operations.', to: 'type-2' },
+  { title: 'Expand along the line with the most zeros',
+    line: String.raw`Any row or column gives $|A|$; a line with one entry turns an $n\times n$ into one $(n-1)\times(n-1)$.`,
+    formula: String.raw`|A| = \sum_{j} a_{ij}C_{ij},\qquad C_{ij} = (-1)^{i+j}M_{ij}`,
+    why: 'Quiz 14 asked a 3×3 by expansion and a 6×6 with lines of one entry.', to: 'type-1' },
+  { title: 'Products split, sums do not',
+    line: String.raw`Replace each factor by its determinant; a scalar comes out once per row.`,
+    formula: String.raw`|AB| = |A||B|,\quad |A^{T}| = |A|,\quad |A^{-1}| = \frac{1}{|A|},\quad |kA| = k^{n}|A|`,
+    why: 'Quiz 13 asked a triangular |A|, the product AB and |B| from |AB|.', to: 'type-3' },
+  { title: 'Zero at a glance, and invertibility',
+    line: String.raw`A zero line, two equal lines or proportional lines give $|A| = 0$; $A$ has an inverse exactly when $|A| \ne 0$.`,
+    formula: String.raw`|A| \ne 0 \iff A^{-1}\ \text{exists}`,
+    why: 'Quiz 14 asked a complex 4×4 with two proportional columns.', to: 'rule-4' },
+  { title: 'Patterned n×n and block determinants',
+    line: String.raw`Equal row sums: add every row into row 1 and take the sum out. A zero block: multiply the diagonal blocks.`,
+    formula: String.raw`D_n = \bigl(a + (n-1)b\bigr)(a - b)^{n-1},\qquad \begin{vmatrix} A & O\\ C & D\end{vmatrix} = |A|\,|D|`,
+    why: 'The exam-style practice, modelled on past papers, has a patterned n×n and a block 6×6 question.', to: 'type-4' }
+];
+C.m5.shortcuts = [
+  { title: 'Sarrus for a 3×3',
+    when: String.raw`A $3\times3$ with no row or column of zeros to expand along.`,
+    ex: D('|A| = ' + texDet(SX.sarrus)) + '<p>' + M('\\searrow') + ' the three products down to the right, ' + M('\\nearrow') + ' the three up to the right:</p>' + D(sarLines(SX.sarrus)),
+    not: String.raw`Only for $3\times3$. On a $4\times4$ the same diagonals give a wrong answer (it has 24 products, not 8): use row operations or expansion.`,
+    saves: String.raw`The three $2\times2$ minors and their signs: six products and one subtraction.` },
+  { title: 'Triangular: multiply the diagonal',
+    when: String.raw`Every entry below the main diagonal is $0$ (or every entry above it), for example after row reduction.`,
+    ex: D(texDet(SX.tri) + ' = ' + SX.tri.map((r, i) => texP(r[i])).join('\\cdot ') + ' = ' + tex(det(SX.tri))),
+    not: String.raw`Zeros above the other diagonal don't make a triangle: ` + M('{' + texDet(SX.anti) + ' = ' + tex(det(SX.anti)) + '}') + ', not ' + M('{2\\cdot3\\cdot4 = 24}') + '.',
+    saves: String.raw`The whole expansion: one product.` },
+  { title: 'Take a common factor out of a row',
+    when: String.raw`Every entry of one row (or column) has a common factor $k$: $|A| = k\,|A'|$.`,
+    ex: D(texDet(SX.factor) + ' = 3' + texDet(fac) + ' = 3\\cdot' + texP(det(fac)) + ' = ' + tex(det(SX.factor))),
+    not: String.raw`Once per row only. A factor of the whole matrix comes out $n$ times: $|kA| = k^{n}|A|$, so $|2A| = 8|A|$ for a $3\times3$, not $2|A|$.`,
+    saves: String.raw`Smaller numbers in every product.` },
+  { title: 'Proportional lines give 0',
+    when: String.raw`One row (or column) is a multiple of another, also a complex multiple such as $i$ times a row.`,
+    ex: D(texDet(SX.prop) + ' = 0\\qquad(R_3 = -2R_1)') + D(texDet(SX.propC) + ' = 0\\qquad(R_3 = iR_1)'),
+    not: String.raw`A row can also be a combination of two others and still give $0$, which is hard to see. If no line is a multiple of another, compute: don't guess $0$.`,
+    saves: String.raw`Everything: the answer is $0$ at once.` },
+  { title: 'One entry in a line: expand along it, again and again',
+    when: String.raw`A row or column has a single non-zero entry, as in sparse $5\times5$ and $6\times6$ determinants.`,
+    ex: D('|A| = ' + texDet(SX.one)) + '<p>Column 2 has one entry, ' + M('5') + ', in row 3:</p>' + D('|A| = (-1)^{3+2}\\cdot 5' + texDet(oneM) + ' = -5\\cdot' + texP(det(oneM)) + ' = ' + tex(det(SX.one))),
+    not: String.raw`Recount the sign $(-1)^{i+j}$ inside each smaller determinant: positions change once a row and a column are crossed out. If every line has two or more non-zero entries, row-reduce first.`,
+    saves: String.raw`A $6\times6$ becomes a product of a few numbers and one small determinant.` },
+  { title: String.raw`$|B|$ from $|AB|$`,
+    when: String.raw`$|B|$ is asked, $|A|$ is easy, and the product $AB$ is triangular (or easy too).`,
+    ex: '<p>With ' + M('{A = ' + texMat(SX.A) + '}') + ' and ' + M('{AB = ' + texMat(SX.AB) + '}') + ', both triangular:</p>' +
+      D('|B| = \\frac{|AB|}{|A|} = \\frac{' + SX.AB.map((r, i) => texP(r[i])).join('\\cdot ') + '}{' + SX.A.map((r, i) => texP(r[i])).join('\\cdot ') + '} = \\frac{' + tex(det(SX.AB)) + '}{' + tex(det(SX.A)) + '} = ' + tex(det(SX.B))),
+    not: String.raw`When $|A| = 0$ you cannot divide (and then $|AB| = 0$ whatever $B$ is). $A$ and $B$ must both be square.`,
+    saves: String.raw`Computing $B$, or its determinant, directly.` },
+  { title: "Cramer's rule for one unknown",
+    when: String.raw`A square system with $|A| \ne 0$, when only one unknown is asked (“find only $y$”).`,
+    ex: D(sysTeX) + D('y = \\frac{|A_2|}{|A|} = \\frac{' + tex(y2) + '}{' + tex(dSys) + '} = ' + tex(y2.div(dSys))),
+    not: String.raw`When $|A| = 0$ Cramer's rule says nothing (no roots, or indeterminate): use elimination. With four or more unknowns, elimination is usually faster.`,
+    saves: String.raw`Two determinants instead of solving for every unknown.` }
+];
+C.m5.checks = [
+  { title: 'Compute it two ways',
+    how: String.raw`Expand along a second line, or use Sarrus for a $3\times3$: the two values must agree. A different line catches a wrong sign.`,
+    ex: '<p>The Sarrus example again, along row 2 (signs ' + M('-\\ +\\ -') + '):</p>' + D(rowTwo(SX.sarrus)) + '<p>the same ' + M(tex(sar.value)) + ' ✓</p>' },
+  { title: 'Integers in, integers out',
+    how: String.raw`A matrix of integers has an integer determinant, and a common factor $k$ of a row divides it. If your answer is a fraction, or not a multiple of $k$, look for a slip.`,
+    ex: '<p>In the factor example, row 1 has the factor ' + M('3') + ', and ' + M('|A| = ' + tex(det(SX.factor))) + ' is a multiple of ' + M('3') + ' ✓</p>' },
+  { title: 'Test small cases',
+    how: String.raw`Check a formula for $D_n$ at $n = 1, 2, 3$ against the determinant itself.`,
+    ex: '<p>' + M('3') + ' on the diagonal and ' + M('1') + ' elsewhere, ' + M('n = 2') + ':</p>' + D('\\bigl(3 + 1\\bigr)(3 - 1) = ' + tex(F(8)) + ',\\qquad \\begin{vmatrix} 3 & 1\\\\ 1 & 3\\end{vmatrix} = 9 - 1 = ' + tex(det(mat([[3, 1], [1, 3]])))) },
+  { title: 'Substitute the roots back',
+    how: String.raw`After Cramer's rule (or any elimination), put the roots into every equation, not just one.`,
+    ex: '<p>The Cramer example has ' + M(sol.x.map((v, j) => 'xyz'[j] + ' = ' + tex(v)).join(',\\ ')) + '; each equation holds:</p>' +
+      D('\\begin{aligned}' + SX.sys.map((r, i) => r.map((a, j) => (j ? (a.sign() < 0 ? ' - ' : ' + ') : (a.sign() < 0 ? '-' : '')) + (a.abs().eq(F1) ? '' : tex(a.abs()) + '\\cdot ') + texP(sol.x[j])).join('') + ' &= ' + tex(SX.rhs[i]) + '\\ \\checkmark').join(' \\\\ ') + '\\end{aligned}') }
+];
+LA.SHORT = LA.SHORT || {};
+LA.SHORT.m5 = {
+  ex: SX,
+  verify() {
+    const four = SX.one, s4 = (A) => { // the "Sarrus" pattern pushed to a 4×4: four down-diagonals minus four up-diagonals
+      let s = F0; for (let k = 0; k < 4; k++) { let d = F1, u = F1; for (let i = 0; i < 4; i++) { d = d.mul(A[i][(i + k) % 4]); u = u.mul(A[i][(k - i + 8) % 4]); } s = s.add(d).sub(u); } return s;
+    };
+    const sys = SX.sys, x = sol.x;
+    return [
+      ['Sarrus: the six products give the determinant', sar.value.eq(det(SX.sarrus)) && sar.value.eq(detCofactor(SX.sarrus))],
+      ['Sarrus pushed to a 4×4 gives a wrong answer on the example', !s4(four).eq(det(four))],
+      ['Triangular: the diagonal product', diagProd(SX.tri).eq(det(SX.tri)) && LA.isUpper(SX.tri)],
+      ['Not triangular: the anti-diagonal example is −24, not 24', det(SX.anti).eq(F(-24)) && !det(SX.anti).eq(F(24))],
+      ['A factor 3 out of row 1', det(SX.factor).eq(F(3).mul(det(fac))) && fac.every((r) => r.every((v) => v.d === 1n))],
+      ['|2A| = 8|A| for a 3×3', det(scale(F(2), SX.factor)).eq(F(8).mul(det(SX.factor)))],
+      ['R3 = −2R1 and R3 = iR1 give 0', det(SX.prop).isZero() && SX.prop[2].every((v, j) => v.eq(SX.prop[0][j].mul(F(-2)))) && det(SX.propC).isZero() && SX.propC[2].every((v, j) => simp(v).eq(simp(SX.propC[0][j].mul(LA.I))))],
+      ['Column 2 has one entry, 5 in row 3, and the expansion is right', SX.one.filter((r) => !r[1].isZero()).length === 1 && SX.one[2][1].eq(F(5)) && det(SX.one).eq(F(-5).mul(det(oneM)))],
+      ['A and AB triangular, B = A⁻¹(AB) is an integer matrix, |B| = |AB|/|A|', LA.isUpper(SX.A) && LA.isLower(SX.AB) && eqM(mul(SX.A, SX.B), SX.AB) && SX.B.every((r) => r.every((v) => v.d === 1n)) && det(SX.B).eq(det(SX.AB).div(det(SX.A)))],
+      ["Cramer's y agrees with elimination", !dSys.isZero() && sol.type === 'unique' && y2.div(dSys).eq(x[1])],
+      ['Two ways: the cofactors along row 2 add up to the Sarrus value', [0, 1, 2].reduce((t, j) => t.add(SX.sarrus[1][j].mul(F(j === 1 ? 1 : -1)).mul(det(minor(SX.sarrus, 1, j)))), F0).eq(sar.value) && row2.value.eq(sar.value)],
+      ['Integers: the factor example is a multiple of 3', det(SX.factor).d === 1n && det(SX.factor).n % 3n === 0n],
+      ['Small case: (3 + 1)(3 − 1) = |3 1; 1 3| = 8', det(mat([[3, 1], [1, 3]])).eq(F(8))],
+      ['The roots satisfy every equation', sys.every((r, i) => r.reduce((s, a, j) => s.add(a.mul(x[j])), F0).eq(SX.rhs[i]))]
+    ];
+  }
+};
 C.m5.worked = function () {
   const A = LA.WORKED.m5.A, red = rowReduce(A, { mode: 'ref', unit: false });
   const question = String.raw`<ol class="list-none pl-0 space-y-1.5">
@@ -6293,6 +6506,9 @@ const LA = G.LA, C = LA.CONTENT;
 /* ---------- Routes: #/, #/m5, #/m5/m5-rule-3 (a deep link), #/lab/det, #/exam, #/exam/xmas, #/quizzes/12 ---------- */
 const ruleId = (mid, i) => mid + '-rule-' + (i + 1); // i counts from 0; the ids count from 1
 const typeId = (mid, i) => mid + '-type-' + (i + 1);
+const coreId = (mid, i) => mid + '-core-' + (i + 1); // the 80/20 layer: Core 20%, Exam shortcuts, Fast checks
+const shortId = (mid, i) => mid + '-short-' + (i + 1);
+const checkId = (mid, i) => mid + '-check-' + (i + 1);
 function parse(hash) {
   const parts = String(hash || '').replace(/^#\/?/, '').split('/').filter(Boolean);
   if (!parts.length) return { page: 'home' };
@@ -6308,7 +6524,7 @@ function navKey(hash) {
   return r.page === 'home' ? '#/' : r.page === 'module' ? '#/' + r.id : r.page === 'lab' ? '#/lab/' + r.id
     : r.page === 'exam' ? '#/exam' : r.page === 'quizzes' ? '#/quizzes' : '';
 }
-LA.ROUTE = { parse, navKey, ruleId, typeId };
+LA.ROUTE = { parse, navKey, ruleId, typeId, coreId, shortId, checkId };
 
 /* ---------- The study map ----------
    Syllabus order from left to right: Block 1 (m1–m4) → Block 2 (m5) → Block 3 (m6, m7) → Christmas exam → Block 4 (m8) → Final.
@@ -6512,10 +6728,11 @@ function snippet(text, toks, n = 140) {
   return (a > 0 ? '… ' : '') + text.slice(a, b).trim() + (b < text.length ? ' …' : '');
 }
 
-/* ---------- The index: every module (title, topics, intro), lab and page, then each module's big idea,
-   its rules (title and body) and its question types (title). Built the first time something is searched. ---------- */
-const KIND = { module: 'Module', lab: 'Lab', exam: 'Exam', tool: 'Practice', big: 'Big idea', rule: 'Rule', type: 'Question type' };
-const BOOST = { module: 40, exam: 34, tool: 30, lab: 28, rule: 12, type: 10, big: 4 };
+/* ---------- The index: every module (title, topics, intro), lab and page, then each module's 80/20 layer
+   (Core 20%, Exam shortcuts, Fast checks), its big idea, its rules (title and body) and its question types (title).
+   Built the first time something is searched. ---------- */
+const KIND = { module: 'Module', lab: 'Lab', exam: 'Exam', tool: 'Practice', core: 'Core 20%', short: 'Shortcut', check: 'Fast check', big: 'Big idea', rule: 'Rule', type: 'Question type' };
+const BOOST = { module: 40, exam: 34, tool: 30, lab: 28, core: 16, short: 14, check: 11, rule: 12, type: 10, big: 4 };
 let INDEX = null;
 function build() {
   const recs = [];
@@ -6530,6 +6747,9 @@ function build() {
     const c = C[m.id];
     if (!c) continue;
     const badge = 'Module ' + m.n, node = m.id;
+    (c.core || []).forEach((k, i) => add({ kind: 'core', group: 1, title: plain(k.title), text: plain(k.line + ' $' + k.formula + '$ ' + k.why), show: plain(k.line), href: '#/' + m.id + '/' + coreId(m.id, i), node, badge }));
+    (c.shortcuts || []).forEach((k, i) => add({ kind: 'short', group: 1, title: plain(k.title), text: plain(k.when + ' ' + k.not + ' ' + k.saves), show: plain(k.when), href: '#/' + m.id + '/' + shortId(m.id, i), node, badge }));
+    (c.checks || []).forEach((k, i) => add({ kind: 'check', group: 1, title: plain(k.title), text: plain(k.how), href: '#/' + m.id + '/' + checkId(m.id, i), node, badge }));
     if (c.bigIdea) add({ kind: 'big', group: 1, title: 'Big idea: ' + m.title, text: plain(c.bigIdea), href: '#/' + m.id + '/big', node, badge });
     (c.rules || []).forEach(([t, b], i) => add({ kind: 'rule', group: 1, title: plain(t), text: plain(b), href: '#/' + m.id + '/' + ruleId(m.id, i), node, badge }));
     (c.types || []).forEach((t, i) => add({ kind: 'type', group: 1, title: plain(t.name), text: '', show: plain(t.looks || ''), href: '#/' + m.id + '/' + typeId(m.id, i), node, badge }));
@@ -6550,7 +6770,7 @@ function scoreOf(r, toks, phrase) {
   if (r.ft === phrase) sc += 60; else if (r.ft.startsWith(phrase)) sc += 35; else if (r.ft.includes(phrase)) sc += 25;
   return sc + BOOST[r.kind];
 }
-const GROUPS = [{ id: 'mods', label: 'Modules and tools', cap: 6 }, { id: 'terms', label: 'Rules, definitions and theorems', cap: 8 }];
+const GROUPS = [{ id: 'mods', label: 'Modules and tools', cap: 6 }, { id: 'terms', label: 'Rules, shortcuts and question types', cap: 8 }];
 function search(q) {
   const { phrase, toks } = tokens(q);
   const res = { q: String(q || ''), toks, groups: [], flat: [], nodes: new Set(), total: 0 };
@@ -6606,6 +6826,8 @@ function typeset(el) {
     throwOnError: false, strict: 'ignore', macros: MACROS
   });
   refit(el);
+  // KaTeX's fonts load on first use: measure again once they are in, or a formula that "fitted" in a fallback font may not
+  if (document.fonts && document.fonts.status === 'loading') document.fonts.ready.then(() => { if (el.isConnected) refit(el); });
 }
 
 /* ---------- Fit wide display formulas: stack them when they do not fit their box ---------- */
@@ -6688,7 +6910,10 @@ const IC = {
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   chev: '<path d="M9 6l6 6-6 6"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
-  x: '<path d="M6 6l12 12M18 6L6 18"/>'
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9" fill="currentColor"/>',
+  bolt: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
+  shield: '<path d="M12 3l7 3v5.5c0 4.3-3 7.7-7 9.5-4-1.8-7-5.2-7-9.5V6z"/><path d="M9 12l2.2 2.2L15.5 10"/>'
 };
 
 /* ---------- Small components ---------- */
@@ -6847,6 +7072,120 @@ function practiceCard(mid) {
     '<div id="prob-' + mid + '" class="mt-4" aria-live="polite"></div>', 'rose');
 }
 
+/* ---------- Module pages with the 80/20 layer: a sticky section nav, Core 20%, Exam shortcuts, Fast checks, then the full material ---------- */
+const SECTIONS = [['core', 'Core 20%'], ['shortcuts', 'Shortcuts'], ['checks', 'Checks'], ['rules', 'Rules'], ['types', 'Question types'], ['worked', 'Worked example'], ['practice', 'Practice']];
+function secNav(mid) { // each link is also a deep link (#/m5/core), so it can be copied; a click scrolls without leaving the page
+  return '<nav class="secnav no-print" aria-label="Sections of this module"><div class="secnav-in">' +
+    SECTIONS.map(([id, t]) => '<a href="#/' + mid + '/' + id + '" data-sec="' + id + '">' + t + '</a>').join('') + '</div></nav>';
+}
+const mlbl = (t, cls = '') => '<p class="mlbl' + (cls ? ' ' + cls : '') + '">' + t + '</p>';
+// Where a Core item points: a rule ('rule-4') or a question type ('type-2') of the same module
+function coreTarget(c, mid, to) {
+  const [kind, n] = to.split('-'), i = +n - 1;
+  return kind === 'rule' ? { id: LA.ROUTE.ruleId(mid, i), text: 'Rule: ' + c.rules[i][0] } : { id: LA.ROUTE.typeId(mid, i), text: 'Question type ' + n + ': ' + c.types[i].name };
+}
+function coreCard(c, mid) {
+  const items = c.core.map((k, i) => {
+    const t = coreTarget(c, mid, k.to);
+    return '<li id="' + LA.ROUTE.coreId(mid, i) + '" class="core-item">' +
+      '<span class="core-n" aria-hidden="true">' + (i + 1) + '</span>' +
+      '<div class="min-w-0">' +
+        '<h3 class="core-t">' + k.title + '</h3>' +
+        '<p class="core-l">' + k.line + '</p>' +
+        '<div class="core-f">$$' + k.formula + '$$</div>' +
+        '<p class="core-why"><span class="mlbl-in">Why this matters</span>' + k.why + '</p>' +
+        '<a class="core-go no-print" href="#/' + mid + '/' + t.id + '" data-goto="' + t.id + '"><span>' + t.text + '</span>' + svg(IC.arrow, 'w-3.5 h-3.5 shrink-0') + '</a>' +
+      '</div></li>';
+  }).join('');
+  return card('core', 'target', 'Core 20%', '<p class="mt-0">The results and question types that the quizzes and past papers ask most, ranked. Learn these first; the full material is further down.</p><ol class="core-list">' + items + '</ol>');
+}
+function shortcutsCard(c, mid) {
+  const items = c.shortcuts.map((k, i) => '<article id="' + LA.ROUTE.shortId(mid, i) + '" class="sc-item">' +
+    '<h3 class="sc-t">' + k.title + '</h3>' +
+    '<dl class="sc-dl">' +
+      '<dt>When</dt><dd>' + k.when + '</dd>' +
+      '<dt>Example</dt><dd><div class="sc-ex">' + k.ex + '</div></dd>' +
+      '<dt class="sc-not">Not when</dt><dd>' + k.not + '</dd>' +
+      '<dt>Saves</dt><dd>' + k.saves + '</dd>' +
+    '</dl></article>').join('');
+  return card('shortcuts', 'bolt', 'Exam shortcuts', '<p class="mt-0">Faster ways through the standard questions. Each one says when it works, shows it on its own numbers, and says when not to use it.</p><div class="sc-list">' + items + '</div>');
+}
+function checksCard(c, mid) {
+  const items = c.checks.map((k, i) => '<article id="' + LA.ROUTE.checkId(mid, i) + '" class="ck-item">' +
+    '<h3 class="sc-t"><span class="ck-ic" aria-hidden="true">' + svg(IC.check, 'w-3.5 h-3.5') + '</span><span>' + k.title + '</span></h3>' +
+    '<p class="m-0">' + k.how + '</p>' + (k.ex ? '<div class="sc-ex mt-2.5">' + k.ex + '</div>' : '') + '</article>').join('');
+  return card('checks', 'shield', 'Fast checks', '<p class="mt-0">Ways to test an answer in seconds, before you move on.</p><div class="ck-list">' + items + '</div>');
+}
+// A question type as a flow: Method → Trick → Check → Common slip
+function typesFlowCard(types, mid) {
+  const step = (label, body, cls = '') => '<li class="flow-step' + (cls ? ' ' + cls : '') + '">' + mlbl(label) + body + '</li>';
+  const list = (xs) => '<ul>' + xs.map((s) => '<li>' + s + '</li>').join('') + '</ul>';
+  const body = '<div class="flex justify-end -mt-1 mb-2 no-print"><button type="button" data-action="expand-all" class="' + btnGlass + ' !py-1 text-[13px]">Expand all</button></div>' +
+    types.map((t, i) => '<details id="' + LA.ROUTE.typeId(mid, i) + '" class="inset rounded-2xl mt-2.5 overflow-hidden"' + (i === 0 ? ' open' : '') + '>' +
+      '<summary class="flex items-center gap-3 px-4 py-3 font-semibold"><span class="num-chip">' + (i + 1) + '</span><span class="flex-1 min-w-0">' + t.name + '</span><span class="chev text-zinc-500">' + svg(IC.chev, 'w-4 h-4') + '</span></summary>' +
+      '<div class="px-4 pb-4 text-[15px]">' + mlbl('What it looks like') + '<p class="mt-1 mb-0 italic">' + t.looks + '</p>' +
+        '<ol class="flow">' +
+          step('Method', '<ol class="flow-steps">' + t.steps.map((s) => '<li>' + s + '</li>').join('') + '</ol>') +
+          step('Trick', list(t.tricks)) +
+          (t.check ? step('Check', '<p class="m-0">' + t.check + '</p>') : '') +
+          step('Common slip', list(t.mistakes), 'is-slip') +
+        '</ol></div></details>').join('');
+  return card('types', 'list', 'Common question types & how to solve them', body);
+}
+const fullHead = '<div class="full-head" id="full"><h2>The full material</h2><p>The big idea, every rule, every question type, a worked example and practice.</p></div>';
+// The section nav marks the section on screen (aria-current) and keeps its link in view; clicks scroll without leaving the page
+function initModule(main) {
+  const nav = main.querySelector('.secnav');
+  if (!nav) return null;
+  const strip = nav.querySelector('.secnav-in'), links = Array.from(nav.querySelectorAll('a[data-sec]'));
+  const secs = links.map((a) => document.getElementById(a.dataset.sec));
+  const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let cur = -2, raf = 0, hold = -1, holdT = 0, holdMax = 0;
+  function mark(i) {
+    if (i === cur) return;
+    cur = i;
+    links.forEach((a, k) => { if (k === i) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+    if (i < 0) return;
+    const a = links[i], pad = 24, l = a.offsetLeft - pad, r = a.offsetLeft + a.offsetWidth + pad; // the strip is the links' offsetParent
+    if (l < strip.scrollLeft) strip.scrollLeft = Math.max(0, l);
+    else if (r > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = r - strip.clientWidth;
+  }
+  function update() {
+    raf = 0;
+    if (hold >= 0) return;
+    const line = nav.getBoundingClientRect().bottom + 24;
+    let i = -1;
+    secs.forEach((s, k) => { if (s && s.getBoundingClientRect().top <= line) i = k; });
+    if (i >= 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) i = secs.length - 1; // the end of the page: the last section
+    mark(i);
+  }
+  const release = () => { clearTimeout(holdT); clearTimeout(holdMax); hold = -1; update(); };
+  const onScroll = () => {
+    if (hold >= 0) { clearTimeout(holdT); holdT = setTimeout(release, 160); return; } // a clicked section stays marked until the glide stops
+    if (!raf) raf = requestAnimationFrame(update);
+  };
+  const onClick = (e) => {
+    const a = e.target.closest('a[data-sec]');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const k = links.indexOf(a), el = secs[k];
+    if (!el) return;
+    e.preventDefault();
+    hold = k; mark(k); clearTimeout(holdT); clearTimeout(holdMax);
+    holdT = setTimeout(release, 160); holdMax = setTimeout(release, 4000);
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+    el.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' });
+    el.focus({ preventScroll: true });
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll);
+  nav.addEventListener('click', onClick);
+  update();
+  return () => {
+    window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll);
+    nav.removeEventListener('click', onClick); cancelAnimationFrame(raf); clearTimeout(holdT); clearTimeout(holdMax);
+  };
+}
+
 LA.UI = { card, pageHead, btnPrimary, btnGlass, svg, IC, typeset, esc, store, save, render };
 
 /* ---------- Practice problems ---------- */
@@ -6889,6 +7228,9 @@ function modulePage(id) {
   const m = MODS.find((x) => x.id === id);
   const c = C[id];
   if (!c) return moduleHead(m) + card('soon', 'clock', 'Coming in ' + C.phaseName[m.phase], '<p>This module is part of the next build phase. It will cover:</p><ul>' + m.topics.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>', 'sky');
+  if (c.core) return '<div class="mpage">' + moduleHead(m) + secNav(id) + coreCard(c, id) + shortcutsCard(c, id) + checksCard(c, id) + fullHead +
+    card('big', 'bulb', 'Big idea', c.bigIdea) + rulesCard(c.rules, id) + typesFlowCard(c.types, id) + workedCard(c.worked()) + practiceCard(id) +
+    '<div class="mt-6 flex flex-wrap justify-between gap-2 no-print">' + navButtons(m) + '</div></div>';
   return moduleHead(m) + jumpBar() +
     card('big', 'bulb', 'Big idea', c.bigIdea, 'emerald') +
     rulesCard(c.rules, id) + typesCard(c.types, id) + workedCard(c.worked()) + practiceCard(id) +
@@ -6902,12 +7244,12 @@ function navButtons(m) {
 
 /* ---------- Router (the routes themselves are LA.ROUTE, in la-overview) ---------- */
 // A deep link lands on its card: open it (and any <details> around it), scroll to it and pulse its border once
-function goAnchor(el) {
+function goAnchor(el, inPage) { // inPage: a link on the same page, so the glide starts from where the reader is
   if (el.tagName === 'DETAILS') el.open = true;
   for (let p = el.parentElement; p; p = p.parentElement) if (p.tagName === 'DETAILS') p.open = true;
   refit(el);
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  window.scrollTo(0, 0);
+  if (!inPage) window.scrollTo(0, 0);
   if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
   el.classList.add('la-target');
   el.focus({ preventScroll: true });
@@ -6937,6 +7279,7 @@ function render() {
   if (r.page === 'module' && C[r.id]) { if (!current[r.id]) newProblem(r.id); else renderProblem(r.id); }
   typeset(main);
   if (r.page === 'home' && LA.MAPUI) labCleanup = LA.MAPUI.init(main) || null;
+  if (r.page === 'module' && C[r.id] && C[r.id].core) labCleanup = initModule(main);
   if (r.page === 'lab' && labUI(r.id)) labCleanup = labUI(r.id).init(main) || null;
   if (r.page === 'exam' && LA.EXAMUI) labCleanup = LA.EXAMUI.init(main) || null;
   if (r.page === 'quizzes' && LA.QUIZUI) labCleanup = LA.QUIZUI.init(main, r.sub) || null;
@@ -6949,6 +7292,8 @@ function render() {
 
 /* ---------- Events ---------- */
 document.addEventListener('click', (e) => {
+  const go = e.target.closest('[data-goto]'); // a deep link to a card on the same page: no new page, just the glide and the pulse
+  if (go && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) { const t = document.getElementById(go.getAttribute('data-goto')); if (t && $('#main').contains(t)) { e.preventDefault(); goAnchor(t, true); return; } }
   const jump = e.target.closest('[data-jump]');
   if (jump) { const t = document.getElementById(jump.getAttribute('data-jump')); if (t) t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); return; }
   const el = e.target.closest('[data-action]'); if (!el) return;

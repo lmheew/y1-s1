@@ -753,6 +753,147 @@ test('Quizzes: Mixed uses only the modules taught so far; Common mistakes mixes 
 });
 
 /* ---------- The Overview (la-overview): routes and deep links, the study map, plain text, the search ---------- */
+/* ---------- The 80/20 layer on the module pages: Core 20%, Exam shortcuts, Fast checks ---------- */
+const LAYER = Object.keys(LA.CONTENT).filter((k) => /^m\d$/.test(k) && LA.CONTENT[k].core);
+test('The 80/20 layer: ranked Core items, shortcuts and checks, each complete, with a Check on every question type', () => {
+  const C = LA.CONTENT;
+  ok(LAYER.includes('m5'), 'Module 5 has its layer');
+  for (const id of LAYER) {
+    const c = C[id];
+    ok(c.core.length >= 3 && c.core.length <= 6, id + ': 3–6 Core items, not ' + c.core.length);
+    for (const k of c.core) {
+      ok(k.title && k.line && k.formula && k.why && /^(rule|type)-\d+$/.test(k.to || ''), id + ' core "' + k.title + '": every field');
+      const [kind, n] = k.to.split('-');
+      ok(kind === 'rule' ? !!c.rules[n - 1] : !!c.types[n - 1], id + ' core "' + k.title + '" points at ' + k.to + ', which exists');
+      ok(!/WHY\d/.test(k.why), id + ' core "' + k.title + '": its evidence is written');
+    }
+    ok(c.shortcuts.length >= 3 && c.shortcuts.every((s) => s.title && s.when && s.ex && s.not && s.saves), id + ': each shortcut has when, an example, when not, and what it saves');
+    ok(c.checks.length >= 2 && c.checks.every((s) => s.title && s.how), id + ': each fast check says how');
+    ok(c.types.every((t) => t.check), id + ': every question type has a Check');
+    ok(LA.SHORT[id] && typeof LA.SHORT[id].verify === 'function', id + ': its examples are verified');
+    const texts = [...c.core.flatMap((k) => [k.title, k.line, '$$' + k.formula + '$$', k.why]), ...c.shortcuts.flatMap((s) => [s.title, s.when, s.ex, s.not, s.saves]),
+      ...c.checks.flatMap((s) => [s.title, s.how].concat(s.ex ? [s.ex] : [])), ...c.types.map((t) => t.check)];
+    texts.forEach((s, i) => checkMarkup(s, id + ' layer text ' + (i + 1)));
+  }
+});
+for (const id of LAYER) test(id + ': every claim of its Core, shortcut and check examples holds', () => { for (const [label, good] of LA.SHORT[id].verify()) ok(good, label); });
+test('Shortcuts and checks hold (Module 5) on random exact matrices, and fail where the cards say they do', () => {
+  const R = LA.rng(20261210);
+  const rint = (n, lo = -4, hi = 5) => Array.from({ length: n }, () => Array.from({ length: n }, () => F(R.int(lo, hi))));
+  const rfr = (n) => Array.from({ length: n }, () => Array.from({ length: n }, () => F(R.int(-6, 6), R.int(1, 3))));
+  const other = (n, i) => { let j = R.int(0, n - 2); if (j >= i) j++; return j; };
+  const diagProd = (M) => M.reduce((p, r, i) => p.mul(r[i]), F1);
+  // Sarrus: right on every 3×3; its pattern pushed to a 4×4 is usually wrong
+  const s3 = (A) => { const [[a, b, c], [d, e, f], [g, h, i]] = A; return a.mul(e).mul(i).add(b.mul(f).mul(g)).add(c.mul(d).mul(h)).sub(c.mul(e).mul(g)).sub(a.mul(f).mul(h)).sub(b.mul(d).mul(i)); };
+  const s4 = (A) => { let s = F0; for (let k = 0; k < 4; k++) { let d = F1, u = F1; for (let i = 0; i < 4; i++) { d = d.mul(A[i][(i + k) % 4]); u = u.mul(A[i][(k - i + 8) % 4]); } s = s.add(d).sub(u); } return s; };
+  let s4wrong = 0;
+  for (let t = 0; t < 300; t++) {
+    const A = t % 2 ? rint(3) : rfr(3);
+    ok(s3(A).eq(det(A)) && s3(A).eq(detCofactor(A)), 'Sarrus = |A|: ' + str(A));
+    if (!s4(rint(4)).eq(det(rint(4)))) s4wrong++;
+  }
+  ok(s4wrong > 250, 'the Sarrus pattern on a 4×4 is usually wrong: ' + s4wrong + ' of 300');
+  // triangular: the diagonal; zeros above the other diagonal: (−1)^{n(n−1)/2} times the anti-diagonal, so the plain product is wrong for n = 2, 3, 6, 7
+  for (let n = 2; n <= 6; n++) for (let t = 0; t < 25; t++) {
+    const U = rint(n), L = rint(n), A = rint(n);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { if (i > j) U[i][j] = F0; if (i < j) L[i][j] = F0; if (i + j < n - 1) A[i][j] = F0; }
+    ok(det(U).eq(diagProd(U)) && det(L).eq(diagProd(L)), 'triangular: the product of the diagonal');
+    const anti = A.reduce((p, r, i) => p.mul(r[n - 1 - i]), F1), sgn = (n * (n - 1) / 2) % 2 ? -1 : 1;
+    ok(det(A).eq(anti.mul(F(sgn))), 'zeros above the anti-diagonal: (−1)^{n(n−1)/2} × its product');
+    if (sgn < 0 && !anti.isZero()) ok(!det(A).eq(anti), 'n = ' + n + ': the anti-diagonal product alone has the wrong sign');
+  }
+  // row operations, a factor of one row, the transpose, |kA| = kⁿ|A| (not k|A|)
+  for (let t = 0; t < 200; t++) {
+    const n = R.int(2, 5), A = rfr(n), d = det(A), i = R.int(0, n - 1), j = other(n, i);
+    const k = F(R.nz(-4, 4), R.int(1, 3)), c = F(R.int(-4, 4), R.int(1, 2)), g = F(R.int(2, 5));
+    const rowMap = (f) => A.map((r, q) => (q === i ? r.map((x, p) => f(x, p)) : r));
+    const sw = A.map((r, q) => (q === i ? A[j] : q === j ? A[i] : r));
+    ok(det(sw).eq(d.neg()), 'a swap changes the sign');
+    ok(det(rowMap((x) => x.mul(k))).eq(d.mul(k)), 'scaling a row by k scales |A| by k');
+    ok(det(rowMap((x, p) => x.add(c.mul(A[j][p])))).eq(d), 'adding a multiple of another row changes nothing');
+    ok(det(rowMap((x, p) => x.mul(F(2)).sub(A[j][p]))).eq(d.mul(F(2))), 'R_i ← 2R_i − R_j doubles |A|');
+    ok(det(rowMap((x) => x.mul(g))).eq(g.mul(d)), 'a factor of one row comes out once');
+    ok(det(T(A)).eq(d), '|Aᵀ| = |A|');
+    ok(det(scale(k, A)).eq(k.pow(n).mul(d)), '|kA| = kⁿ|A|');
+    if (!d.isZero() && !k.pow(n).eq(k)) ok(!det(scale(k, A)).eq(k.mul(d)), '|kA| is not k|A|');
+  }
+  // products split, sums don't; |B| = |AB|/|A|
+  let sumWrong = 0;
+  for (let t = 0; t < 150; t++) {
+    const n = R.int(2, 4), A = rfr(n), B = rint(n), dA = det(A), dB = det(B);
+    ok(det(mul(A, B)).eq(dA.mul(dB)), '|AB| = |A||B|');
+    if (!dA.isZero()) ok(det(inv(A)).eq(dA.inv()) && dB.eq(det(mul(A, B)).div(dA)), '|A⁻¹| = 1/|A| and |B| = |AB|/|A|');
+    if (!det(add(A, B)).eq(dA.add(dB))) sumWrong++;
+  }
+  ok(sumWrong > 120, '|A + B| is usually not |A| + |B|: ' + sumWrong + ' of 150');
+  // proportional lines (also complex multiples) give 0
+  for (let t = 0; t < 120; t++) {
+    const n = R.int(2, 5), i = R.int(0, n - 1), j = other(n, i), m = t % 2 ? simp(new Cx(F(R.int(-2, 2)), F(R.nz(-2, 2)))) : F(R.int(-3, 3), R.int(1, 2));
+    const A = rint(n); A[i] = A[j].map((x) => simp(x.mul(m)));
+    const B = rint(n); for (let r = 0; r < n; r++) B[r][i] = simp(B[r][j].mul(m));
+    ok(simp(det(A)).isZero() && simp(det(B)).isZero(), 'a row or column that is a multiple of another gives 0');
+  }
+  // any line expands to |A|; a line with one entry gives entry × sign × minor
+  for (let t = 0; t < 120; t++) {
+    const n = R.int(2, 5), A = rfr(n), d = det(A), k = R.int(0, n - 1);
+    const sgn = (i, j) => F((i + j) % 2 ? -1 : 1);
+    let row = F0, col = F0;
+    for (let q = 0; q < n; q++) { row = row.add(A[k][q].mul(sgn(k, q)).mul(det(minor(A, k, q)))); col = col.add(A[q][k].mul(sgn(q, k)).mul(det(minor(A, q, k)))); }
+    ok(row.eq(d) && col.eq(d), 'cofactor expansion along row and column ' + (k + 1));
+    const B = rint(n + 1), i = R.int(0, n), j = R.int(0, n);
+    for (let r = 0; r <= n; r++) if (r !== i) B[r][j] = F0;
+    ok(det(B).eq(B[i][j].mul(sgn(i, j)).mul(det(minor(B, i, j)))), 'one entry in a column: entry × (−1)^{i+j} × its minor');
+  }
+  // Cramer's rule, and the roots satisfy every equation
+  let cramer = 0;
+  for (let t = 0; t < 150 && cramer < 80; t++) {
+    const n = R.int(2, 4), A = rint(n), b = Array.from({ length: n }, () => F(R.int(-6, 6))), d = det(A);
+    if (d.isZero()) continue;
+    cramer++;
+    const s = LA.solve(A, b);
+    for (let k = 0; k < n; k++) ok(det(A.map((r, q) => r.map((x, p) => (p === k ? b[q] : x)))).div(d).eq(s.x[k]), 'Cramer: x_k = |A_k|/|A|');
+    ok(A.every((r, q) => r.reduce((acc, a, p) => acc.add(a.mul(s.x[p])), F0).eq(b[q])), 'the roots satisfy every equation');
+  }
+  ok(cramer >= 80, 'enough invertible systems: ' + cramer);
+  // a on the diagonal and b elsewhere: (a + (n−1)b)(a − b)^{n−1}, for n = 1 to 6 (the small cases the check tests)
+  for (let n = 1; n <= 6; n++) for (const [a, b] of [[3, 1], [2, -1], [0, 2], [5, 5], [F(1, 2), 3], [-4, 2]]) {
+    const fa = F(a), fb = F(b), Dn = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? fa : fb)));
+    ok(det(Dn).eq(fa.add(F(n - 1).mul(fb)).mul(fa.sub(fb).pow(n - 1))), 'D_' + n + ' with a = ' + a + ', b = ' + b);
+  }
+  // block determinants: a zero block gives |A||D|; |A B; B A| = |A + B||A − B|; |A B; C D| is usually not |A||D| − |B||C|
+  let blockWrong = 0;
+  const blk = (P, Q, S, U) => [...P.map((r, i) => r.concat(Q[i])), ...S.map((r, i) => r.concat(U[i]))];
+  for (let t = 0; t < 60; t++) {
+    const k = R.int(2, 3), A = rint(k), B = rint(k), Cm = rint(k), Dm = rint(k), O = zeros(k, k);
+    ok(det(blk(A, O, Cm, Dm)).eq(det(A).mul(det(Dm))) && det(blk(A, B, O, Dm)).eq(det(A).mul(det(Dm))), 'a zero block: |A||D|');
+    ok(det(blk(A, B, B, A)).eq(det(add(A, B)).mul(det(sub(A, B)))), '|A B; B A| = |A + B||A − B|');
+    if (!det(blk(A, B, Cm, Dm)).eq(det(A).mul(det(Dm)).sub(det(B).mul(det(Cm))))) blockWrong++;
+  }
+  ok(blockWrong > 50, '|A B; C D| is usually not |A||D| − |B||C|: ' + blockWrong + ' of 60');
+  // integers in, integers out; a factor of a row divides |A|
+  for (let t = 0; t < 120; t++) {
+    const n = R.int(2, 5), A = rint(n, -6, 6), g = R.int(2, 6), i = R.int(0, n - 1);
+    A[i] = A[i].map((x) => x.mul(F(g)));
+    const d = det(A);
+    ok(d.d === 1n && d.n % BigInt(g) === 0n, 'an integer matrix has an integer determinant, and a factor of a row divides it');
+  }
+  // Vandermonde: the product of the differences; two equal values give 0
+  for (let t = 0; t < 60; t++) {
+    const [a, b, c] = [0, 1, 2].map(() => F(R.int(-5, 5))), V = (x, y, z) => [x, y, z].map((v) => [F1, v, v.mul(v)]);
+    ok(det(V(a, b, c)).eq(b.sub(a).mul(c.sub(a)).mul(c.sub(b))) && det(V(a, a, c)).isZero() && det(V(a, b, b)).isZero(), 'Vandermonde, and two equal values give 0');
+  }
+  // area: never negative; three collinear points give 0
+  for (let t = 0; t < 60; t++) {
+    const P = [F(R.int(-5, 5)), F(R.int(-5, 5))], Q = [F(R.int(-5, 5)), F(R.int(-5, 5))], s = F(R.int(-3, 3), R.int(1, 2));
+    const Rp = [P[0].add(s.mul(Q[0].sub(P[0]))), P[1].add(s.mul(Q[1].sub(P[1])))];
+    ok(det([[Q[0].sub(P[0]), Q[1].sub(P[1])], [Rp[0].sub(P[0]), Rp[1].sub(P[1])]]).isZero(), 'three collinear points: area 0');
+  }
+  // the rules on diag(a, 1, …, 1), the check for rule questions
+  for (const n of [2, 3, 4]) for (const a of [F(2), F(-3), F(1, 2)]) for (const k of [F(2), F(-1), F(3)]) {
+    const Dg = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i !== j ? F0 : i === 0 ? a : F1)));
+    ok(det(Dg).eq(a) && det(scale(k, Dg)).eq(k.pow(n).mul(a)) && det(inv(Dg)).eq(a.inv()) && det(mul(Dg, Dg)).eq(a.mul(a)) && det(T(Dg)).eq(a), 'the rules hold for diag(' + a + ', 1, …)');
+  }
+});
 test('Overview: routes, deep links and the sidebar link each page marks', () => {
   const P = LA.ROUTE.parse, K = LA.ROUTE.navKey, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   for (const h of ['', '#', '#/', '#//']) ok(same(P(h), { page: 'home' }), 'home: ' + h);
@@ -766,6 +907,8 @@ test('Overview: routes, deep links and the sidebar link each page marks', () => 
   ok(same(P('#/quizzes/12'), { page: 'quizzes', sub: '12' }) && same(P('#/quizzes'), { page: 'quizzes', sub: '' }), 'quizzes');
   ok(P('#/m10').page === 'missing' && P('#/nope').page === 'missing', 'missing pages');
   ok(K('#/m5/m5-rule-3') === '#/m5' && K('#/m5') === '#/m5' && K('#/exam/xmas') === '#/exam' && K('#/exam') === '#/exam', 'navKey: modules and the exam');
+  ok(LA.ROUTE.coreId('m5', 0) === 'm5-core-1' && LA.ROUTE.shortId('m5', 1) === 'm5-short-2' && LA.ROUTE.checkId('m5', 0) === 'm5-check-1', 'the anchors of the 80/20 layer');
+  ok(P('#/m5/m5-core-1').anchor === 'm5-core-1' && P('#/m5/m5-short-2').anchor === 'm5-short-2' && P('#/m5/m5-check-1').anchor === 'm5-check-1' && K('#/m5/m5-core-1') === '#/m5', 'they are deep links');
   ok(K('#/quizzes/11') === '#/quizzes' && K('') === '#/' && K('#/lab/rref') === '#/lab/rref' && K('#/nope') === '', 'navKey: the rest');
   ok(LA.ROUTE.ruleId('m5', 2) === 'm5-rule-3' && LA.ROUTE.typeId('m5', 1) === 'm5-type-2', 'ids count from 1');
 });
@@ -823,7 +966,11 @@ test('Overview: plain text from TeX and HTML, for search results', () => {
 test('Overview: the search index is built from the content, in plain text', () => {
   const S = LA.SEARCH, C = LA.CONTENT, idx = S.index();
   const written = C.modules.filter((m) => C[m.id]);
-  ok(idx.length === 16 + written.reduce((s, m) => s + (C[m.id].bigIdea ? 1 : 0) + C[m.id].rules.length + C[m.id].types.length, 0), 'one record per node, big idea, rule and question type: ' + idx.length);
+  const layerLen = (c) => (c.core || []).length + (c.shortcuts || []).length + (c.checks || []).length;
+  ok(idx.length === 16 + written.reduce((s, m) => s + (C[m.id].bigIdea ? 1 : 0) + C[m.id].rules.length + C[m.id].types.length + layerLen(C[m.id]), 0), 'one record per node, big idea, rule, question type, Core item, shortcut and check: ' + idx.length);
+  for (const m of written) for (const [list, anchor, kind] of [['core', 'coreId', 'core'], ['shortcuts', 'shortId', 'short'], ['checks', 'checkId', 'check']]) {
+    (C[m.id][list] || []).forEach((k, i) => ok(idx.some((x) => x.href === '#/' + m.id + '/' + LA.ROUTE[anchor](m.id, i) && x.kind === kind && x.title === S.plain(k.title)), m.id + ' ' + kind + ' ' + (i + 1) + ' is in the index'));
+  }
   for (const m of written) {
     C[m.id].rules.forEach((r, i) => ok(idx.some((x) => x.href === '#/' + m.id + '/' + LA.ROUTE.ruleId(m.id, i) && x.title === S.plain(r[0])), m.id + ' rule ' + (i + 1)));
     C[m.id].types.forEach((t, i) => ok(idx.some((x) => x.href === '#/' + m.id + '/' + LA.ROUTE.typeId(m.id, i) && x.title === S.plain(t.name)), m.id + ' type ' + (i + 1)));
@@ -848,9 +995,11 @@ test('Overview: search finds LDU, Cramer, Eigenvalues, Hermitian and Cayley–Ha
   ok(hrefs('quizzes')[0] === '#/quizzes' && hrefs('exam-style')[0] === '#/exam' && hrefs('christmas')[0] === '#/exam/xmas' && hrefs('rref solver')[0] === '#/lab/rref', 'pages and labs');
   const ldu = S.search('LDU');
   ok(ldu.nodes.has('m7') && !ldu.nodes.has('m5') && ldu.groups.map((g) => g.id).join() === 'mods,terms', 'LDU lights its node; two groups');
-  ok(ldu.groups[0].items.every((i) => ['module', 'lab', 'exam', 'tool'].includes(i.kind)) && ldu.groups[1].items.every((i) => ['big', 'rule', 'type'].includes(i.kind)), 'modules and tools, then rules and terms');
+  ok(ldu.groups[0].items.every((i) => ['module', 'lab', 'exam', 'tool'].includes(i.kind)) && ldu.groups[1].items.every((i) => ['core', 'short', 'check', 'big', 'rule', 'type'].includes(i.kind)), 'modules and tools, then rules and terms');
+  ok(hrefs('Sarrus').includes('#/m5/m5-short-1') && hrefs('proportional').includes('#/m5/m5-short-4') && hrefs('two ways').includes('#/m5/m5-check-1'), 'shortcuts and checks are found: ' + hrefs('Sarrus'));
+  ok(S.search('Sarrus').flat.find((i) => i.href === '#/m5/m5-short-1').label === 'Shortcut', 'a shortcut is labelled as one');
   for (const q of ['zzzz', '   ', '']) { const z = S.search(q); ok(z.total === 0 && !z.flat.length && !z.groups.length && !z.nodes.size, 'no results for "' + q + '"'); }
-  ok(S.search('cramer').flat[1].titleHTML === '<mark>Cramer</mark>&#39;s rule', 'the query is marked in the title');
+  ok(S.search('cramer').flat.find((i) => i.href === '#/m5/m5-rule-9').titleHTML === '<mark>Cramer</mark>&#39;s rule', 'the query is marked in the title');
   ok(S.highlight('a <b> & Cramer’s', ['cramer']) === 'a &lt;b&gt; &amp; <mark>Cramer</mark>’s', 'highlight escapes HTML');
   ok(S.highlight('Cayley–Hamilton', S.tokens('cayley-hamilton').toks) === '<mark>Cayley–Hamilton</mark>', 'dashes fold together');
   ok(S.fold('2 × 2') === '2 x 2' && S.fold('Aᵀ').length === 'Aᵀ'.length && S.fold('É') === 'e', 'folding keeps the length');

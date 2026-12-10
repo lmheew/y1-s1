@@ -1,5 +1,6 @@
 // Safety net for the public site: fails if a formula or sentence that exists only in the private in-class sheets or
-// past midterms appears on a public Math page (the exam pages, math/<exam>/index.html, and the picker, math/index.html).
+// past midterms appears on a public Math page (the exam pages, math/<exam>/index.html, and the picker, math/index.html),
+// or in the Linear Algebra study app (linear-algebra-app/index.html, whose maths is raw TeX in its scripts; its sealed box is left out).
 // Wording the public follow-ups share on purpose ("Compute the limits of the following") is not counted. Needs the
 // private sources: run `node src/math/build.mjs open` first.
 //   node src/math/leakcheck.mjs
@@ -40,7 +41,14 @@ const shared = ['content.mjs', 'followups.mjs', 'extras.mjs', 'integrals/content
   'linear-algebra/content.mjs', 'linear-algebra/followups.mjs', 'linear-algebra/extras.mjs']
   .map((f) => fs.readFileSync(path.join(SRC, f), 'utf8')).join('\n');
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-let leaks = 0, checked = 0;
+// the study app: its source as written (String.raw TeX) and with the backslashes of ordinary JS strings undone; the sealed box is ciphertext
+const appFile = path.join(ROOT, 'linear-algebra-app', 'index.html');
+if (!fs.existsSync(appFile)) { console.error('error: linear-algebra-app/index.html is missing; update leakcheck.mjs to match the site'); process.exit(1); }
+const appSrc = fs.readFileSync(appFile, 'utf8');
+if (!/\/\* SEALED:BEGIN \*\/[\s\S]*?\/\* SEALED:END \*\//.test(appSrc)) { console.error('error: the study app has no sealed box markers; update leakcheck.mjs to match it'); process.exit(1); }
+const appRaw = appSrc.replace(/\/\* SEALED:BEGIN \*\/[\s\S]*?\/\* SEALED:END \*\//, '');
+const app = appRaw + '\n' + appRaw.replace(/\\\\/g, '\\');
+let leaks = 0, checked = 0, appLeaks = 0;
 for (const x of privateQs) {
   const src = [x.stem, ...x.parts, ...x.answer, x.sol].join('\n');
   const maths = [...src.matchAll(/\$\$([\s\S]*?)\$\$|\$([^$]*)\$/g)].map((m) => (m[1] || m[2]).trim()).filter((t) => t.length >= 10);
@@ -50,13 +58,16 @@ for (const x of privateQs) {
     if (shared.includes(t)) continue;
     checked++;
     if (pub.includes('encoding="application/x-tex">' + esc(t))) { leaks++; console.log('formula in the public page:', t); }
+    if (app.includes(t)) { appLeaks++; console.log('formula in the Linear Algebra study app:', t); }
   }
   for (const t of words) {
     if (shared.includes(t)) continue;
     checked++;
     if (pub.includes(esc(t))) { leaks++; console.log('text in the public page:', t); }
+    if (app.includes(t) || app.includes(esc(t))) { appLeaks++; console.log('text in the Linear Algebra study app:', t); }
   }
 }
 const ids = (pub.match(/id="(rq\d+|p\d{4}\w*)-q\d+"/g) || []).length + (index.match(/"id":"(rq\d+|p\d{4}\w*)-q\d+"/g) || []).length;
 console.log(`checked ${checked} private formulas and sentences (${quizzes.length + intQuizzes.length} in-class sheets in inclass.mjs, ${inclassFiles.join(', ')}, and ${past.length} past papers in ${pastFiles.join(', ')}) against ${exams.length + 1} pages: ${leaks} in public; private question ids: ${ids}`);
-process.exit(leaks || ids ? 1 : 0);
+console.log(`and against the Linear Algebra study app (linear-algebra-app/index.html, its sealed box left out): ${appLeaks} in it`);
+process.exit(leaks || ids || appLeaks ? 1 : 0);
