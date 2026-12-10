@@ -34,39 +34,110 @@
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
 <style>
-  :root { color-scheme: light; --accent: #059669; --accent-soft: rgba(16, 185, 129, .14); }
-  html.dark { color-scheme: dark; --accent: #34d399; --accent-soft: rgba(52, 211, 153, .14); }
+  /* ---------- Colour tokens: light on :root, dark on html.dark. Every surface, line and text colour comes from here. ---------- */
+  :root {
+    color-scheme: light;
+    --bg: #FAFAFA;                 /* the page and the map's canvas */
+    --fg: #52525B;                 /* running text, descriptions, notes */
+    --fg-strong: #18181B;          /* headings, bold text and maths */
+    --fg-faint: #71717A;           /* the faintest text (4.8:1 on white) */
+    --line: rgba(0, 0, 0, .08);    /* hairlines */
+    --line-strong: rgba(0, 0, 0, .16);
+    --card: #FFFFFF;
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+    --inset-bg: #FAFAFA;           /* a box inside a card */
+    --bar: rgba(250, 250, 250, .86);
+    --sidebar-bg: #FFFFFF;
+    --accent: #4F46E5;
+    --accent-ink: #4338CA;         /* accent text */
+    --on-accent: #FFFFFF;
+    --accent-soft: rgba(79, 70, 229, .07);
+    --accent-line: rgba(79, 70, 229, .32);
+    --mark-bg: rgba(79, 70, 229, .13);
+    --pulse: rgba(79, 70, 229, .55);
+    --answer-bg: #F8F8FF;          /* final-answer callouts (.tint) */
+    --answer-line: rgba(79, 70, 229, .24);
+    --answer-glow: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px -18px rgba(79, 70, 229, .5);
+    --warn-bg: #FFFBEB; --warn-line: rgba(217, 119, 6, .28);
+    --bad-bg: #FFF1F2; --bad-line: rgba(225, 29, 72, .22);
+    --dot: rgba(0, 0, 0, .08);
+    --wire: rgba(24, 24, 27, .22);
+    --wire-hot: #4F46E5;
+    --node: #FFFFFF;
+    --node-line: rgba(0, 0, 0, .08);
+    --node-line-hover: rgba(0, 0, 0, .22);
+    --node-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+    --pop-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 16px 40px -16px rgba(0, 0, 0, .22);
+    --btn1-bg: #18181B; --btn1-fg: #FFFFFF; --btn1-hover: #27272A;
+    --btn2-bg: #FFFFFF; --btn2-fg: #52525B; --btn2-hover-fg: #18181B; --btn2-line: rgba(0, 0, 0, .1); --btn2-line-hover: rgba(0, 0, 0, .22);
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  html.dark {
+    color-scheme: dark;
+    --bg: #08080A;
+    --fg: #A1A1AA;
+    --fg-strong: #F4F4F5;
+    --fg-faint: #A1A1AA;
+    --line: rgba(255, 255, 255, .08);
+    --line-strong: rgba(255, 255, 255, .16);
+    --card: linear-gradient(180deg, rgba(255, 255, 255, .04) 0%, rgba(255, 255, 255, .01) 100%);
+    --card-shadow: none;
+    --inset-bg: #0C0C0E;
+    --bar: rgba(8, 8, 10, .84);
+    --sidebar-bg: #09090B;
+    --accent: #818CF8;
+    --accent-ink: #A5B4FC;
+    --on-accent: #0B0B12;
+    --accent-soft: rgba(129, 140, 248, .12);
+    --accent-line: rgba(129, 140, 248, .35);
+    --mark-bg: rgba(129, 140, 248, .26);
+    --pulse: rgba(129, 140, 248, .5);
+    --answer-bg: #0D0D11;
+    --answer-line: rgba(129, 140, 248, .25);
+    --answer-glow: 0 0 0 1px rgba(129, 140, 248, .04), 0 10px 32px -18px rgba(129, 140, 248, .45);
+    --warn-bg: rgba(245, 158, 11, .06); --warn-line: rgba(245, 158, 11, .24);
+    --bad-bg: rgba(244, 63, 94, .06); --bad-line: rgba(244, 63, 94, .24);
+    --dot: rgba(255, 255, 255, .07);
+    --wire: rgba(255, 255, 255, .15);
+    --wire-hot: rgba(129, 140, 248, .85);
+    --node: #0C0C0E;
+    --node-line: rgba(255, 255, 255, .1);
+    --node-line-hover: rgba(255, 255, 255, .3);
+    --node-shadow: none;
+    --pop-shadow: 0 0 0 1px rgba(255, 255, 255, .02), 0 20px 48px -12px rgba(0, 0, 0, .8);
+    --btn1-bg: #FAFAFA; --btn1-fg: #09090B; --btn1-hover: #FFFFFF;
+    --btn2-bg: rgba(255, 255, 255, .03); --btn2-fg: #A1A1AA; --btn2-hover-fg: #F4F4F5; --btn2-line: rgba(255, 255, 255, .1); --btn2-line-hover: rgba(255, 255, 255, .24);
+  }
   html { -webkit-text-size-adjust: 100%; }
-  body { background: #eef3f8; overflow-x: hidden; }
-  html.dark body { background: #070b16; }
+  body { background: var(--bg); color: var(--fg); overflow-x: hidden; }
 
-  /* The soft wash behind everything */
-  #bg { position: fixed; inset: 0; z-index: -1; pointer-events: none;
-    background:
-      radial-gradient(42rem 32rem at 8% -6%, rgba(16, 185, 129, .20), transparent 62%),
-      radial-gradient(38rem 30rem at 100% 4%, rgba(56, 189, 248, .20), transparent 62%),
-      radial-gradient(44rem 34rem at 70% 105%, rgba(139, 92, 246, .16), transparent 62%),
-      linear-gradient(180deg, #f3f7fb, #ecf1f7); }
-  html.dark #bg { background:
-      radial-gradient(42rem 32rem at 8% -6%, rgba(16, 185, 129, .16), transparent 62%),
-      radial-gradient(38rem 30rem at 100% 4%, rgba(56, 189, 248, .12), transparent 62%),
-      radial-gradient(44rem 34rem at 70% 105%, rgba(139, 92, 246, .14), transparent 62%),
-      linear-gradient(180deg, #0a1020, #060912); }
+  /* Two inks: running text in --fg, headings, bold text and maths in --fg-strong.
+     A box with its own text colour (amber notes, rose mistakes, indigo labels, buttons) passes that colour on instead. */
+  :where(h1, h2, h3, h4, strong, b, th, summary, .font-semibold, .font-bold) { color: var(--strong, var(--fg-strong)); }
+  .katex { color: var(--strong, var(--fg-strong)); }
+  :where([class*="text-amber-"], [class*="text-rose-"], [class*="text-emerald-"], [class*="text-indigo-"], [class*="text-sky-"], [class*="text-violet-"], .btn-1, .btn-2) { --strong: currentColor; }
+  html input, html select, html textarea { color: var(--fg-strong); }
 
-  /* Glass panels */
-  .glass { background: rgba(255, 255, 255, .62); border: 1px solid rgba(255, 255, 255, .75);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 12px 32px -16px rgba(15, 23, 42, .22);
-    -webkit-backdrop-filter: blur(16px) saturate(150%); backdrop-filter: blur(16px) saturate(150%); }
-  html.dark .glass { background: rgba(17, 24, 39, .58); border-color: rgba(148, 163, 184, .16);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 12px 32px -16px rgba(0, 0, 0, .7); }
-  .glass-bar { background: rgba(248, 250, 252, .72); border-color: rgba(148, 163, 184, .25);
-    -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); }
-  html.dark .glass-bar { background: rgba(10, 15, 28, .72); border-color: rgba(148, 163, 184, .14); }
-  .inset { background: rgba(255, 255, 255, .55); border: 1px solid rgba(148, 163, 184, .22); }
-  html.dark .inset { background: rgba(2, 6, 23, .35); border-color: rgba(148, 163, 184, .14); }
-  .tint { background: var(--accent-soft); border: 1px solid rgba(16, 185, 129, .28); }
-  .warn { background: rgba(245, 158, 11, .12); border: 1px solid rgba(245, 158, 11, .32); }
-  .bad { background: rgba(244, 63, 94, .10); border: 1px solid rgba(244, 63, 94, .28); }
+  /* Buttons: the main action is an ink pill (.btn-1), the others quiet pills with a hairline (.btn-2) */
+  .btn-1, .btn-2 { transition: background-color .3s var(--ease), border-color .3s var(--ease), color .3s var(--ease), transform .3s var(--ease), box-shadow .3s var(--ease); }
+  .btn-1 { background: var(--btn1-bg); color: var(--btn1-fg); border: 1px solid transparent; box-shadow: 0 1px 2px rgba(0, 0, 0, .1); }
+  .btn-1:hover { background: var(--btn1-hover); transform: translateY(-1px); }
+  .btn-2 { background: var(--btn2-bg); color: var(--btn2-fg); border: 1px solid var(--btn2-line); box-shadow: var(--card-shadow); }
+  .btn-2:hover { color: var(--btn2-hover-fg); border-color: var(--btn2-line-hover); transform: translateY(-1px); }
+  .btn-2[aria-pressed="true"] { color: var(--fg-strong); border-color: var(--accent-line); }
+  .btn-1:active, .btn-2:active { transform: none; }
+  .btn-1:disabled, .btn-2:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+  .icon-chip { background: var(--inset-bg); border: 1px solid var(--line); color: var(--fg-strong); }
+  .logo-chip { background: var(--btn1-bg); color: var(--btn1-fg); }
+
+  /* Surfaces: cards, bars, boxes inside cards, answer callouts, notes */
+  .glass { background: var(--card); border: 1px solid var(--line); box-shadow: var(--card-shadow); }
+  .glass-bar { background: var(--bar); border-color: var(--line); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); }
+  #sidebar.glass-bar { background: var(--sidebar-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .inset { background: var(--inset-bg); border: 1px solid var(--line); }
+  .tint { background: var(--answer-bg); border: 1px solid var(--answer-line); box-shadow: var(--answer-glow); }
+  .warn { background: var(--warn-bg); border: 1px solid var(--warn-line); }
+  .bad { background: var(--bad-bg); border: 1px solid var(--bad-line); }
 
   /* Maths never widens the page: wide formulas scroll in their own box */
   .katex-display { overflow-x: auto; overflow-y: hidden; padding: .35rem .1rem; margin: .55rem 0; }
@@ -77,17 +148,17 @@
   .katex-display, .scroll-x, .step { position: relative; }
   .katex { font-size: 1.06em; }
   .katex-display::-webkit-scrollbar, .scroll-x::-webkit-scrollbar { height: 6px; }
-  .katex-display::-webkit-scrollbar-thumb, .scroll-x::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, .35); border-radius: 99px; }
+  .katex-display::-webkit-scrollbar-thumb, .scroll-x::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 99px; }
 
   /* Running text. :where() keeps these weaker than any Tailwind utility on the same element. */
   :where(.prose-la) p { margin: .5rem 0; line-height: 1.65; }
   :where(.prose-la) ul { list-style: disc; padding-left: 1.25rem; margin: .4rem 0; }
   :where(.prose-la) ol { list-style: decimal; padding-left: 1.4rem; margin: .4rem 0; }
   :where(.prose-la) li { margin: .28rem 0; line-height: 1.6; padding-left: .1rem; }
-  :where(.prose-la) li::marker { color: rgba(100, 116, 139, .9); }
+  :where(.prose-la) li::marker { color: var(--fg-faint); }
   :where(.prose-la) strong { font-weight: 650; }
-  :where(.prose-la) code, code.inl { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em;
-    background: rgba(148, 163, 184, .18); padding: .05rem .3rem; border-radius: .35rem; }
+  :where(.prose-la) code, code.inl { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; color: var(--strong, var(--fg-strong));
+    background: var(--inset-bg); border: 1px solid var(--line); padding: .02rem .3rem; border-radius: .35rem; }
 
   /* Collapsibles */
   details > summary { cursor: pointer; list-style: none; }
@@ -100,25 +171,21 @@
   ol.steps > li { counter-increment: st; position: relative; padding: .55rem .75rem .55rem 2.6rem; border-radius: .85rem; margin: .45rem 0; }
   ol.steps > li::before { content: counter(st); position: absolute; left: .7rem; top: .62rem; width: 1.45rem; height: 1.45rem;
     border-radius: 99px; display: grid; place-items: center; font-size: .75rem; font-weight: 700;
-    background: var(--accent); color: #fff; }
-  html.dark ol.steps > li::before { color: #052e1f; }
+    background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-line); }
 
   #main:focus { outline: none; }
   /* MATLAB code and output, Live Script style */
   .mcode, .mout { font: 500 .82rem/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow-x: auto; margin: .55rem 0 0; padding: .6rem .85rem; border-radius: .7rem; }
-  .mcode { background: rgba(241, 245, 249, .85); border: 1px solid rgba(148, 163, 184, .35); border-left: 3px solid #0ea5e9; color: #0f172a; }
-  .mout { background: transparent; border: 1px dashed rgba(148, 163, 184, .45); border-left: 3px solid #10b981; color: #334155; margin-top: .35rem; }
-  html.dark .mcode { background: rgba(2, 6, 23, .55); border-color: rgba(148, 163, 184, .2); border-left-color: #38bdf8; color: #e2e8f0; }
-  html.dark .mout { border-color: rgba(148, 163, 184, .25); border-left-color: #34d399; color: #cbd5e1; }
+  .mcode { background: var(--inset-bg); border: 1px solid var(--line); border-left: 3px solid var(--accent); color: var(--fg-strong); }
+  .mout { background: transparent; border: 1px dashed var(--line-strong); border-left: 3px solid var(--fg-faint); color: var(--fg); margin-top: .35rem; }
   /* Entry grids in the labs: a matrix of boxes in round brackets */
   .matwrap { position: relative; display: inline-grid; gap: .35rem; padding: .45rem .85rem; align-items: center; }
   .matwrap::before, .matwrap::after { content: ''; position: absolute; top: 0; bottom: 0; width: .6rem; border: 2px solid currentColor; opacity: .45; }
   .matwrap::before { left: 0; border-right: 0; border-radius: .75rem 0 0 .75rem; }
   .matwrap::after { right: 0; border-left: 0; border-radius: 0 .75rem .75rem 0; }
   .cell { width: 3.4rem; text-align: center; font: 500 .95rem/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: .42rem .15rem;
-    border-radius: .6rem; background: rgba(255, 255, 255, .75); border: 1px solid rgba(148, 163, 184, .4); color: inherit; }
-  html.dark .cell { background: rgba(2, 6, 23, .45); border-color: rgba(148, 163, 184, .25); }
-  .cell::placeholder { color: rgba(100, 116, 139, .55); }
+    border-radius: .6rem; background: var(--node); border: 1px solid var(--line-strong); color: var(--fg-strong); }
+  .cell::placeholder { color: var(--fg-faint); opacity: .75; }
   .cell:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
   .cell.cell-bad { outline: 2px solid #f43f5e; outline-offset: 1px; }
   .cell.cell-ok { outline: 2px solid #10b981; outline-offset: 1px; }
@@ -128,35 +195,144 @@
   .augbar { width: 2px; align-self: stretch; background: currentColor; opacity: .4; border-radius: 2px; }
   @media (max-width: 420px) { .cell { width: 2.85rem; font-size: .9rem; } .matwrap { gap: .28rem; padding: .4rem .75rem; } }
   #sidebar { transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
-  .nav-link[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .nav-link[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
   .ring-accent:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   button:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visible, input:focus-visible, textarea:focus-visible {
     outline: 2px solid var(--accent); outline-offset: 2px; }
-  .fade-in { animation: fade .25s ease both; }
+  .fade-in { animation: fade .3s var(--ease) both; }
   @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-  @media (prefers-reduced-motion: reduce) { .fade-in { animation: none; } #sidebar { transition: none; } details > summary .chev { transition: none; } }
-  @media print { #sidebar, #topbar, #scrim, .no-print { display: none !important; } .lg\:pl-72 { padding-left: 0 !important; } .glass { box-shadow: none; backdrop-filter: none; } }
+
+  /* A section reached by a deep link (#/m5/m5-rule-3) pulses its border once; it takes the focus without a ring */
+  .la-target:focus { outline: none; }
+  .la-pulse { animation: la-pulse 2.2s var(--ease) both; }
+  @keyframes la-pulse {
+    0% { border-color: var(--pulse); box-shadow: 0 0 0 0 var(--pulse); }
+    35% { border-color: var(--pulse); box-shadow: 0 0 0 6px rgba(129, 140, 248, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(129, 140, 248, 0); }
+  }
+
+  /* ---------- Overview: the study map ---------- */
+  #main.is-wide { max-width: none; }
+  @media (min-width: 1024px) { #main.is-wide { padding-top: 1.75rem; padding-left: 2rem; padding-right: 2rem; } }
+  .ov-canvas { position: relative; margin-top: 1.25rem; }
+  .ov-top { position: relative; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem .625rem; }
+  .ov-searchwrap { position: relative; flex: 1 1 18rem; max-width: 40rem; min-width: 0; }
+  .ov-search { display: flex; align-items: center; gap: .5rem; height: 2.75rem; padding: 0 .5rem 0 .8rem; border-radius: .75rem;
+    background: var(--node); border: 1px solid var(--node-line); box-shadow: var(--pop-shadow); color: var(--fg); }
+  .ov-search:focus-within { border-color: var(--accent-line); outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ov-search input { flex: 1; min-width: 0; height: 100%; background: transparent; border: 0; padding: 0; font-size: 16px; color: var(--fg-strong); text-overflow: ellipsis; }
+  @media (min-width: 768px) { .ov-search input { font-size: 14px; } }
+  .ov-search input:focus, .ov-search input:focus-visible { outline: none; }
+  .ov-search input::placeholder { color: var(--fg-faint); opacity: 1; }
+  .ov-kbd { flex: none; font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: .3rem .4rem; border-radius: .375rem;
+    border: 1px solid var(--line-strong); background: var(--inset-bg); color: var(--fg); white-space: nowrap; }
+  .ov-pill { flex: none; display: inline-flex; align-items: center; gap: .375rem; height: 2rem; padding: 0 .75rem; border-radius: 99px; font-size: 12px; font-weight: 500;
+    background: var(--node); border: 1px solid var(--node-line); color: var(--fg); box-shadow: var(--node-shadow); white-space: nowrap; }
+  .ov-pill b { color: var(--fg-strong); font-weight: 600; }
+  .ov-results { position: absolute; left: 0; right: 0; top: calc(100% + .375rem); max-height: min(60vh, 28rem); overflow-y: auto; overscroll-behavior: contain;
+    padding: .375rem; border-radius: .75rem; background: var(--node); border: 1px solid var(--node-line); box-shadow: var(--pop-shadow); text-align: left; }
+  .ov-gh { margin: 0; padding: .5rem .625rem .3rem; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--fg); }
+  .ov-opt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .15rem .75rem; align-items: start; padding: .5rem .625rem; border-radius: .5rem; cursor: pointer; scroll-margin: .375rem; }
+  .ov-opt[aria-selected="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); }
+  .ov-opt-t { font-size: 13.5px; font-weight: 600; line-height: 1.35; color: var(--fg-strong); overflow-wrap: anywhere; }
+  .ov-opt-k { font-weight: 500; color: var(--fg); }
+  .ov-opt-s { grid-column: 1 / -1; font-size: 12px; line-height: 1.5; color: var(--fg); overflow-wrap: anywhere; }
+  .ov-opt-b { font-size: 11px; font-weight: 500; line-height: 1; padding: .25rem .4rem; border-radius: .375rem; border: 1px solid var(--line-strong); color: var(--fg); white-space: nowrap; }
+  .ov-results mark { background: var(--mark-bg); color: var(--fg-strong); border-radius: .2rem; padding: 0 .08em; }
+  .ov-empty { margin: 0; padding: .875rem .75rem; font-size: 13px; line-height: 1.5; color: var(--fg); }
+  .ov-empty b { color: var(--fg-strong); }
+
+  /* The map's nodes: one look in both layouts */
+  .mnode { position: relative; display: flex; flex-direction: column; gap: .5rem; padding: .75rem .8rem .7rem; border-radius: .75rem; min-width: 0;
+    background: var(--node); border: 1px solid var(--node-line); box-shadow: var(--node-shadow); color: var(--fg); text-decoration: none; -webkit-tap-highlight-color: transparent;
+    transition: transform .3s var(--ease), border-color .3s var(--ease), box-shadow .3s var(--ease), opacity .3s var(--ease); }
+  .mnode:hover, .mnode:focus-visible { transform: translateY(-2px); border-color: var(--node-line-hover); }
+  .mnode:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mnode-ic { flex: none; width: 28px; height: 28px; color: var(--fg); transition: color .3s var(--ease); }
+  .mnode:hover .mnode-ic, .mnode:focus-visible .mnode-ic, .mnode.is-rel .mnode-ic { color: var(--accent); }
+  .mnode-tx { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+  .mnode-t { font-size: 13.5px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; color: var(--fg-strong); }
+  .mnode-s { font-size: 11px; line-height: 1.35; color: var(--fg); }
+  .mnode.is-done { border-color: var(--accent-line); }
+  .mnode.is-done:hover, .mnode.is-done:focus-visible { border-color: var(--accent); }
+  .mnode-badge { position: absolute; top: .55rem; right: .55rem; width: 14px; height: 14px; border-radius: 99px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); }
+  .mnode.is-rel { border-color: var(--accent-line); }
+  .mnode.is-hit { border-color: var(--accent-line); }
+  .mnode.is-dim { opacity: .32; }
+  .ov-wire { fill: none; stroke: var(--wire); stroke-width: 1; transition: stroke .3s var(--ease), opacity .3s var(--ease); }
+  .ov-anchor { fill: var(--bg); stroke: var(--wire); stroke-width: 1; transition: stroke .3s var(--ease); }
+  .ov-wire.is-hot { stroke: var(--wire-hot); }
+  .ov-anchor.is-hot { stroke: var(--wire-hot); fill: var(--accent); }
+  .ov-wires.is-search .ov-wire, .ov-wires.is-search .ov-anchor { opacity: .35; }
+  .ov-col-l { margin: 0; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--accent-ink); white-space: nowrap; }
+  .ov-col-n { margin: .2rem 0 0; font-size: 12px; line-height: 1.3; color: var(--fg-strong); font-weight: 500; }
+  .ov-col-d { margin: .2rem 0 0; font-size: 11px; line-height: 1.35; color: var(--fg); }
+  .ov-zbtn { width: 2.25rem; height: 2.25rem; display: grid; place-items: center; border-radius: .5rem; background: var(--node); border: 1px solid var(--node-line);
+    color: var(--fg); box-shadow: var(--node-shadow); transition: color .3s var(--ease), border-color .3s var(--ease); }
+  .ov-zbtn:hover { color: var(--fg-strong); border-color: var(--node-line-hover); }
+  .ov-after { max-width: 56rem; margin: 0 auto; }
+
+  /* From 768 px: a canvas with a dot grid; the nodes and the wires share one transformed layer */
+  @media (min-width: 768px) {
+    .ov-canvas { height: clamp(31rem, calc(100svh - 10.5rem), 56rem); overflow: hidden; border: 1px solid var(--line); border-radius: 1rem; cursor: grab; touch-action: pan-y;
+      background-color: var(--bg); background-image: radial-gradient(circle, var(--dot) 1px, transparent 1.3px);
+      background-size: var(--grid, 20px) var(--grid, 20px); background-position: var(--gx, 0px) var(--gy, 0px); }
+    .ov-canvas.is-panning { cursor: grabbing; }
+    .ov-top { position: absolute; top: 1rem; left: 1rem; right: 1rem; }
+    .ov-world { position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); transform-origin: 0 0; user-select: none; -webkit-user-select: none;
+      transform: translate(var(--tx, 0px), var(--ty, 0px)) scale(var(--s, 1)); }
+    .ov-world.is-anim { transition: transform .45s var(--ease); }
+    .ov-canvas.is-anim { transition: background-size .45s var(--ease), background-position .45s var(--ease); }
+    .ov-canvas { user-select: none; -webkit-user-select: none; }
+    .ov-top { user-select: text; -webkit-user-select: text; }
+    .ov-results { max-height: min(28rem, calc(var(--cvh, 40rem) - 6rem)); }
+    .ov-wires { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+    .ov-stage, .ov-grid { display: contents; }
+    /* a stage's heading heads its column; the Final's only shows on phones */
+    .ov-stage-h { position: absolute; left: var(--x); top: 0; width: calc(var(--nw) + 2rem); }
+    .ov-stage-h.ov-m-only { display: none; }
+    .mnode { position: absolute; left: var(--x); top: var(--y); width: var(--nw); height: var(--nh); cursor: pointer; }
+    .ov-zoom { position: absolute; left: .75rem; bottom: .75rem; z-index: 5; display: flex; gap: .25rem; }
+  }
+  /* Phones: the stages stacked, no transform, no zoom */
+  @media (max-width: 767px) {
+    .ov-wires, .ov-zoom { display: none; }
+    .ov-top { margin-bottom: 1.25rem; }
+    .ov-results { max-height: 65vh; z-index: 30; }
+    .ov-stage-h { margin: 0 0 .625rem; }
+    .ov-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .625rem; }
+    .mnode { min-height: 6.5rem; }
+    .mnode.is-wide { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: .75rem; min-height: 4.5rem; }
+    .ov-stage + .ov-stage::before { content: ''; display: block; width: 1px; height: 1.75rem; margin: .5rem auto; background: var(--line-strong); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fade-in { animation: none; } #sidebar { transition: none; } details > summary .chev { transition: none; }
+    .btn-1, .btn-2, .mnode, .mnode-ic, .ov-world, .ov-world.is-anim, .ov-canvas.is-anim, .ov-wire, .ov-anchor, .ov-zbtn { transition: none; }
+    .btn-1:hover, .btn-2:hover, .mnode:hover, .mnode:focus-visible { transform: none; }
+    .la-pulse { animation: none; border-color: var(--pulse); box-shadow: 0 0 0 1px var(--pulse); }
+  }
+  @media print { #sidebar, #topbar, #scrim, .no-print, .ov-zoom, .ov-top { display: none !important; } .lg\:pl-72 { padding-left: 0 !important; } .glass { box-shadow: none; backdrop-filter: none; } }
 </style>
 </head>
-<body class="min-h-screen font-sans text-slate-800 dark:text-slate-100 antialiased">
-<div id="bg" aria-hidden="true"></div>
+<body class="min-h-screen font-sans antialiased">
 
 <!-- Phone top bar -->
 <header id="topbar" class="lg:hidden sticky top-0 z-30 flex items-center gap-3 px-3 h-14 border-b glass-bar">
-  <button id="menu-btn" type="button" class="p-2 -ml-1 rounded-xl hover:bg-slate-500/10" aria-label="Open the menu" aria-controls="sidebar" aria-expanded="false">
+  <button id="menu-btn" type="button" class="p-2 -ml-1 rounded-xl hover:bg-zinc-500/10" aria-label="Open the menu" aria-controls="sidebar" aria-expanded="false">
     <svg viewBox="0 0 24 24" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
   </button>
-  <a href="#/" class="font-semibold tracking-tight truncate">CLA1 · Linear Algebra</a>
-  <span id="top-progress" class="ml-auto text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap"></span>
+  <a href="#/" class="font-semibold tracking-[-0.02em] truncate">CLA1 · Linear Algebra</a>
+  <span id="top-progress" class="ml-auto text-xs font-medium text-zinc-600 dark:text-zinc-400 whitespace-nowrap"></span>
 </header>
-<div id="scrim" class="fixed inset-0 z-40 bg-slate-900/40 hidden lg:hidden" aria-hidden="true"></div>
+<div id="scrim" class="fixed inset-0 z-40 bg-zinc-950/60 hidden lg:hidden" aria-hidden="true"></div>
 
 <!-- Sidebar (fixed on desktop, a drawer on phones) -->
 <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-72 max-w-[86vw] -translate-x-full lg:translate-x-0 border-r glass-bar flex flex-col" aria-label="Contents"></aside>
 
 <div class="lg:pl-72 min-w-0">
   <main id="main" class="max-w-4xl mx-auto px-4 sm:px-6 pt-5 pb-16 lg:pt-10 min-w-0" tabindex="-1"></main>
-  <footer class="max-w-4xl mx-auto px-4 sm:px-6 pb-10 text-xs text-slate-500 dark:text-slate-400">
+  <footer class="max-w-4xl mx-auto px-4 sm:px-6 pb-10 text-xs text-zinc-600 dark:text-zinc-400">
     Unofficial study notes for CLA1 (Linear Algebra). Follows the terminology of Anton, <em>Elementary Linear Algebra</em>, in the course's exam notation. Every answer is exact: fractions and surds, never decimals.
   </footer>
 </div>
@@ -879,7 +1055,7 @@ H.expand3 = (A) => { // cofactor expansion of a 3x3 along the first row, as two 
   return '\\begin{aligned}' + l1 + ' \\\\ &= ' + l2 + ' \\\\ &= ' + l3 + ' = ' + tex(det(A)) + '\\end{aligned}';
 };
 H.ul = (items) => '<ul>' + items.map((x) => '<li>' + x + '</li>').join('') + '</ul>';
-H.chip = (s, ok) => '<div class="inset rounded-lg px-2.5 py-1.5 text-sm">' + s + (ok === undefined ? '' : ok ? ' <span class="text-emerald-600 dark:text-emerald-400 font-semibold">✓</span>' : ' <span class="text-rose-600 dark:text-rose-400 font-semibold">✗</span>') + '</div>';
+H.chip = (s, ok) => '<div class="inset rounded-lg px-2.5 py-1.5 text-sm">' + s + (ok === undefined ? '' : ok ? ' <span class="text-emerald-700 dark:text-emerald-400 font-semibold">✓</span>' : ' <span class="text-rose-700 dark:text-rose-400 font-semibold">✗</span>') + '</div>';
 const { D, M } = H;
 const sz = (A) => dims(A)[0] + '\\times ' + dims(A)[1];
 
@@ -1273,10 +1449,10 @@ const LA = G.LA;
 const C = LA.CONTENT = {};
 
 C.blocks = {
-  intro: { name: 'Introduction to matrices', when: '24 Nov – 3 Dec' },
-  det: { name: 'Determinants', when: '4 – 14 Dec' },
-  sle: { name: 'Simultaneous linear equations', when: '15 – 24 Dec' },
-  app: { name: 'Application', when: '4 – 15 Jan' },
+  intro: { name: 'Introduction to matrices', when: '24 Nov – 3 Dec', what: 'Matrices & vectors, complex matrices, inverses, linear transformations' },
+  det: { name: 'Determinants', when: '4 – 14 Dec', what: 'Cofactors, row operations, patterned and block determinants, Cramer' },
+  sle: { name: 'Simultaneous linear equations', when: '15 – 24 Dec', what: 'Elimination, rank, roots with parameters, LDU decomposition' },
+  app: { name: 'Application', when: '4 – 15 Jan', what: 'Eigenvalues & diagonalization, orthogonality & least squares (to be confirmed)' },
   tools: { name: 'Tools', when: '' }
 };
 
@@ -1322,7 +1498,7 @@ C.m1.bigIdea = String.raw`
 <li>transposing turns rows into columns, so it reverses the order: $(AB)^{T} = B^{T}A^{T}$.</li>
 </ul>
 $$\underbrace{\ A\ }_{m\times\textcolor{#10b981}{n}}\ \underbrace{\ B\ }_{\textcolor{#10b981}{n}\times p} \;=\; \underbrace{\ AB\ }_{m\times p}$$
-<p class="text-sm text-slate-500 dark:text-slate-400 -mt-1">The inner sizes must be equal; the outer sizes give the size of the product.</p>
+<p class="text-sm text-zinc-600 dark:text-zinc-400 -mt-1">The inner sizes must be equal; the outer sizes give the size of the product.</p>
 <p>Vectors are matrices with one column. The <strong>dot product</strong> measures how much two vectors point the same way; the <strong>cross product</strong> gives a vector perpendicular to both whose length is the area of their parallelogram; the <strong>scalar triple product</strong> is a $3\times3$ determinant whose absolute value is the volume of the box (parallelepiped) the three vectors span.</p>`;
 
 C.m1.rules = [
@@ -1335,7 +1511,7 @@ C.m1.rules = [
   ['Diagonal and triangular', String.raw`<p><strong>Diagonal</strong>: $a_{ij} = 0$ for $i\ne j$. Then $D^{k} = \operatorname{diag}(d_1^{k},\dots,d_n^{k})$; $DA$ multiplies the rows of $A$ by the $d_i$, $AD$ multiplies the columns.</p><p><strong>Upper triangular</strong>: zeros below the diagonal ($a_{ij} = 0$ for $i>j$); <strong>lower triangular</strong>: zeros above. A product of upper (lower) triangular matrices is upper (lower) triangular, and its diagonal is the product of the diagonals.</p>`],
   ['Symmetric matrices and the trace', String.raw`<p><strong>Symmetric</strong>: $A^{T} = A$ (so $A$ is square and $a_{ij} = a_{ji}$). For any $A$, the matrices $AA^{T}$, $A^{T}A$ and (square $A$) $A + A^{T}$ are symmetric: $(AA^{T})^{T} = (A^{T})^{T}A^{T} = AA^{T}$.</p>$$\operatorname{tr}A = a_{11}+a_{22}+\dots+a_{nn},\qquad \operatorname{tr}(AB) = \operatorname{tr}(BA)$$`],
   ['Dot product and length', String.raw`$$\mathbf u\cdot\mathbf v = u_1v_1+u_2v_2+u_3v_3 = \mathbf u^{T}\mathbf v,\qquad \|\mathbf u\| = \sqrt{\mathbf u\cdot\mathbf u}$$$$\mathbf u\cdot\mathbf v = \|\mathbf u\|\,\|\mathbf v\|\cos\theta,\qquad \mathbf u\perp\mathbf v \iff \mathbf u\cdot\mathbf v = 0$$`],
-  ['Cross product (vectors in $\mathbb R^{3}$)', String.raw`$$\mathbf u\times\mathbf v = \begin{vmatrix}\mathbf i&\mathbf j&\mathbf k\\ u_1&u_2&u_3\\ v_1&v_2&v_3\end{vmatrix} = \begin{pmatrix} u_2v_3-u_3v_2\\ u_3v_1-u_1v_3\\ u_1v_2-u_2v_1\end{pmatrix}$$<p>It is orthogonal to $\mathbf u$ and $\mathbf v$; $\ \mathbf v\times\mathbf u = -\,\mathbf u\times\mathbf v$; $\ \|\mathbf u\times\mathbf v\| = \|\mathbf u\|\,\|\mathbf v\|\sin\theta$ is the area of the parallelogram; $\ \mathbf u\times\mathbf v = \mathbf 0 \iff$ parallel.</p>`],
+  [String.raw`Cross product (vectors in $\mathbb R^{3}$)`, String.raw`$$\mathbf u\times\mathbf v = \begin{vmatrix}\mathbf i&\mathbf j&\mathbf k\\ u_1&u_2&u_3\\ v_1&v_2&v_3\end{vmatrix} = \begin{pmatrix} u_2v_3-u_3v_2\\ u_3v_1-u_1v_3\\ u_1v_2-u_2v_1\end{pmatrix}$$<p>It is orthogonal to $\mathbf u$ and $\mathbf v$; $\ \mathbf v\times\mathbf u = -\,\mathbf u\times\mathbf v$; $\ \|\mathbf u\times\mathbf v\| = \|\mathbf u\|\,\|\mathbf v\|\sin\theta$ is the area of the parallelogram; $\ \mathbf u\times\mathbf v = \mathbf 0 \iff$ parallel.</p>`],
   ['Scalar triple product and volume', String.raw`$$\mathbf u\cdot(\mathbf v\times\mathbf w) = \begin{vmatrix}u_1&u_2&u_3\\ v_1&v_2&v_3\\ w_1&w_2&w_3\end{vmatrix}$$<p>Volume of the parallelepiped $=$ the absolute value of this determinant; tetrahedron $= \tfrac16$ of it; it is $0$ exactly when the vectors are coplanar. Cyclic shifts keep the value: $\mathbf u\cdot(\mathbf v\times\mathbf w) = \mathbf v\cdot(\mathbf w\times\mathbf u) = (\mathbf u\times\mathbf v)\cdot\mathbf w$.</p>`]
 ];
 
@@ -1798,7 +1974,7 @@ const { F, F0, F1, simp, mat, mul, add, sub, scale, T, eqM, det, inv, inv2, invA
 
 /* Shared: render recorded row-reduction steps, a scalar in front of a matrix, a matrix with a fraction pulled out */
 X.stepsHTML = (red, aug) => '<ol class="list-none pl-0 m-0">' + red.steps.map((st, i) =>
-  '<li class="my-1.5">' + (red.refIndex === i && i > 0 && st.phase === 'backward' ? '<p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mt-2 mb-1">Echelon form reached; now clear above the pivots</p>' : '') +
+  '<li class="my-1.5">' + (red.refIndex === i && i > 0 && st.phase === 'backward' ? '<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400 mt-2 mb-1">Echelon form reached; now clear above the pivots</p>' : '') +
   '<p class="m-0">' + M(st.ops.join(',\\ \\ ')) + '</p>' + D(texMat(st.M, aug == null ? {} : { aug })) + '</li>').join('') + '</ol>';
 X.scalarTeX = (c) => { c = LA.num(c); return c.isOne() ? '' : c.eq(F1.neg()) ? '-' : tex(c); }; // c written before a matrix
 X.factored = (A) => { // write A as (1/q)·(integer matrix) when that is tidier
@@ -2654,7 +2830,7 @@ LA.GEN['m5.vander'] = {
     const V = xs.map((x) => Array.from({ length: n }, (_, k) => x.pow(k)));
     const pairs = []; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) pairs.push([i, j]);
     const prod = pairs.reduce((p, [i, j]) => p.mul(xs[j].sub(xs[i])), F1);
-    const sym = n === 3 ? '\\begin{vmatrix} 1 & a & a^{2}\\\\ 1 & b & b^{2}\\\\ 1 & c & c^{2}\\end{vmatrix} = (b-a)(c-a)(c-b)' : '\\begin{vmatrix} 1 & x_1 & x_1^{2} & x_1^{3}\\\\ \\vdots & & & \\vdots\\\\ 1 & x_4 & x_4^{2} & x_4^{3}\\end{vmatrix} = \\prod_{i\lt j}(x_j - x_i)';
+    const sym = n === 3 ? '\\begin{vmatrix} 1 & a & a^{2}\\\\ 1 & b & b^{2}\\\\ 1 & c & c^{2}\\end{vmatrix} = (b-a)(c-a)(c-b)' : '\\begin{vmatrix} 1 & x_1 & x_1^{2} & x_1^{3}\\\\ \\vdots & & & \\vdots\\\\ 1 & x_4 & x_4^{2} & x_4^{3}\\end{vmatrix} = \\prod_{i\\lt j}(x_j - x_i)';
     const prompt = '<p>Evaluate</p>' + D(texDet(V)) + '<p>without expanding it term by term.</p>';
     const steps = [
       'Each row is ' + M('(1, x, x^{2}' + (n === 4 ? ', x^{3}' : '') + ')') + ' for a different ' + M('x') + ': a Vandermonde determinant. Its value is the product of all differences “later minus earlier”:' + D(sym),
@@ -3881,7 +4057,7 @@ C.m9.types = [
 ];
 C.m9.worked = function () {
   const H = ML.hilb(4), Hi = inv(H), tbl = ML.hilbTable();
-  const rows = tbl.map((r) => '<tr class="border-t border-slate-500/15"><td class="py-1.5 pr-3">' + M(String(r.n)) + '</td><td class="py-1.5 pr-3">' + M(ML.sci(r.exact.toNumber())) + '</td><td class="py-1.5 pr-3">' + M(ML.sci(r.f)) + '</td><td class="py-1.5">' + M(r.rel < 1e-6 ? ML.sci(r.rel) : String(Math.round(r.rel * 1e4) / 100) + '\\%') + '</td></tr>').join('');
+  const rows = tbl.map((r) => '<tr class="border-t border-zinc-500/15"><td class="py-1.5 pr-3">' + M(String(r.n)) + '</td><td class="py-1.5 pr-3">' + M(ML.sci(r.exact.toNumber())) + '</td><td class="py-1.5 pr-3">' + M(ML.sci(r.f)) + '</td><td class="py-1.5">' + M(r.rel < 1e-6 ? ML.sci(r.rel) : String(Math.round(r.rel * 1e4) / 100) + '\\%') + '</td></tr>').join('');
   const last = tbl[tbl.length - 1];
   const question = String.raw`<p>A Live Script on the $4\times4$ Hilbert matrix $H = \bigl(\frac{1}{i+j-1}\bigr)$:</p><ol class="list-none pl-0 space-y-1.5"><li><strong>(1)</strong> Find $|H|$ in double precision and exactly.</li><li><strong>(2)</strong> Find $H^{-1}$ exactly, and <code class="inl">cond(H,1)</code>.</li><li><strong>(3)</strong> What happens to <code class="inl">det(hilb(n))</code> as $n$ grows, and why?</li></ol>`;
   const steps = [
@@ -3889,7 +4065,7 @@ C.m9.worked = function () {
       String.raw`<p>So $|H| = \frac{1}{6048000}$. The double value is right to about 14 digits: for $n = 4$ nothing goes wrong yet.</p>`,
     String.raw`<strong>(2)</strong>` + ML.cell(['inv(sym(H))'], ML.sym('ans', Hi)) + ML.cell(['cond(H,1)'], ML.scalar('ans', '28375')) +
       String.raw`<p>The inverse has integer entries (the same as <code class="inl">invhilb(4)</code>). The 1-norm condition number is the largest absolute column sum of $H$, $1 + \frac12 + \frac13 + \frac14 = \frac{25}{12}$, times that of $H^{-1}$, $240 + 2700 + 6480 + 4200 = 13620$: $\frac{25}{12}\cdot 13620 = 28375$. So a double-precision solve with $H$ may lose about $\log_{10}28375 \approx 4.5$ of its 16 digits.</p>`,
-    String.raw`<strong>(3)</strong> The condition number of <code class="inl">hilb(n)</code> grows roughly like $e^{3.5n}$, and the determinant in double precision follows. Exact values against partial-pivoting LU in doubles (what <code class="inl">det</code> does; computed here, so MATLAB's last digits may differ, but not the size of the error):<div class="scroll-x"><table class="w-full text-sm mt-2 min-w-[24rem]"><thead><tr class="text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400"><th class="pb-1 pr-3 font-semibold">n</th><th class="pb-1 pr-3 font-semibold">exact |H|</th><th class="pb-1 pr-3 font-semibold">double LU</th><th class="pb-1 font-semibold">relative error</th></tr></thead><tbody>${rows}</tbody></table></div>` +
+    String.raw`<strong>(3)</strong> The condition number of <code class="inl">hilb(n)</code> grows roughly like $e^{3.5n}$, and the determinant in double precision follows. Exact values against partial-pivoting LU in doubles (what <code class="inl">det</code> does; computed here, so MATLAB's last digits may differ, but not the size of the error):<div class="scroll-x"><table class="w-full text-sm mt-2 min-w-[24rem]"><thead><tr class="text-left text-[11px] uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400"><th class="pb-1 pr-3 font-semibold">n</th><th class="pb-1 pr-3 font-semibold">exact |H|</th><th class="pb-1 pr-3 font-semibold">double LU</th><th class="pb-1 font-semibold">relative error</th></tr></thead><tbody>${rows}</tbody></table></div>` +
       String.raw`<p class="mt-2">Every pivot is rounded, and the conditioning magnifies those small errors. By $n = 12$ the answer is off by several percent` + (last.f < 0 ? String.raw`, and at $n = ${last.n}$ it even comes out <strong>negative</strong>, although every Hilbert determinant is positive` : '') + String.raw`. The cure is exact arithmetic: <code class="inl">det(sym(hilb(n)))</code>.</p>`
   ];
   const answer = String.raw`<p>(1) $|H| = \frac{1}{6048000} \approx 1.6534\times10^{-7}$. (2) $H^{-1}$ = <code class="inl">invhilb(4)</code> (integers); <code class="inl">cond(H,1)</code> $= 28375$. (3) The double-precision value drifts away from the exact one as the condition number explodes; use <code class="inl">sym</code>.</p>`;
@@ -4113,8 +4289,8 @@ EX.paper = (mode, count, seed) => {
 const LA = G.LA, X = LA.H_, { D, M } = X;
 const { F, F0, F1, Frac, Cx, Sq, simp, num, mat, mul, det, detCofactor, inv, eye, hstack, cols, minor, rowReduce, solve, tex, texP, texMat, texDet, texTuple, surd, texCoefSurd, trigExact, isIdentity } = LA;
 const L = LA.LABS = {};
-const head = (t) => '<p class="mt-4 mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">' + t + '</p>';
-const chip = (label, value, tone) => '<div class="rounded-xl ' + (tone || 'inset') + ' px-3 py-2 min-w-0"><p class="m-0 text-xs text-slate-500 dark:text-slate-400">' + label + '</p><p class="m-0 font-semibold">' + value + '</p></div>';
+const head = (t) => '<p class="mt-4 mb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">' + t + '</p>';
+const chip = (label, value, tone) => '<div class="rounded-xl ' + (tone || 'inset') + ' px-3 py-2 min-w-0"><p class="m-0 text-xs text-zinc-600 dark:text-zinc-400">' + label + '</p><p class="m-0 font-semibold">' + value + '</p></div>';
 L.head = head; L.chip = chip;
 
 /* ---------- One typed entry ---------- */
@@ -4314,7 +4490,7 @@ L.invReport = function (A) {
       html += '<p>All nine cofactors (signs in a chessboard):</p>' + D('\\begin{aligned}' + L.cofactorLines(A).join(' \\\\ ') + '\\end{aligned}') +
         D('\\operatorname{adj}A = ' + texMat(C) + '^{T} = ' + texMat(LA.adj(A))) + D('A^{-1} = \\frac{1}{|A|}\\operatorname{adj}A = ' + X.scalarTeX(F1.div(d)) + texMat(LA.adj(A)) + ' = ' + X.factored(Ai)) + '<p>Both methods agree ✓</p>';
     }
-  } else html += '<p class="mt-2 text-sm text-slate-500 dark:text-slate-400">For a ' + M('4\\times4') + ' the adjugate needs sixteen ' + M('3\\times3') + ' cofactors: Gauss–Jordan is the method to use.</p>';
+  } else html += '<p class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">For a ' + M('4\\times4') + ' the adjugate needs sixteen ' + M('3\\times3') + ' cofactors: Gauss–Jordan is the method to use.</p>';
   return { html, inv: Ai };
 };
 
@@ -6105,6 +6281,301 @@ Q.box = {"v":1,"kdf":"PBKDF2-SHA256","iter":600000,"salt":"TCbMpW7oKqaNkyepgdDny
 </script>
 
 <!-- ===================================================================
+     la-overview: what the Overview needs, without DOM: the routes and deep links,
+     the study map's 16 nodes, wires and phone stages, plain text from TeX and HTML,
+     and the search index, built at run time from the content. tests.mjs runs it in Node.
+     =================================================================== -->
+<script id="la-overview">
+(function (G) {
+'use strict';
+const LA = G.LA, C = LA.CONTENT;
+
+/* ---------- Routes: #/, #/m5, #/m5/m5-rule-3 (a deep link), #/lab/det, #/exam, #/exam/xmas, #/quizzes/12 ---------- */
+const ruleId = (mid, i) => mid + '-rule-' + (i + 1); // i counts from 0; the ids count from 1
+const typeId = (mid, i) => mid + '-type-' + (i + 1);
+function parse(hash) {
+  const parts = String(hash || '').replace(/^#\/?/, '').split('/').filter(Boolean);
+  if (!parts.length) return { page: 'home' };
+  if (C.modules.some((m) => m.id === parts[0])) return { page: 'module', id: parts[0], anchor: /^[A-Za-z][\w-]*$/.test(parts[1] || '') ? parts[1] : '' };
+  if (parts[0] === 'lab' && C.labs.some((l) => l.id === parts[1])) return { page: 'lab', id: parts[1] };
+  if (parts[0] === 'exam') return { page: 'exam', mode: parts[1] === 'xmas' || parts[1] === 'final' ? parts[1] : '' };
+  if (parts[0] === 'quizzes') return { page: 'quizzes', sub: parts[1] || '' };
+  return { page: 'missing' };
+}
+// The sidebar link that stands for a page: a deep link marks its module, an exam mode marks the exam page
+function navKey(hash) {
+  const r = parse(hash);
+  return r.page === 'home' ? '#/' : r.page === 'module' ? '#/' + r.id : r.page === 'lab' ? '#/lab/' + r.id
+    : r.page === 'exam' ? '#/exam' : r.page === 'quizzes' ? '#/quizzes' : '';
+}
+LA.ROUTE = { parse, navKey, ruleId, typeId };
+
+/* ---------- The study map ----------
+   Syllabus order from left to right: Block 1 (m1–m4) → Block 2 (m5) → Block 3 (m6, m7) → Christmas exam → Block 4 (m8) → Final.
+   Each lab sits by the module it serves, Quizzes and Exam-style practice by the Christmas exam, the MATLAB corner by the Final.
+   Positions are [column, row] in a grid of node-sized cells; rows may be halves, which centres a node between two. */
+const GEO = { NW: 156, NH: 124, GX: 40, GY: 24, HEAD: 92 }; // node width and height, the gaps between them, the room for the column headings (a block's name and what it covers)
+const POS = {
+  m1: [0, 0], m2: [0, 1], m3: [0, 2], m4: [0, 3],
+  'lab-det': [1, 0], m5: [1, 1.5], 'lab-transform': [1, 3],
+  'lab-rref': [2, 0], m6: [2, 1], m7: [2, 2],
+  quizzes: [3, 0], xmas: [3, 1.5], practice: [3, 3],
+  m8: [4, 1], final: [4, 2], m9: [4, 3]
+};
+const EDGES = [
+  ['m1', 'm2', 'spine'], ['m2', 'm3', 'spine'], ['m3', 'm4', 'spine'], ['m4', 'm5', 'spine'], ['m5', 'm6', 'spine'], ['m6', 'm7', 'spine'],
+  ['m7', 'xmas', 'spine'], ['xmas', 'm8', 'spine'], ['m8', 'final', 'spine'],
+  ['m4', 'lab-transform', 'branch'], ['lab-det', 'm5', 'branch'], ['lab-rref', 'm6', 'branch'],
+  ['quizzes', 'xmas', 'branch'], ['xmas', 'practice', 'branch'], ['final', 'm9', 'branch']
+];
+function mapNodes() {
+  const out = [];
+  for (const m of C.modules) out.push({ id: m.id, kind: 'module', n: m.n, title: m.title, sub: 'Module ' + m.n + (m.block === 'tools' ? ' · ' + C.blocks.tools.name : ''), href: '#/' + m.id });
+  for (const l of C.labs) out.push({ id: 'lab-' + l.id, kind: 'lab', title: l.title, sub: 'Interactive lab', href: '#/lab/' + l.id, text: l.desc });
+  out.push({ id: 'xmas', kind: 'exam', title: 'Christmas exam (midterm)', sub: '25 Dec · covers Blocks 1–3 (Modules 1–6)', href: '#/exam/xmas' });
+  out.push({ id: 'final', kind: 'exam', title: 'Final exam', sub: 'After the wrap-up class · covers everything', href: '#/exam/final' });
+  out.push({ id: 'quizzes', kind: 'tool', title: 'Quizzes', sub: 'In-class sheets and tests', href: '#/quizzes' });
+  out.push({ id: 'practice', kind: 'tool', title: 'Exam-style practice', sub: 'Whole papers, with a timer', href: '#/exam' });
+  for (const n of out) {
+    const p = POS[n.id];
+    n.col = p[0]; n.row = p[1];
+    n.x = p[0] * (GEO.NW + GEO.GX); n.y = GEO.HEAD + p[1] * (GEO.NH + GEO.GY);
+  }
+  return out;
+}
+// The phone layout: the same nodes stacked by stage. On wide screens a stage's heading heads its column (col).
+function mapStages() {
+  const b = C.blocks;
+  return [
+    { id: 'b1', label: 'Block 1 · ' + b.intro.when, name: b.intro.name, desc: b.intro.what, col: 0, items: ['m1', 'm2', 'm3', 'm4', 'lab-transform'] },
+    { id: 'b2', label: 'Block 2 · ' + b.det.when, name: b.det.name, desc: b.det.what, col: 1, items: ['m5', 'lab-det'] },
+    { id: 'b3', label: 'Block 3 · ' + b.sle.when, name: b.sle.name, desc: b.sle.what, col: 2, items: ['m6', 'm7', 'lab-rref'] },
+    { id: 'mid', label: '25 Dec', name: 'Midterm and practice', col: 3, items: ['xmas', 'quizzes', 'practice'] },
+    { id: 'b4', label: 'Block 4 · ' + b.app.when, name: b.app.name, desc: b.app.what, col: 4, items: ['m8', 'm9'] },
+    { id: 'end', label: 'Final', name: '', col: null, items: ['final'] }
+  ];
+}
+// A wire leaves the side of a node that faces the other: straight down a column, or across with a gentle S-curve
+function wire(a, b) {
+  const { NW, NH } = GEO;
+  let p0, p1, d;
+  if (a.col === b.col) {
+    const [u, v] = a.y < b.y ? [a, b] : [b, a];
+    p0 = [u.x + NW / 2, u.y + NH]; p1 = [v.x + NW / 2, v.y];
+    d = 'M' + p0 + 'L' + p1;
+  } else {
+    const [u, v] = a.x < b.x ? [a, b] : [b, a];
+    p0 = [u.x + NW, u.y + NH / 2]; p1 = [v.x, v.y + NH / 2];
+    const k = (p1[0] - p0[0]) / 2;
+    d = p0[1] === p1[1] ? 'M' + p0 + 'L' + p1 : 'M' + p0 + 'C' + [p0[0] + k, p0[1]] + ' ' + [p1[0] - k, p1[1]] + ' ' + p1;
+  }
+  return { p0, p1, d };
+}
+function layout() {
+  const nodes = mapNodes(), by = Object.fromEntries(nodes.map((n) => [n.id, n]));
+  const stages = mapStages();
+  for (const s of stages) { // on phones an exam, or a node left alone at the end of its stage, takes the whole row
+    let k = 0;
+    for (const id of s.items) {
+      const n = by[id], last = id === s.items[s.items.length - 1];
+      n.stage = s.id; n.wide = n.kind === 'exam' || (last && k % 2 === 0);
+      if (!n.wide) k++;
+    }
+  }
+  const wires = EDGES.map(([a, b, kind]) => Object.assign({ a, b, kind }, wire(by[a], by[b])));
+  const W = Math.max(...nodes.map((n) => n.x)) + GEO.NW, H = Math.max(...nodes.map((n) => n.y)) + GEO.NH;
+  return { W, H, GEO, nodes, by, wires, stages };
+}
+LA.MAP = { GEO, EDGES, layout };
+
+/* ---------- Plain text from TeX and HTML (for search results; adapted from the study site's texPlain) ----------
+   Maths as it reads: Greek letters and symbols as characters, Aᵀ, A⁻¹, a₁₂, fractions as a/b, matrices as (a b; c d).
+   Its output is never typeset, so a snippet cut anywhere is still only text. */
+const GREEK = { alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', varepsilon: 'ε', zeta: 'ζ', eta: 'η', theta: 'θ', vartheta: 'θ',
+  iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', varphi: 'φ',
+  chi: 'χ', psi: 'ψ', omega: 'ω', Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω',
+  ell: 'ℓ', infty: '∞', partial: '∂', nabla: '∇', emptyset: '∅', R: 'ℝ', C: 'ℂ' };
+const SYMBOL = { cdots: '⋯', ldots: '…', dots: '…', vdots: '⋮', ddots: '⋱', cdot: '·', times: '×', div: '÷', Rightarrow: '⇒', Longrightarrow: '⇒',
+  implies: '⇒', Leftarrow: '⇐', iff: '⇔', Leftrightarrow: '⇔', Longleftrightarrow: '⇔', leftrightarrow: '↔', longleftrightarrow: '↔', to: '→',
+  rightarrow: '→', longrightarrow: '→', leftarrow: '←', gets: '←', mapsto: '↦', le: '≤', leq: '≤', ge: '≥', geq: '≥', ne: '≠', neq: '≠', pm: '±',
+  mp: '∓', approx: '≈', sim: '∼', equiv: '≡', in: '∈', notin: '∉', subset: '⊂', subseteq: '⊆', cup: '∪', cap: '∩', forall: '∀', exists: '∃',
+  perp: '⊥', parallel: '∥', circ: '∘', sum: 'Σ', prod: 'Π', int: '∫', lt: '<', gt: '>', setminus: '∖', prime: '′', vert: '|', mid: '|',
+  lvert: '|', rvert: '|', Vert: '‖', lVert: '‖', rVert: '‖', dagger: '†', ast: '*', star: '*', angle: '∠' };
+const FN = new Set(['sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'arcsin', 'arccos', 'arctan', 'sinh', 'cosh', 'tanh', 'ln', 'log', 'exp', 'lim',
+  'max', 'min', 'det', 'dim', 'ker', 'deg', 'gcd']);
+const BB = { R: 'ℝ', C: 'ℂ', N: 'ℕ', Z: 'ℤ', Q: 'ℚ' };
+const ENV = { pmatrix: ['(', ')'], bmatrix: ['[', ']'], Bmatrix: ['{', '}'], vmatrix: ['\uE006', '\uE007'], Vmatrix: ['‖', '‖'] }; // \uE006, \uE007: | that hug their entries
+// raised and lowered characters, only for what reads well that way
+const SUP = Object.fromEntries([...'0123456789+-=()nxkimjprstT*'].map((c, i) => [c, '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿˣᵏⁱᵐʲᵖʳˢᵗᵀ*'[i]]));
+Object.assign(SUP, { '−': '⁻', '′': '′' });
+const SUB = Object.fromEntries([...'0123456789+-=()nkijmxprt'].map((c, i) => [c, '₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₙₖᵢⱼₘₓₚᵣₜ'[i]]));
+Object.assign(SUB, { '−': '₋' });
+const script = (s, map) => { const t = s.replace(/\s+/g, ''); return t && [...t].every((c) => map[c]) ? [...t].map((c) => map[c]).join('') : null; };
+const SIMPLE = /^[\w.!|√′⁰-₟ᴬ-ᶿ²³¹ʲʳˢˣα-ωΑ-Ωℓ∞\u0300-\u036F\uE000\uE001\uE006\uE007]+$/u;
+const par = (a) => (SIMPLE.test(a.trim()) ? a.trim() : '(' + a.trim() + ')');
+const UP = '\uE000', DOWN = '\uE001', OPN = '\uE003', LB = '\uE004', RB = '\uE005'; // markers, so nothing is read twice
+const marks = (s, mark) => [...s].map((c) => (/\s/.test(c) ? c : c + mark)).join('');
+function texPlain(t) {
+  let s = String(t)
+    .replace(/\\textcolor\{[^{}]*\}\{([^{}]*)\}/g, ' $1').replace(/\\color\{[^{}]*\}/g, '')
+    .replace(/\\begin\{([A-Za-z]*matrix)\}/g, (m, e) => ' ' + (ENV[e] ? ENV[e][0] : '') + ' ').replace(/\\end\{([A-Za-z]*matrix)\}/g, (m, e) => ' ' + (ENV[e] ? ENV[e][1] : '') + ' ')
+    .replace(/\\begin\{[a-z]*\*?\}(\{[^{}]*\})?|\\end\{[a-z]*\*?\}/g, ' ')
+    .replace(/\\\\(\[[^\]]*\])?/g, '; ').replace(/&/g, ' ')
+    .replace(/\\(left|right)\.|\\(left|right|bigl|bigr|Bigl|Bigr|biggl|biggr|bigg|Bigg|big|Big|displaystyle|textstyle|scriptstyle|limits)(?![a-zA-Z])/g, '')
+    .replace(/\\\{/g, LB).replace(/\\\}/g, RB).replace(/\\\|/g, '‖').replace(/\\([#%&$])/g, '$1')
+    .replace(/\\[!,;:>]/g, ' ').replace(/\\ /g, ' ').replace(/~/g, ' ').replace(/\\q?quad(?![a-zA-Z])/g, ' ')
+    .replace(/\\x(?:right|left)arrow(\[[^\]]*\])?\{[^{}]*\}/g, ' → ')
+    .replace(/(\\[a-zA-Z]+)(?=\\)/g, '$1 ') // \cdot\mathbf v: keep the two commands apart once \mathbf v becomes v
+    .replace(/\\mathbb\s*\{?\s*([A-Za-z])\s*\}?/g, (m, c) => BB[c] || c)
+    .replace(/\\operatorname\*?\s*\{([^{}]*)\}/g, '$1' + OPN)
+    .replace(/\\(?:text|textrm|textbf|textit|mathrm|mathbf|mathit|mathsf|mathcal|boldsymbol|vec|overrightarrow)\s*\{([^{}]*)\}/g, '$1')
+    .replace(/\\(?:mathbf|mathrm|mathit|boldsymbol|vec)\s+([A-Za-z0-9])/g, '$1')
+    .replace(/\\(?:bar|overline)\s*\{([^{}]*)\}/g, (m, a) => (/^\s*\w\s*$/.test(a) ? a.trim() + '\u0304' : 'conj(' + a + ')')).replace(/\\bar\s*([A-Za-z])/g, '$1\u0304')
+    .replace(/\\(?:hat|widehat)\s*\{([^{}]*)\}/g, (m, a) => marks(a, '\u0302')).replace(/\\hat\s*([A-Za-z])/g, '$1\u0302')
+    .replace(/\\(?:tilde|widetilde)\s*\{([^{}]*)\}/g, (m, a) => marks(a, '\u0303'))
+    .replace(/\\(?:underbrace|overbrace)\s*\{([^{}]*)\}[_^]\{([^{}]*)\}/g, '$1 ($2)').replace(/\\(?:underbrace|overbrace)\s*\{([^{}]*)\}/g, '$1')
+    .replace(/\\(sum|prod|int)_(\{[^{}]*\}|\\[a-zA-Z]+|\w)\^(\{[^{}]*\}|\\[a-zA-Z]+|\w)/g, (m, op, a, b) => ({ sum: 'Σ', prod: 'Π', int: '∫' }[op]) + '(' + a.replace(/^\{|\}$/g, '') + ' to ' + b.replace(/^\{|\}$/g, '') + ') ')
+    .replace(/\\([a-zA-Z]+)( ?)/g, (m, name, sp, off, str) => {
+      if (GREEK[name]) return GREEK[name];
+      if (SYMBOL[name]) return ' ' + SYMBOL[name] + ' ';
+      if (FN.has(name)) return (/[\w)]/.test(str[off - 1] || '') ? ' ' : '') + name + sp;
+      return m;
+    });
+  // scripts, innermost first: raised or lowered when every character can be (Aᵀ, A⁻¹, a₁₂), else ^(…) and _…
+  for (let i = 0; i < 4; i++) {
+    s = s.replace(/\^\{([^{}]*)\}/g, (m, a) => script(a, SUP) ?? UP + '(' + a.trim() + ')').replace(/_\{([^{}]*)\}/g, (m, a) => script(a, SUB) ?? DOWN + a.trim());
+  }
+  s = s.replace(/\^(\S)/g, (m, c) => SUP[c] || UP + c).replace(/_(\S)/g, (m, c) => SUB[c] || DOWN + c);
+  // a fraction ends with a space when a letter or a bracket follows
+  for (let i = 0; i < 5; i++) s = s.replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, (m, a, b) => par(a) + '/' + par(b) + '\uE002');
+  s = s.replace(/\uE002(?=[\w(√α-ωΑ-Ω])/gu, ' ').replace(/\uE002/g, '');
+  s = s.replace(/\\sqrt\{([^{}]*)\}/g, (m, a) => '√' + par(a)).replace(/\\sqrt\s*(\w)/g, '√$1');
+  return s.replace(/\\[a-zA-Z]+\*?/g, '').replace(/[{}]/g, '').replace(/\\/g, '')
+    .replace(new RegExp(OPN + '(?=[\\p{L}\\p{N}])', 'gu'), ' ').replaceAll(OPN, '').replaceAll(LB, '{').replaceAll(RB, '}')
+    .replace(/\s*([→≤≥≠±·×=⇒⇔↔↦∓≈])\s*/g, ' $1 ').replace(/\s+/g, ' ')
+    .replace(/(^|[\s(|])([A-Za-z\d]) × ([A-Za-z\d])(?=$|[\s),.;:|])/g, '$1$2×$3') // sizes read 2×2, m×n
+    .replace(/([(\[])\s+/g, '$1').replace(/\s+([)\]])/g, '$1').replace(/\s+([;,.])/g, '$1')
+    .replace(/\s+(?=[⁰¹²³⁴-⁹⁺⁻⁼⁽⁾ⁿˣᵏⁱᵐʲᵖʳˢᵗᵀ₀-ₜ])/gu, '').replace(/\uE006\s*/g, '|').replace(/\s*\uE007/g, '|')
+    .replaceAll(UP, '^').replaceAll(DOWN, '_').trim();
+}
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', minus: '−', times: '×', hellip: '…', ndash: '–', mdash: '—', rsquo: '’', lsquo: '‘', middot: '·' };
+const decode = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => (e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : +e.slice(1)) : ENT[e] ?? m));
+function plain(src) {
+  return decode(String(src || '')
+    .replace(/\$\$([\s\S]+?)\$\$|\$([^$]+?)\$/g, (m, a, b) => ' ' + texPlain(a || b) + ' ')
+    .replace(/<\/?[A-Za-z][^>]*>/g, ' '))
+    .replace(/\$/g, '').replace(/\s+/g, ' ').replace(/\s+([.,;:!?)\u2019\u201D])/g, '$1').replace(/([(\u2018\u201C])\s+/g, '$1').trim();
+}
+
+/* ---------- Folding for matching: lower case, no accents, one kind of dash and apostrophe, × as x.
+   Character by character and length-preserving, so a match found in the folded text marks the same place in the original. ---------- */
+const DASHES = /[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g;
+function foldCh(ch) {
+  const f = ch.normalize('NFKD').replace(/\p{M}+/gu, '').replace(DASHES, '-').replace(/[\u2018\u2019\u02BC\u2032]/g, "'")
+    .replace(/[\u201C\u201D\u2033]/g, '"').replace(/×/g, 'x').toLowerCase();
+  if (f.length === ch.length) return f;
+  if (f.length < ch.length) return f.padEnd(ch.length, '\u0000'); // a mark on its own: kept as a blank that matches nothing
+  const l = ch.toLowerCase();
+  return l.length === ch.length ? l : ch;
+}
+const fold = (s) => { let o = ''; for (const ch of String(s)) o += foldCh(ch); return o; };
+const escH = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function tokens(q) {
+  const phrase = fold(q).replace(/\u0000/g, '').replace(/\s+/g, ' ').trim();
+  return { phrase, toks: [...new Set(phrase.split(' ').filter(Boolean))].slice(0, 8) };
+}
+// Escaped HTML with every place a token occurs in <mark>
+function highlight(str, toks) {
+  const f = fold(str), hits = [];
+  for (const t of toks) for (let i = f.indexOf(t); i >= 0; i = f.indexOf(t, i + t.length)) hits.push([i, i + t.length]);
+  hits.sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const h of hits) { const last = merged[merged.length - 1]; if (last && h[0] <= last[1]) last[1] = Math.max(last[1], h[1]); else merged.push(h.slice()); }
+  let out = '', at = 0;
+  for (const [a, b] of merged) { out += escH(str.slice(at, a)) + '<mark>' + escH(str.slice(a, b)) + '</mark>'; at = b; }
+  return out + escH(str.slice(at));
+}
+// A short window of the text around the first match, cut at spaces
+function snippet(text, toks, n = 140) {
+  text = String(text || '');
+  if (text.length <= n) return text;
+  const f = fold(text);
+  let i = -1;
+  for (const t of toks) { const j = f.indexOf(t); if (j >= 0 && (i < 0 || j < i)) i = j; }
+  if (i < 0) i = 0;
+  let a = Math.max(0, i - 50);
+  if (a > 0) { const sp = text.indexOf(' ', a); if (sp >= 0 && sp < i) a = sp + 1; }
+  if (/[\uDC00-\uDFFF]/.test(text[a] || '')) a++;
+  let b = Math.min(text.length, a + n);
+  if (b < text.length) { const sp = text.lastIndexOf(' ', b); if (sp > i) b = sp; }
+  if (/[\uDC00-\uDFFF]/.test(text[b] || '')) b++;
+  return (a > 0 ? '… ' : '') + text.slice(a, b).trim() + (b < text.length ? ' …' : '');
+}
+
+/* ---------- The index: every module (title, topics, intro), lab and page, then each module's big idea,
+   its rules (title and body) and its question types (title). Built the first time something is searched. ---------- */
+const KIND = { module: 'Module', lab: 'Lab', exam: 'Exam', tool: 'Practice', big: 'Big idea', rule: 'Rule', type: 'Question type' };
+const BOOST = { module: 40, exam: 34, tool: 30, lab: 28, rule: 12, type: 10, big: 4 };
+let INDEX = null;
+function build() {
+  const recs = [];
+  const add = (r) => { r.ft = fold(r.title); r.fx = fold(r.text || ''); recs.push(r); };
+  for (const n of mapNodes()) {
+    if (n.kind === 'module') {
+      const m = C.modules.find((x) => x.id === n.id), c = C[m.id];
+      add({ kind: 'module', group: 0, title: m.title, text: m.topics.join(' · ') + (c && c.intro ? '. ' + plain(c.intro) : ''), href: n.href, node: n.id, badge: 'Module ' + m.n });
+    } else add({ kind: n.kind, group: 0, title: n.title, text: n.text || n.sub, href: n.href, node: n.id, badge: KIND[n.kind] });
+  }
+  for (const m of C.modules) {
+    const c = C[m.id];
+    if (!c) continue;
+    const badge = 'Module ' + m.n, node = m.id;
+    if (c.bigIdea) add({ kind: 'big', group: 1, title: 'Big idea: ' + m.title, text: plain(c.bigIdea), href: '#/' + m.id + '/big', node, badge });
+    (c.rules || []).forEach(([t, b], i) => add({ kind: 'rule', group: 1, title: plain(t), text: plain(b), href: '#/' + m.id + '/' + ruleId(m.id, i), node, badge }));
+    (c.types || []).forEach((t, i) => add({ kind: 'type', group: 1, title: plain(t.name), text: '', show: plain(t.looks || ''), href: '#/' + m.id + '/' + typeId(m.id, i), node, badge }));
+  }
+  return recs;
+}
+const index = () => INDEX || (INDEX = build());
+const atWord = (f, i) => i === 0 || !/[\p{L}\p{N}]/u.test(f[i - 1]);
+function scoreOf(r, toks, phrase) {
+  let sc = 0;
+  for (const t of toks) {
+    const ti = r.ft.indexOf(t);
+    if (ti >= 0) { sc += 20 + (atWord(r.ft, ti) ? 10 : 0); continue; }
+    const xi = r.fx.indexOf(t);
+    if (xi < 0) return -1; // every word of the query must be there
+    sc += 4 + (atWord(r.fx, xi) ? 3 : 0);
+  }
+  if (r.ft === phrase) sc += 60; else if (r.ft.startsWith(phrase)) sc += 35; else if (r.ft.includes(phrase)) sc += 25;
+  return sc + BOOST[r.kind];
+}
+const GROUPS = [{ id: 'mods', label: 'Modules and tools', cap: 6 }, { id: 'terms', label: 'Rules, definitions and theorems', cap: 8 }];
+function search(q) {
+  const { phrase, toks } = tokens(q);
+  const res = { q: String(q || ''), toks, groups: [], flat: [], nodes: new Set(), total: 0 };
+  if (!toks.length) return res;
+  const hits = [];
+  for (const r of index()) { const sc = scoreOf(r, toks, phrase); if (sc >= 0) { hits.push({ r, sc }); res.nodes.add(r.node); } }
+  hits.sort((a, b) => b.sc - a.sc); // stable: ties keep the syllabus order
+  GROUPS.forEach((g, gi) => {
+    const all = hits.filter((h) => h.r.group === gi);
+    const items = all.slice(0, g.cap).map(({ r }) => {
+      const snip = snippet(r.show != null ? r.show : r.text, toks);
+      return { kind: r.kind, label: KIND[r.kind], title: r.title, href: r.href, node: r.node, badge: r.badge,
+        titleHTML: highlight(r.title, toks), snippet: snip, snippetHTML: highlight(snip, toks) };
+    });
+    if (items.length) res.groups.push({ id: g.id, label: g.label, items, more: all.length - items.length });
+  });
+  res.flat = res.groups.flatMap((g) => g.items);
+  res.total = hits.length;
+  return res;
+}
+LA.SEARCH = { texPlain, plain, fold, highlight, snippet, tokens, search, index, KIND };
+})(globalThis);
+</script>
+
+<!-- ===================================================================
      la-app: the user interface (sidebar, router, pages, practice, storage).
      =================================================================== -->
 <script id="la-app">
@@ -6221,13 +6692,14 @@ const IC = {
 };
 
 /* ---------- Small components ---------- */
-const btnPrimary = 'inline-flex items-center gap-2 rounded-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:text-emerald-950 px-4 py-2 text-sm font-semibold shadow-sm shadow-emerald-900/10 transition';
-const btnGlass = 'inline-flex items-center gap-2 rounded-full inset hover:bg-white/80 dark:hover:bg-slate-800/70 px-3.5 py-1.5 text-sm font-medium transition';
-function card(id, icon, title, body, tone = 'emerald') {
-  const tones = { emerald: 'from-emerald-500 to-teal-400', sky: 'from-sky-500 to-indigo-400', violet: 'from-violet-500 to-fuchsia-400', amber: 'from-amber-500 to-orange-400', rose: 'from-rose-500 to-pink-400' };
-  return '<section id="' + id + '" class="glass rounded-3xl p-4 sm:p-6 mt-5 scroll-mt-20 fade-in min-w-0">' +
-    '<h2 class="flex items-center gap-3 text-lg font-semibold tracking-tight"><span class="grid place-items-center w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br ' + tones[tone] + ' text-white shadow-sm">' + svg(IC[icon], 'w-5 h-5') + '</span><span>' + title + '</span></h2>' +
-    '<div class="prose-la mt-3 text-[15px] leading-relaxed min-w-0">' + body + '</div></section>';
+// The main action of a place is an ink pill (.btn-1); the others are quiet pills with a hairline (.btn-2). Both are styled in <style>.
+const btnPrimary = 'inline-flex items-center gap-2 rounded-full btn-1 px-4 py-2 text-sm font-semibold';
+const btnGlass = 'inline-flex items-center gap-2 rounded-full btn-2 px-3.5 py-1.5 text-sm font-medium';
+// A study card. The fifth argument (a colour name) is still passed by the pages but no longer used: the look is one ink.
+function card(id, icon, title, body) {
+  return '<section id="' + id + '" class="glass rounded-2xl p-5 sm:p-8 mt-6 scroll-mt-20 fade-in min-w-0">' +
+    '<h2 class="flex items-center gap-3 text-lg font-semibold tracking-[-0.02em]"><span class="icon-chip grid place-items-center w-8 h-8 shrink-0 rounded-lg">' + svg(IC[icon], 'w-[18px] h-[18px]') + '</span><span>' + title + '</span></h2>' +
+    '<div class="prose-la mt-4 text-[15px] leading-relaxed min-w-0">' + body + '</div></section>';
 }
 const pill = (text, cls = '') => '<span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ' + cls + '">' + text + '</span>';
 const doneCount = () => MODS.filter((m) => store.done[m.id]).length;
@@ -6235,12 +6707,12 @@ const doneCount = () => MODS.filter((m) => store.done[m.id]).length;
 /* ---------- Sidebar ---------- */
 function navLink(href, label, opts = {}) {
   const lead = opts.num != null
-    ? '<span class="grid place-items-center w-6 h-6 shrink-0 rounded-lg text-[11px] font-bold ' + (opts.done ? 'bg-emerald-500 text-white dark:text-emerald-950' : 'bg-slate-500/10 text-slate-600 dark:text-slate-300') + '">' + (opts.done ? svg(IC.check, 'w-3.5 h-3.5') : opts.num) + '</span>'
-    : '<span class="grid place-items-center w-6 h-6 shrink-0 text-slate-500 dark:text-slate-400">' + svg(IC[opts.icon || 'chev'], 'w-[18px] h-[18px]') + '</span>';
-  const tag = opts.soon ? '<span class="ml-auto shrink-0 text-[10px] font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">soon</span>' : '';
-  return '<a href="' + href + '" data-nav="' + href + '" class="nav-link flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[14px] text-slate-700 dark:text-slate-200 hover:bg-slate-500/10 transition">' + lead + '<span class="truncate">' + label + '</span>' + tag + '</a>';
+    ? '<span class="grid place-items-center w-6 h-6 shrink-0 rounded-lg text-[11px] font-bold ' + (opts.done ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 ring-1 ring-inset ring-indigo-500/30' : 'bg-zinc-500/10 text-zinc-600 dark:text-zinc-400') + '">' + (opts.done ? svg(IC.check, 'w-3.5 h-3.5') : opts.num) + '</span>'
+    : '<span class="grid place-items-center w-6 h-6 shrink-0 text-zinc-600 dark:text-zinc-400">' + svg(IC[opts.icon || 'chev'], 'w-[18px] h-[18px]') + '</span>';
+  const tag = opts.soon ? '<span class="ml-auto shrink-0 text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-500 dark:text-zinc-400">soon</span>' : '';
+  return '<a href="' + href + '" data-nav="' + href + '" class="nav-link flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[14px] text-zinc-800 dark:text-zinc-200 hover:bg-zinc-500/10 transition">' + lead + '<span class="truncate">' + label + '</span>' + tag + '</a>';
 }
-const navHead = (t, sub) => '<div class="mt-4 mb-1 px-2.5 flex items-baseline justify-between gap-2"><span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">' + t + '</span>' + (sub ? '<span class="text-[10px] text-slate-400 dark:text-slate-500 whitespace-nowrap">' + sub + '</span>' : '') + '</div>';
+const navHead = (t, sub) => '<div class="mt-4 mb-1 px-2.5 flex items-baseline justify-between gap-2"><span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">' + t + '</span>' + (sub ? '<span class="text-[10px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">' + sub + '</span>' : '') + '</div>';
 function renderSidebar() {
   const n = doneCount(), pct = Math.round((100 * n) / MODS.length);
   const modLink = (m) => navLink('#/' + m.id, m.title, { num: m.n, done: !!store.done[m.id], soon: !C[m.id] });
@@ -6248,11 +6720,11 @@ function renderSidebar() {
   const dark = document.documentElement.classList.contains('dark');
   $('#sidebar').innerHTML =
     '<div class="px-4 pt-5 pb-3">' +
-      '<a href="#/" class="flex items-center gap-3 rounded-xl"><span class="grid place-items-center w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 via-teal-500 to-sky-500 text-white shadow-md shadow-emerald-900/20">' + svg(IC.logo, 'w-6 h-6') + '</span>' +
-        '<span class="min-w-0"><span class="block font-semibold tracking-tight leading-tight">CLA1 · Linear Algebra</span><span class="block text-xs text-slate-500 dark:text-slate-400">Exam-prep study app</span></span></a>' +
+      '<a href="#/" class="flex items-center gap-3 rounded-xl"><span class="logo-chip grid place-items-center w-9 h-9 rounded-xl">' + svg(IC.logo, 'w-5 h-5') + '</span>' +
+        '<span class="min-w-0"><span class="block font-semibold tracking-[-0.02em] leading-tight">CLA1 · Linear Algebra</span><span class="block text-xs text-zinc-600 dark:text-zinc-400">Exam-prep study app</span></span></a>' +
       '<div class="mt-4 rounded-2xl inset px-3 py-2.5">' +
-        '<div class="flex items-center justify-between text-xs"><span class="font-medium text-slate-600 dark:text-slate-300">Progress</span><span id="prog-text" class="font-semibold text-emerald-700 dark:text-emerald-400">' + n + '/' + MODS.length + ' modules done</span></div>' +
-        '<div class="mt-2 h-2 rounded-full bg-slate-500/15 overflow-hidden" role="progressbar" aria-label="Modules done" aria-valuemin="0" aria-valuemax="' + MODS.length + '" aria-valuenow="' + n + '"><div class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all" style="width:' + pct + '%"></div></div>' +
+        '<div class="flex items-center justify-between text-xs"><span class="font-medium text-zinc-600 dark:text-zinc-400">Progress</span><span id="prog-text" class="font-semibold text-indigo-700 dark:text-indigo-400">' + n + '/' + MODS.length + ' modules done</span></div>' +
+        '<div class="mt-2 h-2 rounded-full bg-zinc-500/15 overflow-hidden" role="progressbar" aria-label="Modules done" aria-valuemin="0" aria-valuemax="' + MODS.length + '" aria-valuenow="' + n + '"><div class="h-full rounded-full bg-indigo-500 transition-all" style="width:' + pct + '%"></div></div>' +
       '</div>' +
     '</div>' +
     '<nav class="flex-1 overflow-y-auto px-2.5 pb-4" aria-label="Modules, labs and practice">' +
@@ -6266,17 +6738,17 @@ function renderSidebar() {
       navHead('Interactive labs') + LABS.map((l) => navLink('#/lab/' + l.id, l.title, { icon: 'flask', soon: !labUI(l.id) })).join('') +
       navHead('Practice') + navLink('#/quizzes', 'Quizzes', { icon: 'pencil', soon: !LA.QUIZUI }) + navLink('#/exam', 'Exam-style practice', { icon: 'clock', soon: !LA.EXAMUI }) +
     '</nav>' +
-    '<div class="p-3 border-t border-slate-500/15 grid gap-2">' +
+    '<div class="p-3 border-t border-zinc-500/15 grid gap-2">' +
       '<a href="../" class="w-full ' + btnGlass + ' justify-center" id="home-link">← Study Notes home</a>' +
       '<button type="button" data-action="theme" class="w-full ' + btnGlass + ' justify-center">' + svg(dark ? IC.sun : IC.moon, 'w-4 h-4') + '<span>' + (dark ? 'Light mode' : 'Dark mode') + '</span></button>' +
     '</div>';
   $('#top-progress').textContent = n + '/' + MODS.length + ' done';
   markCurrent();
 }
-function markCurrent() {
-  const h0 = location.hash || '#/', h = /^#\/quizzes(\/|$)/.test(h0) ? '#/quizzes' : h0;
+function markCurrent() { // a deep link (#/m5/m5-rule-3) marks its module; #/exam/xmas marks the exam page
+  const key = LA.ROUTE.navKey(location.hash);
   document.querySelectorAll('#sidebar [data-nav]').forEach((a) => {
-    if (a.getAttribute('data-nav') === (h === '#' ? '#/' : h)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    if (key && a.getAttribute('data-nav') === key) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
 }
 
@@ -6302,35 +6774,13 @@ window.matchMedia('(min-width: 1024px)').addEventListener('change', (e) => { if 
 /* ---------- Pages ---------- */
 function pageHead(kicker, title, lede, right = '') {
   return '<header class="fade-in"><div class="flex flex-wrap items-start justify-between gap-3"><div class="min-w-0">' +
-    '<p class="text-sm font-medium text-emerald-700 dark:text-emerald-400">' + kicker + '</p>' +
-    '<h1 class="mt-1 text-[1.75rem] sm:text-4xl font-bold tracking-tight leading-tight">' + title + '</h1></div>' + right + '</div>' +
-    (lede ? '<p class="mt-3 text-[15px] sm:text-base text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">' + lede + '</p>' : '') + '</header>';
+    '<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-indigo-700 dark:text-indigo-400">' + kicker + '</p>' +
+    '<h1 class="mt-2 text-[1.75rem] sm:text-4xl font-semibold tracking-[-0.03em] leading-tight">' + title + '</h1></div>' + right + '</div>' +
+    (lede ? '<p class="mt-3 text-[15px] sm:text-base text-zinc-600 dark:text-zinc-400 max-w-2xl leading-relaxed">' + lede + '</p>' : '') + '</header>';
 }
 
+// The Overview: the study map (la-app-map: its nodes, search, zoom and pan), with the notation and the guide below it
 function homePage() {
-  const n = doneCount();
-  const road = [
-    ['intro', 'Modules 1–4', 'Matrices & vectors, complex matrices, inverses, linear transformations'],
-    ['det', 'Module 5', 'Cofactors, row operations, patterned and block determinants, Cramer'],
-    ['sle', 'Modules 6–7', 'Elimination, rank, roots with parameters, LDU decomposition'],
-    ['xmas', '', ''],
-    ['app', 'Module 8', 'Eigenvalues & diagonalization, orthogonality & least squares (to be confirmed)'],
-    ['final', '', '']
-  ].map(([b, mods, what], i) => {
-    if (b === 'xmas' || b === 'final') {
-      const t = b === 'xmas' ? ['Christmas exam (midterm)', '25 Dec · covers Blocks 1–3 (Modules 1–6)'] : ['Final exam', 'After the wrap-up class · covers everything'];
-      return '<li class="relative pl-9 py-2"><span class="absolute left-0 top-2 grid place-items-center w-7 h-7 rounded-full bg-amber-500 text-white">' + svg(IC.star, 'w-4 h-4') + '</span><p class="font-semibold">' + t[0] + '</p><p class="text-sm text-slate-600 dark:text-slate-300">' + t[1] + '</p></li>';
-    }
-    const k = ['intro', 'det', 'sle', 'app'].indexOf(b) + 1;
-    return '<li class="relative pl-9 py-2"><span class="absolute left-0 top-2 grid place-items-center w-7 h-7 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-bold">' + k + '</span><p class="font-semibold">' + C.blocks[b].name + ' <span class="font-normal text-sm text-slate-500 dark:text-slate-400">· ' + C.blocks[b].when + '</span></p><p class="text-sm text-slate-600 dark:text-slate-300">' + mods + ': ' + what + '</p></li>';
-  }).join('');
-  const grid = MODS.map((m) => {
-    const done = !!store.done[m.id], ready = !!C[m.id];
-    return '<a href="#/' + m.id + '" class="group inset rounded-2xl p-3.5 hover:shadow-md hover:-translate-y-0.5 transition block min-w-0">' +
-      '<div class="flex items-center gap-2"><span class="grid place-items-center w-7 h-7 rounded-lg text-xs font-bold ' + (done ? 'bg-emerald-500 text-white dark:text-emerald-950' : 'bg-slate-500/10') + '">' + (done ? svg(IC.check, 'w-4 h-4') : m.n) + '</span>' +
-      '<span class="font-semibold truncate">' + m.title + '</span></div>' +
-      '<p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">' + (ready ? (done ? 'Done · review any time' : 'Ready to study') : 'Arrives in ' + C.phaseName[m.phase]) + '</p></a>';
-  }).join('');
   const notation = [
     [String.raw`$|A|$, $\begin{vmatrix}a&b\\c&d\end{vmatrix}$`, String.raw`$\det(A)$`, 'determinant'],
     [String.raw`$A^{T}$`, 'transpose', String.raw`$(A^{T})_{ij} = a_{ji}$`],
@@ -6340,21 +6790,11 @@ function homePage() {
     ['roots (of a system)', 'solutions', 'values that satisfy every equation'],
     ['indeterminate', 'infinitely many solutions', 'roots written with parameters'],
     ['no roots', 'inconsistent', String.raw`$\operatorname{rank}A < \operatorname{rank}(A\,|\,\mathbf b)$`]
-  ].map((r) => '<tr class="border-t border-slate-500/15"><td class="py-2 pr-3 align-top font-medium">' + r[0] + '</td><td class="py-2 pr-3 align-top">' + r[1] + '</td><td class="py-2 align-top text-slate-600 dark:text-slate-300">' + r[2] + '</td></tr>').join('');
-  return pageHead('CLA1 · Calculus & Linear Algebra 1 — the Linear Algebra half', 'Linear Algebra study app',
-      'Rules, the standard question types with their methods and tricks, full worked examples, and endless practice with exact answers that work out by hand. Built for paper exams: no calculator, no decimals.',
-      '') +
-    '<div class="mt-5 flex flex-wrap gap-2"><a href="#/m1" class="' + btnPrimary + '">Start with Module 1 ' + svg(IC.arrow, 'w-4 h-4') + '</a>' +
-      '<a href="#/quizzes" class="' + btnGlass + '">' + svg(IC.pencil, 'w-4 h-4') + 'Quizzes</a>' +
-      '<a href="#/exam" class="' + btnGlass + '">' + svg(IC.clock, 'w-4 h-4') + 'Exam-style practice</a>' +
-      '<span class="' + btnGlass + ' cursor-default">' + n + '/' + MODS.length + ' modules done</span></div>' +
-    card('roadmap', 'list', 'Course roadmap', '<ol class="list-none pl-0 m-0">' + road + '</ol>', 'sky') +
-    card('modules', 'book', 'Modules', '<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5 not-prose">' + grid + '</div>', 'emerald') +
-    card('labs', 'flask', 'Interactive labs', '<div class="grid sm:grid-cols-3 gap-2.5">' + LABS.map((l) => '<a href="#/lab/' + l.id + '" class="inset rounded-2xl p-3.5 hover:shadow-md hover:-translate-y-0.5 transition block min-w-0"><span class="block font-semibold">' + l.title + '</span><span class="block mt-1 text-xs text-slate-500 dark:text-slate-400">' + esc(l.desc) + '</span></a>').join('') + '</div>', 'sky') +
-    card('notation', 'pencil', 'Course notation', '<p>Exams use the course words; the textbook (Anton) uses the words in the middle column. Matrices are written with round brackets.</p>' +
-      '<div class="scroll-x"><table class="w-full text-sm mt-2 min-w-[30rem]"><thead><tr class="text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400"><th class="pb-1.5 pr-3 font-semibold">Course / exam</th><th class="pb-1.5 pr-3 font-semibold">Anton</th><th class="pb-1.5 font-semibold">Meaning</th></tr></thead><tbody>' + notation + '</tbody></table></div>' +
-      '<div class="mt-4 rounded-2xl tint p-3"><p class="m-0 font-semibold text-emerald-800 dark:text-emerald-300">Three rules to get right every time</p>$$(AB)^{T} = B^{T}A^{T},\qquad (AB)^{-1} = B^{-1}A^{-1},\qquad |cA| = c^{n}|A|\ \ (A\ \text{is}\ n\times n)$$</div>', 'violet') +
-    card('how', 'bulb', 'How each module page works', '<ol><li><strong>Big idea</strong>: the intuition in a few lines.</li><li><strong>Key definitions & rules</strong>: compact, with formulas.</li><li><strong>Common question types</strong>: what each looks like, the method step by step, shortcuts, and the usual mistakes. The most important card.</li><li><strong>Worked example</strong>: one exam-style question with every step.</li><li><strong>Practice generator</strong>: new numbers every time, built so the answer comes out clean, with a step-by-step solution that checks itself.</li></ol><p>Tick <strong>Mark module complete</strong> at the top of a module to fill the progress bar. Progress and the theme stay on this device.</p>', 'amber');
+  ].map((r) => '<tr class="border-t border-zinc-500/15"><td class="py-2 pr-3 align-top font-medium">' + r[0] + '</td><td class="py-2 pr-3 align-top">' + r[1] + '</td><td class="py-2 align-top text-zinc-600 dark:text-zinc-400">' + r[2] + '</td></tr>').join('');
+  return LA.MAPUI.html(card('notation', 'pencil', 'Course notation', '<p>Exams use the course words; the textbook (Anton) uses the words in the middle column. Matrices are written with round brackets.</p>' +
+      '<div class="scroll-x"><table class="w-full text-sm mt-2 min-w-[30rem]"><thead><tr class="text-left text-[11px] uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400"><th class="pb-1.5 pr-3 font-semibold">Course / exam</th><th class="pb-1.5 pr-3 font-semibold">Anton</th><th class="pb-1.5 font-semibold">Meaning</th></tr></thead><tbody>' + notation + '</tbody></table></div>' +
+      '<div class="mt-4 rounded-2xl tint p-3"><p class="m-0 font-semibold text-indigo-800 dark:text-indigo-300">Three rules to get right every time</p>' + String.raw`$$(AB)^{T} = B^{T}A^{T},\qquad (AB)^{-1} = B^{-1}A^{-1},\qquad |cA| = c^{n}|A|\ \ (A\ \text{is}\ n\times n)$$` + '</div>', 'violet') +
+    card('how', 'bulb', 'How each module page works', '<ol><li><strong>Big idea</strong>: the intuition in a few lines.</li><li><strong>Key definitions & rules</strong>: compact, with formulas.</li><li><strong>Common question types</strong>: what each looks like, the method step by step, shortcuts, and the usual mistakes. The most important card.</li><li><strong>Worked example</strong>: one exam-style question with every step.</li><li><strong>Practice generator</strong>: new numbers every time, built so the answer comes out clean, with a step-by-step solution that checks itself.</li></ol><p>Tick <strong>Mark module complete</strong> at the top of a module to fill the progress bar; the module gets a tick on the map. Progress and the theme stay on this device.</p><p>The search above the map finds modules, rules and question types: a rule or a question type opens its module at that card.</p>', 'amber'));
 }
 
 function placeholderPage(title, kicker, lede, items, phase) {
@@ -6365,33 +6805,34 @@ function placeholderPage(title, kicker, lede, items, phase) {
 function moduleHead(m) {
   const done = !!store.done[m.id];
   const btn = '<button type="button" data-action="toggle-done" data-mod="' + m.id + '" aria-pressed="' + done + '" class="' + (done ? btnPrimary : btnGlass) + ' shrink-0">' + svg(IC.check, 'w-4 h-4') + '<span>' + (done ? 'Completed' : 'Mark module complete') + '</span></button>';
-  return pageHead('Module ' + m.n + ' · ' + C.blocks[m.block].name + (m.anton ? ' · <span class="text-slate-500 dark:text-slate-400 font-normal">' + m.anton + '</span>' : ''), m.title, C[m.id] && C[m.id].intro, btn);
+  return pageHead('Module ' + m.n + ' · ' + C.blocks[m.block].name + (m.anton ? ' · <span class="text-zinc-600 dark:text-zinc-400 font-normal">' + m.anton + '</span>' : ''), m.title, C[m.id] && C[m.id].intro, btn);
 }
 function jumpBar() {
   const items = [['big', 'Big idea'], ['rules', 'Rules'], ['types', 'Question types'], ['worked', 'Worked example'], ['practice', 'Practice']];
   return '<div class="mt-4 -mx-1 flex gap-1.5 overflow-x-auto pb-1 no-print">' + items.map(([id, t]) => '<button type="button" data-jump="' + id + '" class="' + btnGlass + ' whitespace-nowrap !py-1 !px-3 text-[13px]">' + t + '</button>').join('') + '</div>';
 }
-function typesCard(types) {
+// Every rule and question type has a stable id (m5-rule-3, m5-type-2), so a deep link #/m5/m5-rule-3 lands on it
+function typesCard(types, mid) {
   const body = '<div class="flex justify-end -mt-1 mb-2 no-print"><button type="button" data-action="expand-all" class="' + btnGlass + ' !py-1 text-[13px]">Expand all</button></div>' +
-    types.map((t, i) => '<details class="inset rounded-2xl mt-2.5 overflow-hidden"' + (i === 0 ? ' open' : '') + '>' +
-      '<summary class="flex items-center gap-3 px-4 py-3 font-semibold"><span class="grid place-items-center w-7 h-7 shrink-0 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-bold">' + (i + 1) + '</span><span class="flex-1 min-w-0">' + t.name + '</span><span class="chev text-slate-400">' + svg(IC.chev, 'w-4 h-4') + '</span></summary>' +
+    types.map((t, i) => '<details id="' + LA.ROUTE.typeId(mid, i) + '" class="inset rounded-2xl mt-2.5 overflow-hidden scroll-mt-20"' + (i === 0 ? ' open' : '') + '>' +
+      '<summary class="flex items-center gap-3 px-4 py-3 font-semibold"><span class="grid place-items-center w-7 h-7 shrink-0 rounded-lg bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-bold">' + (i + 1) + '</span><span class="flex-1 min-w-0">' + t.name + '</span><span class="chev text-zinc-500">' + svg(IC.chev, 'w-4 h-4') + '</span></summary>' +
       '<div class="px-4 pb-4 text-[15px]">' +
-        '<p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mt-1">What it looks like</p><p class="mt-1 italic text-slate-700 dark:text-slate-200">' + t.looks + '</p>' +
-        '<p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mt-3">Method</p><ol>' + t.steps.map((s) => '<li>' + s + '</li>').join('') + '</ol>' +
+        '<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400 mt-1">What it looks like</p><p class="mt-1 italic text-zinc-800 dark:text-zinc-200">' + t.looks + '</p>' +
+        '<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400 mt-3">Method</p><ol>' + t.steps.map((s) => '<li>' + s + '</li>').join('') + '</ol>' +
         '<div class="grid md:grid-cols-2 gap-2.5 mt-3">' +
-          '<div class="rounded-xl tint p-3"><p class="m-0 text-xs font-semibold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">Shortcuts & tricks</p><ul>' + t.tricks.map((s) => '<li>' + s + '</li>').join('') + '</ul></div>' +
-          '<div class="rounded-xl bad p-3"><p class="m-0 text-xs font-semibold uppercase tracking-wide text-rose-700 dark:text-rose-300">Common mistakes</p><ul>' + t.mistakes.map((s) => '<li>' + s + '</li>').join('') + '</ul></div>' +
+          '<div class="rounded-xl tint p-3"><p class="m-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-indigo-800 dark:text-indigo-300">Shortcuts & tricks</p><ul>' + t.tricks.map((s) => '<li>' + s + '</li>').join('') + '</ul></div>' +
+          '<div class="rounded-xl bad p-3"><p class="m-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-rose-700 dark:text-rose-300">Common mistakes</p><ul>' + t.mistakes.map((s) => '<li>' + s + '</li>').join('') + '</ul></div>' +
         '</div></div></details>').join('');
   return card('types', 'list', 'Common question types & how to solve them', body, 'sky');
 }
-function rulesCard(rules) {
+function rulesCard(rules, mid) {
   return card('rules', 'book', 'Key definitions & rules', '<div class="grid md:grid-cols-2 gap-2.5">' +
-    rules.map(([t, b]) => '<div class="inset rounded-2xl p-3.5 min-w-0"><p class="m-0 font-semibold text-[15px]">' + t + '</p>' + b + '</div>').join('') + '</div>', 'violet');
+    rules.map(([t, b], i) => '<div id="' + LA.ROUTE.ruleId(mid, i) + '" class="inset rounded-2xl p-3.5 min-w-0 scroll-mt-20"><p class="m-0 font-semibold text-[15px]">' + t + '</p>' + b + '</div>').join('') + '</div>', 'violet');
 }
 function workedCard(w) {
   return card('worked', 'pencil', 'Worked example', '<div class="inset rounded-2xl p-4">' + w.question + '</div>' +
-    '<p class="mt-4 mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Solution</p><ol class="steps">' + w.steps.map((s) => '<li class="step inset">' + s + '</li>').join('') + '</ol>' +
-    '<div class="mt-3 rounded-2xl tint p-4"><p class="m-0 text-xs font-semibold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">Answer</p>' + w.answer + '</div>', 'amber');
+    '<p class="mt-4 mb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Solution</p><ol class="steps">' + w.steps.map((s) => '<li class="step inset">' + s + '</li>').join('') + '</ol>' +
+    '<div class="mt-3 rounded-2xl tint p-4"><p class="m-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-indigo-800 dark:text-indigo-300">Answer</p>' + w.answer + '</div>', 'amber');
 }
 const gensOf = (mid) => Object.keys(LA.GEN).filter((k) => LA.GEN[k].module === mid);
 function practiceCard(mid) {
@@ -6432,10 +6873,10 @@ function renderProblem(mid) {
   const p = current[mid];
   if (!p) { box.innerHTML = '<div class="rounded-2xl warn p-4 text-sm">Could not make a problem just now. Press <strong>New problem</strong> again.</div>'; return; }
   box.innerHTML = '<div class="fade-in">' +
-    '<div class="inset rounded-2xl p-4"><div class="flex flex-wrap items-center gap-2 mb-1">' + pill(esc(p.label), 'bg-rose-500/10 text-rose-700 dark:text-rose-300') + '<span class="text-[11px] text-slate-400 dark:text-slate-500">#' + p.seed.toString(36) + '</span></div>' + p.prompt + '</div>' +
-    '<details class="mt-3 rounded-2xl tint overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Answer</summary><div class="px-4 pb-4">' + p.answer + '</div></details>' +
+    '<div class="inset rounded-2xl p-4"><div class="flex flex-wrap items-center gap-2 mb-1">' + pill(esc(p.label), 'bg-rose-500/10 text-rose-700 dark:text-rose-300') + '<span class="text-[11px] text-zinc-500 dark:text-zinc-400">#' + p.seed.toString(36) + '</span></div>' + p.prompt + '</div>' +
+    '<details class="mt-3 rounded-2xl tint overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-indigo-800 dark:text-indigo-300"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Answer</summary><div class="px-4 pb-4">' + p.answer + '</div></details>' +
     '<details class="mt-2 rounded-2xl inset overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3"><ol class="steps">' + p.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' +
-    '<p class="mt-2.5 text-xs text-slate-500 dark:text-slate-400 flex gap-1.5"><span class="text-emerald-600 dark:text-emerald-400 font-bold">✓</span><span>Self-checked from its own numbers: ' + p.check.notes.map(esc).join(' · ') + '.</span></p></div>';
+    '<p class="mt-2.5 text-xs text-zinc-600 dark:text-zinc-400 flex gap-1.5"><span class="text-emerald-700 dark:text-emerald-400 font-bold">✓</span><span>Self-checked from its own numbers: ' + p.check.notes.map(esc).join(' · ') + '.</span></p></div>';
   typeset(box);
 }
 function newProblem(mid) {
@@ -6450,7 +6891,7 @@ function modulePage(id) {
   if (!c) return moduleHead(m) + card('soon', 'clock', 'Coming in ' + C.phaseName[m.phase], '<p>This module is part of the next build phase. It will cover:</p><ul>' + m.topics.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>', 'sky');
   return moduleHead(m) + jumpBar() +
     card('big', 'bulb', 'Big idea', c.bigIdea, 'emerald') +
-    rulesCard(c.rules) + typesCard(c.types) + workedCard(c.worked()) + practiceCard(id) +
+    rulesCard(c.rules, id) + typesCard(c.types, id) + workedCard(c.worked()) + practiceCard(id) +
     '<div class="mt-6 flex flex-wrap justify-between gap-2 no-print">' + navButtons(m) + '</div>';
 }
 function navButtons(m) {
@@ -6459,43 +6900,51 @@ function navButtons(m) {
     (next ? '<a href="#/' + next.id + '" class="' + btnGlass + '">' + next.n + '. ' + next.title + ' →</a>' : '');
 }
 
-/* ---------- Router ---------- */
-function parse() {
-  const parts = (location.hash || '').replace(/^#\/?/, '').split('/').filter(Boolean);
-  if (!parts.length) return { page: 'home' };
-  if (MODS.some((m) => m.id === parts[0])) return { page: 'module', id: parts[0] };
-  if (parts[0] === 'lab' && LABS.some((l) => l.id === parts[1])) return { page: 'lab', id: parts[1] };
-  if (parts[0] === 'exam') return { page: 'exam' };
-  if (parts[0] === 'quizzes') return { page: 'quizzes', sub: parts[1] || '' };
-  return { page: 'missing' };
+/* ---------- Router (the routes themselves are LA.ROUTE, in la-overview) ---------- */
+// A deep link lands on its card: open it (and any <details> around it), scroll to it and pulse its border once
+function goAnchor(el) {
+  if (el.tagName === 'DETAILS') el.open = true;
+  for (let p = el.parentElement; p; p = p.parentElement) if (p.tagName === 'DETAILS') p.open = true;
+  refit(el);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo(0, 0);
+  if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+  el.classList.add('la-target');
+  el.focus({ preventScroll: true });
+  el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+  el.classList.remove('la-pulse'); void el.offsetWidth; el.classList.add('la-pulse'); // with reduced motion: a still highlighted border
+  if (!still) el.addEventListener('animationend', function done(e) { if (e.target === el) { el.classList.remove('la-pulse'); el.removeEventListener('animationend', done); } });
 }
 let labCleanup = null;
 const labUI = (id) => (LA.LABUI && LA.LABUI[id]) || null;
 function render() {
   if (labCleanup) { try { labCleanup(); } catch (e) { /* the lab is gone anyway */ } labCleanup = null; }
-  const r = parse(), main = $('#main');
+  const r = LA.ROUTE.parse(location.hash), main = $('#main');
   let html, title = 'CLA1 Linear Algebra · Study app';
   if (r.page === 'home') html = homePage();
   else if (r.page === 'module') { const m = MODS.find((x) => x.id === r.id); html = modulePage(r.id); title = m.n + '. ' + m.title + ' · CLA1 Linear Algebra'; }
   else if (r.page === 'lab') { const l = LABS.find((x) => x.id === r.id), ui = labUI(r.id); html = ui ? ui.html() : placeholderPage(l.title, 'Interactive lab', l.desc, [l.desc], l.phase); title = l.title + ' · CLA1 Linear Algebra'; }
-  else if (r.page === 'exam' && LA.EXAMUI) { html = LA.EXAMUI.html(); title = 'Exam-style practice · CLA1 Linear Algebra'; }
+  else if (r.page === 'exam' && LA.EXAMUI) { html = LA.EXAMUI.html(r.mode); title = 'Exam-style practice · CLA1 Linear Algebra'; }
   else if (r.page === 'quizzes' && LA.QUIZUI) { html = LA.QUIZUI.html(r.sub); title = LA.QUIZUI.title(r.sub); }
   else if (r.page === 'exam') {
     html = placeholderPage('Exam-style practice', 'Exam', 'Full questions in the style of past Christmas exams and finals, with new numbers.',
       ['Products, Hermitian conjugates, determinants and inverses of 3–4 matrices', 'A linear transformation from images of points; rotation', 'A 4-equation system with parameters', 'A 4×4 determinant and a patterned n×n one', 'A system with constants a, k', 'Hermitian parameters; true/false on determinants and unitary matrices', 'A block 6×6 determinant', 'LDU of a symmetric 3×3 and its inverse', 'Christmas exam mode (Modules 1–6), Final mode (everything), optional 60/90-minute timer'], 'd');
     title = 'Exam-style practice · CLA1 Linear Algebra';
   } else html = pageHead('Not found', 'No such page', 'That address doesn’t match a page of this app.') + '<p class="mt-4"><a class="' + btnPrimary + '" href="#/">Go to the overview</a></p>';
+  main.classList.toggle('is-wide', r.page === 'home'); // the map uses the whole width
   main.innerHTML = html;
   document.title = title;
   if (r.page === 'module' && C[r.id]) { if (!current[r.id]) newProblem(r.id); else renderProblem(r.id); }
   typeset(main);
+  if (r.page === 'home' && LA.MAPUI) labCleanup = LA.MAPUI.init(main) || null;
   if (r.page === 'lab' && labUI(r.id)) labCleanup = labUI(r.id).init(main) || null;
   if (r.page === 'exam' && LA.EXAMUI) labCleanup = LA.EXAMUI.init(main) || null;
   if (r.page === 'quizzes' && LA.QUIZUI) labCleanup = LA.QUIZUI.init(main, r.sub) || null;
   markCurrent();
   closeDrawer(false);
-  window.scrollTo(0, 0);
-  main.focus({ preventScroll: true });
+  const target = r.page === 'module' && r.anchor ? document.getElementById(r.anchor) : null;
+  if (target && main.contains(target)) goAnchor(target);
+  else { window.scrollTo(0, 0); main.focus({ preventScroll: true }); }
 }
 
 /* ---------- Events ---------- */
@@ -6559,7 +7008,7 @@ const { M, D } = X;
 const esc = U.esc;
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isDark = () => document.documentElement.classList.contains('dark');
-const label = (t, extra = '') => '<span class="block m-0 mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 ' + extra + '">' + t + '</span>';
+const label = (t, extra = '') => '<span class="block m-0 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400 ' + extra + '">' + t + '</span>';
 
 /* ---------- Shared: a grid of entry boxes ---------- */
 function gridHTML(id, cells, augAt) {
@@ -6611,22 +7060,22 @@ UI.transform = {
   html() {
     const S = state.tf;
     const lede = 'Type a 2×2 matrix and slide ' + M('t') + ' from ' + M('0') + ' (the identity) to ' + M('1') + ' (the matrix ' + M('A') + '). The picture shows ' + M('(1-t)I + tA') + ' acting on the plane.';
-    const pres = PRESETS.map(([k, t]) => '<button type="button" data-tf="preset" data-p="' + k + '" aria-pressed="' + (S.preset === k) + '" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]' + (S.preset === k ? ' ring-2 ring-emerald-500' : '') + '">' + t + '</button>').join('');
+    const pres = PRESETS.map(([k, t]) => '<button type="button" data-tf="preset" data-p="' + k + '" aria-pressed="' + (S.preset === k) + '" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]' + (S.preset === k ? ' ring-2 ring-indigo-500' : '') + '">' + t + '</button>').join('');
     const legend = [['#ef4444', 'T(e₁): column 1'], ['#16a34a', 'T(e₂): column 2'], ['#0ea5e9', 'image of the unit square'], ['#f59e0b', 'eigenvector lines (dashed)']]
       .map(([c, t]) => '<span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-sm" style="background:' + c + '"></span>' + t + '</span>').join('');
     const body = '<div class="grid md:grid-cols-[minmax(0,1fr)_15.5rem] gap-5 items-start">' +
       '<div class="min-w-0"><div id="tf-box" class="rounded-2xl overflow-hidden inset"><canvas id="tf-canvas" class="block w-full" role="img" aria-label="The plane under the matrix A"></canvas></div>' +
-        '<div class="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-slate-600 dark:text-slate-300">' + legend + '</div></div>' +
+        '<div class="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-zinc-600 dark:text-zinc-400">' + legend + '</div></div>' +
       '<div class="space-y-4 min-w-0">' +
-        '<div>' + label('Matrix A') + gridHTML('tf-grid', S.cells) + '<p id="tf-err" class="m-0 mt-1 text-sm text-rose-600 dark:text-rose-400" aria-live="polite"></p></div>' +
-        '<div><label for="tf-t" class="flex justify-between text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"><span>From I to A</span><span id="tf-tv" class="normal-case tracking-normal">t = ' + S.t.toFixed(2) + '</span></label>' +
-          '<input id="tf-t" type="range" min="0" max="1" step="0.01" value="' + S.t + '" class="w-full accent-emerald-600 mt-1.5">' +
+        '<div>' + label('Matrix A') + gridHTML('tf-grid', S.cells) + '<p id="tf-err" class="m-0 mt-1 text-sm text-rose-700 dark:text-rose-400" aria-live="polite"></p></div>' +
+        '<div><label for="tf-t" class="flex justify-between text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400"><span>From I to A</span><span id="tf-tv" class="normal-case tracking-normal">t = ' + S.t.toFixed(2) + '</span></label>' +
+          '<input id="tf-t" type="range" min="0" max="1" step="0.01" value="' + S.t + '" class="w-full accent-indigo-600 mt-1.5">' +
           '<div class="flex flex-wrap gap-1.5 mt-1.5"><button type="button" data-tf="play" class="' + U.btnPrimary + ' !px-3 !py-1">' + U.svg('<path d="M7 5l12 7-12 7z"/>', 'w-4 h-4') + 'Play</button>' +
           '<button type="button" data-tf="t0" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">t = 0</button><button type="button" data-tf="t1" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">t = 1</button></div></div>' +
         '<div>' + label('Presets') + '<div class="flex flex-wrap gap-1.5">' + pres + '</div></div>' +
-        '<div id="tf-rot" class="' + (S.preset === 'rotation' ? '' : 'hidden') + '"><label for="tf-ang" class="flex justify-between text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"><span>Angle θ</span><span id="tf-angv" class="normal-case tracking-normal">' + S.angle + '°</span></label>' +
-          '<input id="tf-ang" type="range" min="-180" max="180" step="1" value="' + S.angle + '" class="w-full accent-emerald-600 mt-1.5"><p class="m-0 mt-1 text-xs text-slate-500 dark:text-slate-400">Multiples of 30° and 45° give exact entries.</p></div>' +
-        '<p class="m-0 text-xs text-slate-500 dark:text-slate-400">Entries: integers, fractions (<code class="inl">1/2</code>), decimals, surds (<code class="inl">√3/2</code>, <code class="inl">sqrt(2)</code>) or <code class="inl">cos 40</code>, <code class="inl">sin 40</code> in degrees.</p>' +
+        '<div id="tf-rot" class="' + (S.preset === 'rotation' ? '' : 'hidden') + '"><label for="tf-ang" class="flex justify-between text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400"><span>Angle θ</span><span id="tf-angv" class="normal-case tracking-normal">' + S.angle + '°</span></label>' +
+          '<input id="tf-ang" type="range" min="-180" max="180" step="1" value="' + S.angle + '" class="w-full accent-indigo-600 mt-1.5"><p class="m-0 mt-1 text-xs text-zinc-600 dark:text-zinc-400">Multiples of 30° and 45° give exact entries.</p></div>' +
+        '<p class="m-0 text-xs text-zinc-600 dark:text-zinc-400">Entries: integers, fractions (<code class="inl">1/2</code>), decimals, surds (<code class="inl">√3/2</code>, <code class="inl">sqrt(2)</code>) or <code class="inl">cos 40</code>, <code class="inl">sin 40</code> in degrees.</p>' +
       '</div></div>';
     const how = '<ul><li>The faint square grid is the plane before the map; the coloured grid is where it goes. Straight lines stay straight and parallel lines stay parallel: that is what linear means.</li>' +
       '<li>The red and green arrows are the images of ' + M('\\mathbf e_1, \\mathbf e_2') + ', so they <strong>are</strong> the columns of the matrix. Change a column and its arrow moves.</li>' +
@@ -6727,7 +7176,7 @@ UI.transform = {
     const setCells = (cells) => { S.cells = cells; grid.querySelectorAll('input.cell').forEach((el) => { el.value = cells[+el.dataset.r][+el.dataset.c]; }); };
     const setPreset = (p) => {
       S.preset = p;
-      root.querySelectorAll('[data-tf="preset"]').forEach((b) => { const on = b.dataset.p === p; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('ring-2', on); b.classList.toggle('ring-emerald-500', on); });
+      root.querySelectorAll('[data-tf="preset"]').forEach((b) => { const on = b.dataset.p === p; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('ring-2', on); b.classList.toggle('ring-indigo-500', on); });
       root.querySelector('#tf-rot').classList.toggle('hidden', p !== 'rotation');
     };
     const update = () => { if (read()) { draw(); mtRender(); readoutsSoon(); } };
@@ -6771,14 +7220,14 @@ UI.rref = {
     const controls = '<div class="flex flex-wrap items-end gap-3">' +
       '<label class="text-sm">' + label('Equations (rows)') + '<select data-rr="m" class="' + sel + '">' + opt('m', S.m, 4) + '</select></label>' +
       '<label class="text-sm">' + label(S.aug ? 'Unknowns' : 'Columns') + '<select data-rr="n" class="' + sel + '">' + opt('n', Math.min(S.n, maxN), maxN) + '</select></label>' +
-      '<label class="inline-flex items-center gap-2 text-sm font-medium pb-1.5"><input type="checkbox" data-rr="aug" class="w-4 h-4 accent-emerald-600"' + (S.aug ? ' checked' : '') + '>Augmented: solve ' + M('A\\mathbf x = \\mathbf b') + '</label></div>' +
+      '<label class="inline-flex items-center gap-2 text-sm font-medium pb-1.5"><input type="checkbox" data-rr="aug" class="w-4 h-4 accent-indigo-600"' + (S.aug ? ' checked' : '') + '>Augmented: solve ' + M('A\\mathbf x = \\mathbf b') + '</label></div>' +
       '<div class="flex flex-wrap gap-1.5 mt-3">' + (S.aug
         ? ['unique', 'indeterminate', 'none'].map((k) => '<button type="button" data-rr="rand" data-k="' + k + '" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">' + U.svg('<path d="M4 7h3l10 10h3M4 17h3L17 7h3"/>', 'w-4 h-4') + 'Random: ' + (k === 'none' ? 'no roots' : k) + '</button>').join('')
         : '<button type="button" data-rr="rand" data-k="matrix" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">Random matrix</button>') +
       '<button type="button" data-rr="clear" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">Clear</button></div>';
     const body = controls + '<div class="mt-3">' + gridHTML('rr-grid', resize(S.cells, S.m, S.n + (S.aug ? 1 : 0)), S.aug ? S.n : null) + '</div>' +
-      '<p id="rr-err" class="m-0 mt-1 text-sm text-rose-600 dark:text-rose-400" aria-live="polite"></p>' +
-      '<p class="m-0 mt-1 text-xs text-slate-500 dark:text-slate-400">Entries: integers, fractions, decimals or complex numbers such as <code class="inl">2-i</code>. Empty boxes count as ' + M('0') + '. Everything is computed exactly.</p>';
+      '<p id="rr-err" class="m-0 mt-1 text-sm text-rose-700 dark:text-rose-400" aria-live="polite"></p>' +
+      '<p class="m-0 mt-1 text-xs text-zinc-600 dark:text-zinc-400">Entries: integers, fractions, decimals or complex numbers such as <code class="inl">2-i</code>. Empty boxes count as ' + M('0') + '. Everything is computed exactly.</p>';
     return U.pageHead('Interactive lab', 'RREF and system solver', 'Every row operation of Gauss–Jordan elimination, in exact fractions, up to 4 equations and 4 unknowns (or a 4×5 matrix). It ends with the ranks, the kind of roots and the roots themselves.') +
       U.card('lab-rr', 'flask', S.aug ? 'The system' : 'The matrix', body, 'sky') + U.card('lab-rr-out', 'list', 'Steps and result', '<div id="rr-out"></div>', 'violet');
   },
@@ -6834,8 +7283,8 @@ UI.det = {
       '<label class="text-sm">' + label('Determinant by') + '<select data-dt="method" class="' + sel + '"><option value="cofactor"' + (S.method === 'cofactor' ? ' selected' : '') + '>Cofactor expansion</option><option value="rows"' + (S.method === 'rows' ? ' selected' : '') + '>Row reduction</option></select></label>' +
       '<label class="text-sm' + (S.method === 'cofactor' && S.n >= 3 ? '' : ' hidden') + '" id="dt-line-box">' + label('Expand along') + '<select data-dt="line" class="' + sel + '">' + lines.join('') + '</select></label></div>' +
       '<div class="flex flex-wrap gap-1.5 mt-3"><button type="button" data-dt="rand" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">Random invertible</button><button type="button" data-dt="rand-sing" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">Random singular</button><button type="button" data-dt="clear" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">Clear</button></div>';
-    const body = controls + '<div class="mt-3">' + gridHTML('dt-grid', resize(S.cells, S.n, S.n), null) + '</div><p id="dt-err" class="m-0 mt-1 text-sm text-rose-600 dark:text-rose-400" aria-live="polite"></p>' +
-      '<p class="m-0 mt-1 text-xs text-slate-500 dark:text-slate-400">Entries: integers, fractions, decimals or complex numbers. Empty boxes count as ' + M('0') + '.</p>';
+    const body = controls + '<div class="mt-3">' + gridHTML('dt-grid', resize(S.cells, S.n, S.n), null) + '</div><p id="dt-err" class="m-0 mt-1 text-sm text-rose-700 dark:text-rose-400" aria-live="polite"></p>' +
+      '<p class="m-0 mt-1 text-xs text-zinc-600 dark:text-zinc-400">Entries: integers, fractions, decimals or complex numbers. Empty boxes count as ' + M('0') + '.</p>';
     return U.pageHead('Interactive lab', 'Determinant and inverse stepper', 'Up to 4×4, in exact fractions: the determinant by cofactor expansion along any row or column, or by row reduction, and the inverse by Gauss–Jordan on ' + M('[A\\,|\\,I]') + ' and by the adjugate.') +
       U.card('lab-dt', 'flask', 'The matrix', body, 'sky') + U.card('lab-dt-det', 'book', 'Determinant', '<div id="dt-det"></div>', 'violet') + U.card('lab-dt-inv', 'pencil', 'Inverse', '<div id="dt-inv"></div>', 'amber');
   },
@@ -6889,14 +7338,14 @@ const small = U.btnGlass + ' !px-3 !py-1 text-[13px]';
 
 function questionHTML(x, i, inPaper) {
   const lock = inPaper && st.running ? ' data-locked="1"' : '';
-  const marks = inPaper ? '<div class="flex flex-wrap items-center gap-1.5 mt-3 no-print" role="group" aria-label="Mark question ' + (i + 1) + '"><span class="text-sm text-slate-500 dark:text-slate-400 mr-1">Mark it yourself:</span>' +
-    [[1, 'Full marks'], [0.5, 'Half'], [0, 'Missed']].map(([v, t]) => '<button type="button" data-ex="mark" data-q="' + i + '" data-v="' + v + '" aria-pressed="' + (st.marks[i] === v) + '" class="' + small + (st.marks[i] === v ? ' ring-2 ring-emerald-500' : '') + '">' + t + '</button>').join('') + '</div>' : '';
-  return '<section class="glass rounded-3xl p-4 sm:p-6 mt-4 min-w-0 fade-in" id="' + (inPaper ? 'exq-' : 'exb-') + i + '">' +
-    '<div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="m-0 text-lg font-semibold tracking-tight">' + (inPaper ? 'Q' + (i + 1) + '. ' : '') + x.title + '</h2>' +
-      (inPaper ? '<span class="shrink-0 inline-flex rounded-full bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 px-2.5 py-0.5 text-xs font-semibold">' + x.pts + ' pt</span>' : '') + '</div>' +
+  const marks = inPaper ? '<div class="flex flex-wrap items-center gap-1.5 mt-3 no-print" role="group" aria-label="Mark question ' + (i + 1) + '"><span class="text-sm text-zinc-600 dark:text-zinc-400 mr-1">Mark it yourself:</span>' +
+    [[1, 'Full marks'], [0.5, 'Half'], [0, 'Missed']].map(([v, t]) => '<button type="button" data-ex="mark" data-q="' + i + '" data-v="' + v + '" aria-pressed="' + (st.marks[i] === v) + '" class="' + small + (st.marks[i] === v ? ' ring-2 ring-indigo-500' : '') + '">' + t + '</button>').join('') + '</div>' : '';
+  return '<section class="glass rounded-2xl p-4 sm:p-6 mt-4 min-w-0 fade-in" id="' + (inPaper ? 'exq-' : 'exb-') + i + '">' +
+    '<div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="m-0 text-lg font-semibold tracking-[-0.02em]">' + (inPaper ? 'Q' + (i + 1) + '. ' : '') + x.title + '</h2>' +
+      (inPaper ? '<span class="shrink-0 inline-flex rounded-full bg-indigo-500/15 text-indigo-800 dark:text-indigo-300 px-2.5 py-0.5 text-xs font-semibold">' + x.pts + ' pt</span>' : '') + '</div>' +
     (x.starter ? '<p class="m-0 mt-2 inline-block rounded-lg warn px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-200">Starter topic: may or may not be on the final.</p>' : '') +
     '<div class="prose-la mt-2 text-[15px] leading-relaxed min-w-0">' + x.q.prompt + '</div>' +
-    '<details class="ex-ans mt-3 rounded-2xl tint overflow-hidden"' + lock + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + x.q.answer + '</div></details>' +
+    '<details class="ex-ans mt-3 rounded-2xl tint overflow-hidden"' + lock + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-indigo-800 dark:text-indigo-300">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + x.q.answer + '</div></details>' +
     '<details class="ex-ans mt-2 rounded-2xl inset overflow-hidden"' + lock + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold">' + chev + 'Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3 prose-la min-w-0"><ol class="steps">' + x.q.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' +
     marks + '</section>';
 }
@@ -6906,33 +7355,34 @@ function scoreText() {
   return 'Self-marked: <strong>' + (Math.round(got * 10) / 10) + ' / 100</strong> · ' + marked.length + ' of ' + qs.length + ' questions marked';
 }
 function barStatus() {
-  if (st.running) return '<span id="ex-clock" class="font-mono text-lg font-semibold tabular-nums">' + fmt(st.endAt - Date.now()) + '</span><span class="text-xs text-slate-500 dark:text-slate-400">answers open when you finish</span><button type="button" data-ex="finish" class="' + U.btnPrimary + ' !px-3 !py-1 ml-auto">Finish</button>';
-  return '<span class="text-sm font-medium text-emerald-700 dark:text-emerald-400" id="ex-state">' + (st.timeUp ? 'Time is up: answers are open.' : st.timer ? 'Finished: answers are open.' : 'No timer: answers are open.') + '</span>';
+  if (st.running) return '<span id="ex-clock" class="font-mono text-lg font-semibold tabular-nums">' + fmt(st.endAt - Date.now()) + '</span><span class="text-xs text-zinc-600 dark:text-zinc-400">answers open when you finish</span><button type="button" data-ex="finish" class="' + U.btnPrimary + ' !px-3 !py-1 ml-auto">Finish</button>';
+  return '<span class="text-sm font-medium text-indigo-700 dark:text-indigo-400" id="ex-state">' + (st.timeUp ? 'Time is up: answers are open.' : st.timer ? 'Finished: answers are open.' : 'No timer: answers are open.') + '</span>';
 }
 function paperHTML() {
-  if (!st.paper) return '<p class="mt-5 text-sm text-slate-500 dark:text-slate-400">Choose a mode and press <strong>New paper</strong>.</p>';
+  if (!st.paper) return '<p class="mt-5 text-sm text-zinc-600 dark:text-zinc-400">Choose a mode and press <strong>New paper</strong>.</p>';
   const p = st.paper;
-  return '<div id="ex-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-5 rounded-2xl border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + NAME[p.mode] + ' paper</span><span class="text-sm text-slate-500 dark:text-slate-400">' + p.questions.length + ' questions · 100 pt</span>' + barStatus() + '<span id="ex-msg" class="w-full text-xs text-rose-600 dark:text-rose-400" aria-live="polite"></span></div>' +
+  return '<div id="ex-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-5 rounded-2xl border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + NAME[p.mode] + ' paper</span><span class="text-sm text-zinc-600 dark:text-zinc-400">' + p.questions.length + ' questions · 100 pt</span>' + barStatus() + '<span id="ex-msg" class="w-full text-xs text-rose-700 dark:text-rose-400" aria-live="polite"></span></div>' +
     p.questions.map((x, i) => questionHTML(x, i, true)).join('') +
-    '<div id="ex-score" class="glass rounded-3xl p-4 sm:p-5 mt-4 text-[15px]">' + scoreText() + '</div>';
+    '<div id="ex-score" class="glass rounded-2xl p-4 sm:p-5 mt-4 text-[15px]">' + scoreText() + '</div>';
 }
 function setupHTML() {
   const pool = EX.pool(st.mode), sel = 'inset rounded-full pl-3 pr-7 py-1.5 text-sm font-medium';
-  const modeBtn = (k, t, sub) => '<button type="button" data-ex="mode" data-m="' + k + '" aria-pressed="' + (st.mode === k) + '" class="text-left rounded-2xl px-4 py-3 transition ' + (st.mode === k ? 'tint ring-2 ring-emerald-500' : 'inset hover:shadow-md') + '"><span class="block font-semibold">' + t + '</span><span class="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">' + sub + '</span></button>';
+  const modeBtn = (k, t, sub) => '<button type="button" data-ex="mode" data-m="' + k + '" aria-pressed="' + (st.mode === k) + '" class="text-left rounded-2xl px-4 py-3 transition ' + (st.mode === k ? 'tint ring-2 ring-indigo-500' : 'inset hover:shadow-md') + '"><span class="block font-semibold">' + t + '</span><span class="block text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">' + sub + '</span></button>';
   const cnt = [4, 6, 99].map((v) => '<option value="' + v + '"' + (st.count === v ? ' selected' : '') + '>' + (v === 99 ? 'All ' + pool.length : v) + '</option>').join('');
   const tim = [[0, 'Off'], [60, '60 minutes'], [90, '90 minutes']].map(([v, t]) => '<option value="' + v + '"' + (st.timer === v ? ' selected' : '') + '>' + t + '</option>').join('');
   return '<div class="grid sm:grid-cols-2 gap-2.5">' + modeBtn('xmas', 'Christmas exam', 'Modules 1–6 only (25 Dec)') + modeBtn('final', 'Final', 'Everything: also LDU, the Application starters and MATLAB') + '</div>' +
-    '<div class="flex flex-wrap items-end gap-3 mt-4"><label class="text-sm"><span class="block mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Questions</span><select data-ex="count" class="' + sel + '">' + cnt + '</select></label>' +
-    '<label class="text-sm"><span class="block mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Timer</span><select data-ex="timer" class="' + sel + '">' + tim + '</select></label>' +
+    '<div class="flex flex-wrap items-end gap-3 mt-4"><label class="text-sm"><span class="block mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Questions</span><select data-ex="count" class="' + sel + '">' + cnt + '</select></label>' +
+    '<label class="text-sm"><span class="block mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Timer</span><select data-ex="timer" class="' + sel + '">' + tim + '</select></label>' +
     '<button type="button" data-ex="new" class="' + U.btnPrimary + '">' + U.svg('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>', 'w-4 h-4') + 'New paper</button></div>' +
-    '<p class="mt-3 mb-0 text-xs text-slate-500 dark:text-slate-400">' + NAME[st.mode] + ' questions: ' + pool.map((t) => t.title.replace(/ \(starter topic\)/, '')).join(' · ') + '. With a timer, the answers stay closed until you press Finish or the time runs out; afterwards, mark each question yourself.</p>';
+    '<p class="mt-3 mb-0 text-xs text-zinc-600 dark:text-zinc-400">' + NAME[st.mode] + ' questions: ' + pool.map((t) => t.title.replace(/ \(starter topic\)/, '')).join(' · ') + '. With a timer, the answers stay closed until you press Finish or the time runs out; afterwards, mark each question yourself.</p>';
 }
 function bankHTML() {
   return '<p class="mt-0">One question of a chosen type, with its answer open at once:</p><div class="flex flex-wrap gap-1.5">' +
     EX.types.map((t) => '<button type="button" data-ex="bank" data-t="' + t.id + '" class="' + small + '">' + t.title.replace(/ \(starter topic\)/, '') + '</button>').join('') + '</div><div id="ex-bank"></div>';
 }
 const EXUI = LA.EXAMUI = {
-  html() {
+  html(mode) { // #/exam/xmas and #/exam/final (the map's exam nodes) choose the mode of the next paper; #/exam keeps the last one
+    if (mode === 'xmas' || mode === 'final') st.mode = mode;
     return U.pageHead('Exam', 'Exam-style practice', 'Whole questions of the kinds the Christmas exam and the final set, with new numbers every time. Every answer is checked by the app before it is shown.') +
       U.card('ex-setup', 'clock', 'Set up a paper', '<div id="ex-setup-body">' + setupHTML() + '</div>', 'amber') +
       '<div id="ex-paper">' + paperHTML() + '</div>' + U.card('ex-bank-card', 'dice', 'Practise one question type', bankHTML(), 'rose');
@@ -6952,7 +7402,7 @@ const EXUI = LA.EXAMUI = {
       clearInterval(tick);
       tick = setInterval(() => {
         const left = st.endAt - Date.now(), c = root.querySelector('#ex-clock');
-        if (c) { c.textContent = fmt(left); c.classList.toggle('text-amber-600', left < 5 * 60000); }
+        if (c) { c.textContent = fmt(left); const low = left < 5 * 60000; c.classList.toggle('text-amber-700', low); c.classList.toggle('dark:text-amber-400', low); }
         if (left <= 0) finish(true);
       }, 500);
     };
@@ -6974,7 +7424,7 @@ const EXUI = LA.EXAMUI = {
       } else if (a === 'finish') finish(false);
       else if (a === 'mark') {
         const i = +b.dataset.q, v = +b.dataset.v; st.marks[i] = st.marks[i] === v ? undefined : v; if (st.marks[i] === undefined) delete st.marks[i];
-        b.parentElement.querySelectorAll('[data-ex="mark"]').forEach((x) => { const on = st.marks[i] === +x.dataset.v; x.setAttribute('aria-pressed', String(on)); x.classList.toggle('ring-2', on); x.classList.toggle('ring-emerald-500', on); });
+        b.parentElement.querySelectorAll('[data-ex="mark"]').forEach((x) => { const on = st.marks[i] === +x.dataset.v; x.setAttribute('aria-pressed', String(on)); x.classList.toggle('ring-2', on); x.classList.toggle('ring-indigo-500', on); });
         const sc = root.querySelector('#ex-score'); if (sc) sc.innerHTML = scoreText();
       } else if (a === 'bank') {
         const t = EX.types.find((x) => x.id === b.dataset.t), q = EX.question(t, LA.rng((Math.random() * 4294967296) >>> 0));
@@ -7057,13 +7507,13 @@ const pill = (t, cls) => '<span class="inline-flex items-center rounded-full px-
 /* ---------- A question with its answer and steps (practice, and after marking) ---------- */
 function answerHTML(q, open) {
   const o = open ? ' open' : '';
-  return '<details class="mt-3 rounded-2xl tint overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + q.answer + '</div></details>' +
+  return '<details class="mt-3 rounded-2xl tint overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-indigo-800 dark:text-indigo-300">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + q.answer + '</div></details>' +
     '<details class="mt-2 rounded-2xl inset overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold">' + chev + 'Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3 prose-la min-w-0"><ol class="steps">' + q.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>';
 }
 function qHead(q) {
-  return '<div class="flex flex-wrap items-center gap-2"><h2 class="m-0 text-lg font-semibold tracking-tight">' + (q.label || 'Question') + '</h2>' + (q.tag ? pill(esc(q.tag), 'bg-rose-500/10 text-rose-700 dark:text-rose-300') : '') + '</div>';
+  return '<div class="flex flex-wrap items-center gap-2"><h2 class="m-0 text-lg font-semibold tracking-[-0.02em]">' + (q.label || 'Question') + '</h2>' + (q.tag ? pill(esc(q.tag), 'bg-rose-500/10 text-rose-700 dark:text-rose-300') : '') + '</div>';
 }
-const sectionQ = (id, inner, cls = 'glass rounded-3xl p-4 sm:p-6 mt-4') => '<section id="' + id + '" class="' + cls + ' min-w-0 fade-in">' + inner + '</section>';
+const sectionQ = (id, inner, cls = 'glass rounded-2xl p-4 sm:p-6 mt-4') => '<section id="' + id + '" class="' + cls + ' min-w-0 fade-in">' + inner + '</section>';
 const promptHTML = (q) => '<div class="prose-la mt-2 text-[15px] leading-relaxed min-w-0">' + q.prompt + '</div>';
 
 /* ---------- Answer boxes ---------- */
@@ -7073,10 +7523,10 @@ function box(i, j, f, val, aria, ok, done, wide) {
 }
 function sizeCtl(i, j, s, done) {
   if (done) return '';
-  const b = (d, t, lab) => '<button type="button" data-qz="dim" data-d="' + d + '" data-q="' + i + '" data-k="' + j + '" class="grid place-items-center w-8 h-8 rounded-full hover:bg-slate-500/15 text-base font-semibold" aria-label="' + lab + '">' + t + '</button>';
+  const b = (d, t, lab) => '<button type="button" data-qz="dim" data-d="' + d + '" data-q="' + i + '" data-k="' + j + '" class="grid place-items-center w-8 h-8 rounded-full hover:bg-zinc-500/15 text-base font-semibold" aria-label="' + lab + '">' + t + '</button>';
   const one = (dim, n, word) => '<span class="inline-flex items-center rounded-full inset">' + b(dim + '-', '−', 'One ' + word + ' fewer') +
     '<span class="min-w-[1.5rem] text-center tabular-nums font-semibold" aria-label="' + n + ' ' + word + (n === 1 ? '' : 's') + '">' + n + '</span>' + b(dim + '+', '+', 'One ' + word + ' more') + '</span>';
-  return '<div class="flex flex-wrap items-center gap-1.5 mb-2 text-sm"><span class="text-slate-500 dark:text-slate-400 mr-0.5">Size</span>' + one('r', s.r, 'row') + '<span class="text-slate-400">×</span>' + one('c', s.c, 'column') + '</div>';
+  return '<div class="flex flex-wrap items-center gap-1.5 mb-2 text-sm"><span class="text-zinc-600 dark:text-zinc-400 mr-0.5">Size</span>' + one('r', s.r, 'row') + '<span class="text-zinc-500 dark:text-zinc-400">×</span>' + one('c', s.c, 'column') + '</div>';
 }
 function matWidget(i, j, s, fixed, done, cells, lab, pre) {
   const ctl = fixed ? '' : sizeCtl(i, j, s, done);
@@ -7087,7 +7537,7 @@ function matWidget(i, j, s, fixed, done, cells, lab, pre) {
 function toggle(i, j, s, done, labels) {
   return '<div class="flex flex-wrap gap-1.5 mb-2" role="group">' + labels.map(([v, t]) => {
     const on = s.def === v;
-    return '<button type="button" data-qz="def" data-v="' + (v ? 1 : 0) + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + on + '" class="' + small + (on ? ' ring-2 ring-emerald-500 tint' : '') + '"' + (done ? ' disabled' : '') + '>' + t + '</button>';
+    return '<button type="button" data-qz="def" data-v="' + (v ? 1 : 0) + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + on + '" class="' + small + (on ? ' ring-2 ring-indigo-500 tint' : '') + '"' + (done ? ' disabled' : '') + '>' + t + '</button>';
   }).join('') + '</div>';
 }
 function widget(k, s, i, j, done, mk) {
@@ -7100,10 +7550,10 @@ function widget(k, s, i, j, done, mk) {
     case 'mat': return matWidget(i, j, s, k.fixed, done, cells, lab);
     case 'prod': return toggle(i, j, s, done, [[true, 'Defined'], [false, 'Not defined']]) + (s.def === true ? matWidget(i, j, s.mat, false, done, cells, lab) : '');
     case 'psize': return toggle(i, j, s, done, [[true, 'Defined'], [false, 'Not defined']]) + (s.def === true ? '<div class="flex flex-wrap items-center gap-2">' + box(i, j, 's0', s.size[0], lab + ' rows', cells ? cells[0] : undefined, done) + '<span>×</span>' + box(i, j, 's1', s.size[1], lab + ' columns', cells ? cells[1] : undefined, done) + '<span>matrix</span></div>' : '');
-    case 'choice': return '<div class="flex flex-wrap gap-1.5" role="group">' + k.options.map((o, t) => '<button type="button" data-qz="choice" data-v="' + t + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + (s === t) + '" class="' + small + (s === t ? ' ring-2 ring-emerald-500 tint' : '') + '"' + (done ? ' disabled' : '') + '>' + o + '</button>').join('') + '</div>';
+    case 'choice': return '<div class="flex flex-wrap gap-1.5" role="group">' + k.options.map((o, t) => '<button type="button" data-qz="choice" data-v="' + t + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + (s === t) + '" class="' + small + (s === t ? ' ring-2 ring-indigo-500 tint' : '') + '"' + (done ? ' disabled' : '') + '>' + o + '</button>').join('') + '</div>';
     default: // self
-      if (!done) return '<p class="m-0 text-sm text-slate-600 dark:text-slate-300">Work this part on paper. After you finish, compare it with the solution and mark it yourself.</p>';
-      return '<div class="flex flex-wrap gap-1.5" role="group" aria-label="Mark it yourself">' + [[1, 'I got it'], [0, 'I missed it']].map(([v, t]) => { const cur = st.self[i + '-' + j], on = cur !== undefined && cur === !!v; return '<button type="button" data-qz="self" data-v="' + v + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + on + '" class="' + small + (on ? ' ring-2 ring-emerald-500 tint' : '') + '">' + t + '</button>'; }).join('') + '</div>';
+      if (!done) return '<p class="m-0 text-sm text-zinc-600 dark:text-zinc-400">Work this part on paper. After you finish, compare it with the solution and mark it yourself.</p>';
+      return '<div class="flex flex-wrap gap-1.5" role="group" aria-label="Mark it yourself">' + [[1, 'I got it'], [0, 'I missed it']].map(([v, t]) => { const cur = st.self[i + '-' + j], on = cur !== undefined && cur === !!v; return '<button type="button" data-qz="self" data-v="' + v + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + on + '" class="' + small + (on ? ' ring-2 ring-indigo-500 tint' : '') + '">' + t + '</button>'; }).join('') + '</div>';
   }
 }
 function keyRow(i, j) {
@@ -7111,7 +7561,7 @@ function keyRow(i, j) {
   let res = '';
   if (mk) {
     res = mk.ok ? '<p class="m-0 mt-2 text-sm font-semibold text-emerald-700 dark:text-emerald-400">✓ Right</p>'
-      : k.type === 'self' ? (st.self[i + '-' + j] === false ? '<p class="m-0 mt-2 text-sm font-semibold text-rose-700 dark:text-rose-400">✗ Marked as missed</p>' : '<p class="m-0 mt-2 text-sm text-slate-500 dark:text-slate-400">Not marked yet: it counts as missed until you tick it.</p>')
+      : k.type === 'self' ? (st.self[i + '-' + j] === false ? '<p class="m-0 mt-2 text-sm font-semibold text-rose-700 dark:text-rose-400">✗ Marked as missed</p>' : '<p class="m-0 mt-2 text-sm text-zinc-600 dark:text-zinc-400">Not marked yet: it counts as missed until you tick it.</p>')
       : '<p class="m-0 mt-2 text-sm font-semibold text-rose-700 dark:text-rose-400">✗ Not right</p>' + (mk.msg ? '<p class="m-0 mt-1 text-sm">' + mk.msg + '</p>' : '') + '<p class="m-0 mt-1 text-sm">Answer: ' + Q.keyHTML(k) + '</p>';
   }
   const tone = mk ? (mk.ok ? ' ring-1 ring-emerald-500/50' : ' ring-1 ring-rose-500/40') : '';
@@ -7121,27 +7571,27 @@ function keyRow(i, j) {
 /* ---------- Pages ---------- */
 function templateBtn(t) {
   const on = st.tpl === t.id;
-  return '<button type="button" data-qz="tpl" data-v="' + t.id + '" aria-pressed="' + on + '" class="text-left rounded-2xl px-4 py-3 transition min-w-0 ' + (on ? 'tint ring-2 ring-emerald-500' : 'inset hover:shadow-md') + '"><span class="block font-semibold">' + esc(t.label) + '</span><span class="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">' + esc(t.sub) + '</span></button>';
+  return '<button type="button" data-qz="tpl" data-v="' + t.id + '" aria-pressed="' + on + '" class="text-left rounded-2xl px-4 py-3 transition min-w-0 ' + (on ? 'tint ring-2 ring-indigo-500' : 'inset hover:shadow-md') + '"><span class="block font-semibold">' + esc(t.label) + '</span><span class="block text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">' + esc(t.sub) + '</span></button>';
 }
 function setupHTML() {
   const sel = 'inset rounded-full pl-3 pr-7 py-1.5 text-sm font-medium';
-  const modeBtn = (k, t, sub) => '<button type="button" data-qz="mode" data-v="' + k + '" aria-pressed="' + (st.mode === k) + '" class="text-left rounded-2xl px-4 py-3 transition min-w-0 ' + (st.mode === k ? 'tint ring-2 ring-emerald-500' : 'inset hover:shadow-md') + '"><span class="block font-semibold">' + t + '</span><span class="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">' + sub + '</span></button>';
+  const modeBtn = (k, t, sub) => '<button type="button" data-qz="mode" data-v="' + k + '" aria-pressed="' + (st.mode === k) + '" class="text-left rounded-2xl px-4 py-3 transition min-w-0 ' + (st.mode === k ? 'tint ring-2 ring-indigo-500' : 'inset hover:shadow-md') + '"><span class="block font-semibold">' + t + '</span><span class="block text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">' + sub + '</span></button>';
   const cont = st.quiz && !st.finished ? '<a href="#/quizzes/run" class="' + U.btnGlass + '">Back to the current quiz' + (st.running ? ' (running)' : '') + '</a>' : '';
-  return '<p class="m-0 mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Template</p><div class="grid sm:grid-cols-3 gap-2">' + Q.templates().map(templateBtn).join('') + '</div>' +
-    '<p class="m-0 mt-4 mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Mode</p><div class="grid sm:grid-cols-2 gap-2">' +
+  return '<p class="m-0 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Template</p><div class="grid sm:grid-cols-3 gap-2">' + Q.templates().map(templateBtn).join('') + '</div>' +
+    '<p class="m-0 mt-4 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Mode</p><div class="grid sm:grid-cols-2 gap-2">' +
       modeBtn('practice', 'Practice', 'A step-by-step solution under each question') + modeBtn('test', 'Test', 'Type each final answer; it is marked when you finish') + '</div>' +
-    (st.mode === 'test' ? '<label class="block mt-4 text-sm"><span class="block mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Timer</span><select data-qz="timer" class="' + sel + '">' +
+    (st.mode === 'test' ? '<label class="block mt-4 text-sm"><span class="block mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Timer</span><select data-qz="timer" class="' + sel + '">' +
       TIMERS.map((v) => '<option value="' + v + '"' + (st.timer === v ? ' selected' : '') + '>' + (v ? v + ' minutes' : 'Off') + '</option>').join('') + '</select></label>' : '') +
     '<div class="flex flex-wrap items-center gap-2 mt-4"><button type="button" data-qz="new" class="' + U.btnPrimary + '">' + U.svg(U.IC.refresh, 'w-4 h-4') + 'New quiz</button>' + cont + '</div>' +
-    '<p class="m-0 mt-3 text-xs text-slate-500 dark:text-slate-400">Every question is checked against its own numbers before it is shown. In Test mode, type fractions as <code class="inl">-3/2</code>, roots as <code class="inl">sqrt(29)</code> and complex numbers as <code class="inl">2-3i</code>; a matrix goes in a grid of boxes, and you set its size.</p>';
+    '<p class="m-0 mt-3 text-xs text-zinc-600 dark:text-zinc-400">Every question is checked against its own numbers before it is shown. In Test mode, type fractions as <code class="inl">-3/2</code>, roots as <code class="inl">sqrt(29)</code> and complex numbers as <code class="inl">2-3i</code>; a matrix goes in a grid of boxes, and you set its size.</p>';
 }
 function historyHTML() {
-  if (!QS.hist.length) return '<p class="m-0 text-sm text-slate-600 dark:text-slate-300">No scores yet. Take a quiz in Test mode: its score and date are saved here, on this device.</p>';
+  if (!QS.hist.length) return '<p class="m-0 text-sm text-zinc-600 dark:text-zinc-400">No scores yet. Take a quiz in Test mode: its score and date are saved here, on this device.</p>';
   const shown = QS.hist.slice(0, st.showAll ? HMAX : 8);
   const rows = shown.map((h) => {
     const pct = h.total ? Math.round((100 * h.got) / h.total) : 0, tone = pct >= 80 ? 'text-emerald-700 dark:text-emerald-400' : pct >= 50 ? 'text-amber-700 dark:text-amber-300' : 'text-rose-700 dark:text-rose-400';
-    return '<li class="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-2.5 border-t border-slate-500/15 first:border-t-0">' +
-      '<span class="flex-1 min-w-[10rem]"><span class="block font-medium">' + esc(h.title) + '</span><span class="block text-xs text-slate-500 dark:text-slate-400 tabular-nums">' + when(h.at) + ' · ' + fmt((h.secs || 0) * 1000) + (h.timer ? ' of ' + h.timer + ' min' : '') + (h.timeUp ? ' · time ran out' : '') + '</span></span>' +
+    return '<li class="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-2.5 border-t border-zinc-500/15 first:border-t-0">' +
+      '<span class="flex-1 min-w-[10rem]"><span class="block font-medium">' + esc(h.title) + '</span><span class="block text-xs text-zinc-600 dark:text-zinc-400 tabular-nums">' + when(h.at) + ' · ' + fmt((h.secs || 0) * 1000) + (h.timer ? ' of ' + h.timer + ' min' : '') + (h.timeUp ? ' · time ran out' : '') + '</span></span>' +
       '<span class="font-semibold tabular-nums ' + tone + '">' + h.got + '/' + h.total + ' · ' + pct + '%</span>' +
       '<button type="button" data-qz="retake" data-id="' + h.id + '" class="' + small + '">Retake</button></li>';
   }).join('');
@@ -7151,12 +7601,12 @@ function historyHTML() {
 }
 function hubHTML() {
   const list = Q.sheets.map((s) => '<a href="#/quizzes/' + s.no + '" class="group inset rounded-2xl p-3.5 sm:p-4 hover:shadow-md hover:-translate-y-0.5 transition block min-w-0 no-underline">' +
-    '<span class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5"><span class="font-semibold text-base">Quiz ' + s.no + '</span><span class="text-xs text-slate-500 dark:text-slate-400">' + esc(s.date) + ' · ' + esc(s.set) + '</span></span>' +
+    '<span class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5"><span class="font-semibold text-base">Quiz ' + s.no + '</span><span class="text-xs text-zinc-600 dark:text-zinc-400">' + esc(s.date) + ' · ' + esc(s.set) + '</span></span>' +
     '<span class="block mt-1 text-sm">Covers ' + esc(s.covers) + ' (' + esc(s.coversWhen) + ') · ' + s.shape.length + ' questions · follow-ups A and B</span>' +
     (s.qs ? '' : '<span class="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-violet-700 dark:text-violet-300">' + U.svg(U.IC.lock, 'w-3.5 h-3.5') + 'The sheet opens with the site password; the follow-ups are open</span>') +
-    '<span class="block mt-1 text-xs text-slate-500 dark:text-slate-400">' + esc(s.topics) + '</span></a>').join('');
+    '<span class="block mt-1 text-xs text-zinc-600 dark:text-zinc-400">' + esc(s.topics) + '</span></a>').join('');
   return U.pageHead('Practice', 'Quizzes', 'The real in-class quizzes with worked answers and their follow-ups, and new quizzes in the same style. Practise with the steps open, or take one as a test: type each answer and get it marked.') +
-    U.card('qz-sheets', 'list', 'In-class quizzes', '<div class="grid gap-2.5">' + list + '</div><p class="mb-0 text-sm text-slate-600 dark:text-slate-300">Each one is added here, retyped with worked answers, after it is handed out.</p>', 'sky') +
+    U.card('qz-sheets', 'list', 'In-class quizzes', '<div class="grid gap-2.5">' + list + '</div><p class="mb-0 text-sm text-zinc-600 dark:text-zinc-400">Each one is added here, retyped with worked answers, after it is handed out.</p>', 'sky') +
     U.card('qz-new', 'dice', 'New quiz', '<div id="qz-setup">' + setupHTML() + '</div>', 'rose') +
     U.card('qz-history', 'clock', 'Scores', '<div id="qz-hist">' + historyHTML() + '</div>', 'amber');
 }
@@ -7174,9 +7624,9 @@ function sheetHTML(no) {
     '<div class="mt-5 flex flex-wrap gap-2 no-print">' + (s.qs ? take('sheet:' + s.no, 'Take it as a test') : '') +
       '<button type="button" data-qz="like" data-v="like:' + s.no + '" class="' + U.btnGlass + '">' + U.svg(U.IC.dice, 'w-4 h-4') + 'New quiz like it</button>' +
       '<a href="#/quizzes" class="' + U.btnGlass + '">All quizzes</a></div>' +
-    (s.qs ? '<p class="mt-5 mb-0 text-sm text-slate-500 dark:text-slate-400">' + esc(s.title) + ' · the sheet retyped, with worked answers</p>' +
+    (s.qs ? '<p class="mt-5 mb-0 text-sm text-zinc-600 dark:text-zinc-400">' + esc(s.title) + ' · the sheet retyped, with worked answers</p>' +
       s.qs.map((q, i) => { const rq = Q.realQuestion(q); return sectionQ('sq-' + i, qHead(rq) + promptHTML(rq) + answerHTML(rq, false)); }).join('') +
-      '<p class="mt-3 mb-0 flex flex-wrap items-center gap-2 text-sm text-slate-500 dark:text-slate-400 no-print">The sheet is open in this browser.<button type="button" data-qz="lockagain" class="' + small + '">Lock again</button></p>'
+      '<p class="mt-3 mb-0 flex flex-wrap items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400 no-print">The sheet is open in this browser.<button type="button" data-qz="lockagain" class="' + small + '">Lock again</button></p>'
       : lockPanel(s)) +
     fu('A', 'emerald') + fu('B', 'violet');
 }
@@ -7185,10 +7635,10 @@ function lockPanel(s) {
     : '<form id="qz-unlock" class="mt-3" novalidate><div class="flex flex-wrap items-center gap-2">' +
       '<span class="relative flex-1 min-w-[11rem] max-w-xs"><label class="sr-only" for="qz-pw">Password</label>' +
         '<input id="qz-pw" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Password" class="w-full inset rounded-full pl-4 pr-16 py-2 text-base">' +
-        '<button type="button" data-qz="showpw" aria-pressed="false" aria-controls="qz-pw" class="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full px-2.5 py-1 text-xs font-semibold hover:bg-slate-500/10">Show</button></span>' +
+        '<button type="button" data-qz="showpw" aria-pressed="false" aria-controls="qz-pw" class="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full px-2.5 py-1 text-xs font-semibold hover:bg-zinc-500/10">Show</button></span>' +
       '<button type="submit" class="' + U.btnPrimary + '">Unlock</button></div>' +
       '<p id="qz-umsg" class="m-0 mt-2 min-h-[1.25rem] text-sm" role="status" aria-live="polite">' + (opening ? 'Opening…' : '') + '</p>' +
-      '<label class="mt-1 inline-flex items-center gap-2 text-sm"><input type="checkbox" name="remember" class="w-4 h-4 accent-emerald-600"><span>Remember on this device</span></label></form>';
+      '<label class="mt-1 inline-flex items-center gap-2 text-sm"><input type="checkbox" name="remember" class="w-4 h-4 accent-indigo-600"><span>Remember on this device</span></label></form>';
   return U.card('qz-lock', 'lock', 'Password needed', '<p class="mt-0">The sheet, retyped with worked answers, opens with the study site’s password: the one for its locked in-class sheets. Follow-ups A and B below are open to everyone, and so is <strong>New quiz like it</strong>.</p>' + form, 'violet');
 }
 function score() {
@@ -7199,13 +7649,13 @@ function barHTML() {
   const z = st.quiz, nk = z.questions.reduce((s, q) => s + q.keys.length, 0);
   let status;
   if (st.running) {
-    status = '<span class="inline-flex items-baseline gap-1.5"><span id="qz-clock" class="font-mono text-lg font-semibold tabular-nums">' + (st.endAt ? fmt(st.endAt - Date.now()) : fmt(Date.now() - st.startAt)) + '</span><span class="text-xs text-slate-500 dark:text-slate-400">' + (st.endAt ? 'left' : 'so far') + '</span></span>' +
+    status = '<span class="inline-flex items-baseline gap-1.5"><span id="qz-clock" class="font-mono text-lg font-semibold tabular-nums">' + (st.endAt ? fmt(st.endAt - Date.now()) : fmt(Date.now() - st.startAt)) + '</span><span class="text-xs text-zinc-600 dark:text-zinc-400">' + (st.endAt ? 'left' : 'so far') + '</span></span>' +
       '<button type="button" data-qz="finish" class="' + U.btnPrimary + ' !px-3 !py-1 ml-auto">' + (st.armed ? 'Finish anyway' : 'Finish') + '</button>';
   } else if (st.finished) {
     const { got, total } = score();
-    status = '<span id="qz-state" class="text-sm font-semibold text-emerald-700 dark:text-emerald-400">' + (st.timeUp ? 'Time is up. ' : '') + 'Marked: ' + got + ' of ' + total + ' right</span>';
-  } else status = '<span class="text-sm text-slate-600 dark:text-slate-300">Practice: open the answer and the steps under each question.</span>';
-  return '<div id="qz-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-5 rounded-2xl border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + esc(z.title) + '</span><span class="text-sm text-slate-500 dark:text-slate-400">' + z.questions.length + ' questions' + (st.mode0 === 'test' ? ' · ' + nk + ' answers' : '') + '</span>' + status + '<span id="qz-msg" class="w-full text-xs text-rose-600 dark:text-rose-400" aria-live="polite"></span></div>';
+    status = '<span id="qz-state" class="text-sm font-semibold text-indigo-700 dark:text-indigo-400">' + (st.timeUp ? 'Time is up. ' : '') + 'Marked: ' + got + ' of ' + total + ' right</span>';
+  } else status = '<span class="text-sm text-zinc-600 dark:text-zinc-400">Practice: open the answer and the steps under each question.</span>';
+  return '<div id="qz-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-5 rounded-2xl border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + esc(z.title) + '</span><span class="text-sm text-zinc-600 dark:text-zinc-400">' + z.questions.length + ' questions' + (st.mode0 === 'test' ? ' · ' + nk + ' answers' : '') + '</span>' + status + '<span id="qz-msg" class="w-full text-xs text-rose-700 dark:text-rose-400" aria-live="polite"></span></div>';
 }
 function scoreHTML() {
   const z = st.quiz, again = '<button type="button" data-qz="again" class="' + U.btnPrimary + '">' + U.svg(U.IC.refresh, 'w-4 h-4') + (z.real ? 'New quiz like it' : 'New quiz, same template') + '</button>';
@@ -7214,8 +7664,8 @@ function scoreHTML() {
   if (!st.finished) return '<div class="mt-5 flex flex-wrap gap-2 no-print"><button type="button" data-qz="finish" class="' + U.btnPrimary + '">' + (st.armed ? 'Finish anyway' : 'Finish and mark') + '</button>' + back + '</div>';
   const { got, total } = score(), pct = total ? Math.round((100 * got) / total) : 0;
   const per = z.questions.map((q, i) => { const m = st.marks[i], g = m.filter((x) => x.ok).length; return '<span class="inline-flex items-center rounded-full inset px-2.5 py-0.5 text-sm tabular-nums">' + (q.label || 'Question') + ' ' + g + '/' + m.length + '</span>'; }).join(' ');
-  return '<div id="qz-score" class="glass rounded-3xl p-4 sm:p-6 mt-5 min-w-0"><p class="m-0 text-lg">Score: <strong class="tabular-nums">' + got + ' / ' + total + '</strong> <span class="text-slate-500 dark:text-slate-400">(' + pct + '%)</span></p>' +
-    '<p class="m-0 mt-1 text-sm text-slate-600 dark:text-slate-300">Time: ' + fmt(st.usedSecs * 1000) + (st.timer0 ? ' of ' + st.timer0 + ' minutes' : '') + (st.timeUp ? ' (the time ran out)' : '') + '. Saved with today’s date under Scores.</p>' +
+  return '<div id="qz-score" class="glass rounded-2xl p-4 sm:p-6 mt-5 min-w-0"><p class="m-0 text-lg">Score: <strong class="tabular-nums">' + got + ' / ' + total + '</strong> <span class="text-zinc-600 dark:text-zinc-400">(' + pct + '%)</span></p>' +
+    '<p class="m-0 mt-1 text-sm text-zinc-600 dark:text-zinc-400">Time: ' + fmt(st.usedSecs * 1000) + (st.timer0 ? ' of ' + st.timer0 + ' minutes' : '') + (st.timeUp ? ' (the time ran out)' : '') + '. Saved with today’s date under Scores.</p>' +
     '<div class="mt-3 flex flex-wrap gap-1.5">' + per + '</div>' +
     '<div class="mt-4 flex flex-wrap gap-2 no-print">' + again + '<button type="button" data-qz="retry" class="' + U.btnGlass + '">Retake the same questions</button>' + back + '</div></div>';
 }
@@ -7228,7 +7678,7 @@ function runHTML() {
   const z = st.quiz;
   if (!z) return U.pageHead('Quizzes', 'No quiz yet', 'Choose a template and press New quiz.') + '<p class="mt-4"><a class="' + U.btnPrimary + '" href="#/quizzes">Go to Quizzes</a></p>';
   const kicker = 'Quizzes · ' + (st.mode0 === 'test' ? 'Test' : 'Practice');
-  return U.pageHead(kicker, esc(z.title), esc(z.sub) + (z.real ? '' : ' <span class="text-slate-400 dark:text-slate-500 text-sm">#' + z.seed.toString(36) + '</span>')) +
+  return U.pageHead(kicker, esc(z.title), esc(z.sub) + (z.real ? '' : ' <span class="text-zinc-500 dark:text-zinc-400 text-sm">#' + z.seed.toString(36) + '</span>')) +
     '<div id="qz-run">' + barHTML() + z.questions.map(runQuestion).join('') + '<div id="qz-end">' + scoreHTML() + '</div></div>';
 }
 
@@ -7252,7 +7702,7 @@ function onTick() {
   const c = document.getElementById('qz-clock');
   if (st.endAt) {
     const left = st.endAt - Date.now();
-    if (c) { c.textContent = fmt(left); c.classList.toggle('text-amber-600', left < 2 * 60000); }
+    if (c) { c.textContent = fmt(left); const low = left < 2 * 60000; c.classList.toggle('text-amber-700', low); c.classList.toggle('dark:text-amber-400', low); }
     if (left <= 0) finish(true);
   } else if (c) c.textContent = fmt(Date.now() - st.startAt);
 }
@@ -7317,7 +7767,7 @@ LA.QUIZUI = {
         const tpl = a === 'again' ? (st.quiz.real ? 'like:' + st.quiz.tpl.split(':')[1] : st.quiz.tpl) : st.tpl;
         const mode = a === 'again' ? st.mode0 : st.mode, timer = a === 'again' ? st.timer0 : st.timer;
         const z = makeQuiz(tpl);
-        if (!z) { const m = root.querySelector('#qz-msg') || root.querySelector('#qz-setup'); if (m) m.insertAdjacentHTML('beforeend', '<p class="text-sm text-rose-600">Could not make a quiz just now. Press the button again.</p>'); return; }
+        if (!z) { const m = root.querySelector('#qz-msg') || root.querySelector('#qz-setup'); if (m) m.insertAdjacentHTML('beforeend', '<p class="text-sm text-rose-700 dark:text-rose-400">Could not make a quiz just now. Press the button again.</p>'); return; }
         begin(z, mode, mode === 'test' ? timer : 0);
       } else if (a === 'take') { const z = Q.make(b.dataset.v, 0); if (z) begin(z, 'test', st.timer); else location.hash = '#/quizzes/' + b.dataset.v.split(':')[1]; }
       else if (a === 'showpw') { const pw = root.querySelector('#qz-pw'), show = pw.type === 'password'; pw.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide' : 'Show'; b.setAttribute('aria-pressed', String(show)); pw.focus(); }
@@ -7388,6 +7838,309 @@ LA.QUIZUI = {
 };
 })();
 </script>
+
+<!-- ===================================================================
+     la-app-map: the Overview (DOM): the study map with its search, zoom and pan.
+     Its data (nodes, wires, stages, the search index) comes from la-overview.
+     =================================================================== -->
+<script id="la-app-map">
+(function () {
+'use strict';
+const LA = window.LA, U = LA.UI, MAP = LA.MAP, S = LA.SEARCH, MODS = LA.CONTENT.modules;
+const esc = U.esc;
+const wideMQ = window.matchMedia('(min-width: 768px)');
+const reduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const MIN = 0.35, MAX = 2, SIDE = 16, BOTTOM = 60;
+
+/* ---------- Each node's small line drawing (32 × 32, in the text colour, hidden from screen readers) ---------- */
+const DOT = ' fill="currentColor" stroke="none"';
+const ART = {
+  m1: '<path d="M8 5H5v22h3M24 5h3v22h-3"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><rect x="17.5" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="17.5" width="5" height="5" rx="1"/><rect x="17.5" y="17.5" width="5" height="5" rx="1"/>',
+  m2: '<path d="M3 16h26M9 4v24"/><path d="M9 16l13-8"/><path d="M9 16l13 8" stroke-dasharray="2 2.5"/><circle cx="22" cy="8" r="1.9"' + DOT + '/><circle cx="22" cy="24" r="1.9"/>',
+  m3: '<path d="M10 6H6v20h4M22 6h4v20h-4"/><path d="M16 4v24" stroke-dasharray="1.5 2.5"/><path d="M13 11h-2v10h2M19 11h2v10h-2"/>',
+  m4: '<path d="M6 26h9M6 26v-9" stroke-dasharray="1.5 2.5"/><path d="M6 26l14-4M6 26l6-16"/><path d="M16.1 21L20 22l-2.8 2.9M8.9 12.5L12 10l.7 3.9"/>',
+  m5: '<path d="M7 5v22M25 5v22"/><path d="M11 11h3.5M17.5 11H21M11 21h3.5M17.5 21H21"/>',
+  m6: '<path d="M4 23L28 9M4 9l24 15"/><circle cx="15.6" cy="16.2" r="2.2"' + DOT + '/>',
+  m7: '<rect x="5" y="5" width="22" height="22" rx="2.5"/><path d="M5.5 5.5l21 21"/><path d="M6.5 9v17.5H24z"' + DOT + ' opacity=".22"/>',
+  m8: '<path d="M4 28L28 4" stroke-dasharray="1.5 2.5"/><path d="M8 24l14-14M18.5 10H22v3.5" opacity=".45"/><path d="M8 24l6-6M10.5 18H14v3.5"/>',
+  m9: '<rect x="4" y="6" width="24" height="20" rx="3"/><path d="M9 13l4 3-4 3M15.5 20h6.5"/>',
+  'lab-transform': '<path d="M3 16h26M16 3v26" opacity=".35"/><circle cx="16" cy="16" r="6" stroke-dasharray="1.5 2.5"/><ellipse cx="16" cy="16" rx="11" ry="5" transform="rotate(-28 16 16)"/>',
+  'lab-rref': '<path d="M10 8h16M14 16h12M18 24h8"/><circle cx="6.5" cy="8" r="1.9"' + DOT + '/><circle cx="10.5" cy="16" r="1.9"' + DOT + '/><circle cx="14.5" cy="24" r="1.9"' + DOT + '/>',
+  'lab-det': '<path d="M5 6v20M19 6v20"/><path d="M9 11h6M9 16h6M9 21h6"/><path d="M23 12l4 4-4 4"/>',
+  xmas: '<path d="M16 4.5l3.3 6.8 7.4 1-5.4 5.2 1.3 7.4L16 21.4l-6.6 3.5 1.3-7.4-5.4-5.2 7.4-1z"/>',
+  final: '<path d="M8 28V4.5"/><path d="M8 5.5h15l-3.5 5.5 3.5 5.5H8"/>',
+  quizzes: '<rect x="7" y="4" width="18" height="24" rx="2.5"/><path d="M11 11.5l1.8 1.8 3.2-3.6M11 19.5l1.8 1.8 3.2-3.6M19 12h2.5M19 20h2.5"/>',
+  practice: '<circle cx="16" cy="18" r="9.5"/><path d="M16 13v5l3.2 2M13 4h6M16 4v4.5M24.5 9.5l1.6-1.6"/>'
+};
+const art = (d) => '<svg class="mnode-ic" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + d + '</svg>';
+const CHECK = '<svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.2 4.2L19 7"/></svg>';
+
+const doneCount = () => MODS.filter((m) => U.store.done[m.id]).length;
+const isDone = (n) => n.kind === 'module' && !!U.store.done[n.id];
+// The accessible name says what colour alone would: "Module 5, Determinants, done"
+function label(n) {
+  if (n.kind === 'module') return 'Module ' + n.n + ', ' + n.title + (isDone(n) ? ', done' : '');
+  if (n.kind === 'lab') return 'Interactive lab, ' + n.title;
+  return n.title + ', ' + n.sub;
+}
+function nodeHTML(n) {
+  const done = isDone(n);
+  return '<a href="' + n.href + '" class="mnode' + (done ? ' is-done' : '') + (n.wide ? ' is-wide' : '') + '" data-node="' + n.id + '" data-kind="' + n.kind + '"' +
+    ' draggable="false" style="--x:' + n.x + 'px;--y:' + n.y + 'px" aria-label="' + esc(label(n)) + '">' + art(ART[n.id]) +
+    '<span class="mnode-tx"><span class="mnode-t">' + esc(n.title) + '</span><span class="mnode-s">' + esc(n.sub) + '</span></span>' +
+    (done ? '<span class="mnode-badge" aria-hidden="true">' + CHECK + '</span>' : '') + '</a>';
+}
+function worldHTML(L) {
+  const g = L.GEO, ends = new Map(); // one anchor per point where wires meet a node
+  L.wires.forEach((w, i) => [w.p0, w.p1].forEach((p) => { const k = p.join(','); if (!ends.has(k)) ends.set(k, { p, w: [] }); ends.get(k).w.push(i); }));
+  const wires = '<svg class="ov-wires" width="' + L.W + '" height="' + L.H + '" viewBox="0 0 ' + L.W + ' ' + L.H + '" aria-hidden="true" focusable="false">' +
+    L.wires.map((w, i) => '<path class="ov-wire" data-w="' + i + '" data-a="' + w.a + '" data-b="' + w.b + '" d="' + w.d + '"/>').join('') +
+    [...ends.values()].map((e) => '<circle class="ov-anchor" data-w="' + e.w.join(' ') + '" cx="' + e.p[0] + '" cy="' + e.p[1] + '" r="3"/>').join('') + '</svg>';
+  const stages = L.stages.map((s) => '<div class="ov-stage" data-stage="' + s.id + '">' +
+    '<div class="ov-stage-h' + (s.col == null ? ' ov-m-only' : '') + '"' + (s.col == null ? '' : ' style="--x:' + s.col * (g.NW + g.GX) + 'px"') + '>' +
+      '<h2 class="ov-col-l">' + esc(s.label) + '</h2>' + (s.name ? '<p class="ov-col-n">' + esc(s.name) + '</p>' : '') + (s.desc ? '<p class="ov-col-d">' + esc(s.desc) + '</p>' : '') + '</div>' +
+    '<div class="ov-grid">' + s.items.map((id) => nodeHTML(L.by[id])).join('') + '</div></div>').join('');
+  return '<div class="ov-world" id="ov-world" style="--w:' + L.W + 'px;--h:' + L.H + 'px;--nw:' + g.NW + 'px;--nh:' + g.NH + 'px">' + wires + stages + '</div>';
+}
+const MAC = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '');
+function searchHTML() {
+  const n = doneCount();
+  return '<div class="ov-top">' +
+    '<div class="ov-searchwrap">' +
+      '<div class="ov-search">' + U.svg('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>', 'w-[18px] h-[18px] shrink-0') +
+        '<input id="ov-q" type="text" role="combobox" aria-expanded="false" aria-controls="ov-results" aria-autocomplete="list" aria-label="Search the modules, rules and theorems"' +
+        ' autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Type a keyword, theorem, or module (e.g., LDU, Cramer, Eigenvalues)...">' +
+        '<kbd class="ov-kbd" aria-hidden="true" title="Press ' + (MAC ? '⌘K' : 'Ctrl+K') + ' or / to search">' + (MAC ? '⌘K' : 'Ctrl K') + ' / /</kbd>' +
+      '</div>' +
+      '<div id="ov-results" class="ov-results" role="listbox" aria-label="Search results" hidden></div>' +
+    '</div>' +
+    '<span class="ov-pill" id="ov-progress" title="Modules marked complete on this device">' + U.svg(U.IC.check, 'w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400') + '<span><b>' + n + '</b>/' + MODS.length + ' modules done</span></span>' +
+    '<p class="sr-only" id="ov-status" aria-live="polite"></p>' +
+  '</div>';
+}
+const ZOOM = '<div class="ov-zoom no-print" role="group" aria-label="Map view">' +
+  '<button type="button" class="ov-zbtn" data-zoom="in" aria-label="Zoom in" title="Zoom in">' + U.svg('<path d="M12 6v12M6 12h12"/>', 'w-4 h-4') + '</button>' +
+  '<button type="button" class="ov-zbtn" data-zoom="out" aria-label="Zoom out" title="Zoom out">' + U.svg('<path d="M6 12h12"/>', 'w-4 h-4') + '</button>' +
+  '<button type="button" class="ov-zbtn" data-zoom="fit" aria-label="Fit map to view" title="Fit map to view">' + U.svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', 'w-4 h-4') + '</button></div>';
+
+function html(after) {
+  return '<header class="ov-head fade-in flex flex-wrap items-end justify-between gap-x-8 gap-y-2">' +
+      '<div class="min-w-0"><p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-indigo-700 dark:text-indigo-400">CLA1 · Calculus &amp; Linear Algebra 1 — the Linear Algebra half</p>' +
+      '<h1 class="mt-1.5 text-[1.6rem] sm:text-[1.75rem] font-semibold tracking-[-0.03em] leading-tight">Linear Algebra study app</h1></div>' +
+      '<p class="m-0 grow basis-80 max-w-[30rem] text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-400">Rules, the standard question types with their methods and tricks, full worked examples, and endless practice with exact answers that work out by hand. Built for paper exams: no calculator, no decimals.</p>' +
+    '</header>' +
+    '<section class="ov-canvas" id="ov-canvas" aria-label="Study map: the modules in syllabus order, the labs, the practice and the exams">' + searchHTML() + worldHTML(MAP.layout()) + ZOOM + '</section>' +
+    '<div class="ov-after">' + after + '</div>';
+}
+
+function init(root) {
+  const cv = root.querySelector('#ov-canvas');
+  if (!cv) return null;
+  const world = cv.querySelector('#ov-world'), wiresEl = cv.querySelector('.ov-wires'), top = cv.querySelector('.ov-top');
+  const input = cv.querySelector('#ov-q'), list = cv.querySelector('#ov-results'), status = cv.querySelector('#ov-status'), head = root.querySelector('.ov-head');
+  const L = MAP.layout();
+  const nodes = Array.from(world.querySelectorAll('.mnode'));
+  const wireEls = Array.from(world.querySelectorAll('.ov-wire')), anchorEls = Array.from(world.querySelectorAll('.ov-anchor'));
+  const v = { s: 1, tx: 0, ty: 0, fit: 1, user: false };
+  const desk = () => wideMQ.matches;
+
+  /* ---------- View: one transform for the nodes and the wires; the dot grid moves with it ---------- */
+  function apply(anim) {
+    const on = !!anim && !reduce();
+    world.classList.toggle('is-anim', on); cv.classList.toggle('is-anim', on);
+    world.style.setProperty('--tx', v.tx.toFixed(2) + 'px'); world.style.setProperty('--ty', v.ty.toFixed(2) + 'px'); world.style.setProperty('--s', v.s.toFixed(4));
+    cv.style.setProperty('--grid', (20 * v.s).toFixed(2) + 'px'); cv.style.setProperty('--gx', v.tx.toFixed(2) + 'px'); cv.style.setProperty('--gy', v.ty.toFixed(2) + 'px');
+    cv.dataset.scale = v.s.toFixed(4);
+  }
+  function fit(anim) { // the whole map in the canvas, below the search and above the zoom buttons
+    if (!desk()) return false;
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return false;
+    const t = top.offsetTop + top.offsetHeight + 14, aw = w - 2 * SIDE, ah = h - t - BOTTOM;
+    v.s = v.fit = clamp(Math.min(aw / L.W, ah / L.H), 0.2, 1.1);
+    v.tx = (w - L.W * v.s) / 2; v.ty = t + Math.max(0, (ah - L.H * v.s) / 2); v.user = false;
+    apply(anim);
+    return true;
+  }
+  function bound() { // keep part of the map on the canvas, however far it is dragged
+    const w = cv.clientWidth, h = cv.clientHeight, m = 80;
+    v.tx = clamp(v.tx, m - L.W * v.s, w - m); v.ty = clamp(v.ty, m - L.H * v.s, h - m);
+  }
+  function zoomAt(f, px, py, anim) {
+    const s2 = clamp(v.s * f, Math.min(MIN, v.fit), MAX), k = s2 / v.s;
+    v.tx = px - (px - v.tx) * k; v.ty = py - (py - v.ty) * k; v.s = s2; v.user = true;
+    bound(); apply(anim);
+  }
+  function sizeCanvas() { // from 768 px the canvas fills the window below the heading
+    if (!desk()) { cv.style.removeProperty('height'); cv.style.removeProperty('--cvh'); return; }
+    const t = cv.getBoundingClientRect().top + window.scrollY, h = Math.round(clamp(window.innerHeight - t - 20, 360, 900));
+    cv.style.height = h + 'px'; cv.style.setProperty('--cvh', h + 'px'); // the results list stays inside the canvas
+  }
+  const onZoom = (e) => {
+    const b = e.target.closest('[data-zoom]');
+    if (!b) return;
+    if (b.dataset.zoom === 'fit') fit(true);
+    else zoomAt(b.dataset.zoom === 'in' ? 1.25 : 1 / 1.25, cv.clientWidth / 2, cv.clientHeight / 2, true);
+  };
+  // Ctrl/⌘ + wheel and a trackpad pinch zoom around the pointer; a plain wheel scrolls the page as usual
+  const onWheel = (e) => {
+    if (!desk() || !(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    const r = cv.getBoundingClientRect(), dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * r.height : e.deltaY;
+    zoomAt(Math.exp(-clamp(dy, -120, 120) * 0.0025), e.clientX - r.left, e.clientY - r.top, false);
+  };
+  let g0 = 1; // Safari's pinch comes as gesture events
+  const onGestureStart = (e) => { if (!desk()) return; e.preventDefault(); g0 = v.s; };
+  const onGestureChange = (e) => {
+    if (!desk()) return;
+    e.preventDefault();
+    const r = cv.getBoundingClientRect();
+    zoomAt(clamp(g0 * e.scale, Math.min(MIN, v.fit), MAX) / v.s, e.clientX - r.left, e.clientY - r.top, false);
+  };
+  // Drag the empty background to pan; nodes, the search and the buttons are never drag handles
+  let drag = null;
+  const onDown = (e) => {
+    if (!desk() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (e.target.closest('.mnode, .ov-top, .ov-zoom')) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, tx: v.tx, ty: v.ty, on: false };
+  };
+  const onMove = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.on) {
+      if (Math.hypot(dx, dy) < 4) return;
+      drag.on = true; cv.classList.add('is-panning');
+      try { cv.setPointerCapture(e.pointerId); } catch (err) { /* the pointer is gone */ }
+    }
+    v.tx = drag.tx + dx; v.ty = drag.ty + dy; v.user = true;
+    bound(); apply(false);
+  };
+  const onUp = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (drag.on) { cv.classList.remove('is-panning'); try { cv.releasePointerCapture(e.pointerId); } catch (err) { /* already released */ } }
+    drag = null;
+  };
+
+  /* ---------- Hover or focus a node: its wires and its neighbours light up ---------- */
+  const rel = {};
+  L.wires.forEach((w, i) => [[w.a, w.b], [w.b, w.a]].forEach(([a, b]) => { const r = rel[a] = rel[a] || { w: new Set(), n: new Set() }; r.w.add(i); r.n.add(b); }));
+  let hotId;
+  function hot(id) {
+    if (!desk()) id = null;
+    if (id === hotId) return;
+    hotId = id;
+    const r = id ? rel[id] : null;
+    wireEls.forEach((el, i) => el.classList.toggle('is-hot', !!r && r.w.has(i)));
+    anchorEls.forEach((el) => el.classList.toggle('is-hot', !!r && el.dataset.w.split(' ').some((i) => r.w.has(+i))));
+    nodes.forEach((el) => el.classList.toggle('is-rel', !!r && r.n.has(el.dataset.node)));
+  }
+  const focusedNode = () => { const a = document.activeElement; return a && a.classList.contains('mnode') && world.contains(a) ? a.dataset.node : null; };
+  const onOver = (e) => { const a = e.target.closest('.mnode'); hot(a ? a.dataset.node : focusedNode()); };
+  const onLeave = () => hot(focusedNode());
+  const onFocusIn = (e) => { const a = e.target.closest('.mnode'); if (a) hot(a.dataset.node); };
+  const onFocusOut = (e) => { if (!e.relatedTarget || !world.contains(e.relatedTarget)) hot(null); };
+
+  /* ---------- Search: a combobox with a listbox of results; non-matching nodes dim ---------- */
+  let res = null, act = -1;
+  const optId = (i) => 'ov-opt-' + i;
+  function setActive(i) {
+    act = i;
+    list.querySelectorAll('.ov-opt').forEach((o, k) => o.setAttribute('aria-selected', String(k === i)));
+    if (i >= 0) { input.setAttribute('aria-activedescendant', optId(i)); const o = list.querySelector('#' + optId(i)); if (o) o.scrollIntoView({ block: 'nearest' }); }
+    else input.removeAttribute('aria-activedescendant');
+  }
+  function setOpen(open) { list.hidden = !open; input.setAttribute('aria-expanded', String(open)); if (!open) setActive(-1); }
+  function dim(set) {
+    for (const a of nodes) {
+      const n = L.by[a.dataset.node], hit = !set || set.has(n.id);
+      a.classList.toggle('is-dim', !!set && !hit); a.classList.toggle('is-hit', !!set && hit);
+      a.setAttribute('aria-label', label(n) + (set ? (hit ? ', matches the search' : ', not a match') : ''));
+      if (set && !hit) a.dataset.match = 'no'; else a.removeAttribute('data-match');
+    }
+    wiresEl.classList.toggle('is-search', !!set);
+  }
+  function draw() {
+    const q = input.value;
+    if (!q.trim()) { res = null; list.innerHTML = ''; setOpen(false); dim(null); status.textContent = ''; return; }
+    res = S.search(q);
+    let k = 0;
+    list.innerHTML = res.total
+      ? res.groups.map((g) => '<div role="group" aria-labelledby="ov-g-' + g.id + '"><div class="ov-gh" id="ov-g-' + g.id + '" role="presentation">' + esc(g.label) + '</div>' +
+          g.items.map((it) => '<div class="ov-opt" role="option" id="' + optId(k) + '" data-i="' + (k++) + '" data-href="' + esc(it.href) + '" aria-selected="false">' +
+            '<span class="ov-opt-t">' + it.titleHTML + '</span><span class="ov-opt-b">' + esc(it.badge) + '</span>' +
+            (it.snippet ? '<span class="ov-opt-s">' + (it.kind === 'module' ? '' : '<span class="ov-opt-k">' + esc(it.label) + ' · </span>') + it.snippetHTML + '</span>' : '') +
+          '</div>').join('') + '</div>').join('')
+      : '<div class="ov-empty" role="presentation">No matches for <b>“' + esc(q.trim()) + '”</b>. Try a module name, or a term such as LDU, Cramer or Eigenvalues.</div>';
+    setOpen(true);
+    setActive(res.flat.length ? 0 : -1);
+    dim(res.nodes);
+    status.textContent = res.total ? res.flat.length + (res.flat.length === 1 ? ' result' : ' results') + '. Use the arrow keys, then Enter to open one.' : 'No matches.';
+  }
+  function choose(i) {
+    const it = res && res.flat[i];
+    if (!it) return;
+    input.value = ''; draw();
+    if (location.hash === it.href) U.render(); else location.hash = it.href;
+  }
+  const onSearchKey = (e) => {
+    const n = res ? res.flat.length : 0;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!input.value.trim()) return;
+      e.preventDefault();
+      if (list.hidden) { draw(); return; }
+      if (n) setActive(e.key === 'ArrowDown' ? (act + 1) % n : (act - 1 + n) % n);
+    } else if (e.key === 'Enter') {
+      if (list.hidden || !n) return;
+      e.preventDefault(); choose(act >= 0 ? act : 0);
+    } else if (e.key === 'Escape') {
+      e.stopPropagation(); // Esc in the search box never reaches the drawer's Esc
+      if (!input.value && list.hidden) return;
+      e.preventDefault(); input.value = ''; draw();
+    }
+  };
+  const onFocus = () => { if (input.value.trim()) draw(); };
+  const onBlur = () => setOpen(false); // Tab away closes the list; the query and the dimming stay until it is cleared
+  const onListDown = (e) => e.preventDefault(); // a click on a result keeps the focus in the box
+  const onListClick = (e) => { const o = e.target.closest('.ov-opt'); if (o) choose(+o.dataset.i); };
+  const onListMove = (e) => { const o = e.target.closest('.ov-opt'); if (o && +o.dataset.i !== act) setActive(+o.dataset.i); };
+  const onDocDown = (e) => { if (!list.hidden && !e.target.closest('.ov-searchwrap')) setOpen(false); };
+  // ⌘K / Ctrl+K anywhere, and / when not typing, open the search; registered only while the Overview shows
+  const typing = (el) => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+  const onKey = (e) => {
+    if (e.defaultPrevented || e.altKey) return;
+    if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey) && !e.shiftKey) { e.preventDefault(); input.focus(); input.select(); }
+    else if (e.key === '/' && !e.metaKey && !e.ctrlKey && !typing(e.target)) { e.preventDefault(); input.focus(); input.select(); }
+  };
+
+  /* ---------- Wire it up ---------- */
+  const ro = new ResizeObserver(() => { if (!desk()) return; if (!v.user) fit(false); else { bound(); apply(false); } });
+  const roHead = new ResizeObserver(() => sizeCanvas());
+  const onResize = () => sizeCanvas();
+  const onVis = () => { if (document.visibilityState === 'visible' && !v.user) fit(false); };
+  const onMQ = () => { sizeCanvas(); hot(null); if (desk()) fit(false); };
+  const on = [
+    [cv, 'wheel', onWheel, { passive: false }], [cv, 'gesturestart', onGestureStart], [cv, 'gesturechange', onGestureChange],
+    [cv, 'pointerdown', onDown], [cv, 'pointermove', onMove], [cv, 'pointerup', onUp], [cv, 'pointercancel', onUp],
+    [cv.querySelector('.ov-zoom'), 'click', onZoom],
+    [world, 'pointerover', onOver], [world, 'pointerleave', onLeave], [world, 'focusin', onFocusIn], [world, 'focusout', onFocusOut],
+    [input, 'input', draw], [input, 'focus', onFocus], [input, 'blur', onBlur], [input, 'keydown', onSearchKey],
+    [list, 'mousedown', onListDown], [list, 'click', onListClick], [list, 'mousemove', onListMove],
+    [document, 'pointerdown', onDocDown], [document, 'keydown', onKey], [document, 'visibilitychange', onVis], [window, 'resize', onResize]
+  ];
+  on.forEach(([el, ev, fn, opt]) => el.addEventListener(ev, fn, opt));
+  wideMQ.addEventListener('change', onMQ);
+  sizeCanvas(); fit(false);
+  ro.observe(cv); if (head) roHead.observe(head);
+  return () => {
+    on.forEach(([el, ev, fn, opt]) => el.removeEventListener(ev, fn, opt));
+    wideMQ.removeEventListener('change', onMQ); ro.disconnect(); roHead.disconnect();
+  };
+}
+LA.MAPUI = { html, init };
+})();
+</script>
+
 
 </body>
 </html>
