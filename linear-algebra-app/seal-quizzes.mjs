@@ -59,12 +59,14 @@ if (!SEAL.test(html)) fail('index.html has no SEALED:BEGIN … SEALED:END slot i
 const squash = (t) => String(t).replace(/\s+/g, '');
 const open = squash(html.replace(SEAL, ''));
 for (const [no, qs] of Object.entries(data.quizzes)) for (const q of qs) {
-  const text = [q.stem, ...q.answer, q.sol].join(' ');
+  const text = [q.stem, ...(q.parts || []), ...q.answer, q.sol].join(' ');
   // a matrix with at least 4 entries, and a list of at least 4 numbers: smaller ones (a point such as (1,3)) are too common to tell
-  const big = (m) => (m.match(/&|\\\\/g) || []).length >= 3;
+  // (and with a digit in it: a matrix of letters such as (a b; c d) is the course's notation); a stem with no maths in
+  // it is an instruction any sheet may print ("Calculate the following determinants.")
+  const big = (m) => (m.match(/&|\\\\/g) || []).length >= 3 && /\d/.test(m);
   const nums = (v) => { const f = [v].flat(Infinity); return f.length >= 4 && f.every((x) => typeof x === 'number'); };
-  const bits = [['the stem', q.stem], ['the solution', q.sol], ...[...text.matchAll(/\\begin\{[pv]matrix\}[\s\S]*?\\end\{[pv]matrix\}/g)].filter((m) => big(m[0])).map((m) => ['a matrix', m[0]]),
-    ...Object.entries(q.params).filter(([k, v]) => k !== 'parts' && k !== 'hide' && Array.isArray(v) && nums(v)).map(([, v]) => ['its numbers', JSON.stringify(v)])];
+  const bits = [...(/\$/.test(q.stem) ? [['the stem', q.stem]] : []), ['the solution', q.sol], ...[...text.matchAll(/\\begin\{[pv]matrix\}[\s\S]*?\\end\{[pv]matrix\}/g)].filter((m) => big(m[0])).map((m) => ['a matrix', m[0]]),
+    ...Object.entries(q.params).flatMap(([k, v]) => (k === 'mats' ? v.map((x) => [k, x]) : [[k, v]])).filter(([k, v]) => k !== 'parts' && k !== 'hide' && Array.isArray(v) && nums(v)).map(([, v]) => ['its numbers', JSON.stringify(v)])];
   for (const [what, b] of bits) if (open.includes(squash(b))) problems.push('Quiz ' + no + ' ' + q.label + ': ' + what + ' is readable in index.html outside the sealed box: ' + b.slice(0, 60));
 }
 if (problems.length) fail('nothing sealed:\n  ' + problems.join('\n  '));

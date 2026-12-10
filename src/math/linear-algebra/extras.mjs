@@ -3,6 +3,7 @@ const R = String.raw;
 const NOV24 = '2026-11-24';
 const NOV29 = '2026-11-29';
 const NOV30 = '2026-11-30';
+const DEC10 = '2026-12-10';
 
 // search tags for the practice problems (by id)
 export const tags = {
@@ -36,6 +37,15 @@ export const tags = {
   '1.28': 'linear or not linearity test T(0) = 0 shift additive homogeneous standard matrix',
   '1.29': 'operator reflection y = x projection x-axis rotation pi/3 pi/2 standard matrix image',
   '1.30': 'linear transformation from two images linearity combination standard matrix',
+  '1.31': 'Cayley–Hamilton theorem A^2 − (a+d)A + (ad−bc)I = O trace power A^3 inverse from the equation',
+  '1.32': 'Cayley–Hamilton polynomial in A divide remainder reduce powers p(A)',
+  '2.1': 'determinant triangular upper lower product of the diagonal zero on the diagonal',
+  '2.2': 'minor cofactor sign (−1)^(i+j) cofactor expansion row column 3×3 determinant',
+  '2.3': 'cofactor expansion 4×4 column with zeros one nonzero entry sign',
+  '2.4': 'row operations row reduction triangular form add a multiple of a row determinant 4×4',
+  '2.5': 'determinant zero proportional rows columns multiple equal rows spot without expanding',
+  '2.6': 'rules |AB| = |A||B| |kA| = k^n|A| |A^-1| = 1/|A| |A^T| = |A| product transpose inverse',
+  '2.7': 'invertible singular determinant zero parameter k no inverse',
 };
 
 // Formula groups: `quiz` starts with the lesson's day label (its class numbers), which the night-before sheet matches,
@@ -99,6 +109,31 @@ export const formulas = [
     ['Projection onto the y-axis', R`\begin{pmatrix}0&0\\0&1\end{pmatrix}`],
     ['Rotation through θ, anticlockwise', R`R_\theta=\begin{pmatrix}\cos\theta&-\sin\theta\\\sin\theta&\cos\theta\end{pmatrix}`],
     ['Scaling by k', R`kI=\begin{pmatrix}k&0\\0&k\end{pmatrix}`],
+  ] },
+  { id: 'g1e', title: 'The Cayley–Hamilton theorem', quiz: 'Classes 35–40 · 3 Dec', added: DEC10, rows: [
+    ['Cayley–Hamilton, for A = (a b; c d)', R`A^2-(a+d)A+(ad-bc)I=O`],
+    ['The inverse from it (ad − bc ≠ 0)', R`A^{-1}=\frac{1}{ad-bc}\big((a+d)I-A\big)`],
+    ['A polynomial in A: divide by φ(x) = x² − (a+d)x + (ad − bc) and keep the remainder', R`p(x)=q(x)\varphi(x)+r(x)\ \Rightarrow\ p(A)=r(A)`],
+  ] },
+  { id: 'g2', title: 'Determinants', quiz: 'Classes 41–46 · 4–8 Dec', added: DEC10, rows: [
+    ['Minor and cofactor', R`C_{ij}=(-1)^{i+j}M_{ij}`],
+    ['Signs of the cofactors', R`\begin{pmatrix}+&-&+\\-&+&-\\+&-&+\end{pmatrix}`],
+    ['Expansion along row i', R`|A|=\sum_{j=1}^{n}a_{ij}C_{ij}`],
+    ['Expansion along column j', R`|A|=\sum_{i=1}^{n}a_{ij}C_{ij}`],
+    ['3 × 3, along row 1', R`|A|=a_{11}C_{11}+a_{12}C_{12}+a_{13}C_{13}`],
+    ['Triangular or diagonal', R`|A|=a_{11}a_{22}\cdots a_{nn}`],
+  ] },
+  { id: 'g2b', title: 'Rules of determinants', quiz: 'Classes 41–46 · 4–8 Dec', added: DEC10, rows: [
+    ['Swap two rows', R`|A'|=-|A|`],
+    ['Multiply one row by k', R`|A'|=k|A|`],
+    ['Add a multiple of one row to another', R`|A'|=|A|`],
+    ['A zero row, or two proportional rows (or columns)', R`|A|=0`],
+    ['Product', R`|AB|=|A||B|`],
+    ['Transpose', R`|A^T|=|A|`],
+    ['Multiple (A is n × n)', R`|kA|=k^n|A|`],
+    ['Inverse', R`|A^{-1}|=\frac{1}{|A|}`],
+    ['Invertible', R`A^{-1}\ \text{exists}\iff|A|\ne0`],
+    ['A sum', R`|A+B|\ne|A|+|B|\ \text{in general}`],
   ] },
 ];
 

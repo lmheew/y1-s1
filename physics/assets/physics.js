@@ -14,8 +14,7 @@
   const HOME = VIEWS.includes(CONF.home) ? CONF.home : 'summary';
   const FILTERS = ['all', 'review', 'unmarked'];
   const THEMES = ['system', 'light', 'dark'];
-  const LOOKS = ['glass', 'classic', 'paper']; // the themes (looks.css): the page as page.css draws it, the look from before 14 Nov, Paper
-  const st = { tab: HOME, marks: {}, filter: 'all', theme: 'system', look: 'glass', seg: {} };
+  const st = { tab: HOME, marks: {}, filter: 'all', theme: 'system', seg: {} };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (saved && typeof saved === 'object') {
@@ -23,7 +22,6 @@
       if (saved.marks && typeof saved.marks === 'object') st.marks = saved.marks;
       if (FILTERS.includes(saved.filter)) st.filter = saved.filter;
       if (THEMES.includes(saved.theme)) st.theme = saved.theme;
-      if (LOOKS.includes(saved.look)) st.look = saved.look;
       if (saved.seg && typeof saved.seg === 'object') st.seg = saved.seg;
     }
   } catch (e) { /* storage unavailable: start fresh */ }
@@ -31,17 +29,16 @@
     try {
       const o = JSON.parse(localStorage.getItem(THEME_KEY) || 'null') || {};
       st.theme = THEMES.includes(o.theme) ? o.theme : 'system';
-      st.look = LOOKS.includes(o.look) ? o.look : 'glass';
     } catch (e) { /* ignore */ }
   }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* ignore */ } };
-  // a page with its own store also writes the mode and the theme into the site-wide one
+  // a page with its own store also writes the mode into the site-wide one (and drops the theme of the old looks)
   const saveTheme = () => {
     if (KEY === THEME_KEY) return;
     try {
       const o = JSON.parse(localStorage.getItem(THEME_KEY) || 'null') || {};
       o.theme = st.theme;
-      o.look = st.look;
+      delete o.look;
       localStorage.setItem(THEME_KEY, JSON.stringify(o));
     } catch (e) { /* ignore */ }
   };
@@ -59,32 +56,25 @@
   const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const DAY = 86400000;
 
-  // ----- appearance: the mode (Auto follows the device, or the host's choice; Light and Dark override it) and the
-  // theme (Glass, Classic or Paper: looks.css). On the site a script in the page's head has already set the saved
-  // choices before the first paint (data-theme-early marks its data-theme as the site's, not a host's). The light/dark
-  // button opens a small menu with both; a choice applies at once and is kept for every page. -----
+  // ----- appearance: the mode (Auto follows the device, or the host's choice; Light and Dark override it). On the
+  // site a script in the page's head has already set the saved mode before the first paint (data-theme-early marks
+  // its data-theme as the site's, not a host's). The light/dark button opens a small menu; a choice applies at once
+  // and is kept for every page. -----
   const hostTheme = root.hasAttribute('data-theme-early') ? null : root.getAttribute('data-theme');
   const themeBtn = $('#theme-btn');
   const MODE_NAME = { system: 'Auto', light: 'Light', dark: 'Dark' };
-  const LOOK_NAME = { glass: 'Glass', classic: 'Classic', paper: 'Paper' };
-  // the browser's own bars (theme-color) follow the theme: Glass keeps the page's own colours (the script in the head
-  // keeps them in data-glass when it has already put another theme's colour there)
-  const barMetas = $$('meta[name="theme-color"]').map((m) => ({ m, glass: m.getAttribute('data-glass') || m.content, dark: /dark/.test(m.media || '') }));
-  const BAR_LOOK = { classic: ['#FFFFFF', null], paper: ['#F4F0E7', '#1E1D1B'] };
   function applyTheme() {
     if (st.theme === 'system') {
       if (hostTheme) root.setAttribute('data-theme', hostTheme); else root.removeAttribute('data-theme');
     } else root.setAttribute('data-theme', st.theme);
-    if (st.look === 'glass') root.removeAttribute('data-look'); else root.setAttribute('data-look', st.look);
-    barMetas.forEach(({ m, glass, dark }) => { const c = BAR_LOOK[st.look]; m.content = (c && c[dark ? 1 : 0]) || glass; });
     themeBtn.dataset.mode = st.theme;
-    const label = `Appearance: ${LOOK_NAME[st.look]} theme, ${MODE_NAME[st.theme] === 'Auto' ? 'mode matches your device' : MODE_NAME[st.theme].toLowerCase() + ' mode'}. Tap to change.`;
+    const label = `Appearance: ${MODE_NAME[st.theme] === 'Auto' ? 'the mode matches your device' : MODE_NAME[st.theme].toLowerCase() + ' mode'}. Tap to change.`;
     themeBtn.setAttribute('aria-label', label);
     themeBtn.title = label;
     if (menu) $$('[data-set]', menu).forEach((b) => b.setAttribute('aria-checked', String(st[b.dataset.set] === b.dataset.val)));
   }
   // iPhones and iPads fill the status bar (and Safari the strip under its address bar) with the colour of .sb-edge and
-  // .sb-foot, but look at them again only now and then (a theme switch left Paper's cream above Classic's white bar):
+  // .sb-foot, but look at them again only now and then (a switch of the mode can leave the old colour above the bar):
   // fresh copies of the two make them look again
   const freshEdges = () => $$('.sb-edge, .sb-foot').forEach((e) => e.replaceWith(e.cloneNode()));
   let menu = null;
@@ -99,8 +89,6 @@
     menu.setAttribute('aria-label', 'Appearance');
     menu.innerHTML = '<p class="ap-h" id="ap-mode">Mode</p><div class="ap-row" role="radiogroup" aria-labelledby="ap-mode">'
       + THEMES.map((v) => opt('theme', v, icon(v) + MODE_NAME[v])).join('') + '</div>'
-      + '<p class="ap-h" id="ap-look">Theme</p><div class="ap-row" role="radiogroup" aria-labelledby="ap-look">'
-      + LOOKS.map((v) => opt('look', v, `<span class="ap-sw sw-${v}" aria-hidden="true"></span>${LOOK_NAME[v]}`)).join('') + '</div>'
       + '<p class="ap-note">Kept on this device, for every page.</p>';
     document.body.append(menu);
     menu.addEventListener('click', (e) => {

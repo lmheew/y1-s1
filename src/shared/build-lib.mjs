@@ -224,14 +224,13 @@ export const writeIfChanged = (file, data) => {
   fs.writeFileSync(file, buf);
 };
 
-// the mode (light or dark) and the theme (Classic or Paper; Glass is the default) picked on any page, set before the
-// first paint, with the browser's own bars (theme-color, written just above in HEAD_COMMON) in the theme's colours;
-// page.js takes over from there. index.html and 404.html carry the same script.
-export const THEME_EARLY = `<script>try{var o=JSON.parse(localStorage.getItem('cla1-midterm-review')||'null')||{},d=document.documentElement,t=o.theme,l=o.look;if(t==='light'||t==='dark'){d.setAttribute('data-theme',t);d.setAttribute('data-theme-early','')}if(l==='classic'||l==='paper'){d.setAttribute('data-look',l);var c=l==='paper'?['#F4F0E7','#1E1D1B']:['#FFFFFF',''];document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){var k=c[/dark/.test(m.media)?1:0];if(k){m.setAttribute('data-glass',m.content);m.content=k}})}}catch(e){}</script>`;
+// the mode (light or dark) picked on any page, set before the first paint; page.js takes over from there.
+// index.html and 404.html carry the same script.
+export const THEME_EARLY = `<script>try{var o=JSON.parse(localStorage.getItem('cla1-midterm-review')||'null')||{},d=document.documentElement,t=o.theme;if(t==='light'||t==='dark'){d.setAttribute('data-theme',t);d.setAttribute('data-theme-early','')}}catch(e){}</script>`;
 // the browser tab shows the subject's badge (favicon-math.svg, favicon-physics.svg); the Home Screen icon is the app's
-// own, the same on every page (src/app_icon.py makes both). The browser's own bars take the colour of the page's glass
-// bars: --bar-rgb in page.css (Math) and physics.css, light and dark, written here as hex.
-const BAR_COLOURS = { math: ['#ECF3EE', '#101713'], physics: ['#E7EDF8', '#0E131C'] };
+// own, the same on every page (src/app_icon.py makes both). The browser's own bars take the colour of the page's
+// bars: --bar-rgb in page.css, light and dark (the same for both subjects), written here as hex.
+const BAR_COLOURS = { math: ['#FAF9F5', '#262624'], physics: ['#FAF9F5', '#262624'] };
 // Moving between pages cross-fades (a view transition; the rest is in page.css). A page says so in its head, before
 // any style sheet it links: the browser gives the move up if it works out the page's style once without this rule,
 // which happens when the fonts' sheet arrives before the page's own.
@@ -283,13 +282,13 @@ export const SB_EDGE = '<div class="sb-edge" aria-hidden="true"></div>';
 export const SB_FOOT = '<div class="sb-foot" aria-hidden="true"></div>';
 
 export const PICKER_CSS = `
-/* the exam picker: one glass card per exam, like the home page's subject cards; there is no tab bar on this page */
+/* the exam picker: one card per exam, like the home page's subject cards; there is no tab bar on this page */
 body.picker { padding-bottom: 0; --totop-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
 .picker .wrap { max-width: 760px; } /* no side menu here, so wide screens keep the home page's width */
 .picker .site-foot .wrap { padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
 .exams { display: grid; gap: 14px; }
 .exam { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: 4px 14px; padding: 16px;
-  border: 1px solid var(--glass-edge); border-radius: 22px; background: var(--glass); box-shadow: var(--glass-shine), var(--glass-shadow);
+  border: 1px solid var(--glass-edge); border-radius: 14px; background: var(--glass); box-shadow: var(--glass-shadow);
   color: var(--ink); text-decoration: none; transition: transform .15s ease; }
 a.exam:active { transform: scale(.985); }
 .exam.soon { border: 1px dashed var(--line); background: none; box-shadow: none; }
@@ -297,7 +296,7 @@ a.exam:active { transform: scale(.985); }
 .exam.soon .tile-ic { opacity: .55; }
 .e-head { display: grid; align-content: center; min-width: 0; }
 .e-head .kicker { display: block; }
-.e-title { margin-top: 2px; font-size: 21px; font-weight: 700; line-height: 1.3; text-wrap: balance; }
+.e-title { margin-top: 2px; font-family: var(--serif); font-size: 21px; font-weight: 600; line-height: 1.3; text-wrap: balance; }
 .e-text, .e-stats, .e-foot { grid-column: 2; }
 .e-text { font-size: 14.5px; color: var(--ink-soft); }
 .e-stats { font-size: 13px; font-weight: 700; color: var(--green-text); }
@@ -310,7 +309,7 @@ a.exam:active { transform: scale(.985); }
 .e-when.past .e-left { color: var(--ink-soft); }
 .e-soon { display: inline-block; padding: 5px 12px; border: 1px solid var(--green-line); border-radius: 999px; color: var(--green-text);
   font-size: 13px; font-weight: 700; line-height: 1.2; }
-@media (hover: hover) { a.exam:hover { background: var(--glass-2); } a.exam:hover .pill { background: var(--bar-active); } }
+@media (hover: hover) { a.exam:hover { border-color: var(--line); background: var(--surface); box-shadow: 0 2px 10px -4px rgba(31, 30, 29, .12); } a.exam:hover .pill { background: var(--bar-active); } }
 @media (min-width: 640px) { .exam { padding: 18px 20px; } }`;
 export const PICKER_JS = `(() => {
   const DAY = 86400000;

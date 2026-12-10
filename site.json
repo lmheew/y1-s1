@@ -60,6 +60,27 @@
   ],
   "news": [
     {
+      "date": "2026-12-10",
+      "subject": "all",
+      "title": "A new, calmer look for the whole site",
+      "text": "Every page has one new look, modelled on Claude's own pages: warm ivory paper (warm charcoal in dark mode), white cards with fine edges, serif headings, dark ink buttons, and each subject's colour kept in small places. The bars no longer blur, and on phones the tab bar runs along the bottom. The Glass, Classic and Paper themes are gone; the light/dark button keeps Auto, Light and Dark.",
+      "link": "math/linear-algebra/"
+    },
+    {
+      "date": "2026-12-10",
+      "subject": "math",
+      "title": "Linear Algebra: Quizzes 13 and 14 and their follow-ups",
+      "text": "Quiz 13 (7 Dec, on Classes 40 and 41) and Quiz 14 (10 Dec, on Classes 42 and 43) are in the Linear Algebra page's Quizzes (password needed), each with two open follow-ups: determinants of triangular matrices and of a product, the inverse and the Cayley–Hamilton theorem for a 2 × 2 matrix, and determinants up to 6 × 6 by expansion, row operations and spotting a zero. The Linear Algebra study app has them too, under Quizzes, with new quizzes like them.",
+      "link": "math/linear-algebra/#quizzes"
+    },
+    {
+      "date": "2026-12-10",
+      "subject": "math",
+      "title": "Linear Algebra: determinants",
+      "text": "The Linear Algebra page has notes on the Determinants block so far (Classes 41 to 43), from what the quizzes ask and the textbook's sections 2.1 to 2.3: minors and cofactors, cofactor expansion, triangular matrices, row operations, when a determinant is 0, and the rules for products, transposes and inverses. Class 40's Cayley–Hamilton theorem is in Introduction to matrices. With 9 practice problems and three formula groups.",
+      "link": "math/linear-algebra/#summary"
+    },
+    {
       "date": "2026-12-08",
       "subject": "math",
       "title": "Linear Algebra: Quiz 12 and its follow-ups",

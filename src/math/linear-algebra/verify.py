@@ -162,6 +162,10 @@ A = M([[4, 3], [2, 2]])
 check("summary: the 2x2 inverse example, with ad - bc = 4*2 - 3*2 = 2", det2(A) == 4 * 2 - 3 * 2 == 2
       and inv(A) == scale(Fr(1, 2), M([[2, -3], [-2, 4]])) == M([[1, Fr(-3, 2)], [-1, 2]]) and r'4\cdot2-3\cdot2=2' in IDEAS)
 check("summary: the example's working is in the Summary", tex(A) + r'^{-1}&=\frac{1}{2}' + tex(M([[2, -3], [-2, 4]])) + r'\\[4pt]&=' + tex(inv(A)) in IDEAS)
+U2 = next(u for u in PAGE['units'] if u['id'] == 'u2')
+A = M([[4, 1], [2, 3]])
+check("summary: Cayley–Hamilton example A^2 - 7A + 10I = O", add(sub(mul(A, A), scale(7, A)), scale(10, eye(2))) == zeros(2, 2) and tex(A) in U1['ideas'] and 'A^2-7A+10I=O' in U1['ideas'])
+check("summary: the triangular example is -6", det_leibniz(M([[3, 1, 5], [0, -2, 4], [0, 0, 1]])) == -6 and r'\begin{vmatrix}3&1&5\\0&-2&4\\0&0&1\end{vmatrix}=3\cdot(-2)\cdot1=-6' in U2['ideas'])
 check("summary: the 2x2 inverse formula is in the Summary", r'A^{-1}=\frac{1}{ad-bc}\begin{pmatrix}d&-b\\-c&a\end{pmatrix}' in IDEAS)
 ok_zero_line, ok_chain = True, True
 for _ in range(50):
@@ -369,6 +373,63 @@ for key in ('proj_x', 'proj_y'):                # a projection repeated changes 
     ok[key] &= mul(Px, Px) == Px and all(dot([a - b for a, b in zip((x, y), [r[0] for r in mul(Px, col(x, y))])], [r[0] for r in mul(Px, col(1, 1))]) == 0
                                          for x, y in pts)
 ok['rot'] = ok_rot
+
+# the Cayley–Hamilton theorem and determinants (g1e, g2, g2b): cofactor expansion against the definition, on random exact matrices
+def minor(A, i, j):
+    return det_leibniz([row[:j] + row[j + 1:] for k, row in enumerate(A) if k != i])
+def cofac(A, i, j):
+    return (-1) ** (i + j) * minor(A, i, j)
+for key in ('ch', 'chinv', 'chrem', 'cof', 'signs', 'exprow', 'expcol', 'exp3', 'trid', 'dswap', 'drowk', 'dadd', 'dzero',
+            'dprod', 'dT', 'dk', 'dinv', 'dinvert'):
+    ok[key] = True
+sum_differs = 0
+for _ in range(120):
+    A2 = rmat(2, 2); a_, b_, c_, d_ = A2[0][0], A2[0][1], A2[1][0], A2[1][1]
+    phi = add(sub(mul(A2, A2), scale(a_ + d_, A2)), scale(a_ * d_ - b_ * c_, eye(2)))
+    ok['ch'] &= phi == zeros(2, 2)
+    if a_ * d_ - b_ * c_ != 0:
+        ok['chinv'] &= scale(Fr(1) / (a_ * d_ - b_ * c_), sub(scale(a_ + d_, eye(2)), A2)) == inv(A2)
+    # p(A) = r(A): p = q * phi + r for random q and r (r of degree < 2), so p(A) = r(A)
+    q = [Fr(rng.randint(-4, 4)) for _ in range(rng.randint(1, 4))]; r0, r1 = Fr(rng.randint(-5, 5)), Fr(rng.randint(-5, 5))
+    phic = [Fr(1), -(a_ + d_), a_ * d_ - b_ * c_]
+    pc = [Fr(0)] * (len(q) + 2)
+    for i_, qi in enumerate(q):
+        for j_, fj in enumerate(phic):
+            pc[i_ + j_] += qi * fj
+    pc[-2] += r1; pc[-1] += r0
+    pA = zeros(2, 2)
+    for e, c in enumerate(reversed(pc)):
+        pA = add(pA, scale(c, mpow(A2, e)))
+    ok['chrem'] &= pA == add(scale(r1, A2), scale(r0, eye(2)))
+    n = rng.randint(2, 5)
+    A = rmat(n, n); B = rmat(n, n); d = det_leibniz(A)
+    ok['cof'] &= all(cofac(A, i, j) == (-1) ** (i + j) * minor(A, i, j) for i in range(n) for j in range(n))
+    ok['signs'] &= [['+' if (i + j) % 2 == 0 else '-' for j in range(3)] for i in range(3)] == [['+', '-', '+'], ['-', '+', '-'], ['+', '-', '+']]
+    ok['exprow'] &= all(sum(A[i][j] * cofac(A, i, j) for j in range(n)) == d for i in range(n))
+    ok['expcol'] &= all(sum(A[i][j] * cofac(A, i, j) for i in range(n)) == d for j in range(n))
+    A3 = rmat(3, 3)
+    ok['exp3'] &= sum(A3[0][j] * cofac(A3, 0, j) for j in range(3)) == det_leibniz(A3)
+    U = [[A[i][j] if j >= i else Fr(0) for j in range(n)] for i in range(n)]
+    ok['trid'] &= det_leibniz(U) == math.prod(U[i][i] for i in range(n)) == det_leibniz(T(U))
+    i, j = rng.sample(range(n), 2); k = Fr(rng.randint(-9, 9), rng.choice((1, 2)))
+    S = [row[:] for row in A]; S[i], S[j] = S[j], S[i]
+    ok['dswap'] &= det_leibniz(S) == -d
+    K = [row[:] for row in A]; K[i] = [k * v for v in K[i]]
+    ok['drowk'] &= det_leibniz(K) == k * d
+    Ad = [row[:] for row in A]; Ad[i] = [a + k * b for a, b in zip(Ad[i], Ad[j])]
+    ok['dadd'] &= det_leibniz(Ad) == d and det_leibniz(T(Ad)) == d
+    Z = [row[:] for row in A]; Z[i] = [k * v for v in Z[j]]
+    Zc = T(Z); Zr = [row[:] for row in A]; Zr[i] = [Fr(0)] * n
+    ok['dzero'] &= det_leibniz(Z) == 0 and det_leibniz(Zc) == 0 and det_leibniz(Zr) == 0
+    ok['dprod'] &= det_leibniz(mul(A, B)) == d * det_leibniz(B)
+    ok['dT'] &= det_leibniz(T(A)) == d
+    ok['dk'] &= det_leibniz(scale(k, A)) == k ** n * d
+    if d != 0:
+        ok['dinv'] &= det_leibniz(inv(A)) == 1 / d
+    ok['dinvert'] &= (inv(A) is None) == (d == 0) and inv(Zr) is None
+    sum_differs += det_leibniz(add(A, B)) != d + det_leibniz(B)
+ok['dsum'] = sum_differs >= 100
+ok['dinvert'] &= inv(M([[1, 2], [2, 4]])) is None and det_leibniz(M([[1, 2], [2, 4]])) == 0
 ROWS = {  # formula row (by its TeX) -> the check that covers it
     r'A=(a_{ij}),\quad i\text{: row},\ j\text{: column}': 'entry',
     r'A=B\iff a_{ij}=b_{ij}\ \text{for all }i,j': 'eq',
@@ -418,6 +479,27 @@ ROWS = {  # formula row (by its TeX) -> the check that covers it
     r'kI=\begin{pmatrix}k&0\\0&k\end{pmatrix}': 'scale',
 }
 ROWS.update({tex(Mx): key for key, (f, Mx) in OPS.items()})
+ROWS.update({
+    r'A^2-(a+d)A+(ad-bc)I=O': 'ch',
+    r'A^{-1}=\frac{1}{ad-bc}\big((a+d)I-A\big)': 'chinv',
+    r'p(x)=q(x)\varphi(x)+r(x)\ \Rightarrow\ p(A)=r(A)': 'chrem',
+    r'C_{ij}=(-1)^{i+j}M_{ij}': 'cof',
+    r'\begin{pmatrix}+&-&+\\-&+&-\\+&-&+\end{pmatrix}': 'signs',
+    r'|A|=\sum_{j=1}^{n}a_{ij}C_{ij}': 'exprow',
+    r'|A|=\sum_{i=1}^{n}a_{ij}C_{ij}': 'expcol',
+    r'|A|=a_{11}C_{11}+a_{12}C_{12}+a_{13}C_{13}': 'exp3',
+    r'|A|=a_{11}a_{22}\cdots a_{nn}': 'trid',
+    r"|A'|=-|A|": 'dswap',
+    r"|A'|=k|A|": 'drowk',
+    r"|A'|=|A|": 'dadd',
+    r'|A|=0': 'dzero',
+    r'|AB|=|A||B|': 'dprod',
+    r'|A^T|=|A|': 'dT',
+    r'|kA|=k^n|A|': 'dk',
+    r'|A^{-1}|=\frac{1}{|A|}': 'dinv',
+    r'A^{-1}\ \text{exists}\iff|A|\ne0': 'dinvert',
+    r'|A+B|\ne|A|+|B|\ \text{in general}': 'dsum',
+})
 # a row that is only a matrix must name its operator: (kind of map, the line or axis)
 NAMED = {'refl_x': ('Reflection', 'x-axis'), 'refl_y': ('Reflection', 'y-axis'), 'refl_yx': ('Reflection', 'y = x'),
          'proj_x': ('Projection', 'x-axis'), 'proj_y': ('Projection', 'y-axis')}
@@ -769,6 +851,67 @@ on_page('1.30', '(2)', tex(std), ('answer',)); on_page('1.30', '[T]', '[T]=' + t
 check("P1.30: the answers", PROBS['1.30']['answer'][0] == r'(1) $T(\mathbf e_1)=(2,3)$, $T(\mathbf e_2)=(1,-2)$' and PROBS['1.30']['answer'][2] == r'(3) $(10,8)$')
 checked.add('1.30')
 
+# 1.31  the Cayley–Hamilton theorem
+A = M([[2, 1], [-1, 3]])
+check("P1.31 (1): A^2 - 5A + 7I = O, with A^2 = (3 5; -5 8)", add(sub(mul(A, A), scale(5, A)), scale(7, eye(2))) == zeros(2, 2) and mul(A, A) == M([[3, 5], [-5, 8]])
+      and PROBS['1.31']['answer'][0] == r'(1) $A^2-5A+7I=O$' and tex(mul(A, A)) in PROBS['1.31']['sol'])
+check("P1.31 (2): A^3 = 18A - 35I = (1 18; -18 19)", mpow(A, 3) == sub(scale(18, A), scale(35, eye(2))) == M([[1, 18], [-18, 19]]))
+on_page('1.31', '(2)', 'A^3=18A-35I=' + tex(M([[1, 18], [-18, 19]])), ('answer',))
+check("P1.31 (3): A^-1 = (5I - A)/7 = (1/7)(3 -1; 1 2)", inv(A) == scale(Fr(1, 7), sub(scale(5, eye(2)), A)) == scale(Fr(1, 7), M([[3, -1], [1, 2]])))
+on_page('1.31', '(3)', r'\frac{1}{7}' + tex(M([[3, -1], [1, 2]])), ('answer',))
+checked.add('1.31')
+# 1.32  a polynomial in A
+A = M([[1, 2], [2, -2]])
+check("P1.32 (1): A^2 + A - 6I = O", add(add(mul(A, A), A), scale(-6, eye(2))) == zeros(2, 2) and PROBS['1.32']['answer'][0] == r'(1) $A^2+A-6I=O$')
+pA = add(add(add(mpow(A, 4), mpow(A, 3)), scale(-5, mpow(A, 2))), add(scale(2, A), eye(2)))
+check("P1.32 (2): A^4 + A^3 - 5A^2 + 2A + I = A + 7I = (8 2; 2 5), and the division", pA == add(A, scale(7, eye(2))) == M([[8, 2], [2, 5]])
+      and all(t**4 + t**3 - 5*t*t + 2*t + 1 == (t*t + t - 6) * (t*t + 1) + t + 7 for t in range(-9, 10)))
+on_page('1.32', '(2)', tex(M([[8, 2], [2, 5]])), ('answer',)); on_page('1.32', 'the division', r'(x^2+x-6)(x^2+1)+x+7', ('sol',))
+checked.add('1.32')
+
+# ================= PRACTICE: Classes 41–46 (determinants) =================
+vtex_ = lambda A: r'\begin{vmatrix}' + r'\\'.join('&'.join(fmt(Fr(v)) for v in row) for row in A) + r'\end{vmatrix}'
+def det_parts(pid, mats, want):
+    for k, (D, w) in enumerate(zip(mats, want)):
+        check(f"P{pid} ({k + 1}): the determinant is {w}, by definition", det_leibniz(M(D)) == w and vtex_(D) in PROBS[pid]['parts'][k]
+              and PROBS[pid]['answer'][k] == f'({k + 1}) ${fmt(Fr(w))}$')
+det_parts('2.1', [[[3, 0, 0], [-2, -1, 0], [5, 4, 2]], [[2, 7, -1, 4], [0, -3, 5, 1], [0, 0, 1, 8], [0, 0, 0, -2]], [[4, 1, 3], [0, 0, 2], [0, 0, 5]]], [-6, 12, 0])
+checked.add('2.1')
+A = M([[1, 0, 3], [2, -1, 4], [0, 5, -2]])
+check("P2.2 (1): M23 = 5 and C23 = -5", minor(A, 1, 2) == 5 and cofac(A, 1, 2) == -5 and PROBS['2.2']['answer'][0] == r'(1) $M_{23}=5$, $C_{23}=-5$')
+check("P2.2 (2)(3): |A| = 12 along row 1 and along column 1", det_leibniz(A) == 12 == sum(A[0][j] * cofac(A, 0, j) for j in range(3)) == sum(A[i][0] * cofac(A, i, 0) for i in range(3))
+      and (2 - 20) + 3 * 10 == 12 and -18 - 2 * (0 - 15) == 12 and tex(A) in PROBS['2.2']['stem'])
+checked.add('2.2')
+D = [[2, 0, 1, -1], [3, 0, -2, 4], [1, 5, 0, 2], [-1, 0, 3, 1]]
+check("P2.3: 210 = -5 * (-42), by definition", det_leibniz(M(D)) == 210 and cofac(M(D), 2, 1) == 42 and 5 * 42 == 210 and det_leibniz(M([[2, 1, -1], [3, -2, 4], [-1, 3, 1]])) == -42
+      and vtex_(D) in PROBS['2.3']['stem'] and PROBS['2.3']['answer'] == [r'$210$'])
+checked.add('2.3')
+D = M([[1, 2, 1, 3], [-2, -3, 0, -1], [-2, -3, 1, 3], [2, 2, -3, 1]])
+R1 = [D[0], add([D[1]], scale(2, [D[0]]))[0], add([D[2]], scale(2, [D[0]]))[0], sub([D[3]], scale(2, [D[0]]))[0]]
+R2 = [R1[0], R1[1], sub([R1[2]], [R1[1]])[0], add([R1[3]], scale(2, [R1[1]]))[0]]
+R3 = R2[:3] + [add([R2[3]], [R2[2]])[0]]
+check("P2.4: the three steps keep the determinant 9, and the last is triangular", det_leibniz(D) == det_leibniz(R1) == det_leibniz(R2) == det_leibniz(R3) == 9
+      and all(R3[i][j] == 0 for i in range(4) for j in range(i)) and all(vtex_(X) in PROBS['2.4']['sol'] for X in (R1, R2, R3)) and vtex_(D) in PROBS['2.4']['stem'])
+checked.add('2.4')
+det_parts('2.5', [[[1, 2, 3], [4, 5, 6], [2, 4, 6]], [[2, -1, 4], [0, 3, 1], [0, 6, 2]], [[1, 3, -1], [2, 1, -2], [4, 0, -4]], [[1, 2, 3], [2, 4, 7], [0, 1, 5]]], [0, 0, 0, -1])
+checked.add('2.5')
+okr = True
+for _ in range(30):
+    A, B = rmat(3, 3), rmat(3, 3)
+    if det_leibniz(A) == 0 or det_leibniz(B) == 0:
+        continue
+    a_, b_ = det_leibniz(A), det_leibniz(B)
+    okr &= (det_leibniz(mul(A, B)) == a_ * b_ and det_leibniz(scale(2, A)) == 8 * a_ and det_leibniz(mul(inv(A), B)) == b_ / a_
+            and det_leibniz(mul(T(B), mpow(A, 3))) == b_ * a_ ** 3)
+a_, b_ = Fr(2), Fr(-3)
+check("P2.6: the rules on random matrices, and with |A| = 2, |B| = -3: -6, 16, -3/2, -24", okr and [a_ * b_, 8 * a_, b_ / a_, b_ * a_ ** 3] == [-6, 16, Fr(-3, 2), -24]
+      and PROBS['2.6']['answer'] == [r'(1) $-6$', r'(2) $16$', r'(3) $-\frac{3}{2}$', r'(4) $-24$'])
+checked.add('2.6')
+Ak = lambda k: M([[k, 2, 1], [2, k, 1], [1, 1, 1]])
+check("P2.7: |A| = k^2 - 2k at 13 values of k, singular exactly at k = 0 and 2", all(det_leibniz(Ak(k)) == k * k - 2 * k for k in range(-6, 7))
+      and [k for k in range(-20, 21) if inv(Ak(k)) is None] == [0, 2] and PROBS['2.7']['answer'][1] == r'(2) $k=0$ and $k=2$')
+checked.add('2.7')
+
 # ================= FOLLOW-UPS =================
 FU = PAGE['followups']
 def fq(no, k, label):
@@ -894,6 +1037,93 @@ check("F12B [3](1): A = M'M^-1 = (2 1; 2 -1), while M^-1 M' = (5 8; -2 -4) is th
 check("F12B [3](2): S = A^-1 (5, 1) = (3/2, 2), not A(5, 1) = (11, 9)", apply(inv(A), (5, 1)) == (Fr(3, 2), 2) and apply(A, (Fr(3, 2), 2)) == (5, 1)
       and apply(A, (5, 1)) == (11, 9) and x['answer'][1] == r'(2) $\mathrm S\bigl(\frac{3}{2},2\bigr)$')
 checked.add('F12B[3]')
+
+# Follow-up 13-A and 13-B (determinants of products, the Cayley–Hamilton theorem) and 14-A and 14-B (determinants)
+vtex = lambda A, f=fmt: r'\begin{vmatrix}' + r'\\'.join('&'.join(f(v) for v in row) for row in A) + r'\end{vmatrix}'
+def cdet(A):
+    """the determinant from its definition, for Gaussian integers (exact: Python complex with integer parts)"""
+    n, total = len(A), 0
+    for p in itertools.permutations(range(n)):
+        sign = (-1) ** sum(1 for i in range(n) for j in range(i + 1, n) if p[i] > p[j])
+        total += sign * math.prod(A[i][p[i]] for i in range(n))
+    return total
+def poly_at(coefs, A):
+    """c0 A^n + c1 A^(n-1) + … + cn I"""
+    n = len(coefs) - 1
+    R = scale(0, A)
+    for k, c in enumerate(coefs):
+        R = add(R, scale(c, mpow(A, n - k)))
+    return R
+x = fq('13', 0, '[1]')
+A = M([[-1, 1, 0], [0, 2, 2], [0, 0, -1]]); B = M([[-3, 2, 2], [-1, 2, 2], [2, -3, -2]])
+fon('F13A [1]', x, tex(A), ('stem',)); fon('F13A [1]', x, tex(B), ('stem',))
+check("F13A [1](1): |A| = 2, the product of the diagonal", det_leibniz(A) == 2 and x['answer'][0] == r'(1) $|A|=2$')
+check("F13A [1](2): AB = (2 0 0; 2 -2 0; -2 3 2)", mul(A, B) == M([[2, 0, 0], [2, -2, 0], [-2, 3, 2]]) and 'AB=' + tex(mul(A, B)) in x['answer'][1])
+check("F13A [1](3): |AB| = -8 and |B| = -8/2 = -4, as by definition", det_leibniz(mul(A, B)) == -8 and det_leibniz(B) == -4 and x['answer'][2] == r'(3) $|B|=-4$'
+      and r'-3(-4+6)-2(2-4)+2(3-4)=-6+4-2=-4' in x['sol'])
+checked.add('F13A[1]')
+x = fq('13', 0, '[2]')
+A = M([[3, 1], [4, 2]])
+check("F13A [2](1): A^-1 = (1/2)(2 -1; -4 3)", inv(A) == scale(Fr(1, 2), M([[2, -1], [-4, 3]])) and r'\frac{1}{2}' + tex(M([[2, -1], [-4, 3]])) in x['answer'][0]
+      and tex(inv(A)) in x['sol'])
+check("F13A [2](2): A^2 - 5A + 2I = O, with A^2 = (13 5; 20 8)", poly_at([1, -5, 2], A) == scale(0, A) and mul(A, A) == M([[13, 5], [20, 8]])
+      and x['answer'][1] == r'(2) $A^2-5A+2I=O$' and tex(mul(A, A)) in x['sol'])
+P = [1, -5, 4, -11, 11, 1]
+check("F13A [2](3): the polynomial at A is 2A + 3I = (9 2; 8 7), and the division", poly_at(P, A) == add(scale(2, A), scale(3, eye(2))) == M([[9, 2], [8, 7]])
+      and tex(M([[9, 2], [8, 7]])) in x['answer'][2] and r'A^5-5A^4+4A^3-11A^2+11A+I' in x['parts'][2]
+      and all(t**5 - 5*t**4 + 4*t**3 - 11*t**2 + 11*t + 1 == (t*t - 5*t + 2) * (t**3 + 2*t - 1) + 2*t + 3 for t in range(-9, 10)))
+checked.add('F13A[2]')
+x = fq('13', 1, '[1]')
+A = M([[2, 0, 0], [5, -1, 0], [3, 4, 3]])
+fon('F13B [1]', x, tex(A), ('stem',))
+check("F13B [1]: |A| = -6, |2A| = -48, |A^-1| = -1/6, |A^T| = -6", det_leibniz(A) == -6 and det_leibniz(scale(2, A)) == -48 and det_leibniz(inv(A)) == Fr(-1, 6)
+      and det_leibniz(T(A)) == -6 and x['answer'][:3] == [r'(1) $|A|=-6$', r'(2) $|2A|=-48$', r'(3) $|A^{-1}|=-\frac{1}{6}$, $|A^T|=-6$'])
+check("F13B [1](4): |A + I| = 0, while |A| + |I| = -5", det_leibniz(add(A, eye(3))) == 0 and det_leibniz(A) + 1 == -5 and tex(add(A, eye(3))) in x['sol']
+      and x['answer'][3] == r'(4) $|A+I|=0$; no: $|A|+|I|=-5$')
+checked.add('F13B[1]')
+x = fq('13', 1, '[2]')
+A = M([[2, -1], [3, -2]])
+check("F13B [2](1)(2): A^2 - I = O (not A^2 + I), so A^-1 = A", poly_at([1, 0, -1], A) == scale(0, A) and poly_at([1, 0, 1], A) != scale(0, A)
+      and inv(A) == A and x['answer'][0] == r'(1) $A^2-I=O$' and tex(A) in x['answer'][1])
+check("F13B [2](3): A^7 - 2A^6 + 3A = 4A - 2I = (6 -4; 12 -10)", poly_at([1, -2, 0, 0, 0, 0, 3, 0], A) == add(scale(4, A), scale(-2, eye(2))) == M([[6, -4], [12, -10]])
+      and tex(M([[6, -4], [12, -10]])) in x['answer'][2])
+checked.add('F13B[2]')
+x = fq('14', 0, '')
+D = [[[3, -1, 2], [4, 2, -3], [-1, 5, 1]], [[2, 0, 0, 0], [-5, -1, 0, 0], [3, 7, 4, 0], [1, -2, 6, 3]],
+     [[1, -3, 1, 1], [-2, -2, -3, -3], [3, 3, -1, 3], [3, -1, -1, 3]],
+     [[1 - 1j, 2, -1j, 3 + 1j], [2 + 1j, -1, 3, 1 - 2j], [1 + 1j, 2j, 1, -1 + 3j], [-2, 1 + 3j, 4 - 1j, 2j]],
+     [[0, 0, 0, 3, 0], [1, 2, -1, 4, 5], [0, -1, 0, 2, 0], [2, 3, 1, -1, 0], [0, 4, 0, 6, 2]]]
+want = [96, -24, 16, 0, 18]
+for k in range(5):
+    f = cfmt if k == 3 else fmt
+    check(f"F14A ({k + 1}): the determinant is {want[k]}, by definition", vtex(D[k], f) in x['parts'][k] and cdet(D[k]) == want[k] and x['answer'][k] == f'({k + 1}) ${want[k]}$')
+check("F14A (1): the expansion 3(2+15) + (4-3) + 2(20+2)", 3 * (2 + 15) + (4 - 3) + 2 * (20 + 2) == 96 and r'3(2+15)+(4-3)+2(20+2)' in x['sol'])
+R3 = [D[2][0]] + [[a - r[0] * b for a, b in zip(r, D[2][0])] for r in D[2][1:]]
+check("F14A (3): the reduced rows and -1(-48+32) = 16", vtex(R3) in x['sol'] and cdet([r[1:] for r in R3[1:]]) == 16 and r'-1(-48+32)=16' in x['sol'])
+check("F14A (4): row 3 is i times row 1", all(D[3][2][j] == 1j * D[3][0][j] for j in range(4)))
+check("F14A (5): the minors -3 * (-1) * 6 = 18", cdet([[1, 2, -1, 5], [0, -1, 0, 0], [2, 3, 1, 0], [0, 4, 0, 2]]) == -6 and cdet([[1, -1, 5], [2, 1, 0], [0, 0, 2]]) == 6
+      and r'2\cdot3=6' in x['sol'])
+checked.add('F14A')
+x = fq('14', 1, '[1]')
+D = [[[2, -3, 1], [1, 0, 4], [-2, 0, 3]], [[0, 0, 3], [0, -2, 5], [4, 1, 7]], [[6, -3, 9], [2, 5, 1], [-4, 2, 4]], [[0, -2, -3, -3], [1, 0, 1, 1], [-1, 1, 1, -1], [-1, -3, 3, -1]]]
+want = [33, 24, 360, 30]
+for k in range(4):
+    check(f"F14B [1]({k + 1}): the determinant is {want[k]}, by definition", vtex(D[k]) in x['parts'][k] and cdet(D[k]) == want[k] and x['answer'][k] == f'({k + 1}) ${want[k]}$')
+check("F14B [1](3): 6 times |2 -1 3; 2 5 1; -2 1 2| = 6 * 60", cdet([[2, -1, 3], [2, 5, 1], [-2, 1, 2]]) == 60 and r'6\cdot60=360' in x['sol'])
+check("F14B [1](4): after the swap, -(-3 * 10) = 30", cdet([[1, 0, 1, 1], [0, -2, -3, -3], [0, 1, 2, 0], [0, -3, 4, 0]]) == -30 and r'-(-3\cdot10)=30' in x['sol'])
+checked.add('F14B[1]')
+x = fq('14', 1, '[2]')
+import random as _r
+_r.seed(14)
+ok = True
+for _ in range(50):
+    A = M([[_r.randint(-5, 5) for _ in range(3)] for _ in range(3)])
+    d = det_leibniz(A)
+    sw = [A[1], A[0], A[2]]; dbl = [scale(2, [A[0]])[0], A[1], A[2]]; addr = [A[0], [a + 3 * b for a, b in zip(A[1], A[0])], A[2]]
+    ok = ok and det_leibniz(sw) == -d and det_leibniz(dbl) == 2 * d and det_leibniz(addr) == d and det_leibniz(scale(3, A)) == 27 * d
+check("F14B [2]: a swap, a doubled row, an added multiple and 3A, on 50 random matrices; with |A| = 5: -5, 10, 5, 135", ok
+      and x['answer'] == [r'(1) $-5$', r'(2) $10$', r'(3) $5$', r'(4) $135$'])
+checked.add('F14B[2]')
 
 # ================= every problem, follow-up question and formula row has a check, every problem its tags =================
 missing = [pid for pid in PROBS if pid not in checked]

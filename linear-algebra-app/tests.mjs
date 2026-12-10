@@ -603,16 +603,16 @@ test('Quizzes: the sealed sheets' + (PW ? ' open with SITE_PASSWORD' : ' (SITE_P
 if (opened) test('Quizzes: nothing of a sealed sheet is readable in index.html', () => {
   const open = html.replace(/\/\* SEALED:BEGIN \*\/[\s\S]*?\/\* SEALED:END \*\//, '').replace(/\s+/g, '');
   for (const s of QZ.sheets) for (const q of s.qs) {
-    const text = [q.stem, ...q.answer, q.sol].join(' ');
-    const big = (m) => (m.match(/&|\\\\/g) || []).length >= 3, nums = (v) => { const f = [v].flat(Infinity); return f.length >= 4 && f.every((x) => typeof x === 'number'); };
-    const bits = [q.stem, q.sol, ...[...text.matchAll(/\\begin\{[pv]matrix\}[\s\S]*?\\end\{[pv]matrix\}/g)].map((m) => m[0]).filter(big),
-      ...Object.entries(q.params).filter(([k, v]) => k !== 'parts' && k !== 'hide' && Array.isArray(v) && nums(v)).map(([, v]) => JSON.stringify(v))];
+    const text = [q.stem, ...(q.parts || []), ...q.answer, q.sol].join(' ');
+    const big = (m) => (m.match(/&|\\\\/g) || []).length >= 3 && /\d/.test(m), nums = (v) => { const f = [v].flat(Infinity); return f.length >= 4 && f.every((x) => typeof x === 'number'); };
+    const bits = [...(/\$/.test(q.stem) ? [q.stem] : []), q.sol, ...[...text.matchAll(/\\begin\{[pv]matrix\}[\s\S]*?\\end\{[pv]matrix\}/g)].map((m) => m[0]).filter(big),
+      ...Object.entries(q.params).flatMap(([k, v]) => (k === 'mats' ? v.map((x) => [k, x]) : [[k, v]])).filter(([k, v]) => k !== 'parts' && k !== 'hide' && Array.isArray(v) && nums(v)).map(([, v]) => JSON.stringify(v))];
     for (const bit of bits) ok(!open.includes(bit.replace(/\s+/g, '')), 'Quiz ' + s.no + ' ' + q.label + ' is readable outside the sealed box: ' + bit.slice(0, 60));
   }
 });
 test('Quizzes: each sheet\'s public entry (when, what, shapes, follow-ups)', () => {
   for (const s of QZ.sheets) {
-    ok(Array.isArray(s.shape) && s.shape.length && s.shape.every((x) => x.label && QZ.kinds[x.kind] && x.like && typeof x.like === 'object'), 'Quiz ' + s.no + ': shapes');
+    ok(Array.isArray(s.shape) && s.shape.length && s.shape.every((x) => typeof x.label === 'string' && (x.label || s.shape.length === 1) && QZ.kinds[x.kind] && x.like && typeof x.like === 'object'), 'Quiz ' + s.no + ': shapes');
     if (opened) s.shape.forEach((x, i) => ok(x.label === s.qs[i].label && x.kind === s.qs[i].kind && JSON.stringify(x.like) === JSON.stringify(QZ.shapeOf(s.qs[i].kind, s.qs[i].params)), 'Quiz ' + s.no + ' ' + x.label + ': the public shape is not the sheet\'s'));
   }
 });
@@ -700,7 +700,7 @@ for (const tpl of QZ.templates().map((t) => t.id).concat(realTpls)) {
       ok(z.questions.length === want, 'seed ' + seed + ': ' + z.questions.length + ' questions');
       z.questions.forEach((q, i) => {
         const where = tpl + ' seed ' + seed * 104723 + ' ' + (q.src || '') + ' ' + q.label;
-        ok(q.label === '[' + (i + 1) + ']', where + ': label');
+        ok(q.label === '[' + (i + 1) + ']' || (real && q.label === '' && z.questions.length === 1), where + ': label'); // a sheet of one unnumbered question (Quiz 14)
         ok(q.check && q.check.ok, where + ': self-check failed: ' + (q.check && q.check.failed.join('; ')));
         checkMarkup(q.prompt, where + ' prompt'); checkMarkup(q.answer, where + ' answer'); q.steps.forEach((x, j) => checkMarkup(x, where + ' step ' + (j + 1)));
         ok(q.keys.length > 0, where + ': no answer boxes');

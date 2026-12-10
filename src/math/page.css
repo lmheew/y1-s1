@@ -1,96 +1,89 @@
-/* Layout: an app shell drawn as frosted glass. A soft colour wash sits behind everything (body::after, fixed).
-   The bars are real glass: the app bar, the tab bar, the search sheet, the session bar and the calculator blur what
-   scrolls under them. Cards and boxes are see-through panels with a light edge and no blur of their own, so a tab
-   with a hundred cards stays cheap to draw. Each view opens on a large title ("Practice 練習問題"); the tab bar floats
-   at the bottom on phones and sits under the app bar on wide screens. The greens and limes are sampled from
-   kuas.ac.jp; Physics swaps them for blues (physics.css). */
+/* Layout: an app shell in one calm look (since 10 Dec 2026): warm ivory paper (warm charcoal in dark mode), hairline
+   panels with soft corners, serif headings over plain sans text, and ink-dark buttons. The subject keeps its colour in
+   small places (the badge, kickers, rings, ticks, coloured edges): a muted green here, a muted blue in physics.css.
+   The bars are solid, nothing blurs, and nothing sits behind the page. Each view opens on a large serif title
+   ("Practice 練習問題"); the tab bar runs along the bottom on phones and sits under the app bar on wide screens.
+   The details of the look (corners, fonts, the tab bar's open tab, the calculator, the appearance menu) are in
+   src/shared/looks.css, which comes last in math.css and physics.css. */
 :root {
-  --bg: #EEF3EF;
+  /* the page: ivory paper, white panels with a hairline edge, ink and a softer ink for small text */
+  --bg: #FAF9F5;
   --surface: #FFFFFF;
-  --band: #DEE6DD;
-  --green: #3D8A4D;
-  --green-text: #266138;
-  --green-line: rgba(61, 138, 77, .36);
-  --lime: #9CC34C;
-  --lime-deep: #7BA831;
-  --bar: #377E46;
-  --bar-active: #2B6638;
-  --charcoal: #505050;
-  --ink: #121612;
-  --ink-soft: #4A534C;
-  --line: rgba(22, 36, 27, .13);
-  --icon-ink: #293447;
-  --tint: rgba(61, 138, 77, .1);
-  --tint-solid: #EEF5E8;
-  --flash: #E3F0CB;
-  --warn: #A63C24;
-  --warn-tint: rgba(191, 74, 48, .09);
+  --band: #F0EEE6;
+  --ink: #1F1E1D;
+  --ink-soft: #5E5D59;
+  --line: rgba(31, 30, 29, .12);
+  --icon-ink: #3D3D3A;
+  --charcoal: #4A4945;
+  /* the subject's colour (Math: a muted green; physics.css sets its blue): --green fills and marks, --green-text is
+     its colour for small text, --lime the light accent, --tint a faint wash of it */
+  --green: #4A7C59;
+  --green-text: #2F6141;
+  --green-line: rgba(74, 124, 89, .34);
+  --lime: #A3C49A;
+  --lime-deep: #5E8F68;
+  --badge: #4A7C59;
+  --tint: rgba(74, 124, 89, .08);
+  /* the main buttons are ink, as on claude.com; --on-bar is the text on them */
+  --bar: #1F1E1D;
+  --bar-active: #3D3D3A;
+  --on-bar: #FAF9F5;
+  --tint-solid: #F0EEE6;
+  --flash: #EDE6D6;
+  --warn: #A93B26;
+  --warn-tint: rgba(169, 59, 38, .07);
   --amber: #7C4D08;
-  --amber-tint: rgba(170, 110, 20, .14);
-  /* the glass: the wash behind the page (kept light enough that the text colours above read on it anywhere), a panel's
-     fill, a control's (or a box inside a panel), what lies under a tinted box that sits on the page itself (it lightens
-     the wash there; in dark mode it darkens it), a panel's light edge and its shadow, the colour of an icon's cut-out
-     on a panel, and the bars (--bar-rgb is also what .sb-edge gives the iOS status bar, and the pages' theme-color) */
-  --wash-1: #BCE5C4; --wash-2: #BDD4F8; --wash-3: #DDEFC0; --wash-4: #C6EAE4;
-  --glass: rgba(255, 255, 255, .58);
-  --glass-2: rgba(255, 255, 255, .74);
-  --under: rgba(255, 255, 255, .55);
-  --glass-edge: rgba(255, 255, 255, .8);
-  --glass-shine: inset 0 1px 0 rgba(255, 255, 255, .6);
-  --glass-shadow: 0 1px 2px rgba(18, 40, 28, .05), 0 10px 26px -14px rgba(18, 40, 28, .3);
-  --cutout: #F8FBF8;
-  --bar-rgb: 236, 243, 238;
-  --on-bar: #FFFFFF; /* text and icons on the subject's fill (--bar); Paper's dark mode fills with light ink, so dark text */
-  /* the appearance menu's little pictures of each theme (looks.css), in the subject's colours whichever theme is on */
-  --sw-glass-1: #BCE5C4; --sw-glass-2: #BDD4F8; --sw-accent: #3D8A4D; --sw-band: #DEE6DD;
-  --chrome: rgba(var(--bar-rgb), .72);
-  --blur: saturate(1.7) blur(20px);
-  --font: "Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, system-ui, sans-serif;
-  --tabbar-h: 70px;
+  --amber-tint: rgba(170, 110, 20, .12);
+  /* the clay of Claude's own pages, for "New" */
+  --accent: #C96442;
+  --accent-text: #A9502F;
+  --accent-tint: rgba(201, 100, 66, .1);
+  /* panels and controls (the old glass names are kept, as everything uses them): a panel's fill, a control's (or a box
+     inside a panel), what lies under a tinted box on the page itself, a panel's edge and shadow, an icon's cut-out, and
+     the bars' colour (--bar-rgb is also what .sb-edge gives the iOS status bar, and the pages' theme-color) */
+  --glass: #FFFFFF;
+  --glass-2: #F5F4EE;
+  --under: transparent;
+  --glass-edge: #E8E6DC;
+  --glass-shine: 0 0 #0000;
+  --glass-shadow: 0 1px 2px rgba(31, 30, 29, .04);
+  --cutout: #FFFFFF;
+  --bar-rgb: 250, 249, 245;
+  --chrome: rgb(var(--bar-rgb));
+  --blur: none;
+  --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif;
+  --ui-font: var(--font);
+  --serif: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif JP", serif;
+  --tabbar-h: 62px;
   --anchor-top: 76px;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0E1310; --surface: #151C17; --band: #1B261E; --green: #5DB570; --green-text: #86CF95; --green-line: rgba(93, 181, 112, .4);
-    --lime: #A6CF5A; --lime-deep: #8DB845; --bar: #2B6337; --bar-active: #1F4B29; --charcoal: #3A413C;
-    --ink: #E6EDE7; --ink-soft: #A9B5AB; --line: rgba(255, 255, 255, .12); --icon-ink: #D3DCE8; --tint: rgba(93, 181, 112, .13); --tint-solid: #1A281E;
-    --flash: #2A3A1E; --warn: #F2957D; --warn-tint: rgba(240, 140, 115, .12); --amber: #E8B564; --amber-tint: rgba(226, 171, 85, .14);
-    --wash-1: #143F22; --wash-2: #132D5E; --wash-3: #27390C; --wash-4: #0A3534;
-    --glass: rgba(255, 255, 255, .055); --glass-2: rgba(255, 255, 255, .09); --under: rgba(0, 0, 0, .26); --glass-edge: rgba(255, 255, 255, .11);
-    --glass-shine: inset 0 1px 0 rgba(255, 255, 255, .07); --glass-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 28px -14px rgba(0, 0, 0, .75);
-    --cutout: #1C2620; --bar-rgb: 16, 23, 19;
+    --bg: #262624; --surface: #30302E; --band: #2B2B29; --ink: #F2F0E8; --ink-soft: #B5B2A8; --line: rgba(255, 250, 240, .1); --icon-ink: #DCD9D0; --charcoal: #3A3936;
+    --green: #7FB58F; --green-text: #9CCBA9; --green-line: rgba(127, 181, 143, .4); --lime: #A9CB98; --lime-deep: #8DB89A; --badge: #5E8F68; --tint: rgba(127, 181, 143, .1);
+    --bar: #F2F0E8; --bar-active: #FFFFFF; --on-bar: #1F1E1D; --tint-solid: #353532; --flash: #3D3A30;
+    --warn: #F0A08A; --warn-tint: rgba(240, 160, 138, .09); --amber: #E8B564; --amber-tint: rgba(226, 171, 85, .12);
+    --accent: #D97757; --accent-text: #E8957A; --accent-tint: rgba(217, 119, 87, .14);
+    --glass: #30302E; --glass-2: #383835; --glass-edge: rgba(255, 250, 240, .09); --glass-shadow: 0 0 #0000; --cutout: #30302E; --bar-rgb: 38, 38, 36;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0E1310; --surface: #151C17; --band: #1B261E; --green: #5DB570; --green-text: #86CF95; --green-line: rgba(93, 181, 112, .4);
-  --lime: #A6CF5A; --lime-deep: #8DB845; --bar: #2B6337; --bar-active: #1F4B29; --charcoal: #3A413C;
-  --ink: #E6EDE7; --ink-soft: #A9B5AB; --line: rgba(255, 255, 255, .12); --icon-ink: #D3DCE8; --tint: rgba(93, 181, 112, .13); --tint-solid: #1A281E;
-  --flash: #2A3A1E; --warn: #F2957D; --warn-tint: rgba(240, 140, 115, .12); --amber: #E8B564; --amber-tint: rgba(226, 171, 85, .14);
-  --wash-1: #143F22; --wash-2: #132D5E; --wash-3: #27390C; --wash-4: #0A3534;
-  --glass: rgba(255, 255, 255, .055); --glass-2: rgba(255, 255, 255, .09); --under: rgba(0, 0, 0, .26); --glass-edge: rgba(255, 255, 255, .11);
-  --glass-shine: inset 0 1px 0 rgba(255, 255, 255, .07); --glass-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 28px -14px rgba(0, 0, 0, .75);
-  --cutout: #1C2620; --bar-rgb: 16, 23, 19;
+  --bg: #262624; --surface: #30302E; --band: #2B2B29; --ink: #F2F0E8; --ink-soft: #B5B2A8; --line: rgba(255, 250, 240, .1); --icon-ink: #DCD9D0; --charcoal: #3A3936;
+  --green: #7FB58F; --green-text: #9CCBA9; --green-line: rgba(127, 181, 143, .4); --lime: #A9CB98; --lime-deep: #8DB89A; --badge: #5E8F68; --tint: rgba(127, 181, 143, .1);
+  --bar: #F2F0E8; --bar-active: #FFFFFF; --on-bar: #1F1E1D; --tint-solid: #353532; --flash: #3D3A30;
+  --warn: #F0A08A; --warn-tint: rgba(240, 160, 138, .09); --amber: #E8B564; --amber-tint: rgba(226, 171, 85, .12);
+  --accent: #D97757; --accent-text: #E8957A; --accent-tint: rgba(217, 119, 87, .14);
+  --glass: #30302E; --glass-2: #383835; --glass-edge: rgba(255, 250, 240, .09); --glass-shadow: 0 0 #0000; --cutout: #30302E; --bar-rgb: 38, 38, 36;
   color-scheme: dark;
-}
-/* a browser that can't blur what is behind an element gets nearly solid bars, so the page doesn't show through them */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root { --chrome: rgba(var(--bar-rgb), .97); }
-  .search-sheet { background: rgb(var(--bar-rgb)); }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.7; padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 8px); }
-body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--chrome);
-  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
-/* the colour wash behind the page: four soft patches that stay put while the page scrolls. It is as tall as the
-   screen with the browser's bars tucked away (lvh), so it reaches the bottom edge while those slide out. */
-body::after { content: ""; position: fixed; z-index: -1; top: 0; left: 0; right: 0; height: 100vh; height: 100lvh; pointer-events: none;
-  background: radial-gradient(72% 42% at 0% 0%, var(--wash-1), transparent 72%), radial-gradient(72% 44% at 100% 24%, var(--wash-2), transparent 72%),
-    radial-gradient(76% 42% at 0% 70%, var(--wash-3), transparent 72%), radial-gradient(72% 44% at 100% 100%, var(--wash-4), transparent 72%); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--chrome); }
 /* iOS and iPadOS 26+ blur the page under the status bar of the Home Screen app unless they find a fixed, full-width box
    more than 10 px tall at the top edge (a real element: a ::before isn't found, and the safe-area inset there is 0). This
    strip is that box. It paints nothing (its background is clipped to text it doesn't have), and the system fills the
@@ -106,17 +99,16 @@ button { -webkit-tap-highlight-color: transparent; }
 svg.ic { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 svg.ic .fill { fill: currentColor; stroke: none; }
 :where(button, a, summary, input):focus-visible { outline: 2.5px solid var(--lime-deep); outline-offset: 2px; }
-/* a panel: a see-through card with a light edge and a soft shadow (no blur: see the top of this file) */
+/* a panel: a white card with a hairline edge (no blur: see the top of this file) */
 .tile, .habits, .overview, .prob, .sheet, .explore, .sdone, .up-item { border: 1px solid var(--glass-edge); background: var(--glass); box-shadow: var(--glass-shine), var(--glass-shadow); }
 
 /* app bar */
-.appbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--chrome); border-bottom: 1px solid var(--line);
-  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.appbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--chrome); border-bottom: 1px solid var(--line); }
 .appbar-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 60px; }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--ink); text-decoration: none; }
 .badge { width: 36px; height: 36px; flex: none; }
-.b-bg { fill: var(--green); }
-.b-curve { fill: none; stroke: var(--on-bar); stroke-width: 2.6; stroke-linecap: round; }
+.b-bg { fill: var(--badge); }
+.b-curve { fill: none; stroke: #FFFFFF; stroke-width: 2.6; stroke-linecap: round; }
 .b-tan { fill: none; stroke: var(--lime); stroke-width: 2.2; stroke-linecap: round; }
 .b-dot { fill: var(--lime); }
 .brand-text { display: grid; min-width: 0; line-height: 1.2; }
@@ -128,7 +120,7 @@ svg.ic .fill { fill: currentColor; stroke: none; }
    choice is clear glass with a coloured edge and fills when on (filters, Test me, the switchers); the app bar's
    buttons are round glass icons. */
 .icon-btn { appearance: none; width: 44px; height: 44px; border: 1px solid var(--glass-edge); border-radius: 50%; background: var(--glass-2); color: var(--ink);
-  box-shadow: var(--glass-shine), 0 1px 3px rgba(18, 40, 28, .1); display: grid; place-items: center; cursor: pointer; padding: 0; transition: transform .15s ease; }
+  display: grid; place-items: center; cursor: pointer; padding: 0; transition: transform .15s ease, background-color .15s ease; }
 .icon-btn:active { transform: scale(.94); }
 @media (hover: hover) { .icon-btn:hover, .linkbtn:hover, .t-reset:hover { background: var(--tint); } }
 /* the narrowest phones: slightly smaller buttons, so the page's name stays on one line beside them */
@@ -141,34 +133,32 @@ svg.ic .fill { fill: currentColor; stroke: none; }
 #theme-btn > span { display: none; }
 #theme-btn[data-mode="system"] .t-system, #theme-btn[data-mode="light"] .t-light, #theme-btn[data-mode="dark"] .t-dark { display: grid; }
 
-/* tab bar: on phones it floats at the bottom, a glass pill; the open tab is a filled pill that slides to the tab
-   tapped (page.js sets --tab-i, the open tab's place in the row, and .no-tab when the view has no tab) */
-.tabbar { position: fixed; left: max(10px, env(safe-area-inset-left, 0px)); right: max(10px, env(safe-area-inset-right, 0px));
-  bottom: max(8px, calc(env(safe-area-inset-bottom, 0px) - 8px)); z-index: 30; padding: 5px; border: 1px solid var(--glass-edge); border-radius: 28px;
-  background: var(--chrome); -webkit-backdrop-filter: saturate(1.8) blur(28px); backdrop-filter: saturate(1.8) blur(28px);
-  box-shadow: var(--glass-shine), 0 2px 6px rgba(10, 30, 20, .08), 0 14px 32px -10px rgba(10, 30, 20, .42); }
+/* tab bar: on phones it runs along the bottom edge, the page's own colour with a hairline above; the open tab is a
+   soft shape that slides to the tab tapped (page.js sets --tab-i, the open tab's place in the row, and .no-tab when
+   the view has no tab) */
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; border-top: 1px solid var(--line); background: var(--chrome);
+  padding: 5px max(8px, env(safe-area-inset-right, 0px)) calc(5px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
 .tabbar-row { position: relative; max-width: 760px; margin-inline: auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.tabbar-row::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 20%; border-radius: 23px; background: var(--bar);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 6px 14px -6px var(--bar); transform: translateX(calc(var(--tab-i, 0) * 100%)); }
+.tabbar-row::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 20%; border-radius: 12px; background: var(--tint-solid);
+  transform: translateX(calc(var(--tab-i, 0) * 100%)); }
 .tabbar.live .tabbar-row::before { transition: transform .34s cubic-bezier(.3, 1.2, .45, 1), opacity .2s ease; }
 .tabbar-row.no-tab::before { opacity: 0; }
-.tab { appearance: none; position: relative; border: 0; border-radius: 23px; background: transparent; color: var(--ink-soft); min-height: 52px; padding: 7px 2px 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font: 700 11px/1.1 var(--font); cursor: pointer; transition: color .2s ease; }
-.tab[aria-selected="true"] { color: var(--on-bar); }
+.tab { appearance: none; position: relative; border: 0; border-radius: 12px; background: transparent; color: var(--ink-soft); min-height: 52px; padding: 7px 2px 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font: 600 11px/1.1 var(--font); cursor: pointer; transition: color .2s ease; }
+.tab[aria-selected="true"] { color: var(--ink); }
 .tab .ic { width: 23px; height: 23px; }
 /* a tab with something new: a dot by its icon */
-.tab.has-new::after { content: ""; position: absolute; top: 7px; right: calc(50% - 17px); width: 8px; height: 8px; border-radius: 50%; background: var(--lime-deep); box-shadow: 0 0 0 2px rgb(var(--bar-rgb)); }
-.tab[aria-selected="true"].has-new::after { background: var(--lime); box-shadow: 0 0 0 2px var(--bar); }
+.tab.has-new::after { content: ""; position: absolute; top: 7px; right: calc(50% - 17px); width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px rgb(var(--bar-rgb)); }
+.tab[aria-selected="true"].has-new::after { box-shadow: 0 0 0 2px var(--tint-solid); }
 @media (max-width: 359px) { .tab { font-size: 10px; } }
 
-/* under the floating tab bar the page fades into the bars' colour, so no half line of text shows around it
-   (phones only: the wide tab bar is at the top).
+/* under the tab bar, the bars' colour (phones only: the wide tab bar is at the top).
    Safari on iOS 26 lays its address bar over the page: the page goes on under it, but fixed boxes end above it,
    about 100 px above the screen's edge, so the page used to show between the tab bar and Safari's bar. Two things
-   cover that: the fade goes on, solid, for 200 px below the edge (off the screen anywhere else), and .sb-foot, a
+   cover that: this solid area goes on for 200 px below the edge (off the screen anywhere else), and .sb-foot, a
    fixed, full-width box on the bottom edge like .sb-edge on the top one, has Safari fill the area under its bar
    with the bars' colour. The strip paints nothing itself, so it never covers the tab bar's lower edge. */
-.tabbar + main::after { content: ""; position: fixed; z-index: 29; left: 0; right: 0; bottom: -200px; height: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 226px); pointer-events: none;
-  background: linear-gradient(to bottom, rgba(var(--bar-rgb), 0), rgba(var(--bar-rgb), .86) calc(62% - 124px), rgb(var(--bar-rgb)) calc(100% - 200px)); }
+.tabbar + main::after { content: ""; position: fixed; z-index: 29; left: 0; right: 0; bottom: -200px; height: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 200px); pointer-events: none;
+  background: rgb(var(--bar-rgb)); }
 .sb-foot { position: fixed; bottom: 0; left: 0; right: 0; height: 12px; z-index: 2147483647; pointer-events: none;
   background-color: rgb(var(--bar-rgb)); -webkit-background-clip: text; background-clip: text; }
 @media print { .sb-foot { display: none; } }
@@ -284,7 +274,7 @@ svg.ic .fill { fill: currentColor; stroke: none; }
 .k-rev { background: var(--amber); }
 .k-un { border: 1.5px solid var(--ink-soft); }
 .pill { appearance: none; justify-self: start; min-height: 42px; border: 0; border-radius: 999px; background: var(--bar); color: var(--on-bar); padding: 0 18px; display: inline-flex; align-items: center; gap: 8px;
-  font: 700 14px/1 var(--font); cursor: pointer; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 6px 14px -8px var(--bar); transition: transform .15s ease, background-color .15s ease; }
+  font: 600 14px/1 var(--font); cursor: pointer; transition: transform .15s ease, background-color .15s ease; }
 .pill:active, .t-go:active, .u-go:active, .chip:active, .mbtn:active, .linkbtn:active, .mk:active, .seg-btn:active { transform: scale(.97); }
 .pill .ic { width: 18px; height: 18px; }
 .urings { display: grid; grid-template-columns: repeat(auto-fit, minmax(42px, 1fr)); gap: 6px 4px; padding-top: 12px; border-top: 1px solid var(--line); }
@@ -385,7 +375,7 @@ details[open] .when-open { display: inline; }
 .seg-lock { display: inline-flex; }
 .seg-lock .ic { width: 14px; height: 14px; stroke-width: 2; }
 .unlocked .seg-lock { display: none; }
-.seg-btn[aria-selected="true"] { background: var(--bar); color: var(--on-bar); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22); }
+.seg-btn[aria-selected="true"] { background: var(--bar); color: var(--on-bar); }
 .focus { margin-top: 12px; padding: 8px 12px; border-radius: 12px; background: var(--tint); font-size: 13.5px; color: var(--ink-soft); }
 
 /* quiz sheets */
@@ -445,9 +435,8 @@ details[open] .when-open { display: inline; }
 .fine + .fine { margin-top: 6px; }
 .fine a { color: inherit; }
 
-/* search: a sheet of glass over the page */
-.search-sheet { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: rgba(var(--bar-rgb), .84); padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
-  -webkit-backdrop-filter: saturate(1.6) blur(26px); backdrop-filter: saturate(1.6) blur(26px); }
+/* search: a sheet of paper over the page */
+.search-sheet { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: rgb(var(--bar-rgb)); padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
 .search-bar { border-bottom: 1px solid var(--line); }
 .search-row { display: flex; align-items: center; gap: 8px; padding-block: 10px; }
 .search-field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 14px; border: 1px solid var(--green-line); border-radius: 999px; background: var(--glass-2); }
@@ -463,7 +452,7 @@ details[open] .when-open { display: inline; }
 .s-hint, .s-empty { margin-top: 16px; font-size: 14px; color: var(--ink-soft); }
 .s-suggest { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 
-/* wide screens: the tab bar moves under the app bar, a strip of glass that stays at the top */
+/* wide screens: the tab bar moves under the app bar, a strip that stays at the top */
 @media (min-width: 860px) {
   body { padding-bottom: 0; }
   .site-foot .wrap { padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
@@ -471,7 +460,7 @@ details[open] .when-open { display: inline; }
   .appbar { position: static; border-bottom: 0; }
   .tabbar + main::after, .sb-foot { display: none; }
   .tabbar { position: sticky; top: env(safe-area-inset-top, 0px); left: auto; right: auto; bottom: auto; padding: 5px max(16px, env(safe-area-inset-right, 0px)) 5px max(16px, env(safe-area-inset-left, 0px));
-    border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+    border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; }
   .tabbar-row { max-width: 728px; } /* as wide as the text column */
   .tab { flex-direction: row; gap: 8px; min-height: 44px; font-size: 14px; }
   .tab .ic { width: 20px; height: 20px; }
@@ -490,7 +479,7 @@ details[open] .when-open { display: inline; }
 }
 
 /* "New" labels */
-.new-pill { display: inline-block; margin-left: 6px; padding: 2px 9px; border-radius: 999px; background: var(--lime); color: #1B2A0E;
+.new-pill { display: inline-block; margin-left: 6px; padding: 2px 9px; border-radius: 999px; background: var(--accent-tint); color: var(--accent-text);
   font-size: 11.5px; font-weight: 700; line-height: 1.3; vertical-align: middle; white-space: nowrap; }
 
 /* ---------- Exams: upcoming list ---------- */
@@ -674,9 +663,9 @@ details[open] .when-open { display: inline; }
 .ss-chips .chip { min-width: 40px; padding: 0 12px; }
 #ss-go { margin-top: 4px; }
 #ss-go:disabled { opacity: .5; cursor: default; }
-/* the session's bar stays under the app bar, glass over the problem */
-.sbar { position: sticky; top: calc(var(--anchor-top) - 10px); z-index: 5; margin: 0 -6px 14px; padding: 10px 12px; border: 1px solid var(--glass-edge); border-radius: 20px; background: var(--chrome);
-  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--glass-shine), var(--glass-shadow); }
+/* the session's bar stays under the app bar, over the problem */
+.sbar { position: sticky; top: calc(var(--anchor-top) - 10px); z-index: 5; margin: 0 -6px 14px; padding: 10px 12px; border: 1px solid var(--glass-edge); border-radius: 14px; background: var(--chrome);
+  box-shadow: var(--glass-shadow); }
 .sbar-row { display: flex; align-items: center; gap: 10px; }
 .s-count { flex: 1; font-size: 14px; color: var(--ink-soft); }
 .s-count b { color: var(--ink); font-variant-numeric: tabular-nums; }

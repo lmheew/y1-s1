@@ -201,7 +201,7 @@ with sync_playwright() as p:
               cards.nth(1).locator('.e-stats').inner_text())
         # Linear Algebra has notes since 24 Nov 2026 (its lessons by class number) and its midterm a date; the Calculus final has none yet
         check(f'{label}: picker: Linear Algebra has its midterm date, its class span and the lessons so far', 'Fri 25 Dec' in cards.nth(2).inner_text()
-              and 'classes 35–59' in cards.nth(2).locator('.kicker').inner_text().lower() and '1 of 4 lessons' in cards.nth(2).locator('.e-stats').inner_text(),
+              and 'classes 35–59' in cards.nth(2).locator('.kicker').inner_text().lower() and '2 of 4 lessons' in cards.nth(2).locator('.e-stats').inner_text(),
               cards.nth(2).inner_text())
         check(f'{label}: picker: an undated exam says so', 'Date to be announced' in cards.nth(3).inner_text())
         check(f'{label}: picker: no sideways scroll', overflow(pg) <= 0, overflow(pg))
@@ -478,7 +478,7 @@ with sync_playwright() as p:
     pg2.reload()
     pg2.wait_for_selector('.exams')
     check('theme: the picker follows the theme picked on an exam page', pg2.evaluate("document.documentElement.dataset.theme") == 'dark'
-          and pg2.evaluate("getComputedStyle(document.body).backgroundColor") == 'rgb(14, 19, 16)')
+          and pg2.evaluate("getComputedStyle(document.body).backgroundColor") == 'rgb(38, 38, 36)')
     pg2.goto(BASE + '/math/derivatives/')
     pg2.wait_for_selector('.calc-fab')
     pg2.click('#theme-btn')
@@ -862,40 +862,45 @@ with sync_playwright() as p:
     check('phone: at rest the calculator is a 22 px tab on the left edge with its icon whole', fab[0] < 0 and fab[1] == 22 and fab[2] >= 0 and fab[3] <= 22, fab)
     ctx.close()
 
-    # ---- the glass look: a colour wash behind the page, the bars real glass (they blur what scrolls under them), the
-    # cards see-through panels without a blur of their own; the tab bar floats on phones and its pill slides to the open
-    # tab; a tab opened by hand fades in ----
+    # ---- the look (since 10 Dec 2026, one look like Claude's own pages): ivory paper, nothing behind the page, solid bars
+    # that don't blur, white panels with a hairline edge and soft corners, serif headings over sans text, ink main
+    # buttons, the subject's colour in small places; the tab bar runs along the bottom on phones and its open tab's soft
+    # shape slides to the tab tapped; a tab opened by hand fades in ----
     ctx = b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True)
     ctx.route(STUB, lambda r: r.fulfill(status=200, body='', content_type='text/css'))
     pg = ctx.new_page()
     pg.goto(BASE + '/physics/midterm/#practice')
     pg.wait_for_selector('#prob-1-1')
     pg.wait_for_timeout(300)
-    look = pg.evaluate("""(() => { const cs = (s, p) => getComputedStyle(document.querySelector(s), p || null);
+    look = pg.evaluate("""(() => { const cs = (s, p) => getComputedStyle(document.querySelector(s), p || null), root = getComputedStyle(document.documentElement);
       const blur = (c) => (c.backdropFilter || c.webkitBackdropFilter || 'none') !== 'none';
-      const bar = document.querySelector('.tabbar').getBoundingClientRect();
-      return { wash: cs('body', '::after').position === 'fixed' && cs('body', '::after').backgroundImage.includes('radial-gradient'),
-        bars: blur(cs('.appbar')) && blur(cs('.tabbar')), seeThrough: [cs('.appbar').backgroundColor, cs('.prob').backgroundColor].every((c) => c.startsWith('rgba(')),
-        cards: [...document.querySelectorAll('.prob, .overview')].every((e) => !blur(getComputedStyle(e))),
-        floats: cs('.tabbar').position === 'fixed' && bar.left >= 8 && innerWidth - bar.right >= 8 && innerHeight - bar.bottom >= 6 && parseFloat(cs('.tabbar').borderTopLeftRadius) >= 20 }; })()""")
-    check('glass: a wash behind the page, glass bars that blur, see-through cards without a blur, a floating tab bar on phones', all(look.values()), look)
+      const bar = document.querySelector('.tabbar').getBoundingClientRect(), first = (f) => f.split(',')[0].trim();
+      return { page: cs('body').backgroundColor === 'rgb(250, 249, 245)', nothingBehind: cs('body', '::after').content === 'none' || cs('body', '::after').display === 'none',
+        noBlur: ['.appbar', '.tabbar', '.prob', '.overview'].every((s) => !blur(cs(s))), solidBars: [cs('.appbar').backgroundColor, cs('.tabbar').backgroundColor].every((c) => c === 'rgb(250, 249, 245)'),
+        panels: cs('.prob').backgroundColor === 'rgb(255, 255, 255)' && cs('.prob').borderTopLeftRadius === '14px' && cs('.prob').borderTopColor === 'rgb(232, 230, 220)',
+        serif: /serif/.test(first(cs('#view-practice .band-title .en').fontFamily)) && !/sans-serif/.test(first(cs('#view-practice .band-title .en').fontFamily)),
+        sans: !/^(ui-serif|serif)$/.test(first(cs('body').fontFamily)), ink: cs('.pill').backgroundColor === 'rgb(31, 30, 29)',
+        blue: root.getPropertyValue('--green').trim() === '#3D5F94',
+        bottom: cs('.tabbar').position === 'fixed' && bar.left === 0 && Math.round(innerWidth - bar.right) === 0 && Math.round(innerHeight - bar.bottom) === 0 }; })()""")
+    check('look: ivory paper, nothing behind it, solid bars without blur, white panels, serif headings, sans text, ink buttons, Physics blue, the tab bar along the bottom',
+          all(look.values()), look)
     pill = """(() => { const row = document.querySelector('.tabbar-row'), on = document.querySelector('.tab[aria-selected="true"]');
       const m = new DOMMatrix(getComputedStyle(row, '::before').transform), w = parseFloat(getComputedStyle(row, '::before').width);
       return { i: row.style.getPropertyValue('--tab-i'), off: on ? Math.round(m.m41 - on.offsetLeft) : null, wide: on ? Math.round(w - on.offsetWidth) : null,
         hidden: row.classList.contains('no-tab'), live: document.querySelector('.tabbar').classList.contains('live') }; })()"""
     at = pg.evaluate(pill)
-    check('glass: the pill starts under the tab the page opens on (Practice)', at['i'] == '1' and abs(at['off']) <= 1 and abs(at['wide']) <= 1 and at['live'] and not at['hidden'], at)
+    check('look: the open tab\'s shape starts under the tab the page opens on (Practice)', at['i'] == '1' and abs(at['off']) <= 1 and abs(at['wide']) <= 1 and at['live'] and not at['hidden'], at)
     pg.click('#tab-exams')
     fading = pg.evaluate("document.getElementById('view-exams').classList.contains('view-in')")
     pg.wait_for_timeout(700)
     at = pg.evaluate(pill)
-    check('glass: a tap on a tab slides the pill under it and fades the tab in', at['i'] == '4' and abs(at['off']) <= 1 and fading
+    check('look: a tap on a tab slides the shape under it and fades the tab in', at['i'] == '4' and abs(at['off']) <= 1 and fading
           and not pg.evaluate("document.querySelector('.view.view-in')"), (at, fading))
     pg.locator('#view-exams .night-link').click()
     pg.wait_for_selector('#view-night .nsec')
-    check('glass: the night-before sheet has no tab, so the pill goes; Back brings it back', pg.evaluate(pill)['hidden'])
+    check('look: the night-before sheet has no tab, so the shape goes; Back brings it back', pg.evaluate(pill)['hidden'])
     pg.locator('[data-night-back]').click()
-    check('glass: after Back the pill is under Exams again', not pg.evaluate(pill)['hidden'] and pg.evaluate(pill)['i'] == '4')
+    check('look: after Back the shape is under Exams again', not pg.evaluate(pill)['hidden'] and pg.evaluate(pill)['i'] == '4')
     ctx.close()
     ctx = b.new_context(viewport={'width': 1280, 'height': 900})
     ctx.route(STUB, lambda r: r.fulfill(status=200, body='', content_type='text/css'))
@@ -905,99 +910,65 @@ with sync_playwright() as p:
     pg.evaluate('scrollTo(0, 600)')
     pg.wait_for_timeout(300)
     wide = pg.evaluate("""(() => { const t = document.querySelector('.tabbar'), r = t.getBoundingClientRect(), c = getComputedStyle(t);
-      return [c.position, Math.round(r.top), Math.round(r.width) === document.documentElement.clientWidth, (c.backdropFilter || c.webkitBackdropFilter) !== 'none']; })()""")
+      return [c.position, Math.round(r.top), Math.round(r.width) === document.documentElement.clientWidth, (c.backdropFilter || c.webkitBackdropFilter || 'none') !== 'none',
+        getComputedStyle(document.documentElement).getPropertyValue('--green').trim()]; })()""")
     at = pg.evaluate(pill)
-    check('glass: on a wide screen the tab bar is a strip of glass that stays at the top, its pill under the open tab',
-          wide == ['sticky', 0, True, True] and at['i'] == '2' and abs(at['off']) <= 1, (wide, at))
+    check('look: on a wide screen the tab bar is a solid strip that stays at the top, the shape under the open tab; Math in its green',
+          wide == ['sticky', 0, True, False, '#4A7C59'] and at['i'] == '2' and abs(at['off']) <= 1, (wide, at))
     ctx.close()
 
-    # ---- appearance: the light/dark button opens a small menu with the mode (Auto, Light, Dark) and the theme (Glass,
-    # Classic, Paper: looks.css); a choice applies at once, is kept for every page and is set before the first paint ----
+    # ---- appearance: the light/dark button opens a small menu with the mode (Auto, Light, Dark); a choice applies at
+    # once, is kept for every page and is set before the first paint. The themes of before (Glass, Classic, Paper) are
+    # gone: a theme saved by an older visit is ignored, and dropped at the next save ----
     ctx = b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True)
     ctx.route(STUB, lambda r: r.fulfill(status=200, body='', content_type='text/css'))
-    # when the theme is set: while the page's head is read (before <body> exists), or later
-    ctx.add_init_script("new MutationObserver((l, o) => { const h = document.documentElement; if (h && h.hasAttribute('data-look')) { window.__lookEarly = !document.body; o.disconnect(); } })"
-                        ".observe(document, { subtree: true, attributes: true, attributeFilter: ['data-look'] });")
+    # when the mode is set: while the page's head is read (before <body> exists), or later
+    ctx.add_init_script("new MutationObserver((l, o) => { const h = document.documentElement; if (h && h.hasAttribute('data-theme')) { window.__modeEarly = !document.body; o.disconnect(); } })"
+                        ".observe(document, { subtree: true, attributes: true, attributeFilter: ['data-theme'] });")
     pg = ctx.new_page()
     pg.goto(BASE + '/math/integrals/#summary')
+    pg.evaluate("localStorage.setItem('cla1-midterm-review', JSON.stringify({ look: 'paper' }))")
+    pg.reload()
     pg.wait_for_selector('.calc-fab')
+    check('appearance: a theme saved by an older visit is ignored (no data-look, the ivory page)',
+          pg.evaluate("[document.documentElement.hasAttribute('data-look'), getComputedStyle(document.body).backgroundColor]") == [False, 'rgb(250, 249, 245)'])
     pg.click('#theme-btn')
     menu = pg.evaluate("""(() => { const m = document.getElementById('appear'), q = (s) => [...m.querySelectorAll(s)];
-      return [!m.hidden, q('[data-set="theme"]').map((b) => b.textContent.trim()), q('[data-set="look"]').map((b) => b.textContent.trim()),
-        q('[aria-checked="true"]').map((b) => b.dataset.val), document.getElementById('theme-btn').getAttribute('aria-expanded'),
-        document.activeElement.dataset.val]; })()""")
-    check('appearance: the light/dark button opens a menu: the mode (Auto, Light, Dark) and the theme (Glass, Classic, Paper)',
-          menu == [True, ['Auto', 'Light', 'Dark'], ['Glass', 'Classic', 'Paper'], ['system', 'glass'], 'true', 'system'], menu)
+      return [!m.hidden, q('[data-set="theme"]').map((b) => b.textContent.trim()), q('[data-set="look"]').length, q('.ap-h').map((h) => h.textContent),
+        q('[aria-checked="true"]').map((b) => b.dataset.val), document.getElementById('theme-btn').getAttribute('aria-expanded'), document.activeElement.dataset.val]; })()""")
+    check('appearance: the light/dark button opens a menu with the mode only (Auto, Light, Dark)',
+          menu == [True, ['Auto', 'Light', 'Dark'], 0, ['Mode'], ['system'], 'true', 'system'], menu)
     pg.keyboard.press('ArrowRight')
-    check('appearance: the arrow keys move along a row and pick, like radio buttons', pg.evaluate("document.documentElement.dataset.theme") == 'light'
+    check('appearance: the arrow keys move along the row and pick, like radio buttons', pg.evaluate("document.documentElement.dataset.theme") == 'light'
           and pg.locator('#appear [data-val="light"]').get_attribute('aria-checked') == 'true')
     pg.keyboard.press('Escape')
     check('appearance: Esc closes the menu and goes back to the button', pg.locator('#appear').is_hidden()
           and pg.evaluate("document.activeElement.id") == 'theme-btn' and pg.locator('#theme-btn').get_attribute('aria-expanded') == 'false')
     pg.click('#theme-btn')
-    pg.click('#appear [data-set="theme"][data-val="system"]')
-    pg.click('#appear [data-set="look"][data-val="paper"]')
-    LOOK = """(() => { const cs = (s, p) => getComputedStyle(document.querySelector(s), p || null), root = getComputedStyle(document.documentElement);
-      const blur = (c) => (c.backdropFilter || c.webkitBackdropFilter || 'none') !== 'none';
-      const bar = document.querySelector('.tabbar'), r = bar ? bar.getBoundingClientRect() : null;
-      return { look: document.documentElement.dataset.look || 'glass', bg: cs('body').backgroundColor, wash: cs('body', '::after').display !== 'none',
-        blur: blur(cs('.appbar')), serif: /serif/.test(cs('body').fontFamily) && !/sans-serif/.test(cs('body').fontFamily.split(',')[0]),
-        accent: root.getPropertyValue('--green').trim(), barColour: (document.querySelector('meta[name="theme-color"]') || {}).content,
-        tabbar: r ? [Math.round(r.left), Math.round(innerWidth - r.right), Math.round(innerHeight - r.bottom)] : null }; })()"""
-    got = pg.evaluate(LOOK)
-    check('appearance: Paper: cream paper, no wash, solid bars, serif text, ink instead of the subject colour, the tab bar along the bottom',
-          got['look'] == 'paper' and got['bg'] == 'rgb(244, 240, 231)' and not got['wash'] and not got['blur'] and got['serif']
-          and got['accent'] == '#2E2B26' and got['barColour'] == '#F4F0E7' and got['tabbar'] == [0, 0, 0], got)
+    pg.click('#appear [data-set="theme"][data-val="dark"]')
+    got = pg.evaluate("[getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('.appbar')).backgroundColor]")
+    check('appearance: Dark: warm charcoal, the bars too', got == ['rgb(38, 38, 36)', 'rgb(38, 38, 36)'], got)
+    check('appearance: the choice is kept in the site-wide store, and the old theme dropped', pg.evaluate("JSON.parse(localStorage.getItem('cla1-midterm-review'))") == {'theme': 'dark'},
+          pg.evaluate("JSON.parse(localStorage.getItem('cla1-midterm-review'))"))
     pg.mouse.click(200, 700)
     check('appearance: a tap outside closes the menu', pg.locator('#appear').is_hidden())
-    # kept for every page, and set before the first paint: the home page, the picker, Physics, the page not found
-    for url, bg in [('/', 'rgb(244, 240, 231)'), ('/physics/', 'rgb(244, 240, 231)'), ('/physics/final/', 'rgb(244, 240, 231)')]:
+    # kept for every page, and set before the first paint: the home page, the pickers, Physics, the page not found
+    for url in ['/', '/math/', '/physics/', '/physics/final/', '/404.html']:
         pg.goto(BASE + url)
         pg.wait_for_load_state('load')
-        got = pg.evaluate("""(() => ({ look: document.documentElement.dataset.look, early: window.__lookEarly, bg: getComputedStyle(document.body).backgroundColor,
-          wash: getComputedStyle(document.body, '::after').display !== 'none' && getComputedStyle(document.body, '::after').content !== 'none' }))()""")
-        check(f'appearance: {url} opens in Paper, set before the first paint', got['look'] == 'paper' and got['early'] is True and got['bg'] == bg and not got['wash'], got)
-    pg.goto(BASE + '/404.html')
-    check('appearance: the page-not-found page follows the theme too', pg.evaluate("[document.documentElement.dataset.look, getComputedStyle(document.body).backgroundColor]")
-          == ['paper', 'rgb(244, 240, 231)'])
+        got = pg.evaluate("""(() => ({ mode: document.documentElement.dataset.theme, early: window.__modeEarly, bg: getComputedStyle(document.body).backgroundColor,
+          behind: getComputedStyle(document.body, '::after').content }))()""")
+        check(f'appearance: {url} opens in dark mode, set before the first paint, nothing behind the page', got == {'mode': 'dark', 'early': True, 'bg': 'rgb(38, 38, 36)', 'behind': 'none'}, got)
     pg.goto(BASE + '/physics/midterm/#practice')
     pg.wait_for_selector('#prob-1-1')
-    got = pg.evaluate(LOOK)
-    check('appearance: Physics in Paper is grey too: ink instead of its blue', got['look'] == 'paper' and got['accent'] == '#2E2B26' and got['bg'] == 'rgb(244, 240, 231)', got)
-    pg.emulate_media(color_scheme='dark')
-    got = pg.evaluate(LOOK)
-    check('appearance: Paper in dark mode: warm charcoal', got['bg'] == 'rgb(30, 29, 27)' and got['accent'] == '#E4DFD5', got)
-    pg.emulate_media(color_scheme='light')
-    # Classic: the look from before 14 Nov: a white page, the band with the title in the subject's colour over a rule,
-    # square cards with a coloured edge, the tab bar along the bottom in the subject's colour
     pg.click('#theme-btn')
-    pg.click('#appear [data-set="look"][data-val="classic"]')
+    pg.click('#appear [data-set="theme"][data-val="system"]')
     pg.keyboard.press('Escape')
-    got = pg.evaluate(LOOK)
-    old = pg.evaluate("""(() => { const cs = (s) => getComputedStyle(document.querySelector(s));
-      return [cs('#view-practice .band').borderBottomWidth, cs('#view-practice .band-title .en').color, cs('.prob').borderTopLeftRadius, cs('.prob').borderTopColor,
-        cs('.tabbar').backgroundColor]; })()""")
-    check('appearance: Classic: a white page, no wash, solid bars, the band over a 5 px rule in blue, square cards with a blue edge, the blue tab bar along the bottom',
-          got['look'] == 'classic' and got['bg'] == 'rgb(255, 255, 255)' and not got['wash'] and not got['blur'] and got['tabbar'] == [0, 0, 0]
-          and old == ['5px', 'rgb(31, 75, 143)', '4px', 'rgb(31, 75, 143)', 'rgb(31, 75, 143)'], (got, old))
-    pg.emulate_media(color_scheme='dark')
-    check('appearance: Classic in dark mode keeps its dark page', pg.evaluate("getComputedStyle(document.body).backgroundColor") == 'rgb(12, 16, 24)')
-    pg.emulate_media(color_scheme='light')
-    check('appearance: no sideways scroll in Classic', overflow(pg) <= 0)
-    pg.goto(BASE + '/')
-    pg.wait_for_selector('#news li')
-    check('appearance: the home page in Classic: white, the title in green over a green rule',
-          pg.evaluate("[getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('.band')).borderBottomWidth]") == ['rgb(255, 255, 255)', '5px'])
-    # back to Glass: the attribute goes, and the page is as page.css draws it
-    pg.goto(BASE + '/math/derivatives/#practice')
-    pg.wait_for_selector('#prob-1-1')
-    pg.click('#theme-btn')
-    pg.click('#appear [data-set="look"][data-val="glass"]')
-    got = pg.evaluate(LOOK)
-    check('appearance: Glass again: the wash and the blurred bars are back', got['look'] == 'glass' and got['wash'] and got['blur'], got)
-    check('appearance: the choice is kept in the site-wide store', pg.evaluate("JSON.parse(localStorage.getItem('cla1-midterm-review')).look") == 'glass')
+    check('appearance: Auto follows the device again (light here)', pg.evaluate("[document.documentElement.hasAttribute('data-theme'), getComputedStyle(document.body).backgroundColor]")
+          == [False, 'rgb(250, 249, 245)'])
+    check('appearance: no sideways scroll', overflow(pg) <= 0)
     ctx.close()
-    # contrast: the small text colours read on each theme's page and panels (4.5 to 1 or better), light and dark
+    # contrast: the small text colours read on the page and on the panels (4.5 to 1 or better), light and dark
     ctx = b.new_context(viewport={'width': 390, 'height': 844})
     ctx.route(STUB, lambda r: r.fulfill(status=200, body='', content_type='text/css'))
     pg = ctx.new_page()
@@ -1007,53 +978,43 @@ with sync_playwright() as p:
       const lum = (a) => { const f = (x) => { x /= 255; return x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }; return .2126 * f(a[0]) + .7152 * f(a[1]) + .0722 * f(a[2]); };
       const ratio = (a, b) => { const x = lum(rgb(a)), y = lum(rgb(b)); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
       const t = getComputedStyle(document.documentElement), v = (n) => t.getPropertyValue(n).trim();
-      const backs = [v('--bg'), v('--surface')];
-      return Math.min(...['--ink', '--ink-soft', '--green-text', '--amber', '--warn'].flatMap((n) => backs.map((b) => ratio(v(n), b)))); })()"""
+      const backs = [v('--bg'), v('--surface'), v('--glass-2'), v('--band')];
+      return Math.min(...['--ink', '--ink-soft', '--green-text', '--amber', '--warn', '--accent-text'].flatMap((n) => backs.map((b) => ratio(v(n), b)))); })()"""
     for subject in ['/math/integrals/', '/physics/midterm/']:
-        for look in ['paper', 'classic']:
-            for scheme in ['light', 'dark']:
-                pg.emulate_media(color_scheme=scheme)
-                pg.goto(BASE + subject)
-                pg.evaluate(f"localStorage.setItem('cla1-midterm-review', JSON.stringify({{ look: '{look}' }}))")
-                pg.reload()
-                pg.wait_for_selector('.calc-fab')
-                low = pg.evaluate(CONTRAST)
-                check(f'appearance: {look} {scheme} ({subject}): small text reads at 4.5 to 1 or better', low >= 4.5, round(low, 2))
+        for scheme in ['light', 'dark']:
+            pg.emulate_media(color_scheme=scheme)
+            pg.goto(BASE + subject)
+            pg.wait_for_selector('.calc-fab')
+            low = pg.evaluate(CONTRAST)
+            check(f'look: {scheme} ({subject}): small text reads at 4.5 to 1 or better', low >= 4.5, round(low, 2))
     ctx.close()
-    # on a wide screen (an iPad held sideways): the side menu shows in every theme (a restored Classic rule once hid
-    # it), Classic keeps the old sizes there (the practice cards' wide padding, the app bar's edge), and the browser's
-    # bar colours follow a switch made on a page that opened in another theme
+    # on a wide screen (an iPad held sideways): the side menu shows, light and dark, and the practice cards have their
+    # wide padding; the browser's bars are the page's colour, and a switch of the mode puts fresh status-bar strips in place
     ctx = b.new_context(viewport={'width': 1180, 'height': 820})
     ctx.route(STUB, lambda r: r.fulfill(status=200, body='', content_type='text/css'))
     pg = ctx.new_page()
-    for look in ['glass', 'classic', 'paper']:
+    for mode in ['light', 'dark']:
         for subject in ['/math/integrals/', '/physics/midterm/']:
             pg.goto(BASE + subject)
-            pg.evaluate(f"localStorage.setItem('cla1-midterm-review', JSON.stringify({{ theme: 'light', look: '{look}' }}))")
+            pg.evaluate(f"localStorage.setItem('cla1-midterm-review', JSON.stringify({{ theme: '{mode}' }}))")
             pg.goto(BASE + subject + '#practice')
             pg.reload()                                     # a new hash alone doesn't load the page again
             pg.wait_for_selector('#view-practice .prob')
             got = pg.evaluate("""(() => { const t = document.querySelector('#view-practice .toc'), p = getComputedStyle(document.querySelector('#view-practice .prob'));
-              return [getComputedStyle(t).display, Math.round(t.getBoundingClientRect().width), t.querySelectorAll('a').length > 0, p.paddingLeft,
-                getComputedStyle(document.querySelector('.appbar')).borderBottomWidth]; })()""")
-            check(f'themes, wide screen: {look} ({subject}): the side menu shows, and the practice cards have their wide padding',
-                  pg.evaluate("document.documentElement.dataset.look || 'glass'") == look
-                  and got[:4] == ['block', 236, True, '20px'] and (look != 'classic' or got[4] == '1px'), got)
+              return [getComputedStyle(t).display, Math.round(t.getBoundingClientRect().width), t.querySelectorAll('a').length > 0, p.paddingLeft]; })()""")
+            check(f'look, wide screen: {mode} ({subject}): the side menu shows, and the practice cards have their wide padding', got == ['block', 236, True, '20px'], got)
     pg.goto(BASE + '/math/integrals/')
-    pg.evaluate("localStorage.setItem('cla1-midterm-review', JSON.stringify({ theme: 'light', look: 'paper' }))")
+    pg.evaluate("localStorage.setItem('cla1-midterm-review', JSON.stringify({ theme: 'light' }))")
     pg.reload()
     pg.wait_for_selector('.calc-fab')
     metas = lambda: pg.evaluate("[...document.querySelectorAll('meta[name=\"theme-color\"]')].map((m) => m.content)")
-    check('themes: a page that opened in Paper gives the browser Paper\'s bar colours', metas() == ['#F4F0E7', '#1E1D1B'], metas())
+    check('look: the browser\'s own bars take the page\'s colours, ivory and warm charcoal', metas() == ['#FAF9F5', '#262624'], metas())
     pg.click('#theme-btn')
-    pg.click('#appear [data-set="look"][data-val="glass"]')
-    check('themes: switched to Glass there, the browser gets the page\'s own bar colours back', metas() == ['#ECF3EE', '#101713'], metas())
-    pg.click('#appear [data-set="look"][data-val="classic"]')
-    check('themes: and in Classic, white bars in light mode and the page\'s own in dark', metas() == ['#FFFFFF', '#101713'], metas())
+    pg.click('#appear [data-set="theme"][data-val="dark"]')
     edges = pg.evaluate("""(() => { const e = document.querySelectorAll('.sb-edge'), f = document.querySelectorAll('.sb-foot');
       return [e.length, f.length, document.body.firstElementChild === e[0], f[0].nextElementSibling.classList.contains('tabbar'),
         getComputedStyle(e[0]).backgroundColor]; })()""")
-    check('themes: after a switch the status-bar strips are fresh copies, in place, in the theme\'s colour', edges == [1, 1, True, True, 'rgb(255, 255, 255)'], edges)
+    check('look: after a switch of the mode the status-bar strips are fresh copies, in place, in the bars\' colour', edges == [1, 1, True, True, 'rgb(38, 38, 36)'], edges)
     ctx.close()
 
     # ---- moving between pages: a link to another page of the site cross-fades to it (a view transition), and the
@@ -1342,18 +1303,16 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300)
     check('answers: no sideways scroll at 360 px with every answer panel open', overflow(pg) <= 0, overflow(pg))
     ctx.close()
-    # the themes: Paper's smaller corners, Classic's square boxes
-    for look, radius in [('paper', '8px'), ('classic', '0px')]:
-        ctx = b.new_context(viewport={'width': 390, 'height': 844})
-        ctx.route(STUB, lambda r: r.fulfill(status=200, body='', content_type='text/css'))
-        ctx.add_init_script(f"localStorage.setItem('cla1-midterm-review', JSON.stringify({{ look: '{look}' }}))")
-        pg = ctx.new_page()
-        pg.goto(BASE + '/math/integrals/')
-        pg.click('#tab-exams')
-        pg.wait_for_selector('#im5 .ent')
-        got = pg.locator('#im5-a1, #im5-q1-a1').first.evaluate('e => getComputedStyle(e).borderTopLeftRadius')
-        check(f'answers: {look}: the boxes take the theme\'s corners', got == radius, got)
-        ctx.close()
+    # the look's soft corners on the boxes
+    ctx = b.new_context(viewport={'width': 390, 'height': 844})
+    ctx.route(STUB, lambda r: r.fulfill(status=200, body='', content_type='text/css'))
+    pg = ctx.new_page()
+    pg.goto(BASE + '/math/integrals/')
+    pg.click('#tab-exams')
+    pg.wait_for_selector('#im5 .ent')
+    got = pg.locator('#im5-a1, #im5-q1-a1').first.evaluate('e => getComputedStyle(e).borderTopLeftRadius')
+    check('answers: the boxes have the look\'s soft corners', got == '8px', got)
+    ctx.close()
 
     # ---- a narrow phone with every answer and every sheet open: full-size math never pushes the page sideways ----
     ctx = b.new_context(viewport={'width': 360, 'height': 800})
@@ -1531,8 +1490,7 @@ with sync_playwright() as p:
 
     # The status-bar strip: iOS and iPadOS 26+ blur the page under the Home Screen app's status bar unless a fixed,
     # full-width box more than 10 px tall sits at the top edge. Every page starts with one (.sb-edge) that paints nothing
-    # and has the colour of the bar at the top (the app bar, or on wide exam pages the tab bar once that has stuck):
-    # the bars are glass, so the strip has their colour without the see-through part.
+    # and has the colour of the bar at the top (the app bar, or on wide exam pages the tab bar once that has stuck).
     EDGE = """(() => { const e = document.body.firstElementChild, c = getComputedStyle(e), r = e.getBoundingClientRect();
       return { cls: e.className, pos: c.position, top: r.top, w: r.width, vw: document.documentElement.clientWidth, h: r.height,
         z: c.zIndex, pe: c.pointerEvents, bg: c.backgroundColor, clip: c.backgroundClip || c.webkitBackgroundClip }; })()"""

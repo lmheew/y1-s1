@@ -18,8 +18,8 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Study Notes, Year 1: Calculus and Linear Algebra 1, and Engineering Physics 1">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#ECF3EE" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#101713" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FAF9F5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#262624" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -29,122 +29,111 @@
 <link rel="stylesheet" href="src/shared/totop.css">
 <script src="src/shared/totop.js" defer></script>
 <script>
-  // follow the mode (light / dark / system) and the theme (Glass, Classic, Paper) picked on a subject page, and give the
-  // browser's own bars the theme's colours (the same as THEME_EARLY in src/shared/build-lib.mjs)
+  // follow the mode (light / dark / system) picked on a subject page (the same as THEME_EARLY in src/shared/build-lib.mjs)
   try {
     const o = JSON.parse(localStorage.getItem('cla1-midterm-review') || 'null') || {};
     if (o.theme === 'light' || o.theme === 'dark') document.documentElement.setAttribute('data-theme', o.theme);
-    if (o.look === 'classic' || o.look === 'paper') {
-      document.documentElement.setAttribute('data-look', o.look);
-      const c = o.look === 'paper' ? ['#F4F0E7', '#1E1D1B'] : ['#FFFFFF', ''];
-      document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { const k = c[/dark/.test(m.media) ? 1 : 0]; if (k) m.content = k; });
-    }
   } catch (e) { /* storage unavailable */ }
 </script>
 <style>
-  /* Home, a "today" screen in the site's frosted glass: the next exam as a card of the subject's colour, where the
-     reading was left, the two subjects side by side, every exam in one list, what's new, and offline use. The same
-     wash, panels and bars as the subject pages (src/math/page.css): the bar is real glass (it blurs what scrolls
-     under it), the cards are see-through panels without a blur of their own. Each subject keeps its colour (Math
-     green, Physics a darker blue). Hand-written: edit it directly. */
+  /* Home, a "today" screen in the site's one look (src/math/page.css and src/shared/looks.css): warm ivory paper
+     (warm charcoal in dark mode), white panels with a hairline edge, serif headings, ink buttons. The next exam is a
+     card of its subject's colour, then where the reading was left, the two subjects side by side, every exam in one
+     list, what's new, and offline use. Each subject keeps its colour (Math a muted green, Physics a muted blue).
+     Hand-written: edit it directly. */
   :root {
-    --bg: #EEF3EF; --surface: #FFFFFF; --green: #3D8A4D; --green-text: #266138; --green-line: rgba(61, 138, 77, .36); --lime: #9CC34C; --lime-deep: #7BA831; --bar: #377E46; --bar-active: #2B6638;
-    --ink: #121612; --ink-soft: #4A534C; --line: rgba(22, 36, 27, .13); --tint: rgba(61, 138, 77, .1); --amber: #7C4D08; --amber-tint: rgba(170, 110, 20, .14); --charcoal: #505050;
-    --blue: #1F4B8F; --blue-text: #1C437F; --blue-tint: rgba(31, 75, 143, .09);
-    --wash-1: #BCE5C4; --wash-2: #BDD4F8; --wash-3: #DDEFC0; --wash-4: #C6EAE4;
-    --glass: rgba(255, 255, 255, .58); --glass-2: rgba(255, 255, 255, .74); --glass-edge: rgba(255, 255, 255, .8);
-    --glass-shine: inset 0 1px 0 rgba(255, 255, 255, .6); --glass-shadow: 0 1px 2px rgba(18, 40, 28, .05), 0 10px 26px -14px rgba(18, 40, 28, .3);
-    --bar-rgb: 236, 243, 238; --chrome: rgba(var(--bar-rgb), .72); --blur: saturate(1.7) blur(20px);
-    --font: "Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, system-ui, sans-serif;
-    --on-bar: #FFFFFF;
+    --bg: #FAF9F5; --surface: #FFFFFF; --ink: #1F1E1D; --ink-soft: #5E5D59; --line: rgba(31, 30, 29, .12); --charcoal: #4A4945;
+    --green: #4A7C59; --green-text: #2F6141; --green-line: rgba(74, 124, 89, .34); --lime: #A3C49A; --lime-deep: #5E8F68; --tint: rgba(74, 124, 89, .08);
+    --blue: #3D5F94; --blue-text: #2E4D7D; --blue-tint: rgba(61, 95, 148, .08);
+    --bar: #1F1E1D; --bar-active: #3D3D3A; --on-bar: #FAF9F5; --tint-solid: #F0EEE6;
+    --amber: #7C4D08; --amber-tint: rgba(170, 110, 20, .12);
+    --accent: #C96442; --accent-text: #A9502F; --accent-tint: rgba(201, 100, 66, .1);
+    --glass: #FFFFFF; --glass-2: #F5F4EE; --glass-edge: #E8E6DC; --glass-shine: 0 0 #0000; --glass-shadow: 0 1px 2px rgba(31, 30, 29, .04);
+    --bar-rgb: 250, 249, 245; --chrome: rgb(var(--bar-rgb));
+    --next-math: #4A7C59; --next-physics: #3D5F94;
+    --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif;
+    --serif: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif JP", serif;
     --totop-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); /* no tab bar here, so the back-to-top button sits lower */
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --bg: #0E1310; --surface: #151C17; --green: #5DB570; --green-text: #86CF95; --green-line: rgba(93, 181, 112, .4); --lime: #A6CF5A; --lime-deep: #8DB845; --bar: #2B6337; --bar-active: #1F4B29;
-      --ink: #E6EDE7; --ink-soft: #A9B5AB; --line: rgba(255, 255, 255, .12); --tint: rgba(93, 181, 112, .13); --amber: #E8B564; --amber-tint: rgba(226, 171, 85, .14); --charcoal: #3A413C;
-      --blue: #6F9BE0; --blue-text: #9DBDF0; --blue-tint: rgba(111, 155, 224, .15);
-      --wash-1: #143F22; --wash-2: #132D5E; --wash-3: #27390C; --wash-4: #0A3534;
-      --glass: rgba(255, 255, 255, .055); --glass-2: rgba(255, 255, 255, .09); --glass-edge: rgba(255, 255, 255, .11);
-      --glass-shine: inset 0 1px 0 rgba(255, 255, 255, .07); --glass-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 28px -14px rgba(0, 0, 0, .75);
-      --bar-rgb: 16, 23, 19;
+      --bg: #262624; --surface: #30302E; --ink: #F2F0E8; --ink-soft: #B5B2A8; --line: rgba(255, 250, 240, .1); --charcoal: #3A3936;
+      --green: #7FB58F; --green-text: #9CCBA9; --green-line: rgba(127, 181, 143, .4); --lime: #A9CB98; --lime-deep: #8DB89A; --tint: rgba(127, 181, 143, .1);
+      --blue: #86A8DE; --blue-text: #A6C0EA; --blue-tint: rgba(134, 168, 222, .11);
+      --bar: #F2F0E8; --bar-active: #FFFFFF; --on-bar: #1F1E1D; --tint-solid: #353532;
+      --amber: #E8B564; --amber-tint: rgba(226, 171, 85, .12);
+      --accent: #D97757; --accent-text: #E8957A; --accent-tint: rgba(217, 119, 87, .14);
+      --glass: #30302E; --glass-2: #383835; --glass-edge: rgba(255, 250, 240, .09); --glass-shadow: 0 0 #0000;
+      --bar-rgb: 38, 38, 36; --next-math: #44704F; --next-physics: #3A5888;
       color-scheme: dark;
     }
   }
   :root[data-theme="dark"] {
-    --bg: #0E1310; --surface: #151C17; --green: #5DB570; --green-text: #86CF95; --green-line: rgba(93, 181, 112, .4); --lime: #A6CF5A; --lime-deep: #8DB845; --bar: #2B6337; --bar-active: #1F4B29;
-    --ink: #E6EDE7; --ink-soft: #A9B5AB; --line: rgba(255, 255, 255, .12); --tint: rgba(93, 181, 112, .13); --amber: #E8B564; --amber-tint: rgba(226, 171, 85, .14); --charcoal: #3A413C;
-    --blue: #6F9BE0; --blue-text: #9DBDF0; --blue-tint: rgba(111, 155, 224, .15);
-    --wash-1: #143F22; --wash-2: #132D5E; --wash-3: #27390C; --wash-4: #0A3534;
-    --glass: rgba(255, 255, 255, .055); --glass-2: rgba(255, 255, 255, .09); --glass-edge: rgba(255, 255, 255, .11);
-    --glass-shine: inset 0 1px 0 rgba(255, 255, 255, .07); --glass-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 28px -14px rgba(0, 0, 0, .75);
-    --bar-rgb: 16, 23, 19;
+    --bg: #262624; --surface: #30302E; --ink: #F2F0E8; --ink-soft: #B5B2A8; --line: rgba(255, 250, 240, .1); --charcoal: #3A3936;
+    --green: #7FB58F; --green-text: #9CCBA9; --green-line: rgba(127, 181, 143, .4); --lime: #A9CB98; --lime-deep: #8DB89A; --tint: rgba(127, 181, 143, .1);
+    --blue: #86A8DE; --blue-text: #A6C0EA; --blue-tint: rgba(134, 168, 222, .11);
+    --bar: #F2F0E8; --bar-active: #FFFFFF; --on-bar: #1F1E1D; --tint-solid: #353532;
+    --amber: #E8B564; --amber-tint: rgba(226, 171, 85, .12);
+    --accent: #D97757; --accent-text: #E8957A; --accent-tint: rgba(217, 119, 87, .14);
+    --glass: #30302E; --glass-2: #383835; --glass-edge: rgba(255, 250, 240, .09); --glass-shadow: 0 0 #0000;
+    --bar-rgb: 38, 38, 36; --next-math: #44704F; --next-physics: #3A5888;
     color-scheme: dark;
   }
-  /* a browser that can't blur what is behind an element gets a nearly solid bar */
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :root { --chrome: rgba(var(--bar-rgb), .97); } }
   *, *::before, *::after { box-sizing: border-box; }
   [hidden] { display: none !important; }
   html { -webkit-text-size-adjust: 100%; }
   body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.7; }
-  /* the colour wash behind the page (as in page.css): four soft patches that stay put while the page scrolls */
-  body::after { content: ""; position: fixed; z-index: -1; top: 0; left: 0; right: 0; height: 100vh; height: 100lvh; pointer-events: none;
-    background: radial-gradient(72% 42% at 0% 0%, var(--wash-1), transparent 72%), radial-gradient(72% 44% at 100% 24%, var(--wash-2), transparent 72%),
-      radial-gradient(76% 42% at 0% 70%, var(--wash-3), transparent 72%), radial-gradient(72% 44% at 100% 100%, var(--wash-4), transparent 72%); }
   p { margin: 0; }
   .wrap { max-width: 760px; margin-inline: auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-  :where(a, button, summary):focus-visible { outline: 2.5px solid var(--lime-deep); outline-offset: 3px; }
+  :where(a, button, summary):focus-visible { outline: 2.5px solid var(--accent); outline-offset: 3px; }
   svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
   .nw { white-space: nowrap; }
-  /* a panel: a see-through card with a light edge and a soft shadow */
+  /* a panel: a white card with a hairline edge */
   .resume, .subject, .tl, .news, .more, .offline { border: 1px solid var(--glass-edge); background: var(--glass); box-shadow: var(--glass-shine), var(--glass-shadow); }
 
   /* iOS and iPadOS 26+ blur the page under the Home Screen app's status bar unless a fixed, full-width box more than
      10 px tall sits at the top edge. This strip paints nothing, and the system fills the status bar with its colour:
-     the bar's own, without its see-through part. */
+     the bar's own. */
   .sb-edge { position: fixed; top: 0; left: 0; right: 0; height: 12px; z-index: 2147483647; pointer-events: none;
     background-color: rgb(var(--bar-rgb)); -webkit-background-clip: text; background-clip: text; }
   @media print { .sb-edge { display: none; } }
-  .appbar { position: sticky; top: 0; z-index: 20; padding-top: env(safe-area-inset-top, 0px); background: var(--chrome); border-bottom: 1px solid var(--line);
-    -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+  .appbar { position: sticky; top: 0; z-index: 20; padding-top: env(safe-area-inset-top, 0px); background: var(--chrome); border-bottom: 1px solid var(--line); }
   .appbar-row { display: flex; align-items: center; height: 60px; }
   .brand { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--ink); text-decoration: none; }
-  .brand img { width: 36px; height: 36px; flex: none; border-radius: 10px; box-shadow: 0 1px 3px rgba(18, 40, 28, .22); } /* the app icon (logo.png) */
+  .brand img { width: 36px; height: 36px; flex: none; border-radius: 10px; box-shadow: 0 0 0 1px var(--line); } /* the app icon (logo.png) */
   .brand-text { display: grid; line-height: 1.2; }
-  .brand-text b { font-size: 17px; font-weight: 700; }
+  .brand-text b { font-size: 17px; font-weight: 600; }
   .brand-text small { font-size: 11.5px; font-weight: 500; color: var(--ink-soft); }
 
   /* the page's title: large, on the page itself, with today's date under it */
   .band .wrap { padding-block: 16px 0; }
   .band-title { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; line-height: 1.15; }
-  .band-title .en { font-size: clamp(34px, 9vw, 44px); font-weight: 700; letter-spacing: -.02em; }
+  .band-title .en { font-family: var(--serif); font-size: clamp(34px, 9vw, 44px); font-weight: 500; letter-spacing: -.02em; }
   .band-title .jp { font-size: 15px; font-weight: 500; color: var(--ink-soft); }
   .band-lede { margin-top: 2px; font-size: 15px; color: var(--ink-soft); }
 
   main { padding-block: 14px 8px; display: grid; gap: 24px; }
-  .sec-title { margin: 0 0 10px; font-size: 20px; font-weight: 700; line-height: 1.3; }
-  .new-pill { display: inline-block; margin-left: 6px; padding: 2px 9px; border-radius: 999px; background: var(--lime); color: #1B2A0E;
+  .sec-title { margin: 0 0 10px; font-family: var(--serif); font-size: 21px; font-weight: 600; line-height: 1.3; letter-spacing: -.005em; }
+  .new-pill { display: inline-block; margin-left: 6px; padding: 2px 9px; border-radius: 999px; background: var(--accent-tint); color: var(--accent-text);
     font-size: 11.5px; font-weight: 700; line-height: 1.3; vertical-align: middle; white-space: nowrap; }
 
-  /* the next exam: a card of glass in its subject's colour, with the countdown, Practice progress and three ways in.
-     Its colours are the same in light and dark mode (white text on the subject's deep colour). */
-  .next { --h1: rgba(43, 102, 56, .92); --h2: rgba(55, 126, 70, .96); --h3: rgba(38, 122, 100, .95); --h-ink: #24592F; --h-glow: rgba(43, 102, 56, .55);
-    position: relative; overflow: hidden; display: grid; gap: 8px; padding: 18px 18px 18px; border: 1px solid rgba(255, 255, 255, .38); border-radius: 26px; color: #FFFFFF;
-    background: linear-gradient(150deg, var(--h1), var(--h2) 55%, var(--h3));
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 2px 5px rgba(10, 30, 20, .1), 0 20px 38px -16px var(--h-glow); }
-  .next.physics { --h1: rgba(23, 58, 112, .92); --h2: rgba(31, 75, 143, .96); --h3: rgba(36, 104, 160, .95); --h-ink: #173A70; --h-glow: rgba(23, 58, 112, .55); }
-  .next::before { content: ""; position: absolute; inset: 0 0 58% 0; background: linear-gradient(180deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, 0)); pointer-events: none; }
+  /* the next exam: a card of its subject's colour, with the countdown, Practice progress and three ways in (white
+     text on the subject's colour, a step darker in dark mode) */
+  .next { --h1: var(--next-math); --h-ink: #2A4D35;
+    position: relative; overflow: hidden; display: grid; gap: 8px; padding: 18px 18px 18px; border: 0; border-radius: 16px; color: #FFFFFF;
+    background: var(--h1); box-shadow: 0 1px 2px rgba(31, 30, 29, .06); }
+  .next.physics { --h1: var(--next-physics); --h-ink: #24395C; }
   .next > * { position: relative; }
   .nx-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 12px; }
-  .nx-top > svg { width: 40px; height: 40px; display: block; border-radius: 11px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .45), 0 6px 14px -4px rgba(0, 0, 0, .35); }
+  .nx-top > svg { width: 40px; height: 40px; display: block; border-radius: 11px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .45); }
   .nx-head { display: contents; }
   .nx-kicker { grid-column: 2; grid-row: 1; font-size: 14px; font-weight: 500; line-height: 1.3; color: rgba(255, 255, 255, .92); }
   .nx-left { grid-column: 3; grid-row: 1; padding: 6px 12px; border: 1px solid rgba(255, 255, 255, .38); border-radius: 999px; background: rgba(255, 255, 255, .2);
     font-size: 14.5px; font-weight: 700; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .next.soon .nx-left { border-color: transparent; background: #FFE9BE; color: #5F3C05; } /* a week or less to go */
-  .nx-title { grid-column: 1 / -1; grid-row: 2; margin: 12px 0 0; font-size: 28px; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; text-wrap: balance; }
+  .nx-title { grid-column: 1 / -1; grid-row: 2; margin: 12px 0 0; font-family: var(--serif); font-size: 28px; font-weight: 500; line-height: 1.2; letter-spacing: -.01em; text-wrap: balance; }
   .nx-when { font-size: 15px; color: rgba(255, 255, 255, .92); }
   .prog { display: grid; gap: 6px; font-size: 14px; color: rgba(255, 255, 255, .92); }
   .prog-bar { display: flex; height: 8px; border-radius: 8px; background: rgba(255, 255, 255, .26); overflow: hidden; }
@@ -162,36 +151,36 @@
      when it comes in (later visits draw the card before the page shows, from the copy kept on the device). Its height
      is the next exam's card's, which depends on how its name and buttons wrap: these follow the Linear Algebra
      midterm's card (25 Dec 2026), whose name fits on one line from 386 px and whose three buttons share a row from 437. */
-  #next > .wait { display: grid; place-items: center; min-height: 334px; margin: 0; border: 1px solid var(--glass-edge); border-radius: 26px;
-    background: var(--glass); box-shadow: var(--glass-shine), var(--glass-shadow); }
+  #next > .wait { display: grid; place-items: center; min-height: 334px; margin: 0; border: 1px solid var(--glass-edge); border-radius: 16px;
+    background: var(--glass); box-shadow: var(--glass-shadow); }
   @media (min-width: 386px) { #next > .wait { min-height: 301px; } }
   @media (min-width: 437px) { #next > .wait { min-height: 249px; } }
 
   /* where the reading was left */
-  .resume { display: flex; align-items: center; gap: 12px; margin-top: 12px; min-height: 60px; padding: 10px 14px 10px 16px; border-radius: 20px; color: var(--ink); text-decoration: none; transition: transform .15s ease; }
+  .resume { display: flex; align-items: center; gap: 12px; margin-top: 12px; min-height: 60px; padding: 10px 14px 10px 16px; border-radius: 14px; color: var(--ink); text-decoration: none; transition: transform .15s ease; }
   .resume:active, .subject:active { transform: scale(.985); }
   .resume > svg { width: 22px; height: 22px; flex: none; fill: none; stroke: var(--green-text); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .resume > svg.chev { width: 16px; height: 16px; stroke: var(--ink-soft); stroke-width: 2; }
   .rs-main { flex: 1; min-width: 0; display: grid; line-height: 1.35; }
   .rs-main b { font-size: 14.5px; }
   .rs-main small { font-size: 13px; color: var(--ink-soft); }
-  @media (hover: hover) { .resume:hover, a.subject:hover, .more:hover { background: var(--glass-2); } }
+  @media (hover: hover) { .resume:hover, a.subject:hover, .more:hover { border-color: var(--line); box-shadow: 0 2px 10px -4px rgba(31, 30, 29, .12); } }
 
   /* the two subjects, side by side */
   .subjects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .subject { --c-text: var(--green-text); --c-glow: rgba(61, 138, 77, .5);
-    position: relative; display: flex; flex-direction: column; align-items: flex-start; min-height: 148px; padding: 14px; border-radius: 22px; color: var(--ink); text-decoration: none; transition: transform .15s ease; }
-  .subject.physics { --c-text: var(--blue-text); --c-glow: rgba(31, 75, 143, .5); }
-  .s-icon { width: 44px; height: 44px; margin-bottom: 10px; border-radius: 12px; box-shadow: 0 8px 16px -8px var(--c-glow); }
+  .subject { --c-text: var(--green-text);
+    position: relative; display: flex; flex-direction: column; align-items: flex-start; min-height: 148px; padding: 14px; border-radius: 14px; color: var(--ink); text-decoration: none; transition: transform .15s ease; }
+  .subject.physics { --c-text: var(--blue-text); }
+  .s-icon { width: 44px; height: 44px; margin-bottom: 10px; border-radius: 12px; }
   .s-icon svg { width: 100%; height: 100%; display: block; }
   .s-go { position: absolute; top: 14px; right: 14px; width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--glass-edge); border-radius: 50%; background: var(--glass-2); color: var(--c-text); }
   .s-go svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .s-kicker { font-size: 13px; font-weight: 500; line-height: 1.5; color: var(--c-text); }
-  .s-title { margin-top: 1px; font-size: 17px; font-weight: 700; line-height: 1.28; text-wrap: balance; }
+  .s-title { margin-top: 1px; font-family: var(--serif); font-size: 18px; font-weight: 600; line-height: 1.28; text-wrap: balance; }
 
   /* every exam in one list: the ones to come (soonest first), those without a date in one row, then the ones done.
      The date is on the left in the subject's colour, how long is left on the right. */
-  .tl { list-style: none; margin: 0; padding: 2px 16px; border-radius: 22px; }
+  .tl { list-style: none; margin: 0; padding: 2px 16px; border-radius: 14px; }
   .tl-row { --c: var(--green); --c-text: var(--green-text); }
   .tl-row.physics { --c: var(--blue); --c-text: var(--blue-text); }
   .tl-row + .tl-row { border-top: 1px solid var(--line); }
@@ -210,12 +199,12 @@
   .tl-row.done .tl-left { padding: 0; border: 0; background: none; color: var(--ink-soft); }
   .tl-row.nodate .tl-date { color: var(--ink-soft); }
   .tl-row.nodate .tl-date b { font-size: 19px; font-weight: 700; }
-  :root[data-theme="dark"] .tl-row.now .tl-left { color: #0E1310; }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tl-row.now .tl-left { color: #0E1310; } }
+  :root[data-theme="dark"] .tl-row.now .tl-left { color: #1F1E1D; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tl-row.now .tl-left { color: #1F1E1D; } }
 
   /* What's new: a headline per entry, tapped open for the whole note and its link; the older days wait behind a button */
   .news, .n-items { list-style: none; margin: 0; padding: 0; display: grid; }
-  .news { padding: 2px 16px; border-radius: 22px; }
+  .news { padding: 2px 16px; border-radius: 14px; }
   .news.clip > .n-day.older { display: none; }
   .n-day + .n-day { border-top: 1px solid var(--line); }
   .n-date { margin: 0; padding-top: 12px; font-size: 12.5px; font-weight: 500; color: var(--ink-soft); }
@@ -227,10 +216,10 @@
   .n-items details[open] > summary svg { transform: rotate(90deg); }
   .n-text { margin: 0 0 10px; font-size: 14px; color: var(--ink-soft); }
   .n-open { display: inline-block; margin: -2px 0 12px; font-size: 14px; font-weight: 700; color: var(--green-text); }
-  .more { appearance: none; width: 100%; min-height: 44px; margin-top: 10px; border-radius: 999px; color: var(--ink); font: 700 14px/1 var(--font); cursor: pointer; }
+  .more { appearance: none; width: 100%; min-height: 44px; margin-top: 10px; border-radius: 12px; color: var(--ink); font: 600 14px/1 var(--font); cursor: pointer; }
 
   /* offline use: one row that opens to say how */
-  .offline { border-radius: 22px; }
+  .offline { border-radius: 14px; }
   .offline > summary { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 14px; list-style: none; cursor: pointer; font-size: 15px; font-weight: 700; line-height: 1.35; }
   .offline > summary::-webkit-details-marker { display: none; }
   .off-ic { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 11px; background: var(--tint); color: var(--green-text); }
@@ -249,107 +238,6 @@
   .fine { max-width: 56ch; margin-inline: auto; font-size: 12.5px; color: var(--ink-soft); }
   .fine + .fine { margin-top: 6px; }
 
-  /* ---------- Themes (picked in a subject page's appearance menu; src/shared/looks.css has the pages' side) ----------
-     Classic: the look from before 14 Nov 2026 (white page, a band with the title in green over a green rule, square
-     cards with a coloured edge). Paper: cream paper or warm charcoal, greys only, serif text, ink buttons. Both are
-     solid: no wash, no blur. The script at the top of the head sets data-look before the first paint. */
-  :root:is([data-look="classic"], [data-look="paper"]) { --glass-shine: 0 0 #0000; --chrome: rgb(var(--bar-rgb)); --blur: none; }
-  :root:is([data-look="classic"], [data-look="paper"]) body::after { display: none; }
-  :root:is([data-look="classic"], [data-look="paper"]) .next::before { display: none; }
-
-  :root[data-look="classic"] { --band: #1B261E; --glass: var(--surface); --glass-2: var(--surface); --glass-edge: rgba(255, 255, 255, .14); --glass-shadow: 0 0 #0000; }
-  /* light mode only: the white page, the pale green band and white bars (dark mode keeps its page colours) */
-  :root[data-look="classic"][data-theme="light"] { --bg: #FFFFFF; --band: #DEE6DD; --glass-edge: var(--line); --bar-rgb: 255, 255, 255; }
-  @media (prefers-color-scheme: light) { :root[data-look="classic"]:not([data-theme="dark"]) { --bg: #FFFFFF; --band: #DEE6DD; --glass-edge: var(--line); --bar-rgb: 255, 255, 255; } }
-  :root[data-look="classic"] .appbar { background: var(--surface); }
-  :root[data-look="classic"] .band { background: var(--band); border-bottom: 5px solid var(--green); }
-  :root[data-look="classic"] .band .wrap { padding-block: 16px 14px; }
-  :root[data-look="classic"] .band-title .en { font-size: clamp(30px, 8vw, 40px); letter-spacing: .04em; color: var(--green); }
-  :root[data-look="classic"] .band-title .jp { position: relative; padding-left: 22px; font-weight: 700; color: var(--ink); }
-  :root[data-look="classic"] .band-title .jp::before { content: ""; position: absolute; left: 6px; top: 50%; width: 2px; height: 26px; background: var(--ink); transform: translateY(-58%) rotate(24deg); }
-  :root[data-look="classic"] main { padding-top: 22px; }
-  :root[data-look="classic"] .sec-title { padding-bottom: 8px; border-bottom: 2px solid var(--green); font-size: 19px; }
-  :root[data-look="classic"] :is(.resume, .subject, .tl, .news, .offline) { border: 1.5px solid var(--line); border-radius: 4px; background: var(--surface); box-shadow: none; }
-  :root[data-look="classic"] .subject { border-color: var(--c-text); }
-  :root[data-look="classic"] .resume, :root[data-look="classic"] .offline { border-style: dashed; border-color: var(--green); }
-  :root[data-look="classic"] .more { border: 1.5px solid var(--line); background: var(--surface); box-shadow: none; }
-  :root[data-look="classic"] .s-kicker, :root[data-look="classic"] .nx-kicker { font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-  :root[data-look="classic"] .s-icon { box-shadow: none; }
-  :root[data-look="classic"] .s-go { border-color: var(--c-text); background: var(--surface); }
-  /* the next exam: a white card with the subject's coloured edge, as "Next up" was */
-  :root[data-look="classic"] .next { border: 2px solid var(--h2); border-radius: 6px; background: var(--surface); color: var(--ink); box-shadow: none; }
-  :root[data-look="classic"] .next { --h1: var(--green); --h2: var(--green); --h-ink: var(--green-text); }
-  :root[data-look="classic"] .next.physics { --h1: var(--blue); --h2: var(--blue); --h-ink: var(--blue-text); }
-  :root[data-look="classic"] :is(.nx-kicker, .nx-left) { color: var(--h-ink); }
-  :root[data-look="classic"] :is(.nx-when, .prog) { color: var(--ink-soft); }
-  :root[data-look="classic"] .prog b { color: var(--ink); }
-  :root[data-look="classic"] .prog-bar { background: var(--line); }
-  :root[data-look="classic"] .prog-bar i { background: var(--h1); }
-  :root[data-look="classic"] .prog-bar i.rev { background: var(--amber); }
-  :root[data-look="classic"] .nx-left { border-color: var(--h1); background: none; }
-  :root[data-look="classic"] .next.soon .nx-left { border-color: transparent; background: var(--amber-tint); color: var(--amber); }
-  :root[data-look="classic"] .nx-top > svg { box-shadow: none; }
-  :root[data-look="classic"] .nx-btns .go { background: var(--h1); color: #FFFFFF; }
-  :root[data-look="classic"] .nx-btns .alt { border: 1.5px solid var(--h1); background: var(--surface); color: var(--h-ink); }
-  :root[data-look="classic"][data-theme="dark"] .nx-btns .go { color: #0E1310; }
-  @media (prefers-color-scheme: dark) { :root[data-look="classic"]:not([data-theme="light"]) .nx-btns .go { color: #0E1310; } }
-
-  :root[data-look="paper"] {
-    --bg: #F4F0E7; --surface: #FBF9F4; --green: #2E2B26; --green-text: #4F4A42; --green-line: rgba(46, 43, 38, .3); --lime: #C9C1B2; --lime-deep: #857D70; --bar: #2E2B26; --bar-active: #191714;
-    --ink: #23211D; --ink-soft: #625D54; --line: rgba(46, 43, 38, .13); --tint: rgba(46, 43, 38, .055); --amber: #5E584F; --amber-tint: rgba(46, 43, 38, .1); --charcoal: #4A463F;
-    --blue: #2E2B26; --blue-text: #4F4A42; --blue-tint: rgba(46, 43, 38, .055);
-    --glass: #FBF9F4; --glass-2: #FFFDF9; --glass-edge: #E2DCD0; --glass-shadow: 0 1px 2px rgba(60, 48, 28, .04);
-    --bar-rgb: 244, 240, 231; --on-bar: #FBF9F4;
-    --font: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif JP", "Noto Serif CJK JP", serif;
-    --ui-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
-    color-scheme: light;
-  }
-  :root[data-look="paper"][data-theme="dark"] {
-    --bg: #1E1D1B; --surface: #282724; --green: #E4DFD5; --green-text: #CCC6BA; --green-line: rgba(236, 232, 224, .3); --lime: #B9B2A5; --lime-deep: #A29B8E; --bar: #E4DFD5; --bar-active: #F3EFE8;
-    --ink: #ECE8DF; --ink-soft: #A8A297; --line: rgba(255, 248, 235, .1); --tint: rgba(236, 232, 224, .06); --amber: #BFB7A9; --amber-tint: rgba(236, 232, 224, .09); --charcoal: #3A3935;
-    --blue: #E4DFD5; --blue-text: #CCC6BA; --blue-tint: rgba(236, 232, 224, .06);
-    --glass: #262522; --glass-2: #2E2D2A; --glass-edge: rgba(255, 248, 235, .08); --glass-shadow: 0 0 #0000;
-    --bar-rgb: 30, 29, 27; --on-bar: #1E1D1B;
-    color-scheme: dark;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root[data-look="paper"]:not([data-theme="light"]) {
-      --bg: #1E1D1B; --surface: #282724; --green: #E4DFD5; --green-text: #CCC6BA; --green-line: rgba(236, 232, 224, .3); --lime: #B9B2A5; --lime-deep: #A29B8E; --bar: #E4DFD5; --bar-active: #F3EFE8;
-      --ink: #ECE8DF; --ink-soft: #A8A297; --line: rgba(255, 248, 235, .1); --tint: rgba(236, 232, 224, .06); --amber: #BFB7A9; --amber-tint: rgba(236, 232, 224, .09); --charcoal: #3A3935;
-      --blue: #E4DFD5; --blue-text: #CCC6BA; --blue-tint: rgba(236, 232, 224, .06);
-      --glass: #262522; --glass-2: #2E2D2A; --glass-edge: rgba(255, 248, 235, .08); --glass-shadow: 0 0 #0000;
-      --bar-rgb: 30, 29, 27; --on-bar: #1E1D1B;
-      color-scheme: dark;
-    }
-  }
-  :root[data-look="paper"] body { font-size: 16.5px; }
-  :root[data-look="paper"] :is(.brand-text small, .nx-kicker, .nx-left, .nx-when, .prog, .nx-btns a, .s-kicker, .tl-date small, .tl-sub, .tl-prog, .tl-left,
-    .n-date, .new-pill, .more, .install, .rs-main small, .up-when, .off-body .ok, .n-open) { font-family: var(--ui-font); }
-  :root[data-look="paper"] .band-title .en { font-weight: 500; letter-spacing: -.015em; }
-  :root[data-look="paper"] :is(.sec-title, .nx-title, .s-title, .brand-text b) { font-weight: 600; }
-  :root[data-look="paper"] :is(.resume, .subject, .tl, .news, .offline) { border-radius: 14px; }
-  :root[data-look="paper"] .more { border-radius: 12px; }
-  :root[data-look="paper"] .subject { --c-glow: rgba(40, 30, 10, .2); }
-  /* the badges in ink (their colours are written in the SVG) */
-  :root[data-look="paper"] :is(.s-icon, .nx-top) svg rect { fill: var(--bar); }
-  :root[data-look="paper"] :is(.s-icon, .nx-top) svg [stroke="#FFFFFF"] { stroke: var(--on-bar); }
-  :root[data-look="paper"] :is(.s-icon, .nx-top) svg :is([stroke="#9CC34C"], [stroke="#8FB4EC"]) { stroke: var(--lime); }
-  :root[data-look="paper"] :is(.s-icon, .nx-top) svg :is([fill="#9CC34C"], [fill="#8FB4EC"]) { fill: var(--lime); }
-  :root[data-look="paper"] .next .nx-top svg rect { fill: #FBF9F4; }
-  :root[data-look="paper"] .next .nx-top svg [stroke="#FFFFFF"] { stroke: #2E2B26; }
-  :root[data-look="paper"] .s-go { color: var(--ink); }
-  :root[data-look="paper"] .new-pill { padding: 1px 8px; border: 1px solid var(--green-line); background: transparent; color: var(--ink); font-weight: 600; }
-  /* the next exam: a card of ink (warm charcoal, a step lighter than the page, in dark mode) */
-  :root[data-look="paper"] .next { --h1: #2E2B26; --h2: #2E2B26; --h3: #2E2B26; --h-ink: #2E2B26; --h-glow: rgba(40, 30, 10, .3); border-color: transparent; border-radius: 16px; }
-  :root[data-look="paper"] .next.soon .nx-left { background: #ECE7DC; color: #2E2B26; }
-  :root[data-look="paper"] .nx-btns .go { background: #FBF9F4; }
-  :root[data-look="paper"][data-theme="dark"] .next { --h1: #34332F; --h2: #34332F; --h3: #34332F; --h-ink: #1E1D1B; --h-glow: rgba(0, 0, 0, .5); border-color: rgba(255, 248, 235, .08); }
-  :root[data-look="paper"][data-theme="dark"] .nx-btns .go { background: #ECE8DF; }
-  @media (prefers-color-scheme: dark) {
-    :root[data-look="paper"]:not([data-theme="light"]) .next { --h1: #34332F; --h2: #34332F; --h3: #34332F; --h-ink: #1E1D1B; --h-glow: rgba(0, 0, 0, .5); border-color: rgba(255, 248, 235, .08); }
-    :root[data-look="paper"]:not([data-theme="light"]) .nx-btns .go { background: #ECE8DF; }
-  }
-
   /* Moving between pages (see page.css; the rule that switches it on is at the top of the head): a tap on a link
      cross-fades to its page, and the subject's badge glides from its card here to the page's app bar and back. After
      a tap inside the next-exam card, that card's badge is the one that glides (.from-next, set by the script below).
@@ -364,7 +252,7 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; animation: none !important; }
   }
-  @media print { body::after { display: none; } .appbar { position: static; } }
+  @media print { .appbar { position: static; } }
 </style>
 </head>
 <body>
@@ -392,13 +280,13 @@
     <h2 class="sec-title" id="subj-title">Subjects</h2>
     <div class="subjects">
       <a class="subject math" href="math/" id="card-math">
-        <span class="s-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#3D8A4D"/><path d="M6 24Q16 -6 26 24" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/><path d="M5.5 21L16.5 4.5" fill="none" stroke="#9CC34C" stroke-width="2.2" stroke-linecap="round"/><circle cx="11" cy="12.75" r="2.4" fill="#9CC34C"/></svg></span>
+        <span class="s-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4A7C59"/><path d="M6 24Q16 -6 26 24" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/><path d="M5.5 21L16.5 4.5" fill="none" stroke="#A3C49A" stroke-width="2.2" stroke-linecap="round"/><circle cx="11" cy="12.75" r="2.4" fill="#A3C49A"/></svg></span>
         <span class="s-kicker">Math · CLA1</span>
         <span class="s-title">Calculus &amp; Linear Algebra 1</span>
         <span class="s-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6.5l5.5 5.5-5.5 5.5"/></svg></span>
       </a>
       <a class="subject physics" href="physics/" id="card-physics">
-        <span class="s-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1F4B8F"/><path d="M8.5 6.5h15" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/><path d="M16 6.5L21.2 19.2" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/><path d="M9 20.5Q16 27 23 20.5" fill="none" stroke="#8FB4EC" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="1.6 2.6"/><circle cx="21.9" cy="21" r="3.3" fill="#8FB4EC"/></svg></span>
+        <span class="s-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#3D5F94"/><path d="M8.5 6.5h15" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/><path d="M16 6.5L21.2 19.2" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/><path d="M9 20.5Q16 27 23 20.5" fill="none" stroke="#A9BFE3" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="1.6 2.6"/><circle cx="21.9" cy="21" r="3.3" fill="#A9BFE3"/></svg></span>
         <span class="s-kicker">Physics · EP1</span>
         <span class="s-title">Engineering Physics 1</span>
         <span class="s-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6.5l5.5 5.5-5.5 5.5"/></svg></span>
