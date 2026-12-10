@@ -1,5 +1,6 @@
 // Browser check for index.html: KaTeX render errors, console errors, sideways scroll,
-// the drawer, the theme, progress storage, every practice generator, the labs, the exam page and the quizzes.
+// the drawer, the theme, progress storage, every practice generator, the labs, the exam page, the quizzes,
+// the Overview (the study map, its search, zoom and pan, deep links, phones, reduced motion), the contrast of the text and the focus ring.
 //   node linear-algebra-app/check-page.mjs                 (uses the real CDNs)
 //   node linear-algebra-app/check-page.mjs --assets DIR    (serves the CDN files from DIR instead:
 //        DIR/katex/… = KaTeX's dist folder, DIR/tailwind.css = a prebuilt Tailwind v3 stylesheet)
@@ -45,7 +46,7 @@ async function routeAssets(ctx, opts = {}) {
   });
 }
 async function newPage(browser, viewport, opts = {}) {
-  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: opts.dark ? 'dark' : 'light' });
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: opts.dsf || 1, colorScheme: opts.dark ? 'dark' : 'light', reducedMotion: opts.reduce ? 'reduce' : 'no-preference' });
   await routeAssets(ctx, opts);
   if (opts.initScript) await ctx.addInitScript(opts.initScript);
   if (opts.unlockKey) await ctx.addInitScript((k) => { try { localStorage.setItem('cla1-unlock-key', k); } catch (e) { /* ignore */ } }, opts.unlockKey);
@@ -82,6 +83,47 @@ async function audit(page, where) {
   return r;
 }
 
+// Contrast: every piece of visible text against the colours behind it (opacity included): 4.5:1, or 3:1 from 24 px (18.7 px bold).
+// Left out: text dimmed on purpose (a map node that doesn't match the search), disabled buttons, and KaTeX's hidden MathML copy.
+const CONTRAST = (sel) => {
+  const parse = (s) => { const m = /rgba?\(([^)]+)\)/.exec(s || ''); if (!m) return null; const p = m[1].split(/[\s,\/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; };
+  const over = (top, bot) => { const a = top[3]; return [0, 1, 2].map((i) => top[i] * a + bot[i] * (1 - a)).concat(1); };
+  const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const bgOf = (el) => {
+    const chain = []; for (let e = el; e && e.nodeType === 1; e = e.parentElement) chain.unshift(e);
+    let bg = [255, 255, 255, 1];
+    for (const e of chain) {
+      const cs = getComputedStyle(e), img = cs.backgroundImage;
+      if (/linear-gradient/.test(img)) { const c = parse(img); if (c) bg = over(c, bg); } // a card's faint gradient: its first stop
+      const c = parse(cs.backgroundColor); if (c && c[3] > 0) bg = over(c, bg);
+    }
+    return bg;
+  };
+  const out = [], seen = new Set(), root = document.querySelector(sel) || document.body;
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+    const el = t.parentElement;
+    if (!t.nodeValue.trim() || !el || seen.has(el)) continue;
+    seen.add(el);
+    if (el.closest('.katex-mathml, script, style, noscript, .is-dim, [aria-hidden="true"], button:disabled, [hidden]')) continue;
+    const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+    if (!r.width || !r.height || cs.visibility !== 'visible') continue;
+    let op = 1; for (let e = el; e && e.nodeType === 1; e = e.parentElement) op *= +getComputedStyle(e).opacity;
+    const fg0 = parse(cs.color); if (!fg0 || op < 0.05) continue;
+    const bg = bgOf(el), fg = over([fg0[0], fg0[1], fg0[2], fg0[3] * op], bg);
+    const size = parseFloat(cs.fontSize), need = size >= 24 || (size >= 18.66 && +cs.fontWeight >= 700) ? 3 : 4.5, got = ratio(fg, bg);
+    if (got < need - 0.005) out.push(got.toFixed(2) + ':1 at ' + size + 'px, ' + el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + ' "' + t.nodeValue.trim().slice(0, 40) + '" (' + cs.color + ')');
+  }
+  return [...new Set(out)];
+};
+async function contrast(page, where, sel = 'body') {
+  const r = await page.evaluate(CONTRAST, sel);
+  for (const x of r.slice(0, 12)) bad(where + ': contrast ' + x);
+  if (r.length > 12) bad(where + ': ' + (r.length - 12) + ' more pieces of text below the contrast they need');
+  return r.length;
+}
+
 // The sealed sheets: with SITE_PASSWORD, the key a device remembers after an unlock (the same as the study site's)
 const PW = process.env.SITE_PASSWORD || '';
 const BOX = JSON.parse(/Q\.box = (\{.*\});\n\/\* SEALED:END/.exec(readFileSync(join(ROOT, 'index.html'), 'utf8'))[1]);
@@ -92,7 +134,8 @@ if (PW) {
 }
 const opened = (page) => page.waitForFunction(() => window.LA && LA.QUIZ && !LA.QUIZ.lockedNos().length, null, { timeout: 20000 });
 
-const ROUTES = ['#/', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/lab/transform', '#/lab/rref', '#/lab/det', '#/exam', '#/quizzes', '#/quizzes/11', '#/quizzes/12', '#/quizzes/run', '#/quizzes/99', '#/nope'];
+const ROUTES = ['#/', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/lab/transform', '#/lab/rref', '#/lab/det', '#/exam', '#/exam/xmas', '#/exam/final',
+  '#/m5/m5-rule-3', '#/m2/m2-type-2', '#/quizzes', '#/quizzes/11', '#/quizzes/12', '#/quizzes/run', '#/quizzes/99', '#/nope'];
 const browser = await chromium.launch();
 try {
   for (const [label, vp, dark] of [['phone 360', { width: 360, height: 760 }, false], ['phone 390 dark', { width: 390, height: 844 }, true], ['desktop', { width: 1280, height: 900 }, false]]) {
@@ -458,6 +501,302 @@ try {
     }
   }
 
+  console.log('The Overview: the map at 1024, 1280×800 and 1440×900, search, shortcuts, zoom and pan, deep links, phones, reduced motion');
+  {
+    const WANT = { m1: '#/m1', m2: '#/m2', m3: '#/m3', m4: '#/m4', m5: '#/m5', m6: '#/m6', m7: '#/m7', m8: '#/m8', m9: '#/m9', xmas: '#/exam/xmas', final: '#/exam/final',
+      'lab-transform': '#/lab/transform', 'lab-rref': '#/lab/rref', 'lab-det': '#/lab/det', quizzes: '#/quizzes', practice: '#/exam' };
+    const nodesOf = (page) => page.$$eval('#ov-world .mnode', (ns) => ns.map((n) => ({ id: n.dataset.node, href: n.getAttribute('href'), tag: n.tagName, label: n.getAttribute('aria-label'), badge: !!n.querySelector('.mnode-badge'), done: n.classList.contains('is-done') })));
+    const scaleOf = (page) => page.$eval('#ov-canvas', (c) => +c.dataset.scale);
+    const view = (page) => page.$eval('#ov-world', (w) => { const s = getComputedStyle(w); return { tx: parseFloat(s.getPropertyValue('--tx')), ty: parseFloat(s.getPropertyValue('--ty')), s: parseFloat(s.getPropertyValue('--s')) }; });
+    const notInView = (page) => page.evaluate(() => {
+      const cb = document.querySelector('#ov-canvas').getBoundingClientRect();
+      return [...document.querySelectorAll('#ov-world .mnode')].filter((n) => { const b = n.getBoundingClientRect(); return b.left < cb.left - 0.5 || b.right > cb.right + 0.5 || b.top < cb.top - 0.5 || b.bottom > cb.bottom + 0.5; })
+        .map((n) => n.dataset.node).concat(cb.bottom > innerHeight + 0.5 ? ['the canvas ends below the window'] : []);
+    });
+    const active = (page) => page.evaluate(() => document.activeElement && document.activeElement.id);
+    const search = (page) => page.evaluate(() => {
+      const q = document.querySelector('#ov-q'), l = document.querySelector('#ov-results');
+      return { value: q.value, expanded: q.getAttribute('aria-expanded'), act: q.getAttribute('aria-activedescendant'), hidden: l.hidden, empty: !!l.querySelector('.ov-empty'),
+        opts: [...l.querySelectorAll('[role="option"]')].map((o) => o.dataset.href), marks: l.querySelectorAll('mark').length, groups: l.querySelectorAll('[role="group"]').length,
+        dim: [...document.querySelectorAll('.mnode.is-dim')].map((n) => n.dataset.node), labels: Object.fromEntries([...document.querySelectorAll('.mnode')].map((n) => [n.dataset.node, n.getAttribute('aria-label')])) };
+    });
+    const current = (page) => page.evaluate(() => { const a = document.querySelector('#sidebar [aria-current="page"]'); return a ? a.getAttribute('data-nav') : ''; });
+
+    // Fit to view on first load, light and dark: every node a real link with its page, inside the canvas, the canvas inside the window
+    for (const [w, h, dark] of [[1024, 768, false], [1280, 800, true], [1440, 900, false], [1280, 800, false], [1024, 768, true]]) {
+      const tag = w + '×' + h + (dark ? ' dark' : '');
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark });
+      await page.goto(BASE + '#/'); await settle(page); await page.waitForTimeout(150);
+      const nodes = await nodesOf(page);
+      if (nodes.length !== 16) bad(tag + ': ' + nodes.length + ' nodes on the map');
+      for (const n of nodes) if (n.tag !== 'A' || WANT[n.id] !== n.href) bad(tag + ': node ' + n.id + ' is <' + n.tag + '> to ' + n.href);
+      const out = await notInView(page); if (out.length) bad(tag + ': not in view on first load: ' + out.join(', '));
+      const st = await page.evaluate(() => ({ wide: document.querySelector('#main').classList.contains('is-wide'), zoom: getComputedStyle(document.querySelector('.ov-zoom')).display,
+        names: [...document.querySelectorAll('.ov-zoom button')].map((b) => b.getAttribute('aria-label')).join('|'), ph: document.querySelector('#ov-q').placeholder, kbd: document.querySelector('.ov-kbd').textContent,
+        bg: getComputedStyle(document.body).backgroundColor, node: getComputedStyle(document.querySelector('.mnode')).backgroundColor, ink: getComputedStyle(document.querySelector('.mnode-t')).color, prog: document.querySelector('#ov-progress').textContent }));
+      if (!st.wide || st.zoom !== 'flex' || st.names !== 'Zoom in|Zoom out|Fit map to view') bad(tag + ': layout or zoom buttons ' + JSON.stringify(st));
+      if (st.ph !== 'Type a keyword, theorem, or module (e.g., LDU, Cramer, Eigenvalues)...' || !/K \/ \//.test(st.kbd)) bad(tag + ': search box ' + st.ph + ' / ' + st.kbd);
+      if (st.prog !== '0/9 modules done') bad(tag + ': progress pill says ' + st.prog);
+      const look = dark ? ['rgb(8, 8, 10)', 'rgb(12, 12, 14)', 'rgb(244, 244, 245)'] : ['rgb(250, 250, 250)', 'rgb(255, 255, 255)', 'rgb(24, 24, 27)'];
+      if ([st.bg, st.node, st.ink].join() !== look.join()) bad(tag + ': theme colours ' + [st.bg, st.node, st.ink].join(' / '));
+      // each column's heading (its block, dates, name and what it covers) ends above the nodes of its column
+      const heads = await page.evaluate(() => [...document.querySelectorAll('.ov-stage-h')].filter((h) => getComputedStyle(h).display !== 'none').map((h) => {
+        const b = h.getBoundingClientRect(), below = [...document.querySelectorAll('#ov-world .mnode')].map((n) => n.getBoundingClientRect()).filter((r) => r.right > b.left && r.left < b.right && r.top >= b.top);
+        return { id: h.closest('.ov-stage').dataset.stage, gap: Math.min(...below.map((r) => r.top)) - b.bottom, what: (h.querySelector('.ov-col-d') || {}).textContent || '' };
+      }));
+      for (const x of heads) if (!(x.gap >= 2)) bad(tag + ': the heading of ' + x.id + ' runs into its nodes (' + x.gap + ' px)');
+      if (heads.filter((x) => x.what).length !== 4) bad(tag + ': ' + heads.filter((x) => x.what).length + ' block headings say what the block covers, not 4');
+      await audit(page, tag + ' overview');
+      await ctx.close();
+    }
+
+    const { ctx, page } = await newPage(browser, { width: 1280, height: 800 });
+    await page.goto(BASE + '#/'); await settle(page); await page.waitForTimeout(150);
+    // ⌘K / Ctrl+K and / focus the search; / still types into the search box itself and into any other box
+    for (const k of ['Control+k', 'Meta+k', '/']) {
+      await page.evaluate(() => document.activeElement && document.activeElement.blur());
+      await page.keyboard.press(k);
+      if ((await active(page)) !== 'ov-q' || (await page.$eval('#ov-q', (q) => q.value)) !== '') bad(k + ' does not focus the search');
+    }
+    await page.keyboard.type('a/b');
+    if ((await page.$eval('#ov-q', (q) => q.value)) !== 'a/b') bad('/ cannot be typed into the search box');
+    await page.fill('#ov-q', '');
+    await page.evaluate(() => { const i = document.createElement('input'); i.id = 'other-box'; document.querySelector('.ov-after').prepend(i); i.focus(); });
+    await page.keyboard.type('x/y');
+    if ((await page.$eval('#other-box', (i) => i.value)) !== 'x/y' || (await active(page)) !== 'other-box') bad('/ was taken from another input');
+    await page.evaluate(() => document.getElementById('other-box').remove());
+    const prevented = (key, ctrl) => page.evaluate(([key, ctrl]) => { document.activeElement && document.activeElement.blur(); const e = new KeyboardEvent('keydown', { key, ctrlKey: ctrl, bubbles: true, cancelable: true }); document.body.dispatchEvent(e); const p = e.defaultPrevented; document.activeElement && document.activeElement.blur(); return p; }, [key, ctrl]);
+    if (!(await prevented('/', false)) || !(await prevented('k', true))) bad('the Overview does not handle / and Ctrl+K');
+    if (await prevented('j', true)) bad('Ctrl+J should be left to the browser');
+
+    // Search: a title match, the results list (combobox), keyboard navigation, the dimming, Enter, Back
+    await page.click('#ov-q'); await page.keyboard.type('LDU'); await page.waitForTimeout(100);
+    let s = await search(page);
+    if (s.expanded !== 'true' || s.hidden || s.opts[0] !== '#/m7' || s.act !== 'ov-opt-0' || !s.marks || s.groups !== 2) bad('search "LDU": ' + JSON.stringify({ ...s, labels: 0 }));
+    if (s.dim.length !== 15 || s.dim.includes('m7') || !/, not a match$/.test(s.labels.m5) || !/, matches the search$/.test(s.labels.m7)) bad('search "LDU" dims the wrong nodes: ' + s.dim.join());
+    const roles = await page.evaluate(() => { const q = document.querySelector('#ov-q'); return [q.getAttribute('role'), q.getAttribute('aria-controls'), document.getElementById(q.getAttribute('aria-controls')).getAttribute('role')].join(); });
+    if (roles !== 'combobox,ov-results,listbox') bad('combobox roles: ' + roles);
+    const n = s.opts.length;
+    for (const [key, want] of [['ArrowDown', 1], ['ArrowUp', 0], ['ArrowUp', n - 1], ['ArrowDown', 0], ['ArrowDown', 1]]) {
+      await page.keyboard.press(key);
+      const a = await page.evaluate(() => [document.querySelector('#ov-q').getAttribute('aria-activedescendant'), document.querySelector('#ov-results [aria-selected="true"]').id]);
+      if (a[0] !== 'ov-opt-' + want || a[1] !== a[0]) bad('after ' + key + ' the active result is ' + a.join(' / ') + ', not ov-opt-' + want);
+    }
+    const second = s.opts[1];
+    await page.keyboard.press('Enter'); await settle(page); await page.waitForTimeout(900);
+    if ((await page.evaluate(() => location.hash)) !== second) bad('Enter did not open the active result ' + second);
+    if ((await current(page)) !== '#/m7') bad('a deep link into Module 7 does not mark it in the sidebar');
+    await page.goBack(); await settle(page);
+    s = await search(page);
+    if ((await page.evaluate(() => location.hash)) !== '#/' || s.value !== '' || s.dim.length) bad('Back from a result does not return to a clear Overview');
+
+    // A content result inside a closed <details>: it opens, scrolls into view and pulses
+    await page.click('#ov-q'); await page.keyboard.type('Cramer'); await page.waitForTimeout(100);
+    s = await search(page);
+    if (!s.opts.includes('#/m5/m5-type-7') || !s.opts.includes('#/m5/m5-rule-9') || s.opts[0] !== '#/m5') bad('search "Cramer": ' + s.opts.join(' '));
+    await page.click('#ov-results [data-href="#/m5/m5-type-7"]');
+    await page.waitForFunction(() => location.hash === '#/m5/m5-type-7' && document.getElementById('m5-type-7')); await page.waitForTimeout(150);
+    let d = await page.$eval('#m5-type-7', (el) => ({ open: el.open, pulse: el.classList.contains('la-pulse'), anim: getComputedStyle(el).animationName, first: !el.parentElement.querySelector('details').isSameNode(el) }));
+    if (!d.open || !d.pulse || d.anim !== 'la-pulse' || !d.first) bad('the Cramer question type did not open with a pulse: ' + JSON.stringify(d));
+    await page.waitForTimeout(1000);
+    d = await page.$eval('#m5-type-7', (el) => { const b = el.getBoundingClientRect(); return { top: Math.round(b.top), focus: document.activeElement === el, y: Math.round(scrollY) }; });
+    if (d.top < 0 || d.top > 200 || !d.focus || d.y < 300) bad('the result did not land on its card: ' + JSON.stringify(d));
+    if ((await current(page)) !== '#/m5') bad('#/m5/m5-type-7 does not mark Module 5');
+    await page.waitForTimeout(1500);
+    if (await page.$eval('#m5-type-7', (el) => el.classList.contains('la-pulse'))) bad('the pulse does not end');
+    await page.goBack(); await settle(page);
+    if (!(await page.$('#ov-canvas'))) bad('Back from a deep link does not return to the Overview');
+
+    // The empty state; Esc clears the search, closes the list and stops there (the drawer never sees it)
+    await page.click('#ov-q'); await page.keyboard.type('zzzz'); await page.waitForTimeout(100);
+    s = await search(page);
+    if (!s.empty || s.opts.length || s.dim.length !== 16 || s.expanded !== 'true') bad('no empty state for "zzzz": ' + JSON.stringify({ ...s, labels: 0 }));
+    await page.evaluate(() => { window.__esc = 0; document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.__esc++; }); });
+    await page.keyboard.press('Escape');
+    s = await search(page);
+    if (s.value || !s.hidden || s.expanded !== 'false' || s.dim.length || (await page.evaluate(() => window.__esc))) bad('Esc in the search: ' + JSON.stringify({ ...s, labels: 0, esc: await page.evaluate(() => window.__esc) }));
+
+    // Hover a node: its wires and its neighbours light up
+    await page.hover('.mnode[data-node="m5"]'); await page.waitForTimeout(100);
+    const hot = await page.evaluate(() => ({ wires: [...document.querySelectorAll('.ov-wire.is-hot')].map((w) => w.dataset.a + '-' + w.dataset.b).sort().join(), rel: [...document.querySelectorAll('.mnode.is-rel')].map((x) => x.dataset.node).sort().join() }));
+    if (hot.wires !== 'lab-det-m5,m4-m5,m5-m6' || hot.rel !== 'lab-det,m4,m6') bad('hovering Module 5 lights ' + JSON.stringify(hot));
+    await page.mouse.move(5, 5);
+
+    // Zoom: the buttons, reset to fit; Ctrl+wheel zooms around the pointer; a plain wheel scrolls the page
+    const s0 = await scaleOf(page);
+    await page.click('[data-zoom="in"]'); const s1 = await scaleOf(page);
+    await page.click('[data-zoom="out"]'); const s2 = await scaleOf(page);
+    await page.click('[data-zoom="in"]'); await page.click('[data-zoom="in"]'); await page.click('[data-zoom="fit"]'); const s3 = await scaleOf(page);
+    if (Math.abs(s1 / s0 - 1.25) > 0.01 || Math.abs(s2 - s0) > 0.001 || Math.abs(s3 - s0) > 0.001) bad('zoom buttons: ' + [s0, s1, s2, s3].join(' → '));
+    await page.waitForTimeout(600);
+    const cb = await page.$eval('#ov-canvas', (c) => { const b = c.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; });
+    const px = cb.x + cb.w * 0.6, py = cb.y + cb.h * 0.55;
+    let v0 = await view(page);
+    const wx = (px - cb.x - v0.tx) / v0.s, wy = (py - cb.y - v0.ty) / v0.s;
+    await page.mouse.move(px, py);
+    await page.keyboard.down('Control'); await page.mouse.wheel(0, -200); await page.keyboard.up('Control'); await page.waitForTimeout(200);
+    let v1 = await view(page);
+    if (!(v1.s > v0.s * 1.2) || (await page.evaluate(() => scrollY)) !== 0) bad('Ctrl+wheel: scale ' + v0.s + ' → ' + v1.s);
+    if (Math.abs((px - cb.x - v1.tx) / v1.s - wx) > 1 || Math.abs((py - cb.y - v1.ty) / v1.s - wy) > 1) bad('Ctrl+wheel does not zoom around the pointer');
+    await page.click('[data-zoom="fit"]'); await page.waitForTimeout(600);
+    await page.mouse.move(px, py); await page.mouse.wheel(0, 300); await page.waitForTimeout(400);
+    if (Math.abs((await scaleOf(page)) - s0) > 0.001 || (await page.evaluate(() => scrollY)) < 100) bad('a plain wheel over the map should scroll the page, not zoom it');
+    await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(100);
+
+    // Pan: drag the empty background; a drag that starts on a node does not pan; a click on a node opens its page
+    const spot = await page.evaluate(() => { // an empty point of the canvas
+      const cv = document.querySelector('#ov-canvas'), b = cv.getBoundingClientRect();
+      for (let y = b.bottom - 20; y > b.top + 80; y -= 15) for (let x = b.right - 20; x > b.left + 150; x -= 15) {
+        const el = document.elementFromPoint(x, y);
+        if (el && (el === cv || el.id === 'ov-world' || el.closest('.ov-wires')) && !el.closest('.mnode, .ov-top, .ov-zoom')) return { x, y };
+      }
+      return null;
+    });
+    if (!spot) bad('no empty point to drag on the map');
+    else {
+      v0 = await view(page);
+      await page.mouse.move(spot.x, spot.y); await page.mouse.down(); await page.mouse.move(spot.x - 120, spot.y - 40, { steps: 8 }); await page.mouse.up();
+      v1 = await view(page);
+      if (Math.abs(v1.tx - v0.tx + 120) > 2 || Math.abs(v1.ty - v0.ty + 40) > 2 || v1.s !== v0.s || (await page.evaluate(() => location.hash)) !== '#/') bad('pan: ' + JSON.stringify([v0, v1]));
+      if (await page.evaluate(() => getSelection().toString())) bad('panning selected text');
+    }
+    await page.click('[data-zoom="fit"]'); await page.waitForTimeout(600);
+    v0 = await view(page);
+    const nb = await page.$eval('.mnode[data-node="m9"]', (e) => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+    await page.mouse.move(nb.x, nb.y); await page.mouse.down(); await page.mouse.move(nb.x - 60, nb.y - 30, { steps: 6 }); await page.mouse.up();
+    v1 = await view(page);
+    if (v1.tx !== v0.tx || v1.ty !== v0.ty) bad('a drag that starts on a node panned the map');
+    await page.evaluate(() => { if (location.hash !== '#/') location.hash = '#/'; }); await settle(page); await page.waitForTimeout(200);
+    await page.click('.mnode[data-node="m6"]'); await settle(page);
+    if ((await page.evaluate(() => location.hash)) !== '#/m6') bad('a click on a node does not open its page');
+    // the shortcuts belong to the Overview only
+    if ((await prevented('/', false)) || (await prevented('k', true))) bad('/ or Ctrl+K are still taken on a module page');
+
+    // Completion: a check badge and ", done" on the node, kept after a reload; exams and tools are never marked
+    await page.goto(BASE + '#/m5'); await settle(page);
+    await page.click('[data-action="toggle-done"][data-mod="m5"]');
+    await page.goto(BASE + '#/'); await settle(page);
+    for (const round of ['after marking', 'after a reload']) {
+      const ns = await nodesOf(page), m5 = ns.find((x) => x.id === 'm5');
+      if (!m5.badge || !m5.done || m5.label !== 'Module 5, Determinants, done') bad('Module 5 ' + round + ': ' + JSON.stringify(m5));
+      if (ns.filter((x) => x.badge || x.done).length !== 1) bad('other nodes marked ' + round);
+      if ((await page.$eval('#ov-progress', (e) => e.textContent)) !== '1/9 modules done') bad('progress pill ' + round);
+      if (round === 'after marking') { await page.reload(); await settle(page); }
+    }
+    const look5 = await page.$eval('.mnode[data-node="m5"] .mnode-badge', (b) => { const r = b.getBoundingClientRect(), s = getComputedStyle(b); return { w: r.width / +document.querySelector('#ov-canvas').dataset.scale, bg: s.backgroundColor }; });
+    if (Math.abs(look5.w - 14) > 0.5 || look5.bg !== 'rgb(79, 70, 229)') bad('the check badge: ' + JSON.stringify(look5));
+    await page.goto(BASE + '#/m5'); await settle(page); await page.click('[data-action="toggle-done"][data-mod="m5"]');
+
+    // The exam nodes choose the exam page's mode; #/exam still works
+    for (const [h, m] of [['#/exam/final', 'final'], ['#/exam/xmas', 'xmas'], ['#/exam', 'xmas']]) {
+      await page.goto(BASE + h); await settle(page);
+      const got = await page.$eval('[data-ex="mode"][aria-pressed="true"]', (b) => b.dataset.m).catch(() => '');
+      if (got !== m) bad(h + ' opens the exam page in mode "' + got + '"');
+      if ((await current(page)) !== '#/exam') bad(h + ' does not mark Exam-style practice in the sidebar');
+    }
+    // A deep link opened directly: the module renders, the card is marked, the page has scrolled to it
+    await page.goto(BASE + '#/m5/m5-rule-3'); await settle(page); await page.waitForTimeout(1200);
+    d = await page.$eval('#m5-rule-3', (el) => { const b = el.getBoundingClientRect(); return { top: Math.round(b.top), target: el.classList.contains('la-target') }; });
+    if (!d.target || d.top < 0 || d.top > 200 || (await current(page)) !== '#/m5') bad('#/m5/m5-rule-3: ' + JSON.stringify(d));
+    await audit(page, 'Overview interactions');
+    await ctx.close();
+
+    // Phones: the stages stacked, two columns, an exam a full row; no wires, zoom or transform; no sideways scroll; 44 px targets
+    for (const [w, h, dark] of [[390, 844, false], [390, 844, true], [360, 760, false]]) {
+      const tag = 'phone ' + w + (dark ? ' dark' : '');
+      const p = await newPage(browser, { width: w, height: h }, { dark });
+      await p.page.goto(BASE + '#/'); await settle(p.page); await p.page.waitForTimeout(150);
+      const st = await p.page.evaluate(() => {
+        const disp = (sel) => getComputedStyle(document.querySelector(sel)).display, grid = document.querySelector('.ov-grid').getBoundingClientRect();
+        const xm = document.querySelector('[data-node="xmas"]').getBoundingClientRect(), m1 = document.querySelector('[data-node="m1"]').getBoundingClientRect();
+        return { zoom: disp('.ov-zoom'), wires: disp('.ov-wires'), tf: getComputedStyle(document.querySelector('#ov-world')).transform, cols: getComputedStyle(document.querySelector('.ov-grid')).gridTemplateColumns.split(' ').length,
+          xmasFull: Math.abs(xm.width - document.querySelector('[data-node="xmas"]').closest('.ov-grid').getBoundingClientRect().width) < 1, half: m1.width < grid.width * 0.6,
+          minH: Math.min(...[...document.querySelectorAll('.mnode')].map((n) => n.getBoundingClientRect().height)), searchH: document.querySelector('.ov-search').getBoundingClientRect().height,
+          stages: document.querySelectorAll('.ov-stage').length, heads: [...document.querySelectorAll('.ov-stage-h')].filter((x) => getComputedStyle(x).display !== 'none').length,
+          whats: [...document.querySelectorAll('.ov-col-d')].filter((x) => x.getBoundingClientRect().height > 0).length, wide: document.documentElement.scrollWidth - innerWidth };
+      });
+      if (st.zoom !== 'none' || st.wires !== 'none' || st.tf !== 'none' || st.cols !== 2 || !st.xmasFull || !st.half || st.stages !== 6 || st.heads !== 6 || st.whats !== 4) bad(tag + ': stacked layout ' + JSON.stringify(st));
+      if (st.minH < 44 || st.searchH < 44 || st.wide > 0) bad(tag + ': targets or width ' + JSON.stringify(st));
+      await p.page.click('#ov-q'); await p.page.keyboard.type('Hermitian'); await p.page.waitForTimeout(100);
+      s = await search(p.page);
+      if (s.opts[0] !== '#/m2' || s.hidden) bad(tag + ': search "Hermitian": ' + s.opts.join(' '));
+      await p.page.keyboard.press('Escape');
+      const dr = await p.page.evaluate(() => [document.getElementById('sidebar').classList.contains('-translate-x-full'), document.getElementById('menu-btn').getAttribute('aria-expanded'), document.querySelector('#ov-q').value]);
+      if (!dr[0] || dr[1] !== 'false' || dr[2]) bad(tag + ': Esc in the search changed the drawer or kept the query: ' + dr);
+      await p.page.click('.mnode[data-node="xmas"]'); await settle(p.page);
+      if ((await p.page.evaluate(() => location.hash)) !== '#/exam/xmas') bad(tag + ': tapping the Christmas exam');
+      await audit(p.page, tag + ' overview');
+      await p.ctx.close();
+    }
+
+    // Reduced motion: no lifts, no animated zoom, no pulse (a still highlighted border), no smooth scroll
+    {
+      const p = await newPage(browser, { width: 1280, height: 800 }, { reduce: true });
+      await p.page.goto(BASE + '#/'); await settle(p.page); await p.page.waitForTimeout(100);
+      await p.page.hover('.mnode[data-node="m2"]'); await p.page.waitForTimeout(80);
+      const rm = await p.page.evaluate(() => ({ lift: getComputedStyle(document.querySelector('.mnode[data-node="m2"]')).transform, world: getComputedStyle(document.querySelector('#ov-world')).transitionDuration }));
+      await p.page.click('[data-zoom="in"]');
+      const rz = await p.page.evaluate(() => ({ cls: document.querySelector('#ov-world').classList.contains('is-anim'), dur: getComputedStyle(document.querySelector('#ov-world')).transitionDuration }));
+      if (rm.lift !== 'none' || rz.dur !== '0s') bad('reduced motion: nodes lift or the zoom glides ' + JSON.stringify([rm, rz]));
+      await p.page.goto(BASE + '#/m5/m5-type-3'); await settle(p.page);
+      const rp = await p.page.$eval('#m5-type-3', (el) => { const s = getComputedStyle(el), b = el.getBoundingClientRect(); return { anim: s.animationName, border: s.borderTopColor, top: Math.round(b.top), open: el.open }; });
+      if (rp.anim !== 'none' || rp.border !== 'rgba(79, 70, 229, 0.55)' || rp.top < 0 || rp.top > 200 || !rp.open) bad('reduced motion deep link: ' + JSON.stringify(rp));
+      for (const e of p.page.errors.splice(0)) bad('reduced motion: ' + e);
+      await p.ctx.close();
+    }
+  }
+
+  console.log('Contrast of the text (every page, light and dark, desktop and phone) and the focus ring');
+  {
+    const PAGES = ['#/', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/lab/transform', '#/lab/rref', '#/lab/det', '#/exam', '#/quizzes', '#/quizzes/12'];
+    for (const dark of [false, true]) for (const vp of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+      const tag = vp.width + 'px ' + (dark ? 'dark' : 'light');
+      const { ctx, page } = await newPage(browser, vp, { dark, reduce: true });
+      let n = 0;
+      for (const h of PAGES) {
+        await page.goto(BASE + h); await settle(page);
+        await page.evaluate(() => document.querySelectorAll('#main details').forEach((d) => { d.open = true; }));
+        await page.waitForTimeout(40);
+        n += await contrast(page, tag + ' ' + h);
+      }
+      // the search list, with its highlights and the chosen option
+      await page.goto(BASE + '#/'); await settle(page);
+      await page.click('#ov-q'); await page.keyboard.type('Cramer'); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(100);
+      n += await contrast(page, tag + ' search list', '#ov-results');
+      // a module ticked done: its badge and its border
+      await page.evaluate(() => { LA.UI.store.done.m5 = true; LA.UI.save(); LA.UI.render(); });
+      await page.waitForTimeout(80);
+      n += await contrast(page, tag + ' map with a module done', '#ov-canvas');
+      await page.evaluate(() => { delete LA.UI.store.done.m5; LA.UI.save(); });
+      // the exam clock when time is short
+      await page.goto(BASE + '#/exam'); await settle(page);
+      await page.selectOption('[data-ex="timer"]', '60'); await page.click('[data-ex="new"]'); await page.waitForTimeout(200);
+      await page.evaluate(() => { const c = document.querySelector('#ex-clock'); c.classList.add('text-amber-700', 'dark:text-amber-400'); });
+      n += await contrast(page, tag + ' exam clock, time short', '#ex-bar');
+      if (n) bad(tag + ': ' + n + ' pieces of text below 4.5:1');
+      await ctx.close();
+    }
+    // the focus ring: a node reached with Tab, the search box, a button and a link on a module page
+    for (const dark of [false, true]) {
+      const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }, { dark });
+      await page.goto(BASE + '#/'); await settle(page);
+      const ring = (sel) => page.$eval(sel, (el) => { const s = getComputedStyle(el); return { style: s.outlineStyle, width: parseFloat(s.outlineWidth), color: s.outlineColor, fv: el.matches(':focus-visible') || el.matches(':focus-within') }; });
+      await page.click('#ov-q'); let r = await ring('.ov-search');
+      if (r.style === 'none' || r.width < 2) bad((dark ? 'dark' : 'light') + ': the search box shows no focus ring ' + JSON.stringify(r));
+      await page.keyboard.press('Tab'); await page.waitForTimeout(350);
+      const id = await page.evaluate(() => document.activeElement.dataset.node || document.activeElement.id);
+      r = await ring(':focus');
+      if (id !== 'm1' || r.style === 'none' || r.width < 2 || !r.fv) bad((dark ? 'dark' : 'light') + ': Tab from the search should reach Module 1 with a ring: ' + id + ' ' + JSON.stringify(r));
+      await page.goto(BASE + '#/m5'); await settle(page);
+      for (const sel of ['[data-action="toggle-done"]', '#main summary']) {
+        await page.focus(sel); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab'); await page.waitForTimeout(80);
+        r = await ring(':focus');
+        if (r.style === 'none' || r.width < 2) bad((dark ? 'dark' : 'light') + ': ' + sel + ' shows no focus ring ' + JSON.stringify(r));
+      }
+      await ctx.close();
+    }
+  }
+
   console.log('The link back to the study site');
   {
     const { ctx, page } = await newPage(browser, { width: 1280, height: 900 });
@@ -529,13 +868,18 @@ try {
 
   if (SHOTS) {
     console.log('Screenshots → ' + SHOTS);
-    const shots = [['desktop-home.png', { width: 1280, height: 900 }, false, '#/', false], ['desktop-m1-dark.png', { width: 1280, height: 900 }, true, '#/m1', false],
-      ['phone-practice.png', { width: 390, height: 844 }, false, '#/m1', 'practice'], ['phone-worked-dark.png', { width: 390, height: 844 }, true, '#/m1', 'worked'],
-      ['desktop-types.png', { width: 1280, height: 900 }, false, '#/m1', 'types']];
+    const shots = [['desktop-overview-dark.png', { width: 1280, height: 800 }, true, '#/', false], ['desktop-overview-light.png', { width: 1280, height: 800 }, false, '#/', false],
+      ['desktop-search-dark.png', { width: 1280, height: 800 }, true, '#/', 'search'], ['desktop-search-light.png', { width: 1280, height: 800 }, false, '#/', 'search'],
+      ['phone-overview-light.png', { width: 390, height: 844 }, false, '#/', false], ['phone-overview-dark.png', { width: 390, height: 844 }, true, '#/', false],
+      ['desktop-answer-dark.png', { width: 1280, height: 800 }, true, '#/m1', 'answer'], ['desktop-answer-light.png', { width: 1280, height: 800 }, false, '#/m1', 'answer'],
+      ['desktop-m1-dark.png', { width: 1280, height: 900 }, true, '#/m1', false], ['phone-practice.png', { width: 390, height: 844 }, false, '#/m1', 'practice'],
+      ['phone-worked-dark.png', { width: 390, height: 844 }, true, '#/m1', 'worked'], ['desktop-types.png', { width: 1280, height: 900 }, false, '#/m1', 'types']];
     for (const [file, vp, dark, h, jump] of shots) {
-      const { ctx, page } = await newPage(browser, vp, { dark });
+      const { ctx, page } = await newPage(browser, vp, { dark, dsf: 2 });
       await page.goto(BASE + h); await settle(page); await page.waitForTimeout(400);
-      if (jump) {
+      if (jump === 'search') { await page.click('#ov-q'); await page.keyboard.type('Cramer'); await page.waitForTimeout(250); }
+      else if (jump === 'answer') { await page.evaluate(() => document.querySelector('#worked .tint').scrollIntoView({ block: 'center' })); await page.waitForTimeout(450); }
+      else if (jump) {
         if (jump === 'practice') await page.evaluate(() => document.querySelectorAll('#prob-m1 details').forEach((d) => { d.open = true; }));
         await page.evaluate((j) => document.getElementById(j).scrollIntoView({ block: 'start' }), jump);
         await page.waitForTimeout(450);

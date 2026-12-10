@@ -752,5 +752,112 @@ test('Quizzes: Mixed uses only the modules taught so far; Common mistakes mixes 
   ok(['mk.order', 'mk.transpose', 'mk.defined', 'mk.cofactor', 'mk.scalar'].every((k) => QZ.kinds[k] && QZ.kinds[k].mistake === 'main'), 'the five slips asked for');
 });
 
+/* ---------- The Overview (la-overview): routes and deep links, the study map, plain text, the search ---------- */
+test('Overview: routes, deep links and the sidebar link each page marks', () => {
+  const P = LA.ROUTE.parse, K = LA.ROUTE.navKey, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  for (const h of ['', '#', '#/', '#//']) ok(same(P(h), { page: 'home' }), 'home: ' + h);
+  ok(same(P('#/m5'), { page: 'module', id: 'm5', anchor: '' }), '#/m5');
+  ok(same(P('#/m5/m5-rule-3'), { page: 'module', id: 'm5', anchor: 'm5-rule-3' }), 'a deep link');
+  ok(P('#/m2/m2-type-1').anchor === 'm2-type-1' && P('#/m5/big').anchor === 'big', 'type and section anchors');
+  ok(P('#/m5/3x').anchor === '' && P('#/m5/a%22b').anchor === '' && P('#/m5/<img>').anchor === '', 'an anchor is only ever an id');
+  ok(same(P('#/lab/det'), { page: 'lab', id: 'det' }) && P('#/lab/nope').page === 'missing', 'labs');
+  ok(same(P('#/exam'), { page: 'exam', mode: '' }) && P('#/exam/xmas').mode === 'xmas' && P('#/exam/final').mode === 'final', 'exam modes');
+  ok(P('#/exam/other').page === 'exam' && P('#/exam/other').mode === '', 'an unknown exam mode still opens the exam page');
+  ok(same(P('#/quizzes/12'), { page: 'quizzes', sub: '12' }) && same(P('#/quizzes'), { page: 'quizzes', sub: '' }), 'quizzes');
+  ok(P('#/m10').page === 'missing' && P('#/nope').page === 'missing', 'missing pages');
+  ok(K('#/m5/m5-rule-3') === '#/m5' && K('#/m5') === '#/m5' && K('#/exam/xmas') === '#/exam' && K('#/exam') === '#/exam', 'navKey: modules and the exam');
+  ok(K('#/quizzes/11') === '#/quizzes' && K('') === '#/' && K('#/lab/rref') === '#/lab/rref' && K('#/nope') === '', 'navKey: the rest');
+  ok(LA.ROUTE.ruleId('m5', 2) === 'm5-rule-3' && LA.ROUTE.typeId('m5', 1) === 'm5-type-2', 'ids count from 1');
+});
+test('Overview: the study map has its 16 nodes, in syllabus order, without overlaps', () => {
+  const L = LA.MAP.layout(), C = LA.CONTENT, g = L.GEO;
+  const want = { m1: '#/m1', m2: '#/m2', m3: '#/m3', m4: '#/m4', m5: '#/m5', m6: '#/m6', m7: '#/m7', m8: '#/m8', m9: '#/m9', xmas: '#/exam/xmas', final: '#/exam/final',
+    'lab-transform': '#/lab/transform', 'lab-rref': '#/lab/rref', 'lab-det': '#/lab/det', quizzes: '#/quizzes', practice: '#/exam' };
+  ok(L.nodes.length === 16 && new Set(L.nodes.map((n) => n.id)).size === 16, 'sixteen different nodes');
+  for (const n of L.nodes) {
+    ok(want[n.id] === n.href, n.id + ' links to ' + n.href);
+    ok(LA.ROUTE.parse(n.href).page !== 'missing', n.id + ': its link opens a page');
+    ok(n.title && n.sub && !/[<>$\\]/.test(n.title + n.sub), n.id + ': a plain title and subtitle');
+  }
+  for (const m of C.modules) ok(L.by[m.id].title === m.title && L.by[m.id].sub.startsWith('Module ' + m.n) && L.by[m.id].kind === 'module', m.id + ': title from C.modules');
+  for (const l of C.labs) ok(L.by['lab-' + l.id].title === l.title && L.by['lab-' + l.id].kind === 'lab', l.id + ': title from C.labs');
+  ok(L.by.xmas.title === 'Christmas exam (midterm)' && L.by.xmas.sub === '25 Dec · covers Blocks 1–3 (Modules 1–6)', 'the Christmas exam');
+  ok(L.by.final.title === 'Final exam' && L.by.final.sub === 'After the wrap-up class · covers everything', 'the final');
+  ok(L.W <= 960 && L.H <= 680, 'the map stays small enough to fit a 1024 px screen: ' + L.W + '×' + L.H);
+  for (const a of L.nodes) {
+    ok(a.x >= 0 && a.y >= g.HEAD && a.x + g.NW <= L.W && a.y + g.NH <= L.H, a.id + ' inside the map');
+    for (const b of L.nodes) if (a !== b) ok(a.x + g.NW <= b.x || b.x + g.NW <= a.x || a.y + g.NH <= b.y || b.y + g.NH <= a.y, a.id + ' overlaps ' + b.id);
+  }
+  const col = (id) => L.by[id].col; // Block 1 → Block 2 → Block 3 → Christmas exam → Block 4 → Final, left to right
+  ok(['m1', 'm2', 'm3', 'm4'].every((id) => col(id) === 0) && col('m4') < col('m5') && col('m5') < col('m6') && col('m6') === col('m7') &&
+    col('m7') < col('xmas') && col('xmas') < col('m8') && col('m8') <= col('final'), 'syllabus order');
+  const joined = (a, b) => L.wires.some((w) => (w.a === a && w.b === b) || (w.a === b && w.b === a));
+  ok(['m1-m2', 'm2-m3', 'm3-m4', 'm4-m5', 'm5-m6', 'm6-m7', 'm7-xmas', 'xmas-m8', 'm8-final'].every((e) => joined(...e.split('-'))), 'the spine');
+  ok(joined('m4', 'lab-transform') && joined('lab-det', 'm5') && joined('lab-rref', 'm6') && joined('quizzes', 'xmas') && joined('xmas', 'practice') && joined('final', 'm9'), 'the branches');
+  const near = (a, b) => Math.abs(a.col - b.col) <= 1 && Math.abs(a.row - b.row) <= 1.5;
+  ok(near(L.by['lab-transform'], L.by.m4) && near(L.by['lab-det'], L.by.m5) && near(L.by['lab-rref'], L.by.m6) && near(L.by.quizzes, L.by.xmas) && near(L.by.practice, L.by.xmas), 'labs and practice sit by what they serve');
+  const onEdge = (p, n) => (Math.abs(p[1] - n.y) < 1e-9 || Math.abs(p[1] - n.y - g.NH) < 1e-9) && p[0] >= n.x && p[0] <= n.x + g.NW ||
+    (Math.abs(p[0] - n.x) < 1e-9 || Math.abs(p[0] - n.x - g.NW) < 1e-9) && p[1] >= n.y && p[1] <= n.y + g.NH;
+  for (const w of L.wires) {
+    const a = L.by[w.a], b = L.by[w.b];
+    ok(a && b && /^M[\d.,]+[LC]/.test(w.d), 'wire ' + w.a + '–' + w.b);
+    ok((onEdge(w.p0, a) && onEdge(w.p1, b)) || (onEdge(w.p0, b) && onEdge(w.p1, a)), 'wire ' + w.a + '–' + w.b + ' starts and ends on its nodes');
+  }
+  const staged = L.stages.flatMap((s) => s.items);
+  ok(staged.length === 16 && new Set(staged).size === 16 && L.stages.map((s) => s.id).join() === 'b1,b2,b3,mid,b4,end', 'each node in one phone stage, in order');
+  // each block's heading keeps what the old Overview's roadmap said it covers
+  const ROAD = { b1: 'Matrices & vectors, complex matrices, inverses, linear transformations', b2: 'Cofactors, row operations, patterned and block determinants, Cramer',
+    b3: 'Elimination, rank, roots with parameters, LDU decomposition', b4: 'Eigenvalues & diagonalization, orthogonality & least squares (to be confirmed)' };
+  for (const st of L.stages) ok((st.desc || '') === (ROAD[st.id] || ''), 'stage ' + st.id + ' says what it covers: ' + st.desc);
+  ok(L.stages.filter((st) => st.col != null).every((st) => /^(Block [1-4] · \d|25 Dec)/.test(st.label) && st.name), 'each column is headed by its block, dates and name');
+  ok(L.by.xmas.wide && L.by.final.wide, 'each exam takes a whole row on phones');
+});
+test('Overview: plain text from TeX and HTML, for search results', () => {
+  const P = LA.SEARCH.plain, R = String.raw;
+  const cases = [[R`$\det A$`, 'det A'], [R`$A^{T}$`, 'Aᵀ'], [R`$(AB)^{-1} = B^{-1}A^{-1}$`, '(AB)⁻¹ = B⁻¹A⁻¹'], [R`$\frac{1}{2}$`, '1/2'],
+    [R`$\operatorname{rank}A$`, 'rank A'], [R`$\mathbb R^{3}$`, 'ℝ³'], ['<b>bold</b> &amp; <i>x</i>', 'bold & x'], [R`$\begin{pmatrix}1&2\\3&4\end{pmatrix}$`, '(1 2; 3 4)'],
+    [R`$2\times2$`, '2×2'], [R`$a_{12}$`, 'a₁₂'], [R`$\begin{vmatrix}a&b\\c&d\end{vmatrix} = ad-bc$`, '|a b; c d| = ad-bc'], [R`$A^{*} = \bar A^{T}$`, 'A* = A\u0304ᵀ'],
+    [R`$\sqrt{2}$`, '√2'], [R`$x_k = \frac{|A_k|}{|A|}$`, 'xₖ = |Aₖ|/|A|'], [R`find only $y$”.`, 'find only y”.']];
+  for (const [src, want] of cases) { const got = P(src); ok(got === want, JSON.stringify(src) + ' → ' + JSON.stringify(got)); }
+});
+test('Overview: the search index is built from the content, in plain text', () => {
+  const S = LA.SEARCH, C = LA.CONTENT, idx = S.index();
+  const written = C.modules.filter((m) => C[m.id]);
+  ok(idx.length === 16 + written.reduce((s, m) => s + (C[m.id].bigIdea ? 1 : 0) + C[m.id].rules.length + C[m.id].types.length, 0), 'one record per node, big idea, rule and question type: ' + idx.length);
+  for (const m of written) {
+    C[m.id].rules.forEach((r, i) => ok(idx.some((x) => x.href === '#/' + m.id + '/' + LA.ROUTE.ruleId(m.id, i) && x.title === S.plain(r[0])), m.id + ' rule ' + (i + 1)));
+    C[m.id].types.forEach((t, i) => ok(idx.some((x) => x.href === '#/' + m.id + '/' + LA.ROUTE.typeId(m.id, i) && x.title === S.plain(t.name)), m.id + ' type ' + (i + 1)));
+  }
+  ok(new Set(idx.map((x) => x.href)).size === idx.length, 'every record has its own link');
+  for (const x of idx) {
+    const t = x.title + ' ' + x.text + ' ' + (x.show || '');
+    ok(LA.ROUTE.parse(x.href).page !== 'missing', x.href + ' opens a page');
+    ok(!/\$|<\/?[a-z][^>]*>|&[a-z]+;|[-]/i.test(t), x.href + ': markup left in "' + t.slice(0, 80) + '"');
+    ok(!/\\[a-zA-Z]{2,}|\\[(){}[\]]/.test(t), x.href + ': TeX left in "' + (t.match(/.{0,30}\\.{0,20}/) || [''])[0] + '"');
+  }
+});
+test('Overview: search finds LDU, Cramer, Eigenvalues, Hermitian and Cayley–Hamilton where they are written', () => {
+  const S = LA.SEARCH, C = LA.CONTENT, hrefs = (q) => S.search(q).flat.map((i) => i.href);
+  ok(hrefs('LDU')[0] === '#/m7' && hrefs('LDU').slice(1).every((h) => h.startsWith('#/m7/')), 'LDU: ' + hrefs('LDU'));
+  ok(hrefs('Cramer')[0] === '#/m5' && hrefs('Cramer').includes('#/m5/m5-rule-9') && hrefs('Cramer').includes('#/m5/m5-type-7'), 'Cramer: ' + hrefs('Cramer'));
+  ok(/Cramer/.test(C.m5.rules[8][0]) && /Cramer/.test(C.m5.types[6].name), 'the Cramer results hold the word');
+  ok(hrefs('Eigenvalues')[0] === '#/m8' && hrefs('Eigenvalues').includes('#/m8/m8-rule-1'), 'Eigenvalues: ' + hrefs('Eigenvalues'));
+  ok(hrefs('Hermitian')[0] === '#/m2' && hrefs('Hermitian').slice(1).every((h) => h.startsWith('#/m2/')), 'Hermitian: ' + hrefs('Hermitian'));
+  for (const q of ['Cayley–Hamilton', 'Cayley-Hamilton', 'cayley hamilton', 'CAYLEY HAMILTON']) ok(hrefs(q).includes('#/m3/m3-rule-8'), q + ': ' + hrefs(q));
+  ok(/Cayley–Hamilton/.test(C.m3.rules[7][0] + C.m3.rules[7][1]), 'm3 rule 8 names Cayley–Hamilton');
+  ok(hrefs('quizzes')[0] === '#/quizzes' && hrefs('exam-style')[0] === '#/exam' && hrefs('christmas')[0] === '#/exam/xmas' && hrefs('rref solver')[0] === '#/lab/rref', 'pages and labs');
+  const ldu = S.search('LDU');
+  ok(ldu.nodes.has('m7') && !ldu.nodes.has('m5') && ldu.groups.map((g) => g.id).join() === 'mods,terms', 'LDU lights its node; two groups');
+  ok(ldu.groups[0].items.every((i) => ['module', 'lab', 'exam', 'tool'].includes(i.kind)) && ldu.groups[1].items.every((i) => ['big', 'rule', 'type'].includes(i.kind)), 'modules and tools, then rules and terms');
+  for (const q of ['zzzz', '   ', '']) { const z = S.search(q); ok(z.total === 0 && !z.flat.length && !z.groups.length && !z.nodes.size, 'no results for "' + q + '"'); }
+  ok(S.search('cramer').flat[1].titleHTML === '<mark>Cramer</mark>&#39;s rule', 'the query is marked in the title');
+  ok(S.highlight('a <b> & Cramer’s', ['cramer']) === 'a &lt;b&gt; &amp; <mark>Cramer</mark>’s', 'highlight escapes HTML');
+  ok(S.highlight('Cayley–Hamilton', S.tokens('cayley-hamilton').toks) === '<mark>Cayley–Hamilton</mark>', 'dashes fold together');
+  ok(S.fold('2 × 2') === '2 x 2' && S.fold('Aᵀ').length === 'Aᵀ'.length && S.fold('É') === 'e', 'folding keeps the length');
+  for (const q of ['matrix', 'determinant', 'inverse', 'rank']) for (const it of S.search(q).flat) ok(it.snippet.length <= 146 && !/<\/?[a-z]/i.test(it.snippet), q + ': snippet "' + it.snippet + '"');
+  const long = 'word '.repeat(80) + 'needle ' + 'word '.repeat(80), sn = S.snippet(long, ['needle']);
+  ok(sn.startsWith('… ') && sn.endsWith(' …') && sn.includes('needle') && sn.length <= 146, 'a snippet is a window around the match: ' + sn);
+});
+
 console.log((katex ? 'KaTeX parsing on. ' : 'KaTeX not found: skipped the parse checks. ') + pass + ' passed, ' + fail + ' failed.');
 if (fail) { for (const f of failures) console.log('  ✗ ' + f); process.exit(1); }
