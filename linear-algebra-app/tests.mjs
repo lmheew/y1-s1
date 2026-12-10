@@ -754,24 +754,26 @@ test('Quizzes: Mixed uses only the modules taught so far; Common mistakes mixes 
 
 /* ---------- The Overview (la-overview): routes and deep links, the study map, plain text, the search ---------- */
 /* ---------- The 80/20 layer on the module pages: Core 20%, Exam shortcuts, Fast checks ---------- */
-const LAYER = Object.keys(LA.CONTENT).filter((k) => /^m\d$/.test(k) && LA.CONTENT[k].core);
+const LAYER = Object.keys(LA.CONTENT).filter((k) => /^m\d$/.test(k) && (LA.CONTENT[k].core || LA.CONTENT[k].checks));
 test('The 80/20 layer: ranked Core items, shortcuts and checks, each complete, with a Check on every question type', () => {
   const C = LA.CONTENT;
   ok(LAYER.includes('m5'), 'Module 5 has its layer');
   for (const id of LAYER) {
     const c = C[id];
-    ok(c.core.length >= 3 && c.core.length <= 6, id + ': 3–6 Core items, not ' + c.core.length);
-    for (const k of c.core) {
-      ok(k.title && k.line && k.formula && k.why && /^(rule|type)-\d+$/.test(k.to || ''), id + ' core "' + k.title + '": every field');
-      const [kind, n] = k.to.split('-');
-      ok(kind === 'rule' ? !!c.rules[n - 1] : !!c.types[n - 1], id + ' core "' + k.title + '" points at ' + k.to + ', which exists');
-      ok(!/WHY\d/.test(k.why), id + ' core "' + k.title + '": its evidence is written');
+    if (c.core) {
+      ok(c.core.length >= 3 && c.core.length <= 6, id + ': 3–6 Core items, not ' + c.core.length);
+      for (const k of c.core) {
+        ok(k.title && k.line && (k.formula || k.code) && k.why && /^(rule|type)-\d+$/.test(k.to || ''), id + ' core "' + k.title + '": every field');
+        const [kind, n] = k.to.split('-');
+        ok(kind === 'rule' ? !!c.rules[n - 1] : !!c.types[n - 1], id + ' core "' + k.title + '" points at ' + k.to + ', which exists');
+        ok(!/WHY\d/.test(k.why), id + ' core "' + k.title + '": its evidence is written');
+      }
     }
-    ok(c.shortcuts.length >= 3 && c.shortcuts.every((s) => s.title && s.when && s.ex && s.not && s.saves), id + ': each shortcut has when, an example, when not, and what it saves');
-    ok(c.checks.length >= 2 && c.checks.every((s) => s.title && s.how), id + ': each fast check says how');
+    if (c.shortcuts) ok(c.shortcuts.length >= 3 && c.shortcuts.every((s) => s.title && s.when && s.ex && s.not && s.saves), id + ': each shortcut has when, an example, when not, and what it saves');
+    ok(c.checks && c.checks.length >= 2 && c.checks.every((s) => s.title && s.how), id + ': two or more fast checks, each saying how');
     ok(c.types.every((t) => t.check), id + ': every question type has a Check');
     ok(LA.SHORT[id] && typeof LA.SHORT[id].verify === 'function', id + ': its examples are verified');
-    const texts = [...c.core.flatMap((k) => [k.title, k.line, '$$' + k.formula + '$$', k.why]), ...c.shortcuts.flatMap((s) => [s.title, s.when, s.ex, s.not, s.saves]),
+    const texts = [...(c.core || []).flatMap((k) => [k.title, k.line, k.formula ? '$$' + k.formula + '$$' : 'code', k.why]), ...(c.shortcuts || []).flatMap((s) => [s.title, s.when, s.ex, s.not, s.saves]),
       ...c.checks.flatMap((s) => [s.title, s.how].concat(s.ex ? [s.ex] : [])), ...c.types.map((t) => t.check)];
     texts.forEach((s, i) => checkMarkup(s, id + ' layer text ' + (i + 1)));
   }
@@ -892,6 +894,256 @@ test('Shortcuts and checks hold (Module 5) on random exact matrices, and fail wh
   for (const n of [2, 3, 4]) for (const a of [F(2), F(-3), F(1, 2)]) for (const k of [F(2), F(-1), F(3)]) {
     const Dg = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i !== j ? F0 : i === 0 ? a : F1)));
     ok(det(Dg).eq(a) && det(scale(k, Dg)).eq(k.pow(n).mul(a)) && det(inv(Dg)).eq(a.inv()) && det(mul(Dg, Dg)).eq(a.mul(a)) && det(T(Dg)).eq(a), 'the rules hold for diag(' + a + ', 1, …)');
+  }
+});
+test('Shortcuts and checks hold (Module 1) on random exact matrices, and fail where the cards say they do', () => {
+  const R = LA.rng(20261211);
+  const rm = (m, n) => Array.from({ length: m }, () => Array.from({ length: n }, () => F(R.int(-4, 5))));
+  let commuteFail = 0, transFail = 0, squareFail = 0;
+  for (let t = 0; t < 200; t++) {
+    const m = R.int(1, 4), n = R.int(1, 4), p = R.int(1, 4), q = R.int(1, 4), A = rm(m, n), B = rm(n, p), Cq = rm(q, p);
+    // the size rule: (m×n)(n×p) is m×p; a mismatch has no product
+    const AB = mul(A, B);
+    ok(AB.length === m && AB[0].length === p, 'the size of AB is m×p');
+    if (q !== n) { let threw = false; try { mul(A, Cq); } catch (e) { threw = true; } ok(threw, 'a product with mismatched inner sizes does not exist'); }
+    // one row or one column of a product
+    const i = R.int(0, m - 1), j = R.int(0, p - 1);
+    ok(eqM([AB[i]], mul([A[i]], B)) && eqM(AB.map((r) => [r[j]]), mul(A, B.map((r) => [r[j]]))), 'row i of AB = (row i of A)B; column j = A(column j of B)');
+    // transposes reverse a product
+    ok(eqM(T(AB), mul(T(B), T(A))), '(AB)ᵀ = BᵀAᵀ');
+    // the trace of AB and BA
+    const Bt = rm(n, m);
+    ok(trace(mul(A, Bt)).eq(trace(mul(Bt, A))), 'tr(AB) = tr(BA)');
+    // square matrices: AB ≠ BA, (AB)ᵀ ≠ AᵀBᵀ and (A + B)² ≠ A² + 2AB + B² in general
+    const k = R.int(2, 3), X = rm(k, k), Y = rm(k, k);
+    if (!eqM(mul(X, Y), mul(Y, X))) commuteFail++;
+    if (!eqM(T(mul(X, Y)), mul(T(X), T(Y)))) transFail++;
+    const S = add(X, Y), S2 = mul(S, S);
+    ok(eqM(S2, add(add(mul(X, X), mul(X, Y)), add(mul(Y, X), mul(Y, Y)))), '(A + B)² = A² + AB + BA + B²');
+    if (!eqM(S2, add(add(mul(X, X), scale(F(2), mul(X, Y))), mul(Y, Y)))) squareFail++;
+  }
+  ok(commuteFail > 180 && transFail > 180 && squareFail > 180, 'AB ≠ BA, (AB)ᵀ ≠ AᵀBᵀ and (A + B)² ≠ A² + 2AB + B² for most pairs: ' + [commuteFail, transFail, squareFail]);
+  // a diagonal factor scales rows (on the left) or columns (on the right)
+  for (let t = 0; t < 60; t++) {
+    const n = R.int(2, 4), A = rm(n, n), d = Array.from({ length: n }, () => F(R.int(-3, 4))), Dg = A.map((r, i) => r.map((_, j) => (i === j ? d[i] : F0)));
+    ok(eqM(mul(Dg, A), A.map((r, i) => r.map((x) => x.mul(d[i])))) && eqM(mul(A, Dg), A.map((r) => r.map((x, j) => x.mul(d[j])))), 'DA scales rows, AD scales columns');
+  }
+  // (aI + N)ⁿ = aⁿI + n·aⁿ⁻¹N when N² = O
+  for (let t = 0; t < 40; t++) {
+    const a = F(R.int(-3, 3)), kk = F(R.nz(-4, 4)), N = mat([[0, 1], [0, 0]]).map((r) => r.map((x) => x.mul(kk))), Aa = add(scale(a, eye(2)), N);
+    let P = eye(2);
+    for (let n = 1; n <= 6; n++) { P = mul(P, Aa); ok(eqM(P, add(scale(a.pow(n), eye(2)), scale(F(n).mul(n > 1 || !a.isZero() ? a.pow(n - 1) : F1), N))), '(aI + N)^' + n); }
+  }
+  { // B + N with B not a multiple of I: the formula fails, as the card says (BN ≠ NB)
+    const B = mat([[1, 0], [0, 2]]), N = mat([[0, 1], [0, 0]]), A2 = mul(add(B, N), add(B, N));
+    ok(eqM(mul(N, N), mat([[0, 0], [0, 0]])) && !eqM(A2, add(mul(B, B), scale(F(2), mul(B, N)))), 'B + N: (B + N)² is not B² + 2BN when BN ≠ NB');
+  }
+  // cross product ⟂ both; the triple product is the determinant of the rows; a swap changes its sign; coplanar ⇔ 0
+  for (let t = 0; t < 80; t++) {
+    const u = [0, 1, 2].map(() => F(R.int(-5, 5))), v = [0, 1, 2].map(() => F(R.int(-5, 5))), w = [0, 1, 2].map(() => F(R.int(-5, 5)));
+    const uv = cross(u, v);
+    ok(dot(uv, u).isZero() && dot(uv, v).isZero(), 'u × v ⟂ u, v');
+    ok(triple(u, v, w).eq(det([u, v, w])) && triple(v, u, w).eq(triple(u, v, w).neg()), 'a·(b × c) = det of the rows; a swap changes the sign');
+    const s = F(R.int(-3, 3)), r = F(R.int(-3, 3)), cop = u.map((x, i) => x.mul(s).add(v[i].mul(r)));
+    ok(triple(u, v, cop).isZero(), 'a combination of the other two: volume 0');
+  }
+});
+test('Shortcuts and checks hold (Module 2) on random complex matrices, and fail where the cards say they do', () => {
+  const R = LA.rng(20261212), z = (a, b) => simp(new Cx(F(a), F(b)));
+  const rz = () => z(R.int(-3, 3), R.int(-3, 3)), rmz = (m, n) => Array.from({ length: m }, () => Array.from({ length: n }, rz));
+  const conjOf = (x) => (x instanceof Cx ? x.conj() : x), abs2 = (x) => (x instanceof Cx ? x.abs2() : x.mul(x)), isReal = (x) => !(x instanceof Cx) || x.isReal();
+  let atComplex = 0;
+  for (let t = 0; t < 150; t++) {
+    const m = R.int(1, 3), n = R.int(1, 3), p = R.int(1, 3), A = rmz(m, n), B = rmz(n, p), c = rz();
+    ok(eqM(H(mul(A, B)), mul(H(B), H(A))) && eqM(H(H(A)), A) && eqM(H(A.map((r) => r.map((x) => simp(c.mul(x))))), H(A).map((r) => r.map((x) => simp(conjOf(c).mul(x))))), '(AB)* = B*A*, (A*)* = A, (cA)* = c̄A*');
+    ok(H(A).every((r, i) => r.every((x, j) => simp(x).eq(simp(conjOf(A[j][i]))))), 'entry (i, j) of A* is the conjugate of entry (j, i)');
+    const AA = mul(H(A), A);
+    ok(LA.isHermitian(AA) && AA.every((r, j) => isReal(simp(r[j])) && simp(r[j]).eq(simp(A.reduce((s, row) => s.add(abs2(row[j])), F0)))), 'A*A is Hermitian, its diagonal the column sums of |a|²');
+    if (A.length >= 1 && mul(T(A), A).some((r, j) => !isReal(simp(r[j])))) atComplex++;
+    // determinants with conjugates
+    const k = R.int(1, 3), S = rmz(k, k), d = simp(det(S));
+    ok(simp(det(H(S))).eq(simp(conjOf(d))) && simp(det(T(S))).eq(d) && simp(det(S.map((r) => r.map((x) => simp(c.mul(x)))))).eq(simp(c.pow(k).mul(d))), '|A*| = conj|A|, |Aᵀ| = |A|, |cA| = cᵏ|A|');
+    ok(isReal(simp(det(mul(H(S), S)))) && simp(det(mul(H(S), S))).eq(simp(abs2(d))), '|A*A| = ||A||², real and ≥ 0');
+  }
+  ok(atComplex > 50, 'AᵀA (unlike A*A) often has a complex diagonal: ' + atComplex);
+  // Hermitian matrices: a real diagonal, conjugate pairs, a real determinant; a complex symmetric matrix is not Hermitian
+  for (let t = 0; t < 80; t++) {
+    const n = R.int(2, 4), Hm = Array.from({ length: n }, () => Array(n).fill(F0));
+    for (let i = 0; i < n; i++) { Hm[i][i] = F(R.int(-4, 4)); for (let j = i + 1; j < n; j++) { Hm[i][j] = rz(); Hm[j][i] = simp(conjOf(Hm[i][j])); } }
+    ok(LA.isHermitian(Hm) && isReal(simp(det(Hm))), 'a Hermitian matrix has a real determinant');
+    const Sy = Hm.map((r, i) => r.map((x, j) => (j < i ? Hm[j][i] : x)));
+    if (Sy.some((r) => r.some((x) => !isReal(simp(x))))) ok(!LA.isHermitian(Sy), 'a symmetric matrix with complex entries off the diagonal is not Hermitian');
+  }
+  // unitary: U*U = I, orthonormal columns, ||U|| = 1; a scalar factor comes out squared
+  for (const [a, b, c] of [[3, 4, 5], [5, 12, 13], [8, 15, 17]]) {
+    const p = F(a, c), q = F(b, c);
+    for (const U of [[[p, simp(new Cx(F0, q.neg()))], [simp(new Cx(F0, q.neg())), p]], [[p, q.neg()], [q, p]], [[simp(new Cx(F0, p)), q], [q.neg(), simp(new Cx(F0, p.neg()))]]]) {
+      ok(LA.isIdentity(mul(H(U), U)) && simp(abs2(simp(det(U)))).eq(F1), 'U*U = I and ||U|| = 1');
+      ok(simp(U.reduce((s, r) => s.add(conjOf(r[0]).mul(r[1])), F0)).isZero(), 'the columns of a unitary matrix are orthogonal');
+    }
+  }
+  const Mm = [[F1, LA.I], [LA.I, F1]], half = F(1, 2);
+  ok(eqM(mul(H(Mm), Mm), [[F(2), F0], [F0, F(2)]]) && LA.isIdentity(mul(H(Mm), Mm).map((r) => r.map((x) => simp(half.mul(x))))), '(M/√2)*(M/√2) = ½M*M = I');
+  ok(!LA.isIdentity(mul(H(Mm), Mm)), 'forgetting to square the factor gives 2I, not I');
+});
+test('Shortcuts and checks hold (Module 3) on random invertible matrices, and fail where the cards say they do', () => {
+  const R = LA.rng(20261213);
+  const rm = (m, n) => Array.from({ length: m }, () => Array.from({ length: n }, () => F(R.int(-4, 5))));
+  let prodWrong = 0, scaleWrong = 0, sideWrong = 0, adjWrong = 0, tries = 0;
+  for (let t = 0; t < 400 && tries < 150; t++) {
+    const n = R.int(2, 4), A = rm(n, n), B = rm(n, n), dA = det(A), dB = det(B);
+    if (dA.isZero() || dB.isZero()) continue;
+    tries++;
+    const Ai = inv(A), Bi = inv(B), k = F(R.nz(-3, 4));
+    ok(isIdentity(mul(A, Ai)) && isIdentity(mul(Ai, A)), 'AA⁻¹ = A⁻¹A = I');
+    ok(det(Ai).eq(dA.inv()), '|A⁻¹| = 1/|A|');
+    ok(eqM(inv(mul(A, B)), mul(Bi, Ai)) && eqM(inv(T(A)), T(Ai)) && eqM(inv(scale(k, A)), scale(k.inv(), Ai)), '(AB)⁻¹ = B⁻¹A⁻¹, (Aᵀ)⁻¹ = (A⁻¹)ᵀ, (kA)⁻¹ = A⁻¹/k');
+    if (!eqM(inv(mul(A, B)), mul(Ai, Bi))) prodWrong++;
+    if (!k.eq(F1) && !k.eq(F(-1)) && !eqM(inv(scale(k, A)), scale(k, Ai))) scaleWrong++;
+    // the adjugate: entry (i, j) of A⁻¹ is C_ji / |A|; A adj A = |A| I
+    const C = A.map((r, i) => r.map((_, j) => F((i + j) % 2 ? -1 : 1).mul(det(minor(A, i, j)))));
+    ok(eqM(Ai, T(C).map((r) => r.map((x) => x.div(dA)))) && eqM(mul(A, T(C)), scale(dA, eye(n))), '(A⁻¹)_ij = C_ji/|A|, and A adj A = |A|I');
+    if (!eqM(Ai, C.map((r) => r.map((x) => x.div(dA))))) adjWrong++;
+    // AX = B and XA = B
+    const Bm = rm(n, R.int(1, 3)), X = mul(Ai, Bm), Bt = rm(R.int(1, 3), n), Y = mul(Bt, Ai);
+    ok(eqM(mul(A, X), Bm) && eqM(mul(Y, A), Bt), 'AX = B gives X = A⁻¹B; XA = B gives X = BA⁻¹');
+    const Bq = rm(n, n);
+    if (!eqM(mul(A, mul(Bq, Ai)), Bq)) sideWrong++;
+  }
+  ok(tries >= 150, 'enough invertible pairs: ' + tries);
+  ok(prodWrong > 120 && scaleWrong > 100 && adjWrong > 120 && sideWrong > 120, '(AB)⁻¹ ≠ A⁻¹B⁻¹, (kA)⁻¹ ≠ kA⁻¹, C_ij/|A| and BA⁻¹ for AX = B are usually wrong: ' + [prodWrong, scaleWrong, adjWrong, sideWrong]);
+  // the 2×2 formula, Cayley–Hamilton, the inverse and powers from it
+  for (let t = 0; t < 150; t++) {
+    const [a, b, c, d] = [0, 1, 2, 3].map(() => F(R.int(-6, 6))), A = [[a, b], [c, d]], dA = a.mul(d).sub(b.mul(c)), tr = a.add(d);
+    ok(eqM(add(sub(mul(A, A), scale(tr, A)), scale(dA, eye(2))), LA.zeros(2, 2)), 'A² − (tr A)A + |A|I = O');
+    if (dA.isZero()) continue;
+    ok(eqM(inv(A), [[d, b.neg()], [c.neg(), a]].map((r) => r.map((x) => x.div(dA)))) && eqM(inv(A), scale(dA.inv(), sub(scale(tr, eye(2)), A))), 'the 2×2 formula, and A⁻¹ = ((tr A)I − A)/|A|');
+    let P = mul(A, A), p = tr, q = dA.neg(); // A^k = p A + q I
+    for (let kk = 3; kk <= 6; kk++) { P = mul(P, A); const np = tr.mul(p).add(q), nq = dA.neg().mul(p); p = np; q = nq; ok(eqM(P, add(scale(p, A), scale(q, eye(2)))), 'A^' + kk + ' from the relation'); }
+  }
+  // (I − N)⁻¹ = I + N + N² when N³ = O; |A| = ±1 gives an integer inverse
+  for (let t = 0; t < 60; t++) {
+    const N = mat([[0, R.int(-3, 3), R.int(-3, 3)], [0, 0, R.int(-3, 3)], [0, 0, 0]]);
+    ok(eqM(mul(mul(N, N), N), LA.zeros(3, 3)) && eqM(inv(sub(eye(3), N)), add(add(eye(3), N), mul(N, N))), '(I − N)⁻¹ = I + N + N²');
+    const U = LA.randUnimodular(R, R.int(2, 4), 3);
+    ok(det(U).abs().eq(F1) && inv(U).every((r) => r.every((x) => x.d === 1n)), '|A| = ±1: an integer inverse');
+  }
+});
+test('Shortcuts and checks hold (Module 4) on random linear maps, and fail where the cards say they do', () => {
+  const R = LA.rng(20261214), col = (v) => v.map((x) => [x]);
+  const rv = (n) => Array.from({ length: n }, () => F(R.int(-5, 5)));
+  let sideWrong = 0, tries = 0;
+  for (let t = 0; t < 300 && tries < 120; t++) {
+    const n = R.int(2, 3), A = Array.from({ length: n }, () => rv(n));
+    const p = rv(n), q = rv(n), a = F(R.int(-3, 3)), b = F(R.int(-3, 3));
+    const T = (v) => mul(A, col(v)).map((r) => r[0]);
+    ok(T(p.map((x, i) => a.mul(x).add(b.mul(q[i])))).every((x, i) => x.eq(a.mul(T(p)[i]).add(b.mul(T(q)[i])))), 'T(αp + βq) = αT(p) + βT(q)');
+    ok(T(q.map((x, i) => x.sub(p[i]))).every((x, i) => x.eq(T(q)[i].sub(T(p)[i]))), 'a parallelogram: R′ = Q′ − P′');
+    ok([0, 1, 2].slice(0, n).every((j) => T(p.map((_, k) => (k === j ? F1 : F0))).every((x, i) => x.eq(A[i][j]))), 'column j of A is T(e_j)');
+    // A from images of points: A = M′M⁻¹, and AM = M′; M⁻¹M′ is usually wrong
+    const Mm = Array.from({ length: n }, () => rv(n));
+    if (det(Mm).isZero()) continue;
+    tries++;
+    const Mp = mul(A, Mm), Ab = mul(Mp, inv(Mm));
+    ok(eqM(Ab, A) && eqM(mul(Ab, Mm), Mp), 'A = M′M⁻¹ gives back the map, and AM = M′');
+    if (!eqM(mul(inv(Mm), Mp), A)) sideWrong++;
+    // a preimage solves Ax = w
+    if (!det(A).isZero()) { const w = rv(n), x = mul(inv(A), col(w)); ok(eqM(mul(A, x), col(w)), 'the preimage of w solves Ax = w'); }
+  }
+  ok(tries >= 100 && sideWrong > 90, 'A = M⁻¹M′ is usually wrong: ' + sideWrong + ' of ' + tries);
+  // reflections and projections in lines y = mx; quarter turns; orthogonal maps keep lengths and dot products
+  for (const m of [F0, F1, F(2), F(-1, 3), F(3, 4)]) {
+    const k = F1.div(F1.add(m.mul(m))), Rf = [[F1.sub(m.mul(m)), F(2).mul(m)], [F(2).mul(m), m.mul(m).sub(F1)]].map((r) => r.map((x) => x.mul(k))), P = [[F1, m], [m, m.mul(m)]].map((r) => r.map((x) => x.mul(k)));
+    ok(isIdentity(mul(Rf, Rf)) && det(Rf).eq(F(-1)) && isIdentity(mul(T(Rf), Rf)), 'a reflection: A² = I, |A| = −1, orthogonal');
+    ok(eqM(mul(P, P), P) && det(P).isZero(), 'a projection: P² = P, |P| = 0');
+  }
+  const Q = mat([[0, -1], [1, 0]]);
+  ok(det(Q).eq(F1) && eqM(mul(Q, Q), scale(F(-1), eye(2))) && eqM(T(Q), mul(mul(Q, Q), Q)), 'R_{π/2}: |R| = 1, R_{π/2}² = R_π = −I, and clockwise R_{−π/2} = Rᵀ');
+  for (const [a, b, c] of [[3, 4, 5], [5, 12, 13], [7, 24, 25]]) {
+    for (const A of [[[F(a, c), F(-b, c)], [F(b, c), F(a, c)]], [[F(a, c), F(b, c)], [F(b, c), F(-a, c)]]]) {
+      ok(isIdentity(mul(T(A), A)) && det(A).abs().eq(F1), 'AᵀA = I and |A| = ±1');
+      for (let t = 0; t < 10; t++) { const x = rv(2), y = rv(2), Ax = mul(A, col(x)), Ay = mul(A, col(y)); ok(dot(Ax.map((r) => r[0]), Ay.map((r) => r[0])).eq(dot(x, y)), 'an orthogonal map keeps dot products (and so lengths)'); }
+    }
+  }
+  // linear or not: a constant fails T(0) = 0; a product passes it and still fails T(2u) = 2T(u)
+  const S = (x, y) => [x.add(F1), y], U = (x, y) => [x.mul(y), F0], u = [F(2), F(3)];
+  ok(!S(F0, F0).every((x) => x.isZero()) && U(F0, F0).every((x) => x.isZero()) && !U(u[0].mul(F(2)), u[1].mul(F(2))).every((x, i) => x.eq(U(u[0], u[1])[i].mul(F(2)))), 'T(0) = 0 rules out a constant, not a product');
+});
+test('Shortcuts and checks hold (Module 6) on random systems, and fail where the cards say they do', () => {
+  const R = LA.rng(20261215), col = (v) => v.map((x) => [x]);
+  const seen = { none: 0, unique: 0, indeterminate: 0 };
+  for (let t = 0; t < 300; t++) {
+    const m = R.int(2, 4), n = R.int(2, 4);
+    // build A with a chosen rank so every case turns up
+    const r = R.int(1, Math.min(m, n)), Bm = Array.from({ length: m }, () => Array.from({ length: r }, () => F(R.int(-3, 3)))), Cm = Array.from({ length: r }, () => Array.from({ length: n }, () => F(R.int(-3, 3))));
+    const A = mul(Bm, Cm), b = R.chance(0.5) ? mul(A, col(Array.from({ length: n }, () => F(R.int(-3, 3))))).map((x) => x[0]) : Array.from({ length: m }, () => F(R.int(-4, 4)));
+    const s = solve(A, b), ra = rank(A), rab = rank(A.map((row, i) => row.concat([b[i]]))), want = ra < rab ? 'none' : ra === n ? 'unique' : 'indeterminate';
+    ok(s.type === want, 'rank decides the case: ' + [ra, rab, n, s.type]);
+    seen[s.type]++;
+    if (s.type !== 'none') {
+      ok(eqM(mul(A, col(s.x)), col(b)), 'the particular root satisfies Ax = b');
+      ok(s.basis.length === n - ra && s.basis.every((v) => mul(A, col(v)).every((x) => x[0].isZero())), 'n − rank directions, each a root of Ax = 0');
+    }
+  }
+  ok(seen.none > 20 && seen.unique > 20 && seen.indeterminate > 20, 'every case turns up: ' + JSON.stringify(seen));
+  // homogeneous with more unknowns than equations: a non-trivial root
+  for (let t = 0; t < 60; t++) {
+    const m = R.int(1, 3), n = m + R.int(1, 2), A = Array.from({ length: m }, () => Array.from({ length: n }, () => F(R.int(-4, 4))));
+    const s = solve(A, Array(m).fill(F0));
+    ok(s.type === 'indeterminate' && s.basis.length >= 1 && s.basis.every((v) => v.some((x) => !x.isZero()) && mul(A, col(v)).every((x) => x[0].isZero())), 'more unknowns than equations: non-trivial roots');
+  }
+  // equal row sums: every root satisfies (row sum)·(x₁ + … + xₙ) = b₁ + … + bₙ; k on the diagonal and 1 elsewhere: |A| = (k + n − 1)(k − 1)ⁿ⁻¹
+  for (let n = 2; n <= 5; n++) for (const k of [-4, -3, -2, -1, 0, 1, 2, 3]) {
+    const A = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => F(i === j ? k : 1))), b = Array(n).fill(F1);
+    ok(det(A).eq(F(k + n - 1).mul(F(k - 1).pow(n - 1))), '|A| = (k + n − 1)(k − 1)^{n−1}');
+    const s = solve(A, b);
+    if (k + n - 1 === 0) ok(s.type === 'none', 'adding the equations gives 0 = n: no roots at k = 1 − n');
+    else if (k === 1) ok(s.type === 'indeterminate' && s.basis.length === n - 1, 'k = 1: one equation, n − 1 parameters');
+    else ok(s.type === 'unique' && s.x.every((x) => x.eq(F(1, k + n - 1))), 'otherwise unique, each unknown 1/(k + n − 1)');
+  }
+});
+test('Shortcuts and checks hold (Module 7) on random matrices, and fail where the cards say they do', () => {
+  const R = LA.rng(20261216);
+  let orderWrong = 0, flipWrong = 0, done = 0;
+  for (let t = 0; t < 400 && done < 120; t++) {
+    const n = R.int(2, 4), Lr = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? F1 : i > j ? F(R.int(-3, 3)) : F0)));
+    const dg = Array.from({ length: n }, () => F(R.nz(-4, 4))), sym = R.chance(0.5);
+    const Ur = sym ? T(Lr) : Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? F1 : j > i ? F(R.int(-3, 3)) : F0)));
+    const A = mul(mul(Lr, dg.map((d, i) => dg.map((_, j) => (i === j ? d : F0)))), Ur), f = ldu(A);
+    ok(f.ok && eqM(mul(mul(f.L, f.D), f.U), A) && eqM(f.L, Lr) && eqM(f.U, Ur), 'one elimination gives L, D and U, and LDU = A');
+    const minors = Array.from({ length: n }, (_, k) => det(A.slice(0, k + 1).map((r) => r.slice(0, k + 1))));
+    ok(f.pivots.every((p, k) => p.eq(minors[k].div(k ? minors[k - 1] : F1))) && det(A).eq(f.pivots.reduce((p, x) => p.mul(x), F1)), 'd_k = Δ_k/Δ_{k−1}, and |A| is the product of the pivots');
+    if (sym) {
+      const Li = inv(f.L), Dinv = f.D.map((r, i) => r.map((x, j) => (i === j ? F1.div(x) : F0))), Ai = mul(T(Li), mul(Dinv, Li));
+      ok(eqM(f.U, T(f.L)) && eqM(Ai, inv(A)) && isSymmetric(Ai), 'symmetric A: U = Lᵀ, A⁻¹ = (L⁻¹)ᵀD⁻¹L⁻¹, symmetric');
+      if (!eqM(mul(mul(Li, Dinv), inv(f.U)), inv(A))) orderWrong++;
+    }
+    done++;
+  }
+  ok(done >= 120 && orderWrong > 30, 'enough matrices, and L⁻¹D⁻¹U⁻¹ is usually wrong: ' + [done, orderWrong]);
+  // the 3×3 formulas for unit triangular inverses; flipping the signs alone is wrong once ac ≠ b·0
+  for (let t = 0; t < 150; t++) {
+    const [a, b, c] = [0, 1, 2].map(() => F(R.int(-5, 5)));
+    const L = [[F1, F0, F0], [a, F1, F0], [b, c, F1]], U = [[F1, a, b], [F0, F1, c], [F0, F0, F1]];
+    ok(eqM(inv(L), [[F1, F0, F0], [a.neg(), F1, F0], [a.mul(c).sub(b), c.neg(), F1]]) && eqM(inv(U), [[F1, a.neg(), a.mul(c).sub(b)], [F0, F1, c.neg()], [F0, F0, F1]]), 'the 3×3 formulas for L⁻¹ and U⁻¹');
+    if (!a.mul(c).isZero() && !eqM(inv(L), [[F1, F0, F0], [a.neg(), F1, F0], [b.neg(), c.neg(), F1]])) flipWrong++;
+  }
+  ok(flipWrong > 80, 'flipping the signs below the diagonal is wrong whenever ac ≠ 0: ' + flipWrong);
+  // a zero pivot before the last: no LDU without a row swap
+  ok(!ldu(mat([[0, 1, 2], [1, 2, 3], [2, 1, 0]])).ok && !ldu(mat([[1, 2, 0], [2, 4, 1], [1, 0, 1]])).ok && ldu(mat([[1, 2, 3], [2, 5, 7], [1, 3, 4]])).ok, 'Δ₁ = 0 or Δ₂ = 0: no LDU; a zero last pivot is allowed');
+});
+test('Every module has its 80/20 layer; Module 8’s checks hold on random matrices', () => {
+  const C = LA.CONTENT;
+  for (const id of ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7']) ok(C[id].core && C[id].shortcuts && C[id].checks, id + ': Core, shortcuts and checks');
+  ok(!C.m8.core && !C.m8.shortcuts && C.m8.checks && C.m8.checksNote, 'Module 8: checks only, with its note');
+  ok(C.m9.core && !C.m9.shortcuts && C.m9.checks && C.m9.core.every((k) => k.code), 'Module 9: a lighter layer of commands and checks');
+  const R = LA.rng(20261218);
+  for (let t = 0; t < 120; t++) {
+    // A = PDP⁻¹ with chosen eigenvalues: Av = λv for each column of P; the eigenvalues add to tr A and multiply to |A|
+    const n = R.int(2, 3), P = LA.randUnimodular(R, n, 2), lam = Array.from({ length: n }, () => F(R.int(-4, 5)));
+    const A = mul(mul(P, lam.map((l, i) => lam.map((_, j) => (i === j ? l : F0)))), inv(P));
+    for (let k = 0; k < n; k++) { const v = P.map((r) => [r[k]]); ok(eqM(mul(A, v), v.map((r) => [r[0].mul(lam[k])])), 'Av = λv'); }
+    ok(trace(A).eq(lam.reduce((s, l) => s.add(l), F0)) && det(A).eq(lam.reduce((p, l) => p.mul(l), F1)), 'the eigenvalues add to tr A and multiply to |A|');
   }
 });
 test('Overview: routes, deep links and the sidebar link each page marks', () => {

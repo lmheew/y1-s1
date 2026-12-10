@@ -754,10 +754,11 @@ try {
   {
     const probe = await newPage(browser, { width: 1280, height: 800 });
     await probe.page.goto(BASE + '#/'); await settle(probe.page);
-    const LAYERS = await probe.page.evaluate(() => Object.keys(LA.CONTENT).filter((k) => /^m\d$/.test(k) && LA.CONTENT[k].core).map((k) => ({ id: k, core: LA.CONTENT[k].core.length, shortcuts: LA.CONTENT[k].shortcuts.length, checks: LA.CONTENT[k].checks.length, types: LA.CONTENT[k].types.length })));
+    const LAYERS = await probe.page.evaluate(() => Object.keys(LA.CONTENT).filter((k) => /^m\d$/.test(k) && (LA.CONTENT[k].core || LA.CONTENT[k].checks))
+      .map((k) => { const c = LA.CONTENT[k]; return { id: k, core: (c.core || []).length, shortcuts: (c.shortcuts || []).length, checks: c.checks.length, types: c.types.length }; }));
     await probe.ctx.close();
     if (!LAYERS.some((l) => l.id === 'm5')) bad('Module 5 has no 80/20 layer');
-    const NAV = 'Core 20%|Shortcuts|Checks|Rules|Question types|Worked example|Practice';
+    const NAVOF = (L) => [L.core && 'Core 20%', L.shortcuts && 'Shortcuts', 'Checks', 'Rules', 'Question types', 'Worked example', 'Practice'].filter(Boolean).join('|');
     const navState = (page) => page.evaluate(() => {
       const nav = document.querySelector('.secnav'), strip = nav.querySelector('.secnav-in'), cur = [...nav.querySelectorAll('a[aria-current="true"]')];
       return { cur: cur.map((a) => a.dataset.sec).join(','), top: Math.round(nav.getBoundingClientRect().top), bottom: Math.round(nav.getBoundingClientRect().bottom),
@@ -771,15 +772,17 @@ try {
       await page.goto(BASE + '#/' + L.id); await settle(page); await page.waitForTimeout(150);
       // the sections, in order, with every item at its own anchor
       const st = await page.evaluate((mid) => {
-        const order = ['core', 'shortcuts', 'checks', 'big', 'rules', 'types', 'worked', 'practice'].map((id) => document.getElementById(id));
+        const order = ['core', 'shortcuts', 'checks', 'big', 'rules', 'types', 'worked', 'practice'].map((id) => document.getElementById(id)).filter(Boolean);
         const ids = (pre) => [...document.querySelectorAll('[id^="' + mid + '-' + pre + '-"]')].map((e) => e.id);
         return { all: order.every(Boolean), inOrder: order.every((el, i) => !i || (order[i - 1] && (order[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING))),
           nav: [...document.querySelectorAll('.secnav a')].map((a) => a.textContent).join('|'), hrefs: [...document.querySelectorAll('.secnav a')].every((a) => a.getAttribute('href') === '#/' + mid + '/' + a.dataset.sec),
           core: ids('core'), short: ids('short'), check: ids('check'), flow: [...document.querySelectorAll('#types details')].map((d) => [...d.querySelectorAll('.flow-step > .mlbl')].map((x) => x.textContent).join('>')),
           links: [...document.querySelectorAll('.core-go')].map((a) => a.dataset.goto).filter((g) => !document.getElementById(g)), full: !!document.getElementById('full') };
       }, L.id);
-      if (!st.all || !st.inOrder || !st.full) bad(tag + ': the sections are missing or out of order ' + JSON.stringify(st));
-      if (st.nav !== NAV || !st.hrefs) bad(tag + ': section nav ' + st.nav);
+      const wantSecs = ['core', 'shortcuts', 'checks'].filter((x) => (x === 'core' ? L.core : x === 'shortcuts' ? L.shortcuts : L.checks));
+      const have = await page.evaluate(() => ['core', 'shortcuts', 'checks'].filter((x) => document.getElementById(x)));
+      if (!st.all || !st.inOrder || !st.full || have.join() !== wantSecs.join()) bad(tag + ': the sections are missing or out of order ' + JSON.stringify([st, have]));
+      if (st.nav !== NAVOF(L) || !st.hrefs) bad(tag + ': section nav ' + st.nav);
       const want = (pre, n) => Array.from({ length: n }, (_, i) => L.id + '-' + pre + '-' + (i + 1)).join();
       if (st.core.join() !== want('core', L.core) || st.short.join() !== want('short', L.shortcuts) || st.check.join() !== want('check', L.checks)) bad(tag + ': item anchors ' + JSON.stringify([st.core, st.short, st.check]));
       if (st.flow.length !== L.types || st.flow.some((f) => f !== 'Method>Trick>Check>Common slip')) bad(tag + ': question types are not laid out Method → Trick → Check → Common slip: ' + st.flow.join(' / '));
@@ -787,7 +790,7 @@ try {
       // the nav: sticky below the top bar; a click scrolls to its section, marks it, keeps the address
       let n = await navState(page);
       if (n.pos !== 'sticky') bad(tag + ': the section nav is not sticky');
-      for (const sec of ['types', 'checks', 'worked', 'core']) {
+      for (const sec of ['types', 'checks', 'worked', L.core ? 'core' : 'checks']) {
         await page.click('.secnav a[data-sec="' + sec + '"]'); await still(page); await page.waitForTimeout(250);
         n = await navState(page);
         const t = await topOf(page, sec), hash = await page.evaluate(() => location.hash);
@@ -805,14 +808,16 @@ try {
       n = await navState(page);
       if (n.cur !== 'practice' || !n.inView) bad(tag + ': the end of the page marks "' + n.cur + '"');
       await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(250);
-      if (!['', 'core'].includes((await navState(page)).cur)) bad(tag + ': the top of the page marks "' + (await navState(page)).cur + '"');
+      if (!['', L.core ? 'core' : L.shortcuts ? 'shortcuts' : 'checks'].includes((await navState(page)).cur)) bad(tag + ': the top of the page marks "' + (await navState(page)).cur + '"');
       // a Core item's link opens its question type in place: no new page, the details open, the pulse
+      if (L.core) {
       const goto = await page.$eval('#' + L.id + '-core-1 .core-go', (a) => a.dataset.goto);
       await page.evaluate((g) => { const d = document.getElementById(g); if (d && d.tagName === 'DETAILS') d.open = false; }, goto);
       const hist = await page.evaluate(() => history.length);
       await page.click('#' + L.id + '-core-1 .core-go'); await still(page); await page.waitForTimeout(150);
       const g = await page.evaluate((id) => { const el = document.getElementById(id), b = el.getBoundingClientRect(); return { open: el.tagName !== 'DETAILS' || el.open, pulse: el.classList.contains('la-target'), top: Math.round(b.top), hash: location.hash, hist: history.length }; }, goto);
       if (!g.open || !g.pulse || g.top < 0 || g.top > 220 || g.hash !== '#/' + L.id || g.hist !== hist) bad(tag + ': the Core link to ' + goto + ': ' + JSON.stringify(g));
+      }
       // Expand all opens every question type
       await page.evaluate(() => document.querySelectorAll('#types details').forEach((d) => { d.open = false; }));
       await page.click('#types [data-action="expand-all"]'); await page.waitForTimeout(150);
@@ -823,7 +828,7 @@ try {
     // deep links straight to the new anchors (and to a folded question type) land on them with the pulse
     for (const L of LAYERS) for (const [w, h] of [[1280, 800], [390, 844]]) {
       const { ctx, page } = await newPage(browser, { width: w, height: h });
-      for (const a of [L.id + '-core-2', L.id + '-short-' + L.shortcuts, L.id + '-check-1', L.id + '-type-' + L.types, 'shortcuts']) {
+      for (const a of [L.core && L.id + '-core-2', L.shortcuts && L.id + '-short-' + L.shortcuts, L.id + '-check-1', L.id + '-type-' + L.types, 'checks'].filter(Boolean)) {
         await page.goto(BASE + '#/' + L.id + '/' + a); await settle(page); await page.waitForTimeout(100); await still(page);
         const d = await page.evaluate((id) => { const el = document.getElementById(id), b = el.getBoundingClientRect(), nav = document.querySelector('.secnav').getBoundingClientRect();
           return { target: el.classList.contains('la-target'), open: el.tagName !== 'DETAILS' || el.open, top: Math.round(b.top), below: b.top >= nav.bottom - 2, cur: (document.querySelector('#sidebar [aria-current="page"]') || {}).dataset }; }, a);

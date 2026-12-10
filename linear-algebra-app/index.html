@@ -177,6 +177,7 @@
   @media (max-width: 639px) { ol.steps > li { padding-left: 2.3rem; padding-right: .6rem; } ol.steps > li::before { left: .5rem; } } /* phones: more room for formulas */
 
   #main:focus { outline: none; }
+  .glue { white-space: nowrap; } /* inline maths and the punctuation after it */
   /* MATLAB code and output, Live Script style */
   .mcode, .mout { font: 500 .82rem/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow-x: auto; margin: .55rem 0 0; padding: .6rem .85rem; border-radius: .7rem; }
   .mcode { background: var(--inset-bg); border: 1px solid var(--line); border-left: 3px solid var(--accent); color: var(--fg-strong); }
@@ -1594,6 +1595,7 @@ C.m1.types = [
     tricks: [String.raw`Transposing flips the size, so $A^{T}A$ ($n\times n$) and $AA^{T}$ ($m\times m$) are always defined — and have different sizes.`,
       String.raw`$X^{2}$ is defined only for square $X$.`,
       String.raw`(row) × (column) is a $1\times1$ number; (column) × (row) is a whole $n\times n$ matrix.`],
+    check: String.raw`Each product you computed must have (rows of the left factor) $\times$ (columns of the right factor) entries.`,
     mistakes: [String.raw`Assuming $BA$ is defined because $AB$ is.`, String.raw`Writing the size of $XY$ with the inner numbers.`, String.raw`Multiplying before checking sizes, then running out of entries halfway.`] },
   { name: 'Sums, scalar multiples and transposes',
     looks: String.raw`“Compute $2A - 3B^{T}$” or “$(A + B)^{T}$” or “Find $X$ with $2X + A = B^{T}$.”`,
@@ -1601,7 +1603,8 @@ C.m1.types = [
       String.raw`Check that the terms have the same size.`,
       String.raw`Multiply <em>every</em> entry by its scalar.`,
       String.raw`Add or subtract entry by entry. For an equation like $2X + A = B^{T}$, solve as with numbers: $X = \tfrac12(B^{T} - A)$.`],
-    tricks: [String.raw`Do the scalar and the sum in one go per entry: $2a_{ij} - 3b_{ji}$.`, String.raw`Check one entry with $(2A - 3B^{T})^{T} = 2A^{T} - 3B$.`],
+    tricks: [String.raw`Do the scalar and the sum in one go per entry: $2a_{ij} - 3b_{ji}$.`],
+    check: String.raw`Check one entry with $(2A - 3B^{T})^{T} = 2A^{T} - 3B$.`,
     mistakes: [String.raw`Changing the sign of only the first entry when subtracting.`, String.raw`Transposing a $2\times3$ into another $2\times3$.`] },
   { name: 'Products, and AB ≠ BA',
     looks: String.raw`“Compute $AB$ and $BA$. Do $A$ and $B$ commute?” or “Find all $B$ that commute with $A$.”`,
@@ -1611,26 +1614,27 @@ C.m1.types = [
       String.raw`Compare $AB$ and $BA$ entry by entry (or note that their sizes differ). For “all $B$ that commute”, write $B$ with unknown entries, set $AB = BA$ and solve the equations.`],
     tricks: [String.raw`A row of $AB$ is (that row of $A$)$\,B$; a column is $A\,$(that column of $B$). Use this when only one row or column is asked for.`,
       String.raw`A diagonal matrix on the left scales rows, on the right scales columns.`,
-      String.raw`Check: $\operatorname{tr}(AB) = \operatorname{tr}(BA)$ even when $AB\ne BA$, and $(AB)^{T} = B^{T}A^{T}$.`,
       String.raw`A zero row in $A$ gives a zero row in $AB$.`],
+    check: String.raw`$\operatorname{tr}(AB) = \operatorname{tr}(BA)$ even when $AB\ne BA$, and $(AB)^{T} = B^{T}A^{T}$.`,
     mistakes: [String.raw`Multiplying entry by entry.`, String.raw`“$AB = O$, so $A = O$ or $B = O$” — false for matrices.`, String.raw`$(AB)^{T} = A^{T}B^{T}$ — the order must reverse.`] },
   { name: 'Powers and a formula for Aⁿ',
     looks: String.raw`“Find $A^{2}$, $A^{3}$ and guess $A^{n}$. Compute $A^{10}$.”`,
     steps: [String.raw`Compute $A^{2} = AA$ and $A^{3} = A^{2}A$ carefully.`,
       String.raw`Watch each entry as a function of $n$: constant, $kn$, $2^{n}$, $2^{n}-1$, …`,
-      String.raw`State $A^{n}$ and check it against $n = 1, 2, 3$.`,
+      String.raw`State $A^{n}$.`,
       String.raw`If a proof is asked for: assume the formula for $n$ and show $A^{n}A$ has the same form with $n+1$ (induction).`],
     tricks: [String.raw`Diagonal: raise each diagonal entry to the power. $\begin{pmatrix}1&k\\0&1\end{pmatrix}^{n} = \begin{pmatrix}1&nk\\0&1\end{pmatrix}$.`,
       String.raw`Zeros on and below the diagonal (strictly triangular, $n\times n$): $A^{n} = O$.`,
       String.raw`$A = aI + N$ with $N^{2} = O$: since $I$ commutes with everything, $A^{n} = a^{n}I + na^{n-1}N$.`,
       String.raw`$A^{4} = (A^{2})^{2}$, $A^{8} = (A^{4})^{2}$: square repeatedly.`],
+    check: String.raw`Check the formula against $n = 1, 2, 3$.`,
     mistakes: [String.raw`Raising each entry to the power (only right for diagonal matrices).`, String.raw`Using $(A+B)^{2} = A^{2} + 2AB + B^{2}$ without checking $AB = BA$.`] },
   { name: 'Diagonal, triangular and symmetric matrices',
     looks: String.raw`“Find $x, y, z$ so that $A$ is symmetric.” “Show that $AA^{T}$ is symmetric.” “Is the product of two upper triangular matrices upper triangular?”`,
     steps: [String.raw`Symmetric means $A^{T} = A$, i.e. $a_{ij} = a_{ji}$.`,
       String.raw`Write one equation per pair of mirror entries ($3$ pairs for $3\times3$).`,
-      String.raw`Solve them (use earlier answers in later equations).`,
-      String.raw`Substitute back and check the matrix is a mirror image across the diagonal.`],
+      String.raw`Solve them (use earlier answers in later equations).`],
+    check: String.raw`Substitute back: the matrix must be a mirror image across the diagonal.`,
     tricks: [String.raw`Diagonal entries are free: they never give an equation.`,
       String.raw`One-line proofs with the transpose rules: $(AA^{T})^{T} = (A^{T})^{T}A^{T} = AA^{T}$; $(A + A^{T})^{T} = A^{T} + A$.`,
       String.raw`Two symmetric matrices have a symmetric product exactly when they commute: $(AB)^{T} = B^{T}A^{T} = BA$.`],
@@ -1641,8 +1645,8 @@ C.m1.types = [
       String.raw`$\cos\theta = \dfrac{\mathbf u\cdot\mathbf v}{\|\mathbf u\|\,\|\mathbf v\|}$, kept exact with surds.`,
       String.raw`$\mathbf u\times\mathbf v$ from the symbolic determinant, expanded along the first row: $+\mathbf i$, $-\mathbf j$, $+\mathbf k$.`,
       String.raw`Area of the parallelogram $= \|\mathbf u\times\mathbf v\|$; the triangle is half.`],
-    tricks: [String.raw`Check $\mathbf u\times\mathbf v$ by dotting it with $\mathbf u$ and with $\mathbf v$: both must be $0$.`,
-      String.raw`Components cycle: first uses indices $2,3$, second $3,1$, third $1,2$.`,
+    check: String.raw`Dot $\mathbf u\times\mathbf v$ with $\mathbf u$ and with $\mathbf v$: both must be $0$.`,
+    tricks: [String.raw`Components cycle: first uses indices $2,3$, second $3,1$, third $1,2$.`,
       String.raw`$\mathbf u\cdot\mathbf v = 0$ ⇔ perpendicular; $\mathbf u\times\mathbf v = \mathbf 0$ ⇔ parallel.`],
     mistakes: [String.raw`Dropping the minus sign on the $\mathbf j$ component.`, String.raw`Giving $\cos\theta$ as a decimal.`, String.raw`Writing $\mathbf v\times\mathbf u = \mathbf u\times\mathbf v$ (it is the negative).`] },
   { name: 'Scalar triple product and volume',
@@ -1655,8 +1659,114 @@ C.m1.types = [
     tricks: [String.raw`Swapping two vectors only changes the sign, so the order doesn't matter for a volume.`,
       String.raw`If $t$ appears in one vector only, compute the cross product of the other two first: the condition is then linear in $t$.`,
       String.raw`A vector that is a combination of the other two ⇒ volume $0$ at once.`],
+    check: String.raw`A volume is never negative; for a coplanar value of $t$, put it back: the determinant must be $0$.`,
     mistakes: [String.raw`A negative “volume” (forgot the absolute value).`, String.raw`Using the points themselves instead of edge vectors for a tetrahedron.`, String.raw`Forgetting the $\tfrac16$.`] }
 ];
+
+/* ---------- Module 1's 80/20 layer: Core 20%, Exam shortcuts, Fast checks (examples computed here; LA.SHORT.m1.verify() checks them) ---------- */
+{
+  const { F, F0, F1, mat, mul, T, eqM, tex, texP, texMat, cross, dot, trace } = LA, { D, M } = LA.H_;
+  const SZ = (A) => A.length + '\\times ' + A[0].length;
+  const S1 = {
+    A: mat([[1, 0, 2], [-1, 3, 1]]), B: mat([[2, 1, 0], [0, 1, -1], [1, 0, 1]]), C: mat([[1], [2], [-1]]),
+    P: mat([[1, 2, 0], [3, -1, 2], [0, 1, 1]]), Q: mat([[2, 0, 1], [1, 1, 0], [-1, 2, 3]]),
+    Dg: mat([[2, 0, 0], [0, -1, 0], [0, 0, 3]]),
+    J: mat([[3, 1], [0, 3]]), N: mat([[0, 1], [0, 0]]),
+    a: (t) => [F1, t, F(2)], b: [F(2), F1, F0], c: [F0, F1, F1],
+    X: mat([[1, 2], [3, 4]]), Y: mat([[0, 1], [1, 1]]),
+    u: [F1, F(2), F(3)], v: [F(2), F0, F(-1)]
+  };
+  const pow = (A, n) => { let P = A; for (let k = 1; k < n; k++) P = mul(P, A); return P; };
+  const bc = cross(S1.b, S1.c), t0 = F(5, 2), uv = cross(S1.u, S1.v);
+  const row2 = mul([S1.P[1]], S1.Q)[0];
+  const names = { A: S1.A, B: S1.B, C: S1.C }, pairs = [];
+  for (const x of 'ABC') for (const y of 'ABC') pairs.push([x, y]);
+  const fits = (x, y) => names[x][0].length === names[y].length, nm = (x, y) => (x === y ? x + '^{2}' : x + y);
+  const sizeLine = (pred) => pairs.filter(([x, y]) => pred(fits(x, y))).map(([x, y]) => nm(x, y) + (fits(x, y) ? ':\\ ' + names[x].length + '\\times ' + names[y][0].length : '')).join(',\\quad ');
+  LA.CONTENT.m1.core = [
+    { title: 'Which products exist: the size rule',
+      line: String.raw`Write every size first. An $m\times n$ times an $n\times p$ exists only when the inner numbers match, and it is $m\times p$.`,
+      formula: String.raw`(m\times n)(n\times p) = m\times p`,
+      why: '3 of the 4 past papers ask for the products of given matrices of different sizes (the AY2024 Christmas exam: every product that exists), and so did Quiz 11.', to: 'type-1' },
+    { title: 'The row–column rule, and AB ≠ BA',
+      line: String.raw`Entry $(i, j)$ of $AB$ is row $i$ of $A$ times column $j$ of $B$. The order matters.`,
+      formula: String.raw`(AB)_{ij} = \sum_{k} a_{ik}b_{kj},\qquad AB \ne BA\ \text{in general}`,
+      why: 'Every product in those 3 papers, and in Quizzes 11 and 13, is worked out this way.', to: 'type-3' },
+    { title: 'Transposes, and the transpose of a product',
+      line: String.raw`Rows become columns; a product's transpose reverses the order.`,
+      formula: String.raw`(A^{T})_{ij} = a_{ji},\qquad (AB)^{T} = B^{T}A^{T}`,
+      why: 'Products with a transpose, such as PᵀP, are in 2 of the 4 past papers; Quiz 11 asked a transpose and a combination of two matrices.', to: 'rule-3' },
+    { title: 'Scalar triple product and volume',
+      line: String.raw`Three vectors in the rows of a $3\times3$: the absolute value of its determinant is the volume, and $0$ means coplanar.`,
+      formula: String.raw`\mathbf a\cdot(\mathbf b\times\mathbf c) = \begin{vmatrix} a_1 & a_2 & a_3\\ b_1 & b_2 & b_3\\ c_1 & c_2 & c_3\end{vmatrix},\qquad V = \bigl|\mathbf a\cdot(\mathbf b\times\mathbf c)\bigr|`,
+      why: 'Quiz 11 asked a volume; none of the 4 past papers did.', to: 'type-7' }
+  ];
+  LA.CONTENT.m1.shortcuts = [
+    { title: 'Write the sizes first',
+      when: String.raw`Any question with several matrices to multiply: one line of sizes says which products exist and how big they are.`,
+      ex: '<p>' + M('A') + ' is ' + M(SZ(S1.A)) + ', ' + M('B') + ' is ' + M(SZ(S1.B)) + ', ' + M('C') + ' is ' + M(SZ(S1.C)) + ':</p>' +
+        D(sizeLine((f) => f)) + '<p>and ' + M(pairs.filter(([x, y]) => !fits(x, y)).map(([x, y]) => nm(x, y)).join(',\\ ')) + ' don’t exist.</p>',
+      not: String.raw`Sizes say whether a product exists, not what it is: $AB$ and $BA$ can both exist and still differ, and a product can be the zero matrix.`,
+      saves: String.raw`Starting a product that doesn't exist, and running out of entries halfway.` },
+    { title: 'One row (or column) of a product',
+      when: String.raw`Only one row, column or entry of $AB$ is asked for.`,
+      ex: '<p>With ' + M('{A = ' + texMat(S1.P) + '}') + ' and ' + M('{B = ' + texMat(S1.Q) + '}') + ', row 2 of ' + M('AB') + ' is row 2 of ' + M('A') + ' times ' + M('B') + ':</p>' +
+        D(texMat([S1.P[1]]) + texMat(S1.Q) + ' = ' + texMat([row2])),
+      not: String.raw`When the whole product is needed this is the same work, one row at a time.`,
+      saves: String.raw`The other rows: two thirds of a $3\times3$ product.` },
+    { title: 'A diagonal factor scales rows or columns',
+      when: String.raw`One factor of a product is diagonal: on the left it scales the rows, on the right the columns.`,
+      ex: '<p>With ' + M('{D = ' + texMat(S1.Dg) + '}') + ' and the ' + M('A') + ' above:</p>' + D('DA = ' + texMat(mul(S1.Dg, S1.P)) + ',\\qquad AD = ' + texMat(mul(S1.P, S1.Dg))),
+      not: String.raw`Only for a diagonal factor: a triangular one mixes rows (or columns) as well.`,
+      saves: String.raw`A whole multiplication.` },
+    { title: String.raw`Powers of $aI + N$ when $N^{2} = O$`,
+      when: String.raw`A matrix is a multiple of $I$ plus a part $N$ with $N^{2} = O$, such as $\begin{pmatrix}a & k\\ 0 & a\end{pmatrix}$.`,
+      ex: D(texMat(S1.J) + '^{5} = 3^{5}I + 5\\cdot 3^{4}N = ' + texMat(pow(S1.J, 5))) + '<p>with ' + M('{N = ' + texMat(S1.N) + '}') + '.</p>',
+      not: String.raw`Only when $N^{2} = O$ and the two parts commute. $aI$ commutes with everything; for $A = B + N$ with $B$ not a multiple of $I$ the formula fails.`,
+      saves: String.raw`Four multiplications for $A^{5}$, nine for $A^{10}$.` },
+    { title: 'Coplanar with a letter: cross the two known vectors first',
+      when: String.raw`Three vectors with a letter $t$ in one of them: find the $t$ that makes them coplanar.`,
+      ex: '<p>' + M('\\mathbf a = (1,\\ t,\\ 2)') + ', ' + M('\\mathbf b = ' + LA.texTuple(S1.b)) + ', ' + M('\\mathbf c = ' + LA.texTuple(S1.c)) + ':</p>' +
+        D('\\mathbf b\\times\\mathbf c = ' + LA.texTuple(bc) + ',\\qquad \\mathbf a\\cdot(\\mathbf b\\times\\mathbf c) = 1 - 2t + 4 = 5 - 2t') + '<p>so they are coplanar exactly when ' + M('t = ' + tex(t0)) + '.</p>',
+      not: String.raw`If the letter is in two of the vectors the condition isn't linear: expand the whole determinant.`,
+      saves: String.raw`A $3\times3$ determinant with a letter in it.` }
+  ];
+  LA.CONTENT.m1.checks = [
+    { title: 'The size of the answer',
+      how: String.raw`A product's size is the outer numbers: a $2\times3$ times a $3\times1$ must be a $2\times1$ column.`,
+      ex: '<p>Above, ' + M('AC') + ' is ' + M(SZ(mul(S1.A, S1.C))) + ': two numbers in a column.</p>' },
+    { title: 'tr(AB) = tr(BA)',
+      how: String.raw`Even when $AB \ne BA$ their diagonals have the same sum: compare the traces of the two products you computed.`,
+      ex: D('AB = ' + texMat(mul(S1.X, S1.Y)) + ',\\qquad BA = ' + texMat(mul(S1.Y, S1.X))) + '<p>are different, and both traces are ' + M(tex(trace(mul(S1.X, S1.Y)))) + ' ✓ (with ' + M('{A = ' + texMat(S1.X) + '}') + ', ' + M('{B = ' + texMat(S1.Y) + '}') + ').</p>' },
+    { title: 'A cross product is perpendicular to both',
+      how: String.raw`Dot $\mathbf u\times\mathbf v$ with $\mathbf u$ and with $\mathbf v$: both must be $0$.`,
+      ex: D('\\mathbf u = ' + LA.texTuple(S1.u) + ',\\ \\mathbf v = ' + LA.texTuple(S1.v) + ':\\quad \\mathbf u\\times\\mathbf v = ' + LA.texTuple(uv)) +
+        '<p>and ' + M('(\\mathbf u\\times\\mathbf v)\\cdot\\mathbf u = ' + tex(dot(uv, S1.u))) + ', ' + M('(\\mathbf u\\times\\mathbf v)\\cdot\\mathbf v = ' + tex(dot(uv, S1.v))) + ' ✓</p>' },
+    { title: 'A formula for Aⁿ at n = 1, 2, 3',
+      how: String.raw`Put $n = 1, 2, 3$ into your formula and compare with $A$, $A^{2}$, $A^{3}$.`,
+      ex: '<p>For the powers shortcut, ' + M('n = 2') + ' gives ' + M('3^{2}I + 2\\cdot 3N = ' + texMat(pow(S1.J, 2))) + ', which is ' + M('A^{2}') + ' ✓</p>' }
+  ];
+  LA.SHORT = LA.SHORT || {};
+  LA.SHORT.m1 = {
+    ex: S1,
+    verify() {
+      const throwsSize = (X, Y) => { try { mul(X, Y); return false; } catch (e) { return true; } };
+      const ok = (x, y) => (fits(x, y) ? !throwsSize(names[x], names[y]) && mul(names[x], names[y]).length === names[x].length && mul(names[x], names[y])[0].length === names[y][0].length : throwsSize(names[x], names[y]));
+      const formula = (n) => mat([[3 ** n, n * 3 ** (n - 1)], [0, 3 ** n]]);
+      return [
+        ['The size line: every product that exists, with its size, and the others throw', pairs.every(([x, y]) => ok(x, y)) && pairs.filter(([x, y]) => fits(x, y)).length === 4],
+        ['Row 2 of AB is row 2 of A times B', eqM([row2], [mul(S1.P, S1.Q)[1]])],
+        ['DA scales the rows of A, AD its columns', eqM(mul(S1.Dg, S1.P), S1.P.map((r, i) => r.map((x) => x.mul(S1.Dg[i][i])))) && eqM(mul(S1.P, S1.Dg), S1.P.map((r) => r.map((x, j) => x.mul(S1.Dg[j][j]))))],
+        ['(3I + N)⁵ = 3⁵I + 5·3⁴N, with N² = O', eqM(pow(S1.J, 5), formula(5)) && eqM(mul(S1.N, S1.N), mat([[0, 0], [0, 0]])) && eqM(S1.J, mat([[3, 1], [0, 3]]))],
+        ['b × c = (1, −2, 2), and a·(b × c) = 5 − 2t vanishes at t = 5/2', eqM([bc], [[F1, F(-2), F(2)]]) && [F(-1), F0, F(3), t0].every((t) => dot(S1.a(t), bc).eq(F(5).sub(F(2).mul(t)))) && dot(S1.a(t0), bc).isZero()],
+        ['AC is 2×1', mul(S1.A, S1.C).length === 2 && mul(S1.A, S1.C)[0].length === 1],
+        ['AB ≠ BA, and their traces agree', !eqM(mul(S1.X, S1.Y), mul(S1.Y, S1.X)) && trace(mul(S1.X, S1.Y)).eq(trace(mul(S1.Y, S1.X)))],
+        ['u × v is perpendicular to u and v', dot(uv, S1.u).isZero() && dot(uv, S1.v).isZero() && !uv.every((x) => x.isZero())],
+        ['The formula at n = 1, 2, 3 is A, A², A³', [1, 2, 3].every((n) => eqM(formula(n), pow(S1.J, n)))]
+      ];
+    }
+  };
+}
 
 /* The worked example: every matrix is computed with the library, and tests.mjs checks the expected values in LA.WORKED.m1. */
 C.m1.worked = function () {
@@ -1975,7 +2085,8 @@ C.m2.types = [
   { name: 'Conjugates, A* and products',
     looks: String.raw`“For $A = \dots$ find $\bar A$, $A^{T}$, $A^{*}$, $A^{T}A$ and $A^{*}A$.”`,
     steps: [String.raw`$\bar A$: flip the sign of every imaginary part.`, String.raw`$A^{T}$: rows become columns. $A^{*}$: both (in either order).`,
-      String.raw`Multiply row by column with $i^{2} = -1$.`, String.raw`Check: $A^{*}A$ must be Hermitian with a real, non-negative diagonal.`],
+      String.raw`Multiply row by column with $i^{2} = -1$.`],
+    check: String.raw`$A^{*}A$ must be Hermitian, with a real, non-negative diagonal.`,
     tricks: [String.raw`Do the diagonal of $A^{*}A$ first: $(A^{*}A)_{jj}$ is the sum of $|a_{kj}|^2$ down column $j$ — a free check.`,
       String.raw`Entry $(i,j)$ of $A^{*}$ is the conjugate of entry $(j,i)$ of $A$: write it down in one pass.`,
       String.raw`$(a+bi)(a-bi) = a^2+b^2$; $\ i\cdot i = -1$; $\ (-i)\cdot i = 1$.`],
@@ -1985,8 +2096,8 @@ C.m2.types = [
     steps: [String.raw`Diagonal entries must be real: set their imaginary parts to $0$.`,
       String.raw`For each mirror pair, write $\overline{a_{ij}}$ next to $a_{ji}$: real parts equal, imaginary parts equal.`,
       String.raw`Solve, putting earlier answers into later equations.`,
-      String.raw`If an unknown appears squared, keep both roots: two cases.`,
-      String.raw`Substitute back and check $H^{*} = H$.`],
+      String.raw`If an unknown appears squared, keep both roots: two cases.`],
+    check: String.raw`Substitute back and check $H^{*} = H$, in every case.`,
     tricks: [String.raw`A $3\times3$ matrix gives at most $3$ diagonal conditions and $3$ pairs $\times$ $2$ real equations.`,
       String.raw`A complex unknown $w = p + qi$ is two real unknowns: split it first.`,
       String.raw`An entry that is already numeric on both sides gives no information — skip it.`],
@@ -1998,6 +2109,7 @@ C.m2.types = [
     tricks: [String.raw`Pull out a real factor: $(cM)^{*}(cM) = c^{2}M^{*}M$, so $\frac{1}{\sqrt2}$ becomes $\frac12$.`,
       String.raw`Fast rejections: a Hermitian matrix has a real diagonal; a unitary one has columns of length $1$ and a determinant of modulus $1$.`,
       String.raw`Columns orthonormal ⇔ unitary: check $\mathbf c_1^{*}\mathbf c_2 = 0$ and each $\|\mathbf c_j\| = 1$.`],
+    check: String.raw`Multiply back: $U^{*}U$ must be $I$ entry by entry, and a unitary matrix has $\bigl||U|\bigr| = 1$.`,
     mistakes: [String.raw`Testing $U^{T}U$ instead of $U^{*}U$ for a complex matrix.`, String.raw`Forgetting to square the scalar factor.`, String.raw`Calling a matrix with complex entries orthogonal.`] },
   { name: 'Determinants with conjugates and scalars',
     looks: String.raw`“$A$ is $3\times3$ with $|A| = 2 - i$. Find $|A^{*}|$, $|2A|$, $|iA^{T}|$, $|A^{*}A|$, $|A^{-1}|$.” True/false: “$|A^{*}| = |A|$.”`,
@@ -2006,8 +2118,92 @@ C.m2.types = [
       String.raw`Products: $|AB| = |A||B|$, so $|A^{*}A| = \overline{|A|}\,|A|$ and $|A^{-1}| = 1/|A|$.`],
     tricks: [String.raw`Powers of $i$ repeat: $i, -1, -i, 1$.`, String.raw`$|A^{*}A|$ is always real and $\ge 0$; a Hermitian matrix always has a real determinant.`,
       String.raw`Rationalise $1/(a+bi)$ by multiplying by $\overline{a+bi}$.`],
+    check: String.raw`Try a diagonal matrix with the same determinant, $\operatorname{diag}(|A|, 1, \dots, 1)$: every value must agree with it.`,
     mistakes: [String.raw`$|cA| = c|A|$ (the power $n$ is missing).`, String.raw`$|A^{*}| = |A|$ for complex matrices — it is the conjugate.`] }
 ];
+/* ---------- Module 2's 80/20 layer: Core 20%, Exam shortcuts, Fast checks (examples computed here; LA.SHORT.m2.verify() checks them) ---------- */
+{
+  const { F, F0, F1, Cx, simp, mul, eqM, tex, texMat, det, isHermitian } = LA, Hc = LA.H, { D, M } = LA.H_;
+  const z = (a, b) => simp(new Cx(F(a), F(b)));
+  const S2 = {
+    A: [[z(1, 1), F(2), z(0, -1)], [z(0, 3), z(1, -1), F(4)]],
+    B: [[z(1, 1), F(2)], [z(0, 1), F(-1)]],
+    Hof: (x, y, zz) => [[z(3, x - 2), z(1, y)], [z(zz, -4), F(5)]],
+    M: [[F1, LA.I], [LA.I, F1]]
+  };
+  const BB = mul(Hc(S2.B), S2.B), Hs = S2.Hof(2, 4, 1), MM = mul(Hc(S2.M), S2.M);
+  const abs2 = (x) => (x instanceof Cx ? x.abs2() : x.mul(x));
+  LA.CONTENT.m2.core = [
+    { title: 'The Hermitian conjugate A*',
+      line: String.raw`Conjugate every entry and transpose, in either order. A product's conjugate transpose reverses the order.`,
+      formula: String.raw`A^{*} = \bar A^{T},\qquad (A^{*})_{ij} = \overline{a_{ji}},\qquad (AB)^{*} = B^{*}A^{*}`,
+      why: '3 of the 4 past papers ask for Hermitian conjugates or products like P*P (the AY2024 Christmas exam: A* of four matrices), and so did Quiz 12.', to: 'type-1' },
+    { title: 'Unitary and orthogonal',
+      line: String.raw`$U^{*}U = I$: the columns are orthonormal and $U^{-1} = U^{*}$. A real one is orthogonal: $A^{T}A = I$.`,
+      formula: String.raw`U^{*}U = I \iff U^{-1} = U^{*},\qquad A^{T}A = I\ \ (A\ \text{real})`,
+      why: '3 of the 4 past papers ask whether a matrix is orthogonal or unitary (to prove, or true or false), and Quiz 12 asked the unknowns of an orthogonal matrix.', to: 'type-3' },
+    { title: 'Unknowns that make a matrix Hermitian',
+      line: String.raw`$H^{*} = H$: the diagonal is real, and each mirror pair are conjugates (real parts equal, imaginary parts opposite).`,
+      formula: String.raw`h_{ii} \in \mathbb R,\qquad h_{ji} = \overline{h_{ij}}`,
+      why: 'The AY2023 final and its retake ask for every case of the unknowns, and so did Quiz 12.', to: 'type-2' },
+    { title: 'Determinants with conjugates',
+      line: String.raw`Conjugating conjugates the determinant, so a Hermitian matrix has a real determinant; a scalar still comes out $n$ times.`,
+      formula: String.raw`|A^{*}| = \overline{|A|},\qquad |cA| = c^{n}|A|,\qquad H = H^{*} \Rightarrow |H| \in \mathbb R`,
+      why: 'The AY2023 final and its retake ask why |H| is real, and true-or-false items on rules such as |kH| = kⁿ|H|.', to: 'type-4' }
+  ];
+  LA.CONTENT.m2.shortcuts = [
+    { title: 'A* in one pass',
+      when: String.raw`Writing $A^{*}$ for a product or a check: entry $(i, j)$ of $A^{*}$ is the conjugate of entry $(j, i)$ of $A$.`,
+      ex: D('A = ' + texMat(S2.A) + '\\quad\\Longrightarrow\\quad A^{*} = ' + texMat(Hc(S2.A))),
+      not: String.raw`For the plain transpose $A^{T}$, don't conjugate. For a real matrix $A^{*}$ is just $A^{T}$.`,
+      saves: String.raw`Writing $\bar A$ and $A^{T}$ out separately.` },
+    { title: 'The diagonal of A*A for free',
+      when: String.raw`Computing $A^{*}A$: its $(j, j)$ entry is the sum of $|a_{kj}|^{2}$ down column $j$, a real number $\ge 0$.`,
+      ex: '<p>With ' + M('{A = ' + texMat(S2.B) + '}') + ':</p>' + D('(A^{*}A)_{11} = |1+i|^{2} + |i|^{2} = ' + tex(BB[0][0]) + ',\\qquad (A^{*}A)_{22} = 2^{2} + (-1)^{2} = ' + tex(BB[1][1])) +
+        D('A^{*}A = ' + texMat(BB)),
+      not: String.raw`Only the diagonal: the other entries are ordinary row-by-column products. And it is $A^{*}A$, not $A^{T}A$, whose diagonal can be complex.`,
+      saves: String.raw`Half of the entries, and a check on the rest.` },
+    { title: 'Hermitian unknowns: the diagonal first, then each pair',
+      when: String.raw`Real unknowns are to make $H = H^{*}$.`,
+      ex: D('H = ' + texMat([[z(3, 0).toTeX() + ' + (x - 2)i', '1 + yi'], ['z - 4i', '5']], { cell: (s) => s }) + '') +
+        '<p>Diagonal: ' + M('x - 2 = 0') + ', so ' + M('x = 2') + '. The pair: ' + M('z - 4i = \\overline{1 + yi} = 1 - yi') + ', so ' + M('z = 1') + ' and ' + M('y = 4') + ':</p>' + D('H = ' + texMat(Hs)),
+      not: String.raw`Hermitian is not symmetric: the mirror entries are conjugates, not equal. An unknown that appears squared gives two cases.`,
+      saves: String.raw`Writing all of $H^{*}$ out.` },
+    { title: 'Unitary: take the scalar out, and square it',
+      when: String.raw`$U = cM$ with a real factor such as $\frac{1}{\sqrt2}$.`,
+      ex: D('U = \\frac{1}{\\sqrt2}M,\\qquad M = ' + texMat(S2.M)) + D('U^{*}U = \\frac12\\,M^{*}M = \\frac12' + texMat(MM) + ' = I'),
+      not: String.raw`Square the factor: $(cM)^{*}(cM) = |c|^{2}M^{*}M$. Forgetting it gives $2I$ here, and a unitary matrix looks like it isn't one.`,
+      saves: String.raw`Surds in every entry of the product.` }
+  ];
+  LA.CONTENT.m2.checks = [
+    { title: 'A*A is Hermitian, with a real diagonal ≥ 0',
+      how: String.raw`If an $A^{*}A$ you computed has a complex or negative diagonal entry, or its mirror entries aren't conjugates, look for a slip.`,
+      ex: '<p>The ' + M('A^{*}A') + ' above: diagonal ' + M(tex(BB[0][0]) + ',\\ ' + tex(BB[1][1])) + ', and ' + M(tex(BB[1][0]) + ' = \\overline{' + tex(BB[0][1]) + '}') + ' ✓</p>' },
+    { title: 'Put the unknowns back',
+      how: String.raw`Substitute your values and check the real diagonal and every mirror pair, or that $H^{*} = H$.`,
+      ex: '<p>With ' + M('x = 2,\\ y = 4,\\ z = 1') + ': ' + M('{H^{*} = ' + texMat(Hc(Hs)) + ' = H}') + ' ✓</p>' },
+    { title: 'Unitary: unit columns, perpendicular',
+      how: String.raw`Each column has length $1$ and the columns are orthogonal ($\mathbf c_1^{*}\mathbf c_2 = 0$); also $\bigl||U|\bigr| = 1$.`,
+      ex: '<p>For ' + M('U') + ' above: ' + M('\\tfrac12\\bigl(|1|^{2} + |i|^{2}\\bigr) = 1') + ' for each column, and ' + M('\\bar 1\\cdot i + \\bar i\\cdot 1 = i - i = 0') + ' ✓</p>' }
+  ];
+  LA.SHORT = LA.SHORT || {};
+  LA.SHORT.m2 = {
+    ex: S2,
+    verify() {
+      const A = S2.A, As = Hc(A);
+      const conjOf = (x) => (x instanceof Cx ? x.conj() : x);
+      return [
+        ['A* in one pass: entry (i, j) is the conjugate of entry (j, i)', As.length === 3 && As[0].length === 2 && As.every((r, i) => r.every((x, j) => simp(x).eq(simp(conjOf(A[j][i])))))],
+        ['The diagonal of A*A is the column sums of |a|²', [0, 1].every((j) => simp(BB[j][j]).eq(simp(S2.B.reduce((s, r) => s.add(abs2(r[j])), F0)))) && simp(BB[0][0]).eq(F(3)) && simp(BB[1][1]).eq(F(5))],
+        ['A*A is Hermitian, its off-diagonal entries conjugates', isHermitian(BB) && simp(BB[1][0]).eq(simp(conjOf(BB[0][1])))],
+        ['x = 2, y = 4, z = 1 make H Hermitian, and no other values', isHermitian(Hs) && !isHermitian(S2.Hof(2, -4, 1)) && !isHermitian(S2.Hof(3, 4, 1)) && !isHermitian(S2.Hof(2, 4, -1))],
+        ['M*M = 2I, so (1/√2 M)*(1/√2 M) = I', eqM(MM, [[F(2), F0], [F0, F(2)]].map((r) => r.map((x) => simp(x))))],
+        ['The columns of M: |1|² + |i|² = 2, and conj(1)·i + conj(i)·1 = 0', simp(F1.mul(F1).add(LA.I.abs2())).eq(F(2)) && simp(LA.I.add(LA.I.conj())).isZero()],
+        ['|A*| is the conjugate of |A| (on the example B)', simp(det(Hc(S2.B))).eq(simp(conjOf(det(S2.B))))]
+      ];
+    }
+  };
+}
 C.m2.worked = function () {
   const W = LA.WORKED.m2, A = W.A, Hm = W.H;
   const ATA = mul(T(A), A), AsA = mul(Hs(A), A);
@@ -2274,13 +2470,15 @@ C.m3.rules = [
 C.m3.types = [
   { name: 'Inverse of a 2×2',
     looks: String.raw`“Find $A^{-1}$ for $A = \begin{pmatrix}3 & 5\\ 1 & 2\end{pmatrix}$.”`,
-    steps: [String.raw`$|A| = ad - bc$; stop if it is $0$.`, String.raw`Swap $a$ and $d$, change the signs of $b$ and $c$.`, String.raw`Multiply by $\frac{1}{|A|}$.`, String.raw`Check one entry of $AA^{-1}$.`],
+    steps: [String.raw`$|A| = ad - bc$; stop if it is $0$.`, String.raw`Swap $a$ and $d$, change the signs of $b$ and $c$.`, String.raw`Multiply by $\frac{1}{|A|}$.`],
+    check: String.raw`Multiply back: one row of $AA^{-1}$ must be the same row of $I$.`,
     tricks: [String.raw`$|A| = \pm1$ ⇒ integer inverse.`, String.raw`Keep $\frac{1}{|A|}$ outside the matrix until the very end: fewer fractions to copy.`],
     mistakes: [String.raw`Changing the signs on the diagonal instead of off it.`, String.raw`Forgetting to divide, or dividing by $ad + bc$.`] },
   { name: 'Inverse by Gauss–Jordan on [A | I]',
     looks: String.raw`“Find $A^{-1}$ by row reduction” for a $3\times3$ (or larger) matrix.`,
     steps: [String.raw`Write $[A\,|\,I]$.`, String.raw`Column by column: a leading $1$, then zeros below it.`,
-      String.raw`Then zeros above each pivot, from the last column back.`, String.raw`Read $A^{-1}$ off the right half; check with $AA^{-1} = I$.`],
+      String.raw`Then zeros above each pivot, from the last column back.`, String.raw`Read $A^{-1}$ off the right half.`],
+    check: String.raw`Check with $AA^{-1} = I$; also $|A^{-1}| = 1/|A|$.`,
     tricks: [String.raw`Swap a row with a leading $\pm1$ to the top: no fractions yet.`, String.raw`Delay division: clear with integer multiples, scale pivots to $1$ at the end.`,
       String.raw`A zero row on the left at any point ⇒ singular: say so and stop.`],
     mistakes: [String.raw`Doing an operation to the left half only.`, String.raw`Mixing in column operations (only row operations are allowed here).`] },
@@ -2288,11 +2486,13 @@ C.m3.types = [
     looks: String.raw`“Find $A^{-1}$ using cofactors”, or “find the $(2,3)$ entry of $A^{-1}$”.`,
     steps: [String.raw`$|A|$ (expanding along a row gives three cofactors for free).`, String.raw`All nine cofactors $C_{ij} = (-1)^{i+j}M_{ij}$.`,
       String.raw`Transpose the cofactor matrix: $\operatorname{adj}A$.`, String.raw`Divide by $|A|$.`],
-    tricks: [String.raw`A single entry: $(A^{-1})_{ij} = \dfrac{C_{ji}}{|A|}$ — note the swapped indices.`, String.raw`Check: $A\,\operatorname{adj}A = |A|\,I$.`],
+    tricks: [String.raw`A single entry: $(A^{-1})_{ij} = \dfrac{C_{ji}}{|A|}$ — note the swapped indices.`],
+    check: String.raw`$A\,\operatorname{adj}A = |A|\,I$.`,
     mistakes: [String.raw`Forgetting the transpose.`, String.raw`A wrong sign from the chessboard $\begin{smallmatrix}+&-&+\\-&+&-\\+&-&+\end{smallmatrix}$.`] },
   { name: 'AX = B versus XA = B',
     looks: String.raw`“Find $X$ with $AX = B$”, “solve $XA = B$”, or “solve $A\mathbf x = \mathbf b$ using $A^{-1}$”.`,
-    steps: [String.raw`See which side $A$ is on.`, String.raw`Multiply both sides by $A^{-1}$ on that side.`, String.raw`Compute $A^{-1}B$ or $BA^{-1}$.`, String.raw`Substitute back.`],
+    steps: [String.raw`See which side $A$ is on.`, String.raw`Multiply both sides by $A^{-1}$ on that side.`, String.raw`Compute $A^{-1}B$ or $BA^{-1}$.`],
+    check: String.raw`Substitute back: $AX$ (or $XA$) must give $B$.`,
     tricks: [String.raw`Sizes tell you the side: if $B$ is $2\times3$ and $A$ is $3\times3$, only $XA = B$ can make sense.`,
       String.raw`For $X = A^{-1}B$ you can row-reduce $[A\,|\,B]$ straight to $[I\,|\,X]$.`],
     mistakes: [String.raw`$X = BA^{-1}$ for $AX = B$ (wrong side).`, String.raw`“Dividing” $B$ by $A$.`] },
@@ -2300,13 +2500,102 @@ C.m3.types = [
     looks: String.raw`“Show $A^{2} - 5A + 6I = O$ and hence find $A^{-1}$.” Or: “$N^{3} = O$; find $(I - N)^{-1}$.”`,
     steps: [String.raw`Compute $A^{2}$ and check the relation.`, String.raw`Move the $I$ term to the other side.`, String.raw`Factor out $A$: $A(\dots) = cI$.`, String.raw`Divide by $c$: $A^{-1} = \frac1c(\dots)$.`],
     tricks: [String.raw`$2\times2$: $A^{-1} = \dfrac{1}{|A|}\bigl((\operatorname{tr}A)I - A\bigr)$.`, String.raw`$(I - N)^{-1} = I + N + N^{2} + \dots$, stopping when $N^{k} = O$.`],
+    check: String.raw`Multiply your $A^{-1}$ by $A$. For a $2\times2$, the relation's coefficients must be $-\operatorname{tr}A$ and $|A|$.`,
     mistakes: [String.raw`Writing $A - 5$ instead of $A - 5I$.`, String.raw`Dividing by a constant term that is $0$ (then no inverse follows).`] },
   { name: 'Rules for inverses',
     looks: String.raw`“Given $A^{-1}$ and $B^{-1}$, find $(AB)^{-1}$, $(A^{T})^{-1}$, $(2A)^{-1}$.” True/false: “$(A+B)^{-1} = A^{-1} + B^{-1}$.”`,
     steps: [String.raw`Recognise the rule needed.`, String.raw`Apply it to the given inverses; never invert more than needed.`],
-    tricks: [String.raw`Check a product rule by multiplying: $AB\cdot B^{-1}A^{-1} = I$.`, String.raw`$|A^{-1}| = 1/|A|$ and $|A^{T}| = |A|$ answer determinant questions without computing $A^{-1}$.`],
+    tricks: [String.raw`$|A^{-1}| = 1/|A|$ and $|A^{T}| = |A|$ answer determinant questions without computing $A^{-1}$.`],
+    check: String.raw`Check a product rule by multiplying: $AB\cdot B^{-1}A^{-1} = I$.`,
     mistakes: [String.raw`$(AB)^{-1} = A^{-1}B^{-1}$.`, String.raw`$(kA)^{-1} = kA^{-1}$.`] }
 ];
+/* ---------- Module 3's 80/20 layer: Core 20%, Exam shortcuts, Fast checks (examples computed here; LA.SHORT.m3.verify() checks them) ---------- */
+{
+  const { F, F0, F1, mat, mul, add, sub, scale, eqM, det, inv, eye, minor, tex, texP, texMat, isIdentity } = LA, { D, M } = LA.H_;
+  const S3 = {
+    A2: mat([[4, 7], [1, 2]]),
+    A3: mat([[1, 2, 0], [0, 1, 1], [2, 0, 1]]),
+    C: mat([[2, 1], [1, 3]]),
+    N: mat([[0, 2, 1], [0, 0, 3], [0, 0, 0]])
+  };
+  const inv2 = inv(S3.A2), d3 = det(S3.A3), c32 = F(-1).pow(3 + 2).mul(det(minor(S3.A3, 2, 1)));
+  const trC = S3.C[0][0].add(S3.C[1][1]), dC = det(S3.C), C2 = mul(S3.C, S3.C), C3 = mul(C2, S3.C);
+  const invC = scale(F1.div(dC), sub(scale(trC, eye(2)), S3.C)), N2 = mul(S3.N, S3.N), series = add(add(eye(3), S3.N), N2);
+  LA.CONTENT.m3.core = [
+    { title: 'The inverse of a 2×2',
+      line: String.raw`Swap the diagonal, change the signs of the other two entries, divide by $ad - bc$.`,
+      formula: String.raw`\begin{pmatrix} a & b\\ c & d\end{pmatrix}^{-1} = \frac{1}{ad - bc}\begin{pmatrix} d & -b\\ -c & a\end{pmatrix}`,
+      why: 'Quizzes 12 and 13 both asked for it, and so did the AY2024 Christmas exam.', to: 'type-1' },
+    { title: 'An inverse on the correct side',
+      line: String.raw`Multiply by $A^{-1}$ on the side where $A$ stands; inverting a product reverses it.`,
+      formula: String.raw`AX = B \Rightarrow X = A^{-1}B,\qquad XA = B \Rightarrow X = BA^{-1},\qquad (AB)^{-1} = B^{-1}A^{-1}`,
+      why: 'Every linear map from the images of points needs A = M′M⁻¹, an inverse on the right: Quiz 12 and 2 of the 4 past papers.', to: 'type-4' },
+    { title: 'A 3×3 inverse by hand',
+      line: String.raw`Row-reduce $[A\,|\,I]$ until the left half is $I$; a zero row on the left means there is no inverse.`,
+      formula: String.raw`[\,A\,|\,I\,] \longrightarrow [\,I\,|\,A^{-1}\,]`,
+      why: 'The AY2024 Christmas exam and the AY2022 final ask for 3×3 inverses with the working shown.', to: 'type-2' },
+    { title: 'Cayley–Hamilton for a 2×2',
+      line: String.raw`Every $2\times2$ satisfies $A^{2} - (\operatorname{tr}A)A + |A|I = O$: it gives $A^{-1}$ and turns any polynomial in $A$ into $pA + qI$.`,
+      formula: String.raw`A^{2} - (\operatorname{tr}A)A + |A|I = O,\qquad A^{-1} = \frac{1}{|A|}\bigl((\operatorname{tr}A)I - A\bigr)`,
+      why: 'Quiz 13 asked the equation and used it to reduce a power of A; none of the 4 past papers did.', to: 'type-5' }
+  ];
+  LA.CONTENT.m3.shortcuts = [
+    { title: 'The 2×2 formula',
+      when: String.raw`Any $2\times2$ with $ad - bc \ne 0$.`,
+      ex: D(texMat(S3.A2) + '^{-1} = \\frac{1}{4\\cdot 2 - 7\\cdot 1}' + texMat(mat([[2, -7], [-1, 4]])) + ' = ' + texMat(inv2)),
+      not: String.raw`Only for a $2\times2$: a $3\times3$ has no swap pattern (use Gauss–Jordan or the adjugate). If $ad - bc = 0$ there is no inverse.`,
+      saves: String.raw`All of the elimination.` },
+    { title: 'One entry of A⁻¹: one cofactor',
+      when: String.raw`Only one entry of $A^{-1}$ is asked for.`,
+      ex: '<p>With ' + M('{A = ' + texMat(S3.A3) + '}') + ' and ' + M('|A| = ' + tex(d3)) + ':</p>' +
+        D('(A^{-1})_{23} = \\frac{C_{32}}{|A|} = \\frac{(-1)^{3+2}' + LA.texDet(minor(S3.A3, 2, 1)) + '}{' + tex(d3) + '} = ' + tex(c32.div(d3))),
+      not: String.raw`Mind the swapped indices: entry $(i, j)$ of $A^{-1}$ uses the cofactor $C_{ji}$, not $C_{ij}$.`,
+      saves: String.raw`The other eight cofactors.` },
+    { title: 'Cayley–Hamilton for inverses and powers',
+      when: String.raw`A $2\times2$, and its inverse or a power or polynomial of it is asked for.`,
+      ex: '<p>' + M('{A = ' + texMat(S3.C) + '}') + ': ' + M('\\operatorname{tr}A = ' + tex(trC)) + ', ' + M('|A| = ' + tex(dC)) + ', so ' + M('A^{2} = 5A - 5I') + ' and</p>' +
+        D('A^{-1} = \\tfrac15(5I - A) = ' + texMat(invC) + ',\\qquad A^{3} = 5A^{2} - 5A = 20A - 25I = ' + texMat(C3)),
+      not: String.raw`This equation is for $2\times2$ matrices; it gives $A^{-1}$ only when $|A| \ne 0$. Mind the sign: the $A$ term is $-(\operatorname{tr}A)A$.`,
+      saves: String.raw`Repeated multiplication, and the inverse comes for free.` },
+    { title: '(I − N)⁻¹ when a power of N is O',
+      when: String.raw`$I - N$ where $N$ is strictly triangular, so $N^{k} = O$ for some $k$.`,
+      ex: '<p>' + M('{N = ' + texMat(S3.N) + '}') + ' has ' + M('N^{3} = O') + ', so</p>' + D('(I - N)^{-1} = I + N + N^{2} = ' + texMat(series)),
+      not: String.raw`Only when some power of $N$ is $O$: otherwise the sum $I + N + N^{2} + \cdots$ never stops.`,
+      saves: String.raw`A Gauss–Jordan elimination.` },
+    { title: 'Which side? The sizes decide',
+      when: String.raw`An equation in an unknown matrix $X$ with rectangular data.`,
+      ex: '<p>' + M('A') + ' is ' + M('3\\times3') + ' and ' + M('B') + ' is ' + M('2\\times3') + ': ' + M('AX = B') + ' would need ' + M('B') + ' to have 3 rows, so the equation must be ' + M('XA = B') + ', and ' + M('X = BA^{-1}') + ' is ' + M('2\\times3') + '.</p>',
+      not: String.raw`When every matrix is square of one size the sizes can't decide: read which side $A$ is on.`,
+      saves: String.raw`Solving the wrong equation.` }
+  ];
+  LA.CONTENT.m3.checks = [
+    { title: 'Multiply back',
+      how: String.raw`$AA^{-1}$ must be $I$; for a quick spot-check, one row is enough.`,
+      ex: D(texMat(S3.A2) + texMat(inv2) + ' = ' + texMat(mul(S3.A2, inv2)) + '\\ \\checkmark') },
+    { title: '|A⁻¹| = 1/|A|',
+      how: String.raw`The determinant of your inverse must be $1/|A|$: an easy check after Gauss–Jordan.`,
+      ex: '<p>For the ' + M('3\\times3') + ' above, ' + M('|A| = ' + tex(d3)) + ' and ' + M('|A^{-1}| = ' + tex(det(inv(S3.A3)))) + ' ✓</p>' },
+    { title: 'Integer inverse when |A| = ±1',
+      how: String.raw`If $|A| = \pm1$ and $A$ has integer entries, so does $A^{-1}$: a fraction there means a slip.`,
+      ex: '<p>The 2×2 above has ' + M('|A| = ' + tex(det(S3.A2))) + ', and its inverse is all integers ✓</p>' }
+  ];
+  LA.SHORT = LA.SHORT || {};
+  LA.SHORT.m3 = {
+    ex: S3,
+    verify() {
+      const intM = (A) => A.every((r) => r.every((x) => x.d === 1n));
+      return [
+        ['The 2×2 formula: ad − bc = 1, and the swapped and negated matrix is A⁻¹', det(S3.A2).eq(F1) && eqM(inv2, mat([[2, -7], [-1, 4]])) && isIdentity(mul(S3.A2, inv2))],
+        ['(A⁻¹)₂₃ = C₃₂/|A| = −1/5', inv(S3.A3)[1][2].eq(c32.div(d3)) && c32.div(d3).eq(F(-1, 5)) && d3.eq(F(5))],
+        ['Cayley–Hamilton: A² = 5A − 5I, A⁻¹ = (5I − A)/5, A³ = 20A − 25I', trC.eq(F(5)) && dC.eq(F(5)) && eqM(C2, sub(scale(F(5), S3.C), scale(F(5), eye(2)))) && eqM(invC, inv(S3.C)) && eqM(C3, sub(scale(F(20), S3.C), scale(F(25), eye(2))))],
+        ['N³ = O, and (I − N)⁻¹ = I + N + N²', eqM(mul(N2, S3.N), LA.zeros(3, 3)) && eqM(series, inv(sub(eye(3), S3.N)))],
+        ['XA = B with A 3×3 and B 2×3: X = BA⁻¹ is 2×3', mul(mat([[1, 0, 2], [0, 1, 1]]), inv(S3.A3)).length === 2 && mul(mat([[1, 0, 2], [0, 1, 1]]), inv(S3.A3))[0].length === 3],
+        ['|A⁻¹| = 1/|A| for the 3×3', det(inv(S3.A3)).eq(F1.div(d3))],
+        ['|A| = 1 gives an integer inverse', intM(inv2)]
+      ];
+    }
+  };
+}
 C.m3.worked = function () {
   const W = LA.WORKED.m3, A = W.A, B = W.B, Ai = inv(A), red = rowReduce(hstack(A, eye(3)), { cols: 3 }), Xm = mul(B, Ai);
   const question = String.raw`<p>Let</p>$$A = ${texMat(A)},\qquad B = ${texMat(B)}.$$
@@ -2446,7 +2735,7 @@ LA.GEN['m4.points'] = {
     const prompt = '<p>A linear map ' + M('T:\\mathbb R^{' + n + '}\\to\\mathbb R^{' + n + '}') + ' has</p>' + D(pts.map((p, j) => 'T' + texTuple(p) + ' = ' + texTuple(imgs[j])).join(',\\qquad ')) +
       '<p><strong>(a)</strong> Find its representation matrix ' + M('A') + '. <strong>(b)</strong> Find ' + M('T' + texTuple(r)) + '. <strong>(c)</strong> Find the point ' + M('\\mathbf x') + ' with ' + M('T(\\mathbf x) = ' + texTuple(w)) + '.</p>';
     const steps = [
-      'Put the points in the columns of ' + M('M') + ' and their images in the columns of ' + M("M'") + '. Then ' + M("AM = M'") + ', so ' + M("A = M'M^{-1}") + '.' + D("M = " + texMat(Mm) + ",\\qquad M' = " + texMat(Mp)),
+      'Write the points as the columns of ' + M('M') + ', and their images, in the same order, as the columns of ' + M("M'") + '. Then ' + M("AM = M'") + ', so ' + M("A = M'M^{-1}") + '.' + D("M = " + texMat(Mm) + ",\\qquad M' = " + texMat(Mp)),
       M('|M| = ' + tex(det(Mm))) + ', so' + D('M^{-1} = ' + texMat(Mi)) + (n === 2 ? '(the ' + M('2\\times2') + ' formula).' : '(by Gauss–Jordan; check ' + M('MM^{-1} = I') + ').'),
       D("A = M'M^{-1} = " + X.exprMat(Mp, Mi) + ' = ' + texMat(A)) + 'Check: ' + M('AM = ' + texMat(mul(A, Mm))) + " is " + M("M'") + ' ✓',
       D('T' + texTuple(r) + ' = ' + texMat(A) + texCol(r) + ' = ' + texCol(apply(A, r))),
@@ -2627,36 +2916,128 @@ C.m4.types = [
     steps: [String.raw`Look at each component: only terms like $ax$, $by$ allowed.`, String.raw`If linear, read off the matrix (that is the proof: $T(\mathbf x) = A\mathbf x$).`,
       String.raw`If not, give one explicit counterexample: $T(\mathbf 0) \ne \mathbf 0$, or $T(2\mathbf u) \ne 2T(\mathbf u)$, or $T(-\mathbf u) \ne -T(\mathbf u)$.`],
     tricks: [String.raw`A constant term: test $T(\mathbf 0)$. A product or square: test $c = 2$ (it grows by $4$). An absolute value: test $c = -1$.`, String.raw`$T(\mathbf 0) = \mathbf 0$ is necessary but not enough: $(x, y)\mapsto(xy, 0)$ passes it and is still not linear.`],
+    check: String.raw`If you say linear, your matrix must give the formula's value on a test vector; if not, your counterexample must use actual numbers.`,
     mistakes: [String.raw`Calling $x\mapsto x + 1$ linear because its graph is a line.`, String.raw`“Proving” linearity with one example instead of the general $\mathbf u, \mathbf v, c$ (or the matrix).`] },
   { name: 'Representation matrix from a formula',
     looks: String.raw`“$T(x,y,z) = (x - 2z,\ 3x + y)$. Find its representation matrix and $T(1, 2, -1)$.”`,
     steps: [String.raw`Size: $m\times n$ for $T:\mathbb R^{n}\to\mathbb R^{m}$.`, String.raw`Row $i$ = coefficients of component $i$ (write $0$ for a missing variable).`, String.raw`Apply it: matrix times column vector.`, String.raw`For $S\circ T$: multiply $[S][T]$, first map on the right.`],
-    tricks: [String.raw`Check one column: column $j$ must be $T(\mathbf e_j)$.`, String.raw`Sizes catch an order mistake at once.`],
+    tricks: [String.raw`Sizes catch an order mistake at once.`],
+    check: String.raw`Check one column: column $j$ must be $T(\mathbf e_j)$.`,
     mistakes: [String.raw`Putting the coefficients in columns instead of rows.`, String.raw`$[S\circ T] = [T][S]$.`] },
   { name: 'Representation matrix from images of points',
     looks: String.raw`“$T(1,1) = (3,1)$ and $T(1,2) = (5,-1)$. Find the representation matrix, $T(2,-1)$, and the point mapped to $(4,4)$.”`,
     steps: [String.raw`$M$: the points as columns. $M'$: their images as columns, in the same order.`, String.raw`$A = M'M^{-1}$ ($2\times2$ formula, or Gauss–Jordan for $3\times3$).`,
-      String.raw`Check $AM = M'$.`, String.raw`Other images: $A\mathbf r$. Preimage: solve $A\mathbf x = \mathbf w$.`],
+      String.raw`Other images: $A\mathbf r$. Preimage: solve $A\mathbf x = \mathbf w$.`],
+    check: String.raw`Check $AM = M'$; a preimage $\mathbf x$ must satisfy $A\mathbf x = \mathbf w$.`,
     tricks: [String.raw`If the given points are $\mathbf e_1, \mathbf e_2$, there is nothing to compute: their images <em>are</em> the columns.`, String.raw`For a single image you may skip $A$ entirely: use linearity (next type).`],
     mistakes: [String.raw`$A = M^{-1}M'$ (wrong side).`, String.raw`Writing the points as rows.`] },
   { name: 'Images by linearity, without the matrix',
     looks: String.raw`“$OPQR$ is a parallelogram; given $P', Q'$ find $R'$.” Or: “given $T(\mathbf p)$ and $T(\mathbf q)$, find $T(2\mathbf p - \mathbf q)$.”`,
     steps: [String.raw`Write the new point as $\alpha\mathbf p + \beta\mathbf q$ (solve two small equations if needed).`, String.raw`Its image is $\alpha T(\mathbf p) + \beta T(\mathbf q)$.`],
     tricks: [String.raw`Parallelogram $OPQR$ (in order): $R = Q - P$, so $R' = Q' - P'$.`, String.raw`Midpoints go to midpoints; the image of a line through $\mathbf 0$ is a line through $\mathbf 0$.`],
+    check: String.raw`The combination must give the point back before you map it: $\alpha\mathbf p + \beta\mathbf q$ equals the point.`,
     mistakes: [String.raw`Applying linearity to a shifted figure that does not contain $O$ without writing points as vectors from $O$.`] },
   { name: 'Rotation, reflection, projection',
     looks: String.raw`“Write the matrix of the rotation through $\frac{\pi}{3}$ and find the image of $(3,1)$.” “Reflect in $y = 2x$.” “First reflect in $y = x$, then rotate through $\frac{\pi}{2}$.”`,
     steps: [String.raw`Write the standard matrix with exact $\cos$ and $\sin$ values.`, String.raw`Multiply by the column vector.`, String.raw`For a combination, multiply the matrices with the first step on the right.`],
     tricks: [String.raw`Columns are the images of $\mathbf e_1, \mathbf e_2$: picture where $(1,0)$ and $(0,1)$ go and write them down.`,
-      String.raw`Checks: rotation keeps lengths and has $|R| = 1$; reflection has $A^{2} = I$ and $|A| = -1$; projection has $P^{2} = P$.`,
       String.raw`Rotations about the origin commute with each other: $R_{\alpha}R_{\beta} = R_{\alpha+\beta}$; a rotation and a reflection usually don't.`],
+    check: String.raw`A rotation keeps lengths and has $|R| = 1$; a reflection has $A^{2} = I$ and $|A| = -1$; a projection has $P^{2} = P$.`,
     mistakes: [String.raw`The minus sign on the wrong $\sin$ (it goes in the top right for anticlockwise).`, String.raw`Decimals such as $0.866$ instead of $\frac{\sqrt3}{2}$.`] },
   { name: 'Orthogonal maps keep lengths',
     looks: String.raw`“Show that $A$ is orthogonal and that $\|A\mathbf x\| = \|\mathbf x\|$ for every $\mathbf x$.”`,
     steps: [String.raw`Compute $A^{T}A$ (pull out any scalar factor first) and get $I$.`, String.raw`Then $\|A\mathbf x\|^{2} = \mathbf x^{T}A^{T}A\mathbf x = \mathbf x^{T}\mathbf x = \|\mathbf x\|^{2}$.`],
     tricks: [String.raw`Orthogonal ⇔ columns orthonormal: check lengths $1$ and pairwise dot products $0$.`, String.raw`The same one-line proof gives $A\mathbf x\cdot A\mathbf y = \mathbf x\cdot\mathbf y$: angles are kept too.`],
+    check: String.raw`Every column has length $1$, the columns are perpendicular, and $|A| = \pm1$.`,
     mistakes: [String.raw`Forgetting to square the scalar factor in $A^{T}A$.`, String.raw`Checking only the lengths of the columns, not that they are perpendicular.`] }
 ];
+/* ---------- Module 4's 80/20 layer: Core 20%, Exam shortcuts, Fast checks (examples computed here; LA.SHORT.m4.verify() checks them) ---------- */
+{
+  const { F, F0, F1, mat, mul, sub, eqM, det, inv, eye, tex, texMat, texTuple, isIdentity } = LA, { D, M } = LA.H_;
+  const col = (v) => v.map((x) => [x]), flat = (A) => A.map((r) => r[0]);
+  const S4 = {
+    Pp: [F1, F(2)], Qp: [F(4), F1],
+    P0: [F1, F0], Q0: [F1, F1],
+    Mm: mat([[1, 2], [2, 3]]), Mp: mat([[4, 7], [1, 1]]),
+    refl: mat([[0, 1], [1, 0]]), rot: mat([[0, -1], [1, 0]]),
+    T3: (x, y, z) => [x.mul(F(2)).sub(z), x.add(y.mul(F(3)))]
+  };
+  const Rp = S4.Qp.map((x, i) => x.sub(S4.Pp[i])), A4 = mul(S4.Mp, inv(S4.Mm));
+  const e = (j) => [0, 1, 2].map((k) => (k === j ? F1 : F0)), T3cols = [0, 1, 2].map((j) => S4.T3(...e(j)));
+  const A3 = [0, 1].map((i) => T3cols.map((c) => c[i]));
+  LA.CONTENT.m4.core = [
+    { title: 'The representation matrix from images of points',
+      line: String.raw`The points as the columns of $M$, their images in the same order as the columns of $M'$: then $A = M'M^{-1}$. The point mapped to $\mathbf w$ is the root of $A\mathbf x = \mathbf w$.`,
+      formula: String.raw`AM = M'\ \Longrightarrow\ A = M'M^{-1},\qquad T(\mathbf x) = \mathbf w \iff A\mathbf x = \mathbf w`,
+      why: 'Quiz 12 and 2 of the 4 past papers (the AY2024 Christmas exam and the AY2022 final) ask for it; Quiz 12 and the Christmas exam also ask which point maps to a given one.', to: 'type-3' },
+    { title: 'Images by linearity',
+      line: String.raw`Write a point as a combination of known points: its image is the same combination of their images.`,
+      formula: String.raw`T(\alpha\mathbf p + \beta\mathbf q) = \alpha T(\mathbf p) + \beta T(\mathbf q)`,
+      why: 'Quiz 12 and the AY2024 Christmas exam both find a vertex of a parallelogram this way.', to: 'type-4' },
+    { title: 'Rotation through θ',
+      line: String.raw`Anticlockwise about the origin. The minus sign sits on the top-right $\sin$.`,
+      formula: String.raw`R_{\theta} = \begin{pmatrix}\cos\theta & -\sin\theta\\ \sin\theta & \cos\theta\end{pmatrix}`,
+      why: 'The AY2024 Christmas exam rotates a point about the origin.', to: 'type-5' },
+    { title: 'Orthogonal maps keep lengths',
+      line: String.raw`$A^{T}A = I$: lengths and angles are kept, and $|A| = \pm1$.`,
+      formula: String.raw`A^{T}A = I\ \Longrightarrow\ \|A\mathbf x\| = \|\mathbf x\|,\quad |A| = \pm1`,
+      why: 'The AY2022 final asks for a proof that a map is orthogonal.', to: 'type-6' }
+  ];
+  LA.CONTENT.m4.shortcuts = [
+    { title: 'A parallelogram: R′ = Q′ − P′',
+      when: String.raw`$OPQR$ is a parallelogram (vertices in that order) and the images $P'$, $Q'$ are known.`,
+      ex: '<p>' + M("P' = " + texTuple(S4.Pp)) + ' and ' + M("Q' = " + texTuple(S4.Qp)) + ': since ' + M('R = Q - P') + ',</p>' + D("R' = Q' - P' = " + texTuple(Rp)),
+      not: String.raw`Only for a linear map and a parallelogram with a vertex at $O$, its vertices in order. For a figure away from $O$, write each point as a vector from $O$ first.`,
+      saves: String.raw`Finding the matrix at all.` },
+    { title: 'The images of e₁ and e₂ are the columns',
+      when: String.raw`You know (or can picture) where $(1, 0)$ and $(0, 1)$ go: a reflection, a rotation, or given images of $\mathbf e_1, \mathbf e_2$.`,
+      ex: '<p>Reflection in ' + M('y = x') + ': ' + M('\\mathbf e_1 \\mapsto (0,\\ 1)') + ', ' + M('\\mathbf e_2 \\mapsto (1,\\ 0)') + '. Rotation through ' + M('\\frac{\\pi}{2}') + ': ' + M('\\mathbf e_1 \\mapsto (0,\\ 1)') + ', ' + M('\\mathbf e_2 \\mapsto (-1,\\ 0)') + ':</p>' +
+        D(texMat(S4.refl) + ',\\qquad ' + texMat(S4.rot)),
+      not: String.raw`Only for the unit vectors themselves; for other points use $A = M'M^{-1}$.`,
+      saves: String.raw`$M^{-1}$ and a product.` },
+    { title: 'T(0) = 0: the first test of linearity',
+      when: String.raw`Deciding whether a formula is linear: a constant term fails at once.`,
+      ex: D('S(x,\\ y) = (x + 1,\\ y):\\qquad S(0,\\ 0) = (1,\\ 0) \\ne (0,\\ 0)') + '<p>so ' + M('S') + ' is not linear.</p>',
+      not: String.raw`Passing it proves nothing: $U(x, y) = (xy,\ 0)$ has $U(\mathbf 0) = \mathbf 0$ and still isn't linear. Then test $U(2\mathbf u) = 2U(\mathbf u)$.`,
+      saves: String.raw`A whole proof, when the answer is no.` },
+    { title: 'Quarter turns without trigonometry',
+      when: String.raw`Rotating through $\frac{\pi}{2}$ or $\pi$ about the origin.`,
+      ex: D('R_{\\pi/2}(x,\\ y) = (-y,\\ x):\\quad (3,\\ 1) \\mapsto ' + texTuple(flat(mul(S4.rot, col([F(3), F1])))) + ',\\qquad R_{\\pi}(x,\\ y) = (-x,\\ -y)'),
+      not: String.raw`Clockwise is $R_{-\theta}$: the minus sign moves to the bottom-left $\sin$. Other angles need the exact $\cos$ and $\sin$ values.`,
+      saves: String.raw`The trigonometry.` }
+  ];
+  LA.CONTENT.m4.checks = [
+    { title: 'AM = M′',
+      how: String.raw`Multiply your $A$ by the original points: you must get their images back.`,
+      ex: '<p>Points ' + M('(1,\\ 2)') + ', ' + M('(2,\\ 3)') + ' to ' + M('(4,\\ 1)') + ', ' + M('(7,\\ 1)') + ' give ' + M('{A = ' + texMat(A4) + '}') + ', and</p>' + D(texMat(A4) + texMat(S4.Mm) + ' = ' + texMat(mul(A4, S4.Mm)) + " = M'\\ \\checkmark") },
+    { title: 'What each kind of map must satisfy',
+      how: String.raw`A rotation keeps lengths and has $|R| = 1$; a reflection has $A^{2} = I$ and $|A| = -1$; a projection has $P^{2} = P$ and $|P| = 0$.`,
+      ex: '<p>The reflection in ' + M('y = x') + ' above: ' + M('A^{2} = I') + ' and ' + M('|A| = ' + tex(det(S4.refl))) + ' ✓</p>' },
+    { title: 'Column j is T(eⱼ)',
+      how: String.raw`Apply the formula to $\mathbf e_1, \mathbf e_2, \dots$: the results must be your matrix's columns.`,
+      ex: '<p>' + M('T(x,\\ y,\\ z) = (2x - z,\\ x + 3y)') + ': ' + M('T(\\mathbf e_1) = ' + texTuple(T3cols[0])) + ', ' + M('T(\\mathbf e_2) = ' + texTuple(T3cols[1])) + ', ' + M('T(\\mathbf e_3) = ' + texTuple(T3cols[2])) + ', so</p>' + D('A = ' + texMat(A3)) }
+  ];
+  LA.SHORT = LA.SHORT || {};
+  LA.SHORT.m4 = {
+    ex: S4,
+    verify() {
+      // a linear map that sends P = (1, 0), Q = (1, 1) to the given images: R = Q − P = (0, 1) must go to Q′ − P′
+      const Mpq = [[S4.P0[0], S4.Q0[0]], [S4.P0[1], S4.Q0[1]]], Mimg = [[S4.Pp[0], S4.Qp[0]], [S4.Pp[1], S4.Qp[1]]], Apq = mul(Mimg, inv(Mpq));
+      const R0 = S4.Q0.map((x, i) => x.sub(S4.P0[i]));
+      const lin = (f, u, v, c) => { const fu = f(...u), fv = f(...v), fs = f(...u.map((x, i) => x.add(v[i]))), fc = f(...u.map((x) => x.mul(c))); return fs.every((x, i) => x.eq(fu[i].add(fv[i]))) && fc.every((x, i) => x.eq(fu[i].mul(c))); };
+      const U = (x, y) => [x.mul(y), F0], u = [F(1), F(2)];
+      return [
+        ['R′ = Q′ − P′ = (3, −1) is the image of R = Q − P under the map', eqM(col(Rp), mul(Apq, col(R0))) && eqM([Rp], [[F(3), F(-1)]])],
+        ['The reflection in y = x and the quarter turn have the images of e₁, e₂ as columns', eqM(mul(S4.refl, col([F1, F0])), col([F0, F1])) && eqM(mul(S4.refl, col([F0, F1])), col([F1, F0])) && eqM(mul(S4.rot, col([F1, F0])), col([F0, F1])) && eqM(mul(S4.rot, col([F0, F1])), col([F(-1), F0]))],
+        ['S(x, y) = (x + 1, y) sends 0 to (1, 0); U(x, y) = (xy, 0) fixes 0 and is not linear', !lin((x, y) => [x.add(F1), y], u, [F(3), F(-1)], F(2)) && U(F0, F0).every((x) => x.isZero()) && !lin(U, u, [F(3), F(-1)], F(2))],
+        ['R_{π/2}(3, 1) = (−1, 3)', eqM(mul(S4.rot, col([F(3), F1])), col([F(-1), F(3)])) && det(S4.rot).eq(F1)],
+        ['A = M′M⁻¹ = (2 1; −1 1), and AM = M′', eqM(A4, mat([[2, 1], [-1, 1]])) && eqM(mul(A4, S4.Mm), S4.Mp)],
+        ['The reflection: A² = I, |A| = −1', isIdentity(mul(S4.refl, S4.refl)) && det(S4.refl).eq(F(-1))],
+        ['T(x, y, z) = (2x − z, x + 3y) has columns T(e₁), T(e₂), T(e₃), and A x = T(x)', eqM(A3, mat([[2, 0, -1], [1, 3, 0]])) && [[1, 2, 3], [-1, 0, 4]].every((v) => eqM(mul(A3, col(v.map((x) => F(x)))), col(S4.T3(...v.map((x) => F(x))))))]
+      ];
+    }
+  };
+}
 C.m4.worked = function () {
   const W = LA.WORKED.m4, Mm = mat([[1, 1], [1, 2]]), Mp = mat([[3, 5], [1, -1]]), Mi = inv(Mm), A = mul(Mp, Mi);
   const R60 = X.rot(60), RA = mul(R60, A), img = apply(R60, W.Pp);
@@ -3078,6 +3459,9 @@ SX.AB = mat([[2, 0, 0], [1, 3, 0], [4, -1, 1]]);
 SX.B = mul(inv(SX.A), SX.AB);
 SX.sys = mat([[1, 2, -1], [2, -1, 1], [1, 1, 2]]);
 SX.rhs = [F(2), F(3), F(9)];
+SX.bA = mat([[2, 1], [1, 3]]);
+SX.bB = mat([[1, 0], [2, 1]]);
+SX.blk = [...SX.bA.map((r, i) => r.concat(SX.bB[i])), ...SX.bB.map((r, i) => r.concat(SX.bA[i]))];
 const diagProd = (A) => A.reduce((p, r, i) => p.mul(r[i]), F1);
 const replaceCol = (A, k, b) => A.map((r, i) => r.map((x, j) => (j === k ? b[i] : x)));
 const sar = sarrus(SX.sarrus), sarLines = (A) => {
@@ -3099,26 +3483,26 @@ const rowTwo = (A) => { // row 2 of a 3×3, one cofactor per line so it fits a p
 };
 
 C.m5.core = [
-  { title: '4×4 (and larger) by row operations',
-    line: String.raw`Clear each column below its pivot with row additions, then multiply the diagonal; every swap flips the sign.`,
-    formula: String.raw`R_i \leftarrow R_i + cR_j\ \text{keeps } |A|,\qquad |A| = (-1)^{s}\,u_{11}u_{22}\cdots u_{nn}`,
-    why: 'Quiz 14 asked a triangular 4×4 and a 4×4 by row operations.', to: 'type-2' },
   { title: 'Expand along the line with the most zeros',
     line: String.raw`Any row or column gives $|A|$; a line with one entry turns an $n\times n$ into one $(n-1)\times(n-1)$.`,
     formula: String.raw`|A| = \sum_{j} a_{ij}C_{ij},\qquad C_{ij} = (-1)^{i+j}M_{ij}`,
-    why: 'Quiz 14 asked a 3×3 by expansion and a 6×6 with lines of one entry.', to: 'type-1' },
+    why: 'All 4 past papers have a 3×3 determinant to work out, and Quizzes 11 and 14 asked them (Quiz 14 also a 6×6 with lines of one entry).', to: 'type-1' },
+  { title: 'Invertible exactly when |A| ≠ 0',
+    line: String.raw`Find the values of a constant that make $|A| = 0$: there $A$ has no inverse. A zero line, two equal lines or proportional lines give $0$ at a glance.`,
+    formula: String.raw`|A| \ne 0 \iff A^{-1}\ \text{exists}`,
+    why: '3 of the 4 past papers ask for the values of a constant that make |A| zero; Quiz 14 had a complex 4×4 that is 0 at a glance.', to: 'rule-4' },
+  { title: '4×4 (and larger) by row operations',
+    line: String.raw`Clear each column below its pivot with row additions, then multiply the diagonal; every swap flips the sign.`,
+    formula: String.raw`R_i \leftarrow R_i + cR_j\ \text{keeps } |A|,\qquad |A| = (-1)^{s}\,u_{11}u_{22}\cdots u_{nn}`,
+    why: 'The AY2024 Christmas exam and the AY2022 final each asked a 4×4 by hand; Quiz 14 asked a triangular 4×4 and one by row operations.', to: 'type-2' },
+  { title: 'Block and patterned determinants',
+    line: String.raw`A zero block: multiply the diagonal blocks. Equal row sums: add every row into row 1 and take the sum out.`,
+    formula: String.raw`\begin{vmatrix} A & B\\ B & A\end{vmatrix} = |A+B|\,|A-B|,\qquad D_n = \bigl(a + (n-1)b\bigr)(a - b)^{n-1}`,
+    why: '3 of the 4 past papers: a block 6×6 equation in the AY2023 final and its retake, a patterned n×n on the AY2024 Christmas exam.', to: 'type-5' },
   { title: 'Products split, sums do not',
     line: String.raw`Replace each factor by its determinant; a scalar comes out once per row.`,
     formula: String.raw`|AB| = |A||B|,\quad |A^{T}| = |A|,\quad |A^{-1}| = \frac{1}{|A|},\quad |kA| = k^{n}|A|`,
-    why: 'Quiz 13 asked a triangular |A|, the product AB and |B| from |AB|.', to: 'type-3' },
-  { title: 'Zero at a glance, and invertibility',
-    line: String.raw`A zero line, two equal lines or proportional lines give $|A| = 0$; $A$ has an inverse exactly when $|A| \ne 0$.`,
-    formula: String.raw`|A| \ne 0 \iff A^{-1}\ \text{exists}`,
-    why: 'Quiz 14 asked a complex 4×4 with two proportional columns.', to: 'rule-4' },
-  { title: 'Patterned n×n and block determinants',
-    line: String.raw`Equal row sums: add every row into row 1 and take the sum out. A zero block: multiply the diagonal blocks.`,
-    formula: String.raw`D_n = \bigl(a + (n-1)b\bigr)(a - b)^{n-1},\qquad \begin{vmatrix} A & O\\ C & D\end{vmatrix} = |A|\,|D|`,
-    why: 'The exam-style practice, modelled on past papers, has a patterned n×n and a block 6×6 question.', to: 'type-4' }
+    why: 'Quiz 13 asked |B| from |AB|; the AY2023 final and its retake have true-or-false items on rules such as |kA| = kⁿ|A|.', to: 'type-3' }
 ];
 C.m5.shortcuts = [
   { title: 'Sarrus for a 3×3',
@@ -3156,7 +3540,13 @@ C.m5.shortcuts = [
     when: String.raw`A square system with $|A| \ne 0$, when only one unknown is asked (“find only $y$”).`,
     ex: D(sysTeX) + D('y = \\frac{|A_2|}{|A|} = \\frac{' + tex(y2) + '}{' + tex(dSys) + '} = ' + tex(y2.div(dSys))),
     not: String.raw`When $|A| = 0$ Cramer's rule says nothing (no roots, or indeterminate): use elimination. With four or more unknowns, elimination is usually faster.`,
-    saves: String.raw`Two determinants instead of solving for every unknown.` }
+    saves: String.raw`Two determinants instead of solving for every unknown.` },
+  { title: String.raw`A block pattern: $|A + B|\,|A - B|$`,
+    when: String.raw`A determinant built from square blocks as $\begin{pmatrix} A & B\\ B & A\end{pmatrix}$ (often a $6\times6$ with $3\times3$ blocks), or with a zero block.`,
+    ex: '<p>With ' + M('{A = ' + texMat(SX.bA) + '}') + ' and ' + M('{B = ' + texMat(SX.bB) + '}') + ':</p>' + D(texDet(SX.blk)) +
+      D('= |A+B|\\,|A-B| = ' + texDet(add(SX.bA, SX.bB)) + texDet(sub(SX.bA, SX.bB)) + ' = ' + tex(det(add(SX.bA, SX.bB))) + '\\cdot ' + texP(det(sub(SX.bA, SX.bB))) + ' = ' + tex(det(SX.blk))),
+    not: String.raw`Only for that pattern ($A$ on both diagonal corners, $B$ on both others) or a zero block, with square blocks of one size. In general $\begin{vmatrix} A & B\\ C & D\end{vmatrix}$ is not $|A||D| - |B||C|$.`,
+    saves: String.raw`A $6\times6$ becomes two $3\times3$ determinants, which factor one at a time.` }
 ];
 C.m5.checks = [
   { title: 'Compute it two ways',
@@ -3195,7 +3585,8 @@ LA.SHORT.m5 = {
       ['Two ways: the cofactors along row 2 add up to the Sarrus value', [0, 1, 2].reduce((t, j) => t.add(SX.sarrus[1][j].mul(F(j === 1 ? 1 : -1)).mul(det(minor(SX.sarrus, 1, j)))), F0).eq(sar.value) && row2.value.eq(sar.value)],
       ['Integers: the factor example is a multiple of 3', det(SX.factor).d === 1n && det(SX.factor).n % 3n === 0n],
       ['Small case: (3 + 1)(3 − 1) = |3 1; 1 3| = 8', det(mat([[3, 1], [1, 3]])).eq(F(8))],
-      ['The roots satisfy every equation', sys.every((r, i) => r.reduce((s, a, j) => s.add(a.mul(x[j])), F0).eq(SX.rhs[i]))]
+      ['The roots satisfy every equation', sys.every((r, i) => r.reduce((s, a, j) => s.add(a.mul(x[j])), F0).eq(SX.rhs[i]))],
+      ['The block example: |A B; B A| = |A + B||A − B|', det(SX.blk).eq(det(add(SX.bA, SX.bB)).mul(det(sub(SX.bA, SX.bB)))) && SX.blk.length === 4]
     ];
   }
 };
@@ -3580,38 +3971,121 @@ C.m6.types = [
   { name: 'Unique roots by elimination',
     looks: String.raw`“Solve: $x + y + 2z = 9,\ 2x + 4y - 3z = 1,\ 3x + 6y - 5z = 0$” (three or four equations).`,
     steps: [String.raw`Write $[A\,|\,\mathbf b]$.`, String.raw`Get zeros below each pivot (REF), then either back-substitute or clear above the pivots too (RREF).`,
-      String.raw`Read the roots off.`, String.raw`Substitute them into every original equation.`],
+      String.raw`Read the roots off.`],
+    check: String.raw`Substitute the roots into every original equation.`,
     tricks: [String.raw`Start with an equation whose first coefficient is $\pm1$ (swap it to the top).`, String.raw`Delay fractions: clear with integer multiples, divide at the end.`, String.raw`Write the operation next to each matrix, e.g. $R_2 \leftarrow R_2 - 2R_1$: mistakes are easy to find later.`],
     mistakes: [String.raw`Forgetting to apply the operation to the right-hand side.`, String.raw`Checking only one equation.`] },
   { name: 'Indeterminate: roots with parameters',
     looks: String.raw`“Solve the system of four equations in $x, y, z, w$; if the roots are indeterminate, give them with parameters.”`,
     steps: [String.raw`Reduce $[A\,|\,\mathbf b]$ to RREF.`, String.raw`Pivot columns → pivot variables; the others are free.`, String.raw`Set each free variable to a parameter ($t$, or $s, t$).`,
-      String.raw`Solve each non-zero row for its pivot variable.`, String.raw`Write $\mathbf x = \mathbf x_p + t\mathbf v$ and check $A\mathbf x_p = \mathbf b$, $A\mathbf v = \mathbf 0$.`],
+      String.raw`Solve each non-zero row for its pivot variable.`, String.raw`Write $\mathbf x = \mathbf x_p + t\mathbf v$.`],
+    check: String.raw`Check $A\mathbf x_p = \mathbf b$, and $A\mathbf v = \mathbf 0$ for each direction $\mathbf v$.`,
     tricks: [String.raw`Number of parameters = $n - \operatorname{rank}A$: count before you write.`, String.raw`Different choices of free variables give different-looking but equal answers.`],
     mistakes: [String.raw`Calling a pivot variable free.`, String.raw`Dropping the zero rows' meaning: $0 = 0$ is fine, $0 = 3$ is not.`] },
   { name: 'No roots (inconsistent)',
     looks: String.raw`“Show that the system has no roots”, or a system that turns out to be inconsistent.`,
     steps: [String.raw`Eliminate until a row $(0\ \cdots\ 0\,|\,c)$ with $c \ne 0$ appears.`, String.raw`State $\operatorname{rank}A < \operatorname{rank}(A\,|\,\mathbf b)$ and conclude: no roots.`],
     tricks: [String.raw`Two equations with the same left side and different right sides already contradict.`],
+    check: String.raw`Redo the operations that made the row $(0\ \cdots\ 0\,|\,c)$ on the right-hand side alone: $c$ must still be non-zero.`,
     mistakes: [String.raw`Reading $0 = 0$ as “no roots”.`] },
   { name: 'Constants a and k: unique, none, indeterminate',
     looks: String.raw`“$x + 2y + z = 1,\ 2x + 5y + 3z = 3,\ x + 3y + az = k$. Write it as $A\mathbf x = \mathbf b$, find $|A|$, and find when the roots are unique, none or indeterminate; give the roots in each case.”`,
     steps: [String.raw`Write $A$ and $\mathbf b$; compute $|A|$ (it contains only $a$).`, String.raw`$|A| \ne 0$: unique for every $k$.`,
       String.raw`Eliminate with $a$ and $k$ as letters; the last row becomes $(0\ 0\ \ast\,|\,\ast)$.`, String.raw`Unique case: back-substitute (the roots are fractions in $a$ and $k$).`,
       String.raw`$|A| = 0$: the last row is $0 = (\text{something in } k)$: no roots if it is non-zero, indeterminate if it is zero.`],
-    tricks: [String.raw`Never divide by an expression that might be $0$ (like $a - 2$) without saying “for $a \ne 2$”.`, String.raw`Check the formulas with one easy pair, e.g. $a = 3$, $k = 0$.`],
+    tricks: [String.raw`Never divide by an expression that might be $0$ (like $a - 2$) without saying “for $a \ne 2$”.`],
+    check: String.raw`Check the formulas with one easy pair, e.g. $a = 3$, $k = 0$, and make sure every value of the constants falls in exactly one case.`,
     mistakes: [String.raw`Forgetting a case.`, String.raw`Answering only “unique when $|A| \ne 0$” without the roots.`] },
   { name: 'A constant k inside A',
     looks: String.raw`“For which $k$ does $kx + y + z = 1,\ x + ky + z = 1,\ x + y + kz = 1$ have a unique root, no roots, infinitely many?”`,
     steps: [String.raw`$|A|$ as a polynomial in $k$; factor it.`, String.raw`For $k$ not a root: unique; Cramer gives the roots (cancel common factors).`, String.raw`For each root: substitute, reduce, compare ranks.`],
     tricks: [String.raw`Equal row sums: add all equations — e.g. $(k+2)(x+y+z) = 3$ shows at once what happens at $k = -2$.`, String.raw`A double root of $|A|$ (like $(k-1)^{2}$) often means rank drops by $2$: two parameters.`],
+    check: String.raw`At each special value of $k$, compare the two ranks after substituting; elsewhere, put the roots into one equation.`,
     mistakes: [String.raw`Dividing by $k - 1$ before treating $k = 1$ separately.`] },
   { name: 'Homogeneous systems',
     looks: String.raw`“For which $k$ does $A\mathbf x = \mathbf 0$ have non-trivial roots? Find them.” Or a system with more unknowns than equations.`,
     steps: [String.raw`Non-trivial roots ⇔ $\operatorname{rank}A < n$ (square: $|A| = 0$).`, String.raw`Reduce $A$ alone (the zero column never changes).`, String.raw`Write the roots with parameters.`],
     tricks: [String.raw`More unknowns than equations ⇒ non-trivial roots, without any computing.`, String.raw`Any multiple of a root is a root: answers like $t(1, -2, 1)$ are complete.`],
+    check: String.raw`Multiply $A$ by your root: it must give $\mathbf 0$, and so must every multiple of it.`,
     mistakes: [String.raw`Answering “no roots” — a homogeneous system always has $\mathbf 0$.`] }
 ];
+/* ---------- Module 6's 80/20 layer: Core 20%, Exam shortcuts, Fast checks (examples computed here; LA.SHORT.m6.verify() checks them) ---------- */
+{
+  const { F, F0, F1, mat, mul, eqM, det, rank, solve, tex, texMat, texTuple, texLin } = LA, { D, M } = LA.H_;
+  const col = (v) => v.map((x) => [x]), aug = (A, b) => A.map((r, i) => r.concat([b[i]]));
+  const S6 = {
+    A: mat([[1, 2, 0, 1], [2, 4, 1, 3], [1, 2, 1, 2]]), b: [F(3), F(7), F(4)],
+    K: (k) => mat([[k, 1, 1], [1, k, 1], [1, 1, k]]), kb: [F1, F1, F1],
+    H: mat([[1, -1, 2], [2, 1, 1]]),
+    U: mat([[1, 1, 1], [1, -1, 2], [2, 1, -1]]), ub: [F(6), F(5), F(1)]
+  };
+  const sp = solve(S6.A, S6.b), su = solve(S6.U, S6.ub), sh = solve(S6.H, [F0, F0]);
+  const sysTeX = (A, b) => '\\begin{cases} ' + A.map((r, i) => texLin(r.map((a, j) => [a, 'xyzw'[j]])) + ' = ' + tex(b[i])).join(' \\\\ ') + ' \\end{cases}';
+  const params = 'st', paramTeX = (s) => texTuple(s.x) + s.basis.map((v, k) => ' + ' + params[k] + texTuple(v)).join('');
+  LA.CONTENT.m6.core = [
+    { title: 'Roots with parameters',
+      line: String.raw`Reduce $[A\,|\,\mathbf b]$; the pivot unknowns are solved for and the others become parameters, $n - \operatorname{rank}A$ of them.`,
+      formula: String.raw`\mathbf x = \mathbf x_p + t_1\mathbf v_1 + \cdots + t_{n-r}\mathbf v_{n-r},\qquad A\mathbf x_p = \mathbf b,\ \ A\mathbf v_i = \mathbf 0`,
+      why: 'All 4 past papers ask for indeterminate roots written with parameters.', to: 'type-2' },
+    { title: 'A constant decides: unique, none or indeterminate',
+      line: String.raw`Factor $|A|$ in the constant. Where it isn't $0$ the root is unique; at each value where it is $0$, substitute and compare the ranks.`,
+      formula: String.raw`|A| \ne 0 \Rightarrow \text{unique};\qquad |A| = 0 \Rightarrow \text{compare } \operatorname{rank}A \text{ and } \operatorname{rank}(A\,|\,\mathbf b)`,
+      why: '3 of the 4 past papers (the AY2022 and AY2023 finals and the retake) turn on the values of a constant.', to: 'type-4' },
+    { title: 'Rank decides the case',
+      line: String.raw`Write the system as $A\mathbf x = \mathbf b$ and compare $\operatorname{rank}A$, $\operatorname{rank}(A\,|\,\mathbf b)$ and the number of unknowns $n$.`,
+      formula: String.raw`\begin{aligned} r < r' &\Rightarrow \text{no roots}\\ r = r' = n &\Rightarrow \text{unique}\\ r = r' < n &\Rightarrow n - r\ \text{parameters}\end{aligned}`,
+      why: '3 of the 4 past papers ask for the matrix form Ax = b and for the ranks of A and (A | b).', to: 'rule-3' },
+    { title: 'Elimination on the whole augmented matrix',
+      line: String.raw`Row operations on $[A\,|\,\mathbf b]$, right-hand side included: down to an echelon form, then back up (or back-substitute).`,
+      formula: String.raw`[\,A\,|\,\mathbf b\,] \longrightarrow \text{REF} \longrightarrow \text{RREF}`,
+      why: 'Every system in the 4 past papers is solved this way, with the echelon form shown.', to: 'type-1' }
+  ];
+  LA.CONTENT.m6.shortcuts = [
+    { title: 'Count the parameters first',
+      when: String.raw`A system with roots ($\operatorname{rank}A = \operatorname{rank}(A\,|\,\mathbf b)$): there are $n - \operatorname{rank}A$ parameters, before you write any.`,
+      ex: D(sysTeX(S6.A, S6.b)) + '<p>' + M('\\operatorname{rank}A = \\operatorname{rank}(A\\,|\\,\\mathbf b) = ' + rank(S6.A)) + ' and ' + M('n = 4') + ': two parameters,</p>' + D('(x,\\ y,\\ z,\\ w) = ' + paramTeX(sp)),
+      not: String.raw`Only when the system has roots: if $\operatorname{rank}A < \operatorname{rank}(A\,|\,\mathbf b)$ there is nothing to parametrise.`,
+      saves: String.raw`Writing the wrong number of free unknowns, and the rework after.` },
+    { title: 'Equal row sums: add all the equations',
+      when: String.raw`Every equation's coefficients have the same sum (often with a constant $k$ on the diagonal).`,
+      ex: D('\\begin{cases} kx + y + z = 1 \\\\ x + ky + z = 1 \\\\ x + y + kz = 1 \\end{cases}') +
+        '<p>Adding them: ' + M('(k + 2)(x + y + z) = 3') + '. At ' + M('k = -2') + ' that reads ' + M('0 = 3') + ': no roots, with no elimination. (Here ' + M('|A| = (k + 2)(k - 1)^{2}') + ', so ' + M('k = 1') + ' needs its own look.)</p>',
+      not: String.raw`Only when the row sums are equal. It finds one special value, not every one: check the zeros of $|A|$ too.`,
+      saves: String.raw`Eliminating with a letter to reach that case.` },
+    { title: 'More unknowns than equations, homogeneous',
+      when: String.raw`$A\mathbf x = \mathbf 0$ with fewer equations than unknowns: $\operatorname{rank}A < n$, so there are non-trivial roots.`,
+      ex: D(sysTeX(S6.H, [F0, F0])) + '<p>Two equations, three unknowns: at least one parameter. The roots are ' + M('t' + texTuple(sh.basis[0])) + '.</p>',
+      not: String.raw`For $A\mathbf x = \mathbf b$ with $\mathbf b \ne \mathbf 0$ it says nothing about whether roots exist.`,
+      saves: String.raw`The elimination, for “are there non-trivial roots?”.` }
+  ];
+  LA.CONTENT.m6.checks = [
+    { title: 'Substitute the roots into every equation',
+      how: String.raw`Not just one: a slip in an early row operation shows up in another equation.`,
+      ex: D(sysTeX(S6.U, S6.ub)) + '<p>With ' + M('(x,\\ y,\\ z) = ' + texTuple(su.x)) + ': ' + M('1 + 2 + 3 = 6') + ', ' + M('1 - 2 + 6 = 5') + ', ' + M('2 + 2 - 3 = 1') + ' ✓</p>' },
+    { title: 'Parametric roots: check each piece',
+      how: String.raw`The particular root must satisfy $A\mathbf x_p = \mathbf b$, and every direction $A\mathbf v = \mathbf 0$.`,
+      ex: '<p>For the four-unknown system above: ' + M('A' + texTuple(sp.x) + '^{T} = ' + texTuple(mul(S6.A, col(sp.x)).map((r) => r[0])) + '^{T}') + ' and ' + sp.basis.map((v) => M('A' + texTuple(v) + '^{T} = \\mathbf 0')).join(', ') + ' ✓</p>' },
+    { title: 'Every value of the constant in one case',
+      how: String.raw`The zeros of $|A|$ and “all other values” must cover every value, and each value lands in exactly one case.`,
+      ex: '<p>The ' + M('k') + ' system above: ' + M('k \\ne -2,\\ 1') + ' unique; ' + M('k = -2') + ' no roots; ' + M('k = 1') + ' indeterminate (two parameters).</p>' }
+  ];
+  LA.SHORT = LA.SHORT || {};
+  LA.SHORT.m6 = {
+    ex: S6,
+    verify() {
+      const Ak = (k) => S6.K(F(k)), cases = (k) => solve(Ak(k), S6.kb);
+      const sumEq = (k) => { const s = Ak(k), add3 = [0, 1, 2].map((j) => s.reduce((t, r) => t.add(r[j]), F0)); return add3.every((x) => x.eq(F(k).add(F(2)))); };
+      return [
+        ['The four-unknown system: ranks 2 and 2, two parameters, x_p = (3, 0, 1, 0)', rank(S6.A) === 2 && rank(aug(S6.A, S6.b)) === 2 && sp.type === 'indeterminate' && sp.free.length === 2 && eqM([sp.x], [[F(3), F0, F(1), F0]])],
+        ['Ax_p = b and Av = 0 for both directions', eqM(mul(S6.A, col(sp.x)), col(S6.b)) && sp.basis.every((v) => mul(S6.A, col(v)).every((r) => r[0].isZero()))],
+        ['Equal row sums k + 2; |A| = (k + 2)(k − 1)²', [-3, -2, 0, 1, 2, 5].every((k) => sumEq(k) && det(Ak(k)).eq(F(k + 2).mul(F(k - 1)).mul(F(k - 1))))],
+        ['k = −2: no roots; k = 1: indeterminate with two parameters; k = 0, 3: unique', cases(-2).type === 'none' && cases(1).type === 'indeterminate' && cases(1).free.length === 2 && cases(0).type === 'unique' && cases(3).type === 'unique'],
+        ['The homogeneous 2×3 system has one parameter, its direction a root', sh.type === 'indeterminate' && sh.free.length === 1 && mul(S6.H, col(sh.basis[0])).every((r) => r[0].isZero())],
+        ['The unique system has the root (1, 2, 3)', su.type === 'unique' && eqM([su.x], [[F1, F(2), F(3)]])]
+      ];
+    }
+  };
+}
 C.m6.worked = function () {
   const L = (x) => Lin.of(F(x)), cell = (e) => e.toTeX(['a', 'k']);
   const Mx = [[L(1), L(2), L(1), L(1)], [L(2), L(5), L(3), L(3)], [L(1), L(3), Lin.v('a'), Lin.v('k')]], el = X.linElim(Mx, [0, 1], 2);
@@ -3681,7 +4155,7 @@ LA.GEN['m7.ldu'] = {
     const steps = [
       'Eliminate downwards using only ' + M('R_i \\leftarrow R_i - l_{ij}R_j') + ' (no swaps, no scaling). Keep every multiplier ' + M('l_{ij}') + ':' + lduSteps(r),
       'The multipliers fill ' + M('L') + ' below its diagonal of ' + M('1') + 's: ' + M(multTeX(r.L)) + '.' + D('L = ' + texMat(r.L)),
-      'The pivots (the diagonal of the echelon form) give ' + M('D') + ', and each echelon row divided by its pivot gives ' + M('U') + ':' + D('D = ' + texMat(r.D) + ',\\qquad U = ' + texMat(r.U)),
+      'The pivots (the diagonal of the echelon form) give ' + M('D') + '; dividing each echelon row by its pivot gives ' + M('U') + ':' + D('D = ' + texMat(r.D) + ',\\qquad U = ' + texMat(r.U)),
       'Check: ' + M('LDU = ' + texMat(mul(mul(r.L, r.D), r.U))) + ' ' + M('= A') + ' ✓. Bonus: ' + M('|A| = ' + r.pivots.map(texP).join('\\cdot ') + ' = ' + tex(det(g.A))) + '.'
     ];
     const answer = D('L = ' + texMat(r.L) + ',\\quad D = ' + texMat(r.D) + ',\\quad U = ' + texMat(r.U));
@@ -3804,26 +4278,95 @@ C.m7.types = [
   { name: 'LDU of a 3×3',
     looks: String.raw`“Find the $LDU$ decomposition of $A$.”`,
     steps: [String.raw`Eliminate downwards with $R_i \leftarrow R_i - l_{ij}R_j$ only.`, String.raw`Write every multiplier $l_{ij}$ into $L$ (with $1$s on the diagonal).`,
-      String.raw`The pivots form $D$.`, String.raw`Divide each echelon row by its pivot: that is $U$.`, String.raw`Check $LDU = A$ (at least one row).`],
-    tricks: [String.raw`The multiplier is $l_{ij} = \dfrac{\text{entry to clear}}{\text{pivot}}$, with the sign that makes $R_i - l_{ij}R_j$ clear it. If you wrote $R_2 \leftarrow R_2 + 3R_1$, then $l_{21} = -3$.`, String.raw`$|A|$ is the product of the pivots: a free check.`],
+      String.raw`The pivots form $D$.`, String.raw`Divide each echelon row by its pivot: that is $U$.`],
+    tricks: [String.raw`The multiplier is $l_{ij} = \dfrac{\text{entry to clear}}{\text{pivot}}$, with the sign that makes $R_i - l_{ij}R_j$ clear it. If you wrote $R_2 \leftarrow R_2 + 3R_1$, then $l_{21} = -3$.`],
+    check: String.raw`Multiply $LDU$ back (one row at least), and compare the product of the pivots with $|A|$.`,
     mistakes: [String.raw`Putting the multiplier into $L$ with the wrong sign.`, String.raw`Forgetting to divide the rows of $U$ by the pivots (that gives $DU$, not $U$).`] },
   { name: 'Symmetric A: LDLᵀ and the inverse',
     looks: String.raw`“$A$ is symmetric. Find its $LDU$ decomposition, then $A^{-1}$ using $L^{-1}$, $D^{-1}$ and $U^{-1}$.”`,
     steps: [String.raw`Eliminate on $[A\,|\,I]$ downwards only: the left half gives $L$ and $D$, the right half <em>is</em> $L^{-1}$.`, String.raw`$U = L^{T}$, so $U^{-1} = (L^{-1})^{T}$.`,
-      String.raw`$D^{-1}$: reciprocals of the pivots.`, String.raw`$A^{-1} = (L^{-1})^{T}D^{-1}L^{-1}$; multiply $D^{-1}L^{-1}$ first (it just scales rows).`, String.raw`Check $AA^{-1} = I$, or at least that $A^{-1}$ is symmetric.`],
+      String.raw`$D^{-1}$: reciprocals of the pivots.`, String.raw`$A^{-1} = (L^{-1})^{T}D^{-1}L^{-1}$; multiply $D^{-1}L^{-1}$ first (it just scales rows).`],
+    check: String.raw`Check $AA^{-1} = I$, or at least that $A^{-1}$ is symmetric.`,
     tricks: [String.raw`$A^{-1}$ of a symmetric matrix is symmetric: compute only the upper triangle and mirror it.`, String.raw`The $3\times3$ formula for $L^{-1}$ (with $ac - b$) is faster than elimination.`],
     mistakes: [String.raw`$A^{-1} = L^{-1}D^{-1}U^{-1}$ (wrong order).`, String.raw`Taking $L^{-1}$ to be $L$ with the signs below the diagonal flipped — true for the $(2,1)$ and $(3,2)$ entries, false for $(3,1)$.`] },
   { name: 'Solving Ax = b with L, D, U',
     looks: String.raw`“Given $A = LDU$, solve $A\mathbf x = \mathbf b$.”`,
     steps: [String.raw`$L\mathbf c = \mathbf b$ from the top down.`, String.raw`$\mathbf y = D^{-1}\mathbf c$.`, String.raw`$U\mathbf x = \mathbf y$ from the bottom up.`],
     tricks: [String.raw`Each step is one line per unknown; no fractions until the division by the pivots.`],
+    check: String.raw`Multiply $A$ by your $\mathbf x$: it must give $\mathbf b$.`,
     mistakes: [String.raw`Solving $U\mathbf x = \mathbf y$ from the top.`] },
   { name: 'Does an LDU decomposition exist?',
     looks: String.raw`“Does $A$ have an $LDU$ decomposition? If so, find the pivots.”`,
     steps: [String.raw`Compute the leading principal minors $\Delta_1 = a_{11}$, $\Delta_2$, $\Delta_3 = |A|$.`, String.raw`If $\Delta_1$ or $\Delta_2$ is $0$: no (a row exchange is needed).`, String.raw`Otherwise $d_k = \Delta_k/\Delta_{k-1}$.`],
     tricks: [String.raw`$a_{11} = 0$ already rules it out.`, String.raw`A zero <em>last</em> pivot is allowed: then $D$ has a $0$ and $A$ is singular.`],
+    check: String.raw`Each pivot must equal $\Delta_k/\Delta_{k-1}$, and their product is $|A|$.`,
     mistakes: [String.raw`Swapping rows silently and still calling it the $LDU$ of $A$.`] }
 ];
+/* ---------- Module 7's 80/20 layer: Core 20%, Exam shortcuts, Fast checks (examples computed here; LA.SHORT.m7.verify() checks them) ---------- */
+{
+  const { F, F0, F1, mat, mul, T, eqM, det, inv, ldu, tex, texMat, isSymmetric } = LA, { D, M } = LA.H_;
+  const S7 = { A: mat([[2, 4, -2], [4, 9, -3], [-2, -3, 7]]), L: mat([[1, 0, 0], [2, 1, 0], [-1, 3, 1]]) };
+  const f = ldu(S7.A), Li = inv(f.L), Dinv = f.D.map((r, i) => r.map((x, j) => (i === j ? F1.div(x) : F0))), DL = mul(Dinv, Li), Ainv = mul(T(Li), DL);
+  const [a, b, c] = [S7.L[1][0], S7.L[2][0], S7.L[2][1]], Lfor = mat([[1, 0, 0], [-2, 1, 0], [0, -3, 1]]);
+  Lfor[2][0] = a.mul(c).sub(b);
+  LA.CONTENT.m7.core = [
+    { title: 'L, D and U from one elimination',
+      line: String.raw`Eliminate downwards: the multipliers fill $L$, the pivots form $D$, and each echelon row divided by its pivot is a row of $U$.`,
+      formula: String.raw`A = LDU,\qquad R_i \leftarrow R_i - l_{ij}R_j,\qquad D = \operatorname{diag}(\text{pivots})`,
+      why: 'The AY2022 final asks for the LDU decomposition of a symmetric 3×3; it is the one past paper that does.', to: 'type-1' },
+    { title: 'Symmetric A: U = Lᵀ, and the inverse',
+      line: String.raw`For a symmetric $A$ the factors mirror each other, and the inverse comes from $L^{-1}$ and the pivots.`,
+      formula: String.raw`A = A^{T}\ \Rightarrow\ U = L^{T},\qquad A^{-1} = (L^{-1})^{T}D^{-1}L^{-1}`,
+      why: 'The matrix in that AY2022 question is symmetric, and its inverse is asked for just before.', to: 'type-2' },
+    { title: 'The pivots give |A|, and say when LDU exists',
+      line: String.raw`$|A|$ is the product of the pivots; a zero pivot before the last means no $LDU$ without swapping rows.`,
+      formula: String.raw`|A| = d_1d_2\cdots d_n,\qquad d_k = \frac{\Delta_k}{\Delta_{k-1}}\ \ (\Delta_0 = 1)`,
+      why: 'Not asked on its own in the past papers, but it checks every LDU you write.', to: 'type-4' }
+  ];
+  LA.CONTENT.m7.shortcuts = [
+    { title: 'The 3×3 formula for L⁻¹',
+      when: String.raw`$L$ is $3\times3$ unit lower triangular (as in $A = LDU$).`,
+      ex: D(texMat(S7.L) + '^{-1} = ' + texMat(Lfor)) + '<p>with ' + M('a = ' + tex(a)) + ', ' + M('b = ' + tex(b)) + ', ' + M('c = ' + tex(c)) + ': the bottom-left entry is ' + M('ac - b = ' + tex(Lfor[2][0])) + '.</p>',
+      not: String.raw`It isn't just the signs flipped below the diagonal: the bottom-left entry is $ac - b$, not $-b$.`,
+      saves: String.raw`An elimination on $[L\,|\,I]$.` },
+    { title: 'L⁻¹ for free from [A | I]',
+      when: String.raw`You need both the factors and an inverse: do the elimination on $[A\,|\,I]$, downward row additions only.`,
+      ex: '<p>For ' + M('{A = ' + texMat(S7.A) + '}') + ' the same steps leave</p>' + D('[\\,DU\\,|\\,L^{-1}\\,],\\qquad L^{-1} = ' + texMat(Li)),
+      not: String.raw`Only downward row additions: a swap or a scaled row and the right half is no longer $L^{-1}$.`,
+      saves: String.raw`Inverting $L$ on its own.` },
+    { title: 'D⁻¹L⁻¹ just scales rows',
+      when: String.raw`Building $A^{-1} = (L^{-1})^{T}D^{-1}L^{-1}$ for a symmetric $A$.`,
+      ex: '<p>Divide row ' + M('k') + ' of ' + M('L^{-1}') + ' by the pivot ' + M('d_k') + ' (here ' + f.pivots.map((p) => M(tex(p))).join(', ') + '):</p>' + D('D^{-1}L^{-1} = ' + texMat(DL) + ',\\qquad A^{-1} = (L^{-1})^{T}D^{-1}L^{-1} = ' + texMat(Ainv)),
+      not: String.raw`Keep the order: $D^{-1}$ next to $L^{-1}$ scales its rows; $A^{-1}$ is not $L^{-1}D^{-1}U^{-1}$.`,
+      saves: String.raw`One of the two matrix products.` }
+  ];
+  LA.CONTENT.m7.checks = [
+    { title: 'LDU multiplies back to A',
+      how: String.raw`Multiply $L$, $D$ and $U$ (one row at least): you must get $A$.`,
+      ex: D('L = ' + texMat(f.L) + ',\\quad D = ' + texMat(f.D) + ',\\quad U = ' + texMat(f.U)) + '<p>and ' + M('LDU = A') + ' ✓ (with ' + M('U = L^{T}') + ', as ' + M('A') + ' is symmetric).</p>' },
+    { title: '|A| is the product of the pivots',
+      how: String.raw`Compare the product of your pivots with $|A|$ worked out another way.`,
+      ex: '<p>' + M(f.pivots.map((p) => tex(p)).join('\\cdot ') + ' = ' + tex(f.pivots.reduce((p, x) => p.mul(x), F1))) + ' and ' + M('|A| = ' + tex(det(S7.A))) + ' ✓</p>' },
+    { title: 'A symmetric A has a symmetric inverse',
+      how: String.raw`If your $A^{-1}$ isn't symmetric, there's a slip; and $AA^{-1} = I$ settles it.`,
+      ex: '<p>The ' + M('A^{-1}') + ' above is symmetric, and ' + M('AA^{-1} = I') + ' ✓</p>' }
+  ];
+  LA.SHORT = LA.SHORT || {};
+  LA.SHORT.m7 = {
+    ex: S7,
+    verify() {
+      const LDU = mul(mul(f.L, f.D), f.U);
+      return [
+        ['The 3×3 formula: (1 0 0; a 1 0; b c 1)⁻¹ has ac − b in the corner', eqM(Lfor, inv(S7.L)) && Lfor[2][0].eq(F(7)) && !Lfor[2][0].eq(b.neg())],
+        ['LDU of the symmetric A: U = Lᵀ, LDU = A', f.ok && eqM(f.U, T(f.L)) && eqM(LDU, S7.A) && isSymmetric(S7.A)],
+        ['The pivots are 2, 1, 4 and their product is |A| = 8', eqM([f.pivots], [[F(2), F1, F(4)]]) && det(S7.A).eq(F(8))],
+        ['D⁻¹L⁻¹ is L⁻¹ with row k divided by d_k', eqM(DL, Li.map((r, k) => r.map((x) => x.div(f.pivots[k]))))],
+        ['A⁻¹ = (L⁻¹)ᵀD⁻¹L⁻¹ is the inverse, and symmetric', eqM(Ainv, inv(S7.A)) && isSymmetric(Ainv)],
+        ['The wrong order L⁻¹D⁻¹U⁻¹ is not the inverse here', !eqM(mul(mul(Li, Dinv), inv(f.U)), inv(S7.A))]
+      ];
+    }
+  };
+}
 C.m7.worked = function () {
   const A = LA.WORKED.m7.A, r = ldu(A), dn = downward(A), Li = cols(dn.M, 3, 6), Di = inv(r.D), Ai = mul(mul(T(Li), Di), Li);
   const question = String.raw`<p>Let</p>$$A = ${texMat(A)}.$$
@@ -4000,25 +4543,54 @@ C.m8.rules = [
 C.m8.types = [
   { name: 'Eigenvalues and eigenvectors',
     looks: String.raw`“Find the eigenvalues and eigenvectors of $A$.”`,
-    steps: [String.raw`Solve $|A - \lambda I| = 0$.`, String.raw`For each $\lambda$, solve $(A - \lambda I)\mathbf v = \mathbf 0$: the rows are dependent, one row is enough for a $2\times2$.`, String.raw`Check $A\mathbf v = \lambda\mathbf v$.`],
-    tricks: [String.raw`Sum of eigenvalues = trace, product = determinant: check both.`, String.raw`For $\begin{pmatrix}a&b\\c&d\end{pmatrix}$, $(b,\ \lambda - a)$ is an eigenvector when it isn't $\mathbf 0$.`],
+    steps: [String.raw`Solve $|A - \lambda I| = 0$.`, String.raw`For each $\lambda$, solve $(A - \lambda I)\mathbf v = \mathbf 0$: the rows are dependent, one row is enough for a $2\times2$.`],
+    check: String.raw`Check $A\mathbf v = \lambda\mathbf v$ for each pair, and that the eigenvalues add up to $\operatorname{tr}A$ and multiply to $|A|$.`,
+    tricks: [String.raw`For $\begin{pmatrix}a&b\\c&d\end{pmatrix}$, $(b,\ \lambda - a)$ is an eigenvector when it isn't $\mathbf 0$.`],
     mistakes: [String.raw`Giving $\mathbf 0$ as an eigenvector.`, String.raw`Using $|A| - \lambda$ instead of $|A - \lambda I|$.`] },
   { name: 'Diagonalise and compute Aⁿ',
     looks: String.raw`“Find $P$ and $D$ with $A = PDP^{-1}$, and hence $A^{n}$.”`,
-    steps: [String.raw`Eigenvalues and eigenvectors.`, String.raw`$P$: eigenvectors as columns; $D$: eigenvalues in the same order.`, String.raw`$P^{-1}$, then $A^{n} = PD^{n}P^{-1}$.`, String.raw`Check $n = 1$.`],
+    steps: [String.raw`Eigenvalues and eigenvectors.`, String.raw`$P$: eigenvectors as columns; $D$: eigenvalues in the same order.`, String.raw`$P^{-1}$, then $A^{n} = PD^{n}P^{-1}$.`],
+    check: String.raw`Check $n = 1$: $PDP^{-1}$ must give $A$ back.`,
     tricks: [String.raw`$A^{n} = \lambda_1^{n}E_1 + \lambda_2^{n}E_2$ with $E_k = \mathbf p_k\,(\text{row } k \text{ of } P^{-1})$: no full triple product needed.`],
     mistakes: [String.raw`Mismatched order of columns in $P$ and entries in $D$.`, String.raw`$A^{n} = P^{n}D^{n}P^{-n}$.`] },
   { name: 'Orthogonal diagonalisation (symmetric A)',
     looks: String.raw`“$A$ is symmetric. Find an orthogonal $Q$ with $Q^{T}AQ$ diagonal.”`,
     steps: [String.raw`Eigenvalues and eigenvectors.`, String.raw`Normalise each eigenvector to length $1$.`, String.raw`$Q$ = unit eigenvectors as columns; then $Q^{T}AQ = D$.`],
     tricks: [String.raw`In $2\times2$, once you have $(p, q)$ the other eigenvector is $(-q, p)$.`],
+    check: String.raw`$Q^{T}Q = I$ (columns of length $1$, perpendicular), and $Q^{T}AQ$ is diagonal.`,
     mistakes: [String.raw`Forgetting to normalise (then $Q^{T} \ne Q^{-1}$).`] },
   { name: 'Projection and least squares',
     looks: String.raw`“Project $\mathbf b$ onto $\mathbf u$.” “Find the least-squares line through these points.”`,
-    steps: [String.raw`Projection: $\frac{\mathbf b\cdot\mathbf u}{\mathbf u\cdot\mathbf u}\mathbf u$.`, String.raw`Least squares: write $A$ and $\mathbf b$, form $A^{T}A$ and $A^{T}\mathbf b$, solve the $2\times2$.`, String.raw`Check that the leftover is orthogonal to the columns of $A$.`],
-    tricks: [String.raw`For a line fit, the leftovers add up to $0$: a quick check.`],
+    steps: [String.raw`Projection: $\frac{\mathbf b\cdot\mathbf u}{\mathbf u\cdot\mathbf u}\mathbf u$.`, String.raw`Least squares: write $A$ and $\mathbf b$, form $A^{T}A$ and $A^{T}\mathbf b$, solve the $2\times2$.`],
+    tricks: [String.raw`For a line fit, the leftovers add up to $0$.`],
+    check: String.raw`The leftover $\mathbf b - A\hat{\mathbf x}$ is orthogonal to every column of $A$ (for a line fit, the leftovers add up to $0$).`,
     mistakes: [String.raw`Solving $A\mathbf x = \mathbf b$ directly (it has no roots).`, String.raw`Swapping $c_0$ and $c_1$ (intercept and slope).`] }
 ];
+/* ---------- Module 8's layer: Fast checks only, ones that stay true whatever the Application classes cover (LA.SHORT.m8.verify() checks them) ---------- */
+{
+  const { F, F1, mat, mul, eqM, det, trace, tex, texMat, texTuple } = LA, { D, M } = LA.H_;
+  const S8 = { A: mat([[2, 1], [1, 2]]), v1: [F1, F1], v2: [F1, F(-1)], l1: F(3), l2: F1 };
+  const Av = (v) => mul(S8.A, v.map((x) => [x])).map((r) => r[0]);
+  LA.CONTENT.m8.checksNote = String.raw`This module may or may not be in the course, so it has no Core or shortcuts yet. These checks hold whatever the Application classes cover.`;
+  LA.CONTENT.m8.checks = [
+    { title: 'Av = λv',
+      how: String.raw`Multiply $A$ by each eigenvector: you must get $\lambda$ times the same vector.`,
+      ex: '<p>With ' + M('{A = ' + texMat(S8.A) + '}') + ':</p>' + D('A' + texTuple(S8.v1) + '^{T} = ' + texTuple(Av(S8.v1)) + '^{T} = 3' + texTuple(S8.v1) + '^{T},\\qquad A' + texTuple(S8.v2) + '^{T} = ' + texTuple(Av(S8.v2)) + '^{T} = 1' + texTuple(S8.v2) + '^{T}') },
+    { title: 'The eigenvalues against tr A and |A|',
+      how: String.raw`The eigenvalues add up to $\operatorname{tr}A$ and multiply to $|A|$, for any size.`,
+      ex: '<p>Above, ' + M('3 + 1 = ' + tex(trace(S8.A)) + ' = \\operatorname{tr}A') + ' and ' + M('3\\cdot 1 = ' + tex(det(S8.A)) + ' = |A|') + ' ✓</p>' }
+  ];
+  LA.SHORT = LA.SHORT || {};
+  LA.SHORT.m8 = {
+    ex: S8,
+    verify() {
+      return [
+        ['Av₁ = 3v₁ and Av₂ = v₂', eqM([Av(S8.v1)], [S8.v1.map((x) => x.mul(S8.l1))]) && eqM([Av(S8.v2)], [S8.v2.map((x) => x.mul(S8.l2))])],
+        ['3 + 1 = tr A = 4 and 3·1 = |A| = 3', S8.l1.add(S8.l2).eq(trace(S8.A)) && S8.l1.mul(S8.l2).eq(det(S8.A)) && trace(S8.A).eq(F(4)) && det(S8.A).eq(F(3))]
+      ];
+    }
+  };
+}
 C.m8.worked = function () {
   const A = LA.WORKED.m8.A, P = mat([[1, 1], [1, -2]]), Dg = mat([[5, 0], [0, 2]]), Pi = inv(P);
   const E1 = mul(colOf(colAt(P, 0)), [Pi[0]]), E2 = mul(colOf(colAt(P, 1)), [Pi[1]]);
@@ -4250,24 +4822,66 @@ C.m9.types = [
   { name: 'Compute with MATLAB',
     looks: String.raw`“Using MATLAB, find $|A|$, $A^{-1}$ and the RREF of $[A\,|\,\mathbf b]$. Write the commands you used.”`,
     steps: [String.raw`Enter $A$ and $\mathbf b$.`, String.raw`One command per quantity: <code class="inl">det</code>, <code class="inl">inv</code>, <code class="inl">rref</code>, <code class="inl">rank</code>, <code class="inl">A\b</code>.`, String.raw`Copy the answer with the number of decimals asked for, or exactly if you used <code class="inl">sym</code>.`],
-    tricks: [String.raw`Check an inverse in MATLAB too: <code class="inl">A*inv(A)</code> should print the identity.`, String.raw`<code class="inl">format long</code> before copying decimals that must be accurate to many places.`],
+    tricks: [String.raw`<code class="inl">format long</code> before copying decimals that must be accurate to many places.`],
+    check: String.raw`Check an inverse in MATLAB too: <code class="inl">A*inv(A)</code> should print the identity.`,
     mistakes: [String.raw`<code class="inl">A^-1</code> versus <code class="inl">A.^-1</code> (the second inverts each entry).`, String.raw`Forgetting the semicolon between rows and getting one long row.`] },
   { name: 'Exact versus decimal answers',
     looks: String.raw`“Give $A^{-1}$ as exact fractions.” “Give the answer to 4 decimal places.”`,
     steps: [String.raw`Exact: <code class="inl">inv(sym(A))</code>, <code class="inl">det(sym(A))</code>.`, String.raw`Decimals: compute exactly, then <code class="inl">double(...)</code>, or use the double result with enough digits shown.`],
     tricks: [String.raw`$0.3333$ is not $\frac13$: a printed decimal is always rounded.`],
+    check: String.raw`Compute it both ways: the exact <code class="inl">sym</code> value, rounded, must match the decimal you give.`,
     mistakes: [String.raw`Trusting <code class="inl">format rat</code> as exact: it is a nearby fraction, not the true value.`] },
   { name: 'Ill-conditioning: Hilbert matrices',
     looks: String.raw`“Compute <code class="inl">det(hilb(12))</code> in MATLAB and exactly. Explain the difference.”`,
     steps: [String.raw`Exact value: <code class="inl">det(sym(hilb(n)))</code>.`, String.raw`Double value: <code class="inl">det(hilb(n))</code>.`, String.raw`Compare with <code class="inl">cond(hilb(n))</code>: errors can grow by roughly that factor.`],
     tricks: [String.raw`$\log_{10}(\operatorname{cond})$ ≈ number of digits that may be lost out of about $16$.`, String.raw`A tiny determinant is not by itself a sign of near-singularity (think of $0.1I$ for a large size); <code class="inl">cond</code> is the right measure.`],
+    check: String.raw`Compare <code class="inl">det(hilb(n))</code> with <code class="inl">det(sym(hilb(n)))</code>: the digits that differ match <code class="inl">cond(hilb(n))</code>.`,
     mistakes: [String.raw`Calling <code class="inl">hilb(12)</code> singular because its determinant is about $10^{-78}$.`] },
   { name: "Complex matrices: A' versus A.'",
     looks: String.raw`“Compute $A^{*}A$ in MATLAB for a complex $A$.”`,
     steps: [String.raw`$A^{*}$ is <code class="inl">A'</code>; $A^{T}$ is <code class="inl">A.'</code>.`, String.raw`So $A^{*}A$ is <code class="inl">A'*A</code> and $A^{T}A$ is <code class="inl">A.'*A</code>.`],
-    tricks: [String.raw`A Hermitian check: <code class="inl">isequal(A, A')</code>; a unitary check: <code class="inl">A'*A</code> should print the identity.`],
+    tricks: [String.raw`<code class="inl">A'</code> is the conjugate transpose $A^{*}$; <code class="inl">A.'</code> is the plain transpose $A^{T}$.`],
+    check: String.raw`A Hermitian check: <code class="inl">isequal(A, A')</code>; a unitary check: <code class="inl">A'*A</code> should print the identity.`,
     mistakes: [String.raw`Using <code class="inl">A'</code> where the question means the plain transpose of a complex matrix.`] }
 ];
+/* ---------- Module 9's lighter layer: three core commands and two checks (LA.SHORT.m9.verify() checks the numbers they quote) ---------- */
+{
+  const { F, F1, det, inv, tex } = LA, { M } = LA.H_, ML = LA.ML;
+  const H5 = ML.hilb(5), c5 = ML.norm1(H5).mul(ML.norm1(inv(H5))), d5 = det(H5), lost = Math.log10(c5.toNumber());
+  const ce = c5.toNumber().toExponential(2).replace(/e\+(\d)$/, 'e+0$1'); // 9.44e+05: MATLAB's own last digits may differ
+  LA.CONTENT.m9.core = [
+    { title: 'Conditioning: Hilbert matrices',
+      line: String.raw`A solve in double precision can lose about $\log_{10}(\operatorname{cond}A)$ of its roughly $16$ digits; Hilbert matrices are the standard bad case.`,
+      code: 'H = hilb(5);\ncond(H, 1)        % about ' + ce + ': around 6 digits may be lost\ndet(sym(H))       % exactly ' + d5.toString(),
+      why: 'The AY2023 final and its retake both have a MATLAB question on Hilbert matrices and conditioning.', to: 'type-3' },
+    { title: 'Exact answers with sym, decimals at the end',
+      line: String.raw`Compute exactly with <code class="inl">sym</code>, and turn the result into decimals only for the final answer.`,
+      code: 'S = sym(A);\ninv(S)            % exact fractions\ndouble(ans)       % decimals, only at the end',
+      why: 'Those questions ask for answers to a stated number of significant figures, and for the MATLAB code used.', to: 'type-2' },
+    { title: 'The commands for the course',
+      line: String.raw`One command per quantity; <code class="inl">A\b</code> solves $A\mathbf x = \mathbf b$ by elimination.`,
+      code: 'det(A), inv(A), rank(A)\nrref([A b])       % the reduced row echelon form of [A | b]\nx = A\\b           % solves Ax = b',
+      why: 'Not a question on its own: the tools for the MATLAB parts of the finals.', to: 'type-1' }
+  ];
+  LA.CONTENT.m9.checks = [
+    { title: 'Multiply back in MATLAB',
+      how: String.raw`<code class="inl">A*inv(A)</code> should print the identity, and <code class="inl">A*x - b</code> zeros, up to about $10^{-15}$.` },
+    { title: 'Check against the exact value',
+      how: String.raw`<code class="inl">sym</code> gives the exact answer, and your decimal must round to it. The digits to trust are about $16 - \log_{10}(\operatorname{cond}A)$.`,
+      ex: '<p>For ' + '<code class="inl">hilb(5)</code>' + ': ' + M('16 - \\log_{10}(' + ce.replace(/e\+0?(\d+)$/, '\\times10^{$1}') + ') \\approx ' + Math.round(16 - lost)) + ' digits.</p>' }
+  ];
+  LA.SHORT = LA.SHORT || {};
+  LA.SHORT.m9 = {
+    verify() {
+      return [
+        ['cond(hilb(5), 1) = ‖H‖₁‖H⁻¹‖₁ = 943656 exactly, about 9.44e+05', c5.eq(F(943656)) && ce === '9.44e+05'],
+        ['log₁₀ of it is about 6, so about 10 digits are left', Math.round(lost) === 6 && Math.round(16 - lost) === 10],
+        ['det(hilb(5)) is exactly 1/266716800000, the product formula', d5.eq(F(1, 266716800000)) && d5.eq(ML.hilbDetFormula(5))],
+        ['inv(hilb(5)) has integer entries', inv(H5).every((r) => r.every((x) => x.d === 1n))]
+      ];
+    }
+  };
+}
 C.m9.worked = function () {
   const H = ML.hilb(4), Hi = inv(H), tbl = ML.hilbTable();
   const rows = tbl.map((r) => '<tr class="border-t border-zinc-500/15"><td class="py-1.5 pr-3">' + M(String(r.n)) + '</td><td class="py-1.5 pr-3">' + M(ML.sci(r.exact.toNumber())) + '</td><td class="py-1.5 pr-3">' + M(ML.sci(r.f)) + '</td><td class="py-1.5">' + M(r.rel < 1e-6 ? ML.sci(r.rel) : String(Math.round(r.rel * 1e4) / 100) + '\\%') + '</td></tr>').join('');
@@ -5007,7 +5621,7 @@ Q.kinds['q.lincomb'] = {
     p.parts.forEach((kind, i) => {
       const lab = '(' + (i + 1) + ')';
       if (kind === 'size') {
-        parts.push(part(i + 1, 'What is the size of matrix ' + M(nA) + '? Fill in the boxes: ' + M('\\square\\times\\square') + ' matrix.'));
+        parts.push(part(i + 1, 'What size is ' + M(nA) + '? Give its numbers of rows and of columns in the boxes.'));
         keys.push({ label: lab, type: 'size', value: [m, n] });
         steps.push(M(nA) + ' has ' + M(m) + ' rows and ' + M(n) + ' columns, so it is a ' + M(m + '\\times ' + n) + ' matrix: ' + M(m) + ' in the first box and ' + M(n) + ' in the second. Rows always come first.');
         ans.push(lab + ' ' + M(m + '\\times ' + n));
@@ -5068,7 +5682,7 @@ function volumeBuild(p) {
   const steps = [
     'The cross product of ' + M('\\mathbf b') + ' and ' + M('\\mathbf c') + ':' + D('\\mathbf b\\times\\mathbf c = ' + cellsTeX(comp.map((s) => [s])) + ' = ' + texCol(bc)),
     'Its dot product with ' + M('\\mathbf a') + ' is the scalar triple product:' + D('\\mathbf a\\cdot(\\mathbf b\\times\\mathbf c) = ' + a.map((x, i) => P(x) + '\\cdot ' + P(bc[i])).join(' + ') + ' = ' + tex(t)) +
-      'It is also the determinant with rows ' + M('\\mathbf a') + ', ' + M('\\mathbf b') + ' and ' + M('\\mathbf c') + ':' + D(texDet([a, b, c]) + ' = ' + tex(t)),
+      'The same number is the ' + M('3\\times3') + ' determinant whose rows are ' + M('\\mathbf a') + ', ' + M('\\mathbf b') + ' and ' + M('\\mathbf c') + ':' + D(texDet([a, b, c]) + ' = ' + tex(t)),
     t.sign() < 0 ? 'A volume can’t be negative: ' + M('V = |' + tex(t) + '| = ' + tex(V)) + '. The minus sign only says which way round ' + M('\\mathbf a') + ', ' + M('\\mathbf b') + ' and ' + M('\\mathbf c') + ' turn.'
       : 'It is positive already, so the volume is ' + M('V = ' + tex(V)) + '.'
   ];
@@ -5106,10 +5720,10 @@ Q.kinds['q.allprod'] = {
     const prods = pairs.map(([i, j]) => (sizes[i][1] === sizes[j][0] ? mul(Ms[i], Ms[j]) : null));
     const keys = pairs.map(([i, j], k) => ({ label: M(nameOf(names, i, j)), type: 'prod', value: prods[k], why: prodWhy(names, sizes, i, j) }));
     const defd = pairs.map((pq, k) => [pq, prods[k]]).filter(([, P]) => P), undef = pairs.filter((_, k) => !prods[k]);
-    const prompt = '<p>Matrices</p>' + D(names.map((n, i) => n + ' = ' + texMat(Ms[i])).join(',\\qquad ')) +
-      '<p>are given. Calculate all products of two matrices (including squares of a matrix) selected from ' + M(names[0]) + ', ' + M(names[1]) + ' and ' + M(names[2]) + ', in the cases that a product can be defined.</p>';
+    const prompt = '<p>Let</p>' + D(names.map((n, i) => n + ' = ' + texMat(Ms[i])).join(',\\qquad ')) +
+      '<p>Find every product of two of ' + M(names[0]) + ', ' + M(names[1]) + ' and ' + M(names[2]) + ' that exists, a matrix times itself included.</p>';
     const steps = [
-      'The sizes: ' + names.map((n, i) => M(n) + ' is ' + M(sz(Ms[i]))).join(', ') + '. A product ' + M('XY') + ' is defined only when the number of columns of ' + M('X') + ' equals the number of rows of ' + M('Y') + '. Check all nine, in both orders:' +
+      'The sizes: ' + names.map((n, i) => M(n) + ' is ' + M(sz(Ms[i]))).join(', ') + '. A product ' + M('XY') + ' exists only when ' + M('X') + ' has as many columns as ' + M('Y') + ' has rows. Check all nine, in both orders:' +
         '<ul>' + pairs.map(([i, j]) => '<li>' + prodWhy(names, sizes, i, j) + '</li>').join('') + '</ul>',
       ...defd.map(([[i, j], P]) => 'Row by column:' + D(nameOf(names, i, j) + ' = ' + X.exprMat(Ms[i], Ms[j]) + ' = ' + texMat(P)))
     ];
@@ -5177,7 +5791,7 @@ Q.kinds['q.invhermorth'] = {
         trapM(traps, scale(d.inv(), mat([[e, b], [c, a]])), Ai, 'The entries off the diagonal change sign: ' + M('A^{-1} = \\frac{1}{ad-bc}\\begin{pmatrix} d & -b \\\\ -c & a \\end{pmatrix}') + '.');
         ask.push(head + 'Show the inverse matrix of ' + M('A') + '.');
         keys.push({ label: lab, type: 'mat', value: Ai, fixed: true, shown: X.factored(Ai), traps });
-        steps.push(M('|A| = ad - bc = ' + X.det2Expr(A) + ' = ' + tex(d)) + ', not ' + M('0') + ', so ' + M('A') + ' is invertible. Swap the diagonal entries, change the sign of the other two and divide by ' + M('|A|') + ':' +
+        steps.push(M('|A| = ad - bc = ' + X.det2Expr(A) + ' = ' + tex(d)) + ', not ' + M('0') + ', so ' + M('A') + ' has an inverse: exchange the two diagonal entries, negate the other two entries, then divide by ' + M('|A|') + ':' +
           D('A^{-1} = \\frac{1}{' + tex(d) + '}' + texMat([[e, b.neg()], [c.neg(), a]]) + (X.factored(Ai) === '\\frac{1}{' + tex(d) + '}' + texMat([[e, b.neg()], [c.neg(), a]]) ? '' : ' = ' + X.factored(Ai))) +
           'Check: ' + M('AA^{-1} = ' + texMat(mul(A, Ai))) + ' ✓');
         ans.push(D('A^{-1} = ' + X.factored(Ai)));
@@ -5192,7 +5806,7 @@ Q.kinds['q.invhermorth'] = {
         const Bs = HC(B), traps = [];
         trapM(traps, T(B), Bs, 'That is only the transpose: ' + M('B^{*}') + ' also conjugates every entry (' + M('i \\to -i') + ').');
         trapM(traps, conjM(B), Bs, 'That is ' + M('\\overline{B}') + ': ' + M('B^{*}') + ' also swaps rows and columns.');
-        ask.push(head + 'Show the Hermitian conjugate of ' + M('B') + '.');
+        ask.push(head + 'Write down ' + M('B^{*}') + ', the Hermitian conjugate of ' + M('B') + '.');
         keys.push({ label: lab, type: 'mat', value: Bs, traps });
         steps.push('The Hermitian conjugate is the transpose with every entry conjugated, ' + M('B^{*} = \\overline{B}^{\\,T}') + ': the rows of ' + M('B') + ' become the columns, and each ' + M('i') + ' changes sign. ' +
           M('B') + ' is ' + M(dims(B).join('\\times ')) + ', so ' + M('B^{*}') + ' is ' + M(dims(Bs).join('\\times ')) + ':' + D('B^{*} = ' + texMat(Bs)));
@@ -5202,11 +5816,11 @@ Q.kinds['q.invhermorth'] = {
         const off = texLin([[F(sC), 'b']], F(p * q)), d11 = (p * p) + ' + b^{2}';
         if (!a2.eq(a)) traps.push({ value: [a2, b], msg: 'That is ' + M('a^{2}') + ': ' + M('a') + ' is its square root.' });
         traps.push({ value: [a.neg(), b], msg: 'The question asks for ' + M('a > 0') + '.' });
-        ask.push(head + 'Find real numbers ' + M('a') + ' and ' + M('b') + ', when ' + M('C') + ' is the orthogonal matrix. Let ' + M('a') + ' be a positive number. (Hint: calculate ' + M('C^{T}C') + '.)');
+        ask.push(head + M('C') + ' is orthogonal and ' + M('a > 0') + '. Find the real numbers ' + M('a') + ' and ' + M('b') + ' (use ' + M('C^{T}C = I') + ').');
         keys.push({ label: lab, type: 'nums', names: ['a', 'b'], value: [a, b], traps });
         steps.push(M('C') + ' is orthogonal when ' + M('C^{T}C = I') + '. With ' + M('C = \\frac{1}{a}M') + ':' +
           D('\\begin{aligned}C^{T}C &= \\frac{1}{a^{2}}' + texMat(T(C.Msym), { cell }) + texMat(C.Msym, { cell }) + ' \\\\ &= \\frac{1}{a^{2}}' + texMat([[d11, off], [off, String(q * q + sC * sC)]], { cell: (x) => x }) + '\\end{aligned}'));
-        steps.push('The entries off the diagonal must be ' + M('0') + ': ' + M(off + ' = 0') + ', so ' + M('b = ' + tex(b)) + '. Then both diagonal entries are ' + M('\\frac{' + tex(a2) + '}{a^{2}} = 1') + ', so ' + M('a^{2} = ' + tex(a2)) + ', and ' + M('a > 0') + ' gives ' + M('a = ' + tex(a)) + '.');
+        steps.push('The entries off the diagonal must be ' + M('0') + ': ' + M(off + ' = 0') + ', so ' + M('b = ' + tex(b)) + '. The two diagonal entries must equal ' + M('1') + ': ' + M('\\frac{' + tex(a2) + '}{a^{2}} = 1') + ', so ' + M('a^{2} = ' + tex(a2)) + ', and ' + M('a > 0') + ' gives ' + M('a = ' + tex(a)) + '.');
         ans.push('<p>' + M('a = ' + tex(a)) + ', ' + M('b = ' + tex(b)) + '</p>');
       }
     });
@@ -5262,9 +5876,9 @@ Q.kinds['q.linmap'] = {
         ans.push('<p>' + letters.map((l, j) => M(l + ' = ' + tex(vals[j]))).join(', ') + '</p>');
       } else if (kind === 'A') {
         const traps = []; trapM(traps, mul(inv(Mm), Mp), A, 'That is ' + M("M^{-1}M'") + '. From ' + M("AM = M'") + ', ' + M("A = M'M^{-1}") + ', with ' + M('M^{-1}') + ' on the right.');
-        ask.push(head + 'Find the representation matrix for ' + M('f') + '.');
+        ask.push(head + 'Find the representation matrix of ' + M('f') + '.');
         keys.push({ label: lab + M('A'), type: 'mat', value: A, fixed: true, traps });
-        steps.push('Put the points in the columns of ' + M('M') + ' and their images in the columns of ' + M("M'") + '. Then ' + M("AM = M'") + ', so ' + M("A = M'M^{-1}") + ':' +
+        steps.push('Write the points as the columns of ' + M('M') + ', and their images, in the same order, as the columns of ' + M("M'") + '. Then ' + M("AM = M'") + ', so ' + M("A = M'M^{-1}") + ':' +
           D("M = " + texMat(Mm) + ",\\qquad M' = " + texMat(Mp)) + M('|M| = ' + tex(det(Mm))) + ', so' + D('M^{-1} = ' + X.factored(inv(Mm))));
         steps.push(D("A = M'M^{-1} = " + texMat(A)) + 'Check: ' + M('A') + ' sends ' + M(LA.texTuple(P)) + ' to ' + M(LA.texTuple(Pp)) + ' and ' + M(LA.texTuple(Qv)) + ' to ' + M(LA.texTuple(Qp)) + ' ✓');
         ans.push(D('A = ' + texMat(A)));
@@ -5272,7 +5886,7 @@ Q.kinds['q.linmap'] = {
         const traps = [];
         const fS = X.apply(A, Sp);
         if (!sameV(fS, S)) traps.push({ value: fS, msg: 'That is ' + M('f') + ' applied to ' + M("\\mathrm S'") + '. ' + M('\\mathrm S') + ' is the point ' + M('f') + ' sends to ' + M("\\mathrm S'") + ': undo ' + M('f') + ' with ' + M('A^{-1}') + '.' });
-        ask.push(head + 'Calculate the coordinate of point ' + M('\\mathrm S') + ' moving to ' + M(RM(pt("S'", Sp))) + ' by ' + M('f') + '.');
+        ask.push(head + 'Which point ' + M('\\mathrm S') + ' does ' + M('f') + ' map to ' + M(RM(pt("S'", Sp))) + '?');
         keys.push({ label: lab + M('\\mathrm S'), type: 'vec', value: S, traps });
         steps.push(M('\\mathrm S') + ' is the point with ' + M("f(\\mathrm S) = " + LA.texTuple(Sp)) + ', so undo ' + M('f') + ': ' + M('|A| = ' + tex(det(A))) + ' and' +
           D('A^{-1} = ' + X.factored(Ai) + ',\\qquad A^{-1}' + LA.texCol(Sp) + ' = ' + LA.texCol(S)) + 'Check: ' + M('A') + ' sends ' + M(LA.texTuple(S)) + ' to ' + M(LA.texTuple(X.apply(A, S))) + ' ✓');
@@ -5323,7 +5937,7 @@ Q.kinds['q.hermparams'] = {
         '<li>' + M('(2,3)') + ' and ' + M('(3,2)') + ': ' + M(E[2][1] + ' = \\overline{ad + bi} = ad - bi') + ', so ' + M('b' + texTerm(F(m), '', false) + ' = ad') + ' and ' + M('d = b') + '</li></ul>',
       'When ' + M('a = 0') + ': ' + M('c = ' + texTerm(F(-k), 'a', true) + ' = 0') + ' (and ' + M('c = ab = 0') + ' agrees), and ' + M('b' + texTerm(F(m), '', false) + ' = ad = 0') + ' gives ' + M('b = ' + tex(F(-m))) + ', so ' + M('d = ' + tex(F(-m))) + '. So ' + list(z.slice(1), ['b', 'c', 'd', 'e']) + '.',
       'When ' + M('a \\ne 0') + ': ' + M('ab = c = ' + texTerm(F(-k), 'a', true)) + ', and dividing by ' + M('a') + ' gives ' + M('b = ' + tex(F(-k))) + ', so ' + M('d = ' + tex(F(-k))) + '. Then ' + M('b' + texTerm(F(m), '', false) + ' = ad') + ' reads ' + M(tex(F(m - k)) + ' = ' + texTerm(F(-k), 'a', true)) + ', so ' + M('a = ' + tex(a2)) + ', and ' + M('c = ' + tex(F(m - k))) + '. So ' + list(w, ['a', 'b', 'c', 'd', 'e']) + '.',
-      'Check: with these values' + D('H = ' + texMat(hMatrix(P, ...w))) + 'Its diagonal is real, and each entry below the diagonal is the conjugate of its mirror image.'
+      'Check: with these values' + D('H = ' + texMat(hMatrix(P, ...w))) + 'The diagonal is real, and every entry below it is the conjugate of the entry mirrored above it.'
     ];
     const answer = '<p>(1) ' + list(z.slice(1), ['b', 'c', 'd', 'e']) + '</p><p>(2) ' + list(w, ['a', 'b', 'c', 'd', 'e']) + '</p>';
     let only = true; // a search over small values finds no other answer
@@ -5384,9 +5998,9 @@ Q.kinds['q.detprod'] = {
         { label: '(3) ' + M('|B|'), type: 'num', value: dB, traps: tB }],
       answer: '<p>(1) ' + M('|A| = ' + tex(dA)) + '</p>' + D('(2)\\quad AB = ' + texMat(AB)) + '<p>(3) ' + M('|B| = ' + tex(dB)) + '</p>',
       steps: [
-        M('A') + ' is upper triangular (every entry below the diagonal is ' + M('0') + '), so its determinant is the product of the diagonal:' + D('|A| = ' + prodTeX(diagA) + ' = ' + tex(dA)),
+        M('A') + ' is upper triangular (only zeros below its diagonal), so ' + M('|A|') + ' is the product of its diagonal entries:' + D('|A| = ' + prodTeX(diagA) + ' = ' + tex(dA)),
         'Each entry of ' + M('AB') + ' is a row of ' + M('A') + ' times a column of ' + M('B') + ':' + D('AB = ' + X.exprMat(A, B) + ' = ' + texMat(AB)),
-        M('AB') + ' is ' + (up ? 'upper' : 'lower') + ' triangular, so ' + M('|AB| = ' + prodTeX(diagAB) + ' = ' + tex(dAB)) + '. The determinant of a product is the product of the determinants, ' + M('|AB| = |A||B|') + ', so' +
+        M('AB') + ' is ' + (up ? 'upper' : 'lower') + ' triangular, so ' + M('|AB| = ' + prodTeX(diagAB) + ' = ' + tex(dAB)) + '. Determinants multiply, ' + M('|AB| = |A||B|') + ', so' +
           D('|B| = \\frac{|AB|}{|A|} = \\frac{' + tex(dAB) + '}{' + tex(dA) + '} = ' + tex(dB)) +
           'Check, expanding ' + M('|B|') + ' along row 1: ' + M(e.l2 + ' = ' + tex(e.value)) + '.'
       ],
@@ -5453,7 +6067,7 @@ Q.kinds['q.cayley'] = {
       inv: M('|A| = ' + X.det2Expr(A) + ' = ' + tex(d)) + ', not ' + M('0') + '. Swap the diagonal entries, change the sign of the other two and divide by ' + M('|A|') + ':' + D('A^{-1} = \\frac{1}{' + tex(d) + '}' + texMat([[e, b.neg()], [c.neg(), a]]) + ' = ' + X.factored(Ai)),
       ch: 'For ' + M('A = \\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}') + ' the theorem says ' + M('A^{2} - (a+d)A + (ad-bc)I = O') + '. Here ' + M('a + d = ' + tex(s)) + ' and ' + M('ad - bc = ' + tex(d)) + ':' + D(chTeX) +
         'Check: ' + M('A^{2} = ' + texMat(A2)) + ', and the left side is ' + M(texMat(Z)) + '.',
-      poly: 'Divide by ' + M(polyIn(phi, 'x')) + ':' + D(divTeX) + 'Put ' + M('A') + ' in for ' + M('x') + ': the bracket becomes ' + M('O') + ', so only the remainder is left:' + D(pTeX + ' = ' + polyIn([r1, r0], 'A') + ' = ' + texMat(pA))
+      poly: 'Divide by ' + M(polyIn(phi, 'x')) + ':' + D(divTeX) + 'Put ' + M('A') + ' in for ' + M('x') + ': the bracket is ' + M('O') + ' there, which leaves the remainder:' + D(pTeX + ' = ' + polyIn([r1, r0], 'A') + ' = ' + texMat(pA))
     };
     const ans = { inv: D('A^{-1} = ' + X.factored(Ai)), ch: '<p>' + M(chTeX) + '</p>', poly: D(pTeX + ' = ' + texMat(pA)) };
     return {
@@ -6747,7 +7361,7 @@ function build() {
     const c = C[m.id];
     if (!c) continue;
     const badge = 'Module ' + m.n, node = m.id;
-    (c.core || []).forEach((k, i) => add({ kind: 'core', group: 1, title: plain(k.title), text: plain(k.line + ' $' + k.formula + '$ ' + k.why), show: plain(k.line), href: '#/' + m.id + '/' + coreId(m.id, i), node, badge }));
+    (c.core || []).forEach((k, i) => add({ kind: 'core', group: 1, title: plain(k.title), text: plain(k.line + (k.formula ? ' $' + k.formula + '$ ' : ' ' + (k.code || '') + ' ') + k.why), show: plain(k.line), href: '#/' + m.id + '/' + coreId(m.id, i), node, badge }));
     (c.shortcuts || []).forEach((k, i) => add({ kind: 'short', group: 1, title: plain(k.title), text: plain(k.when + ' ' + k.not + ' ' + k.saves), show: plain(k.when), href: '#/' + m.id + '/' + shortId(m.id, i), node, badge }));
     (c.checks || []).forEach((k, i) => add({ kind: 'check', group: 1, title: plain(k.title), text: plain(k.how), href: '#/' + m.id + '/' + checkId(m.id, i), node, badge }));
     if (c.bigIdea) add({ kind: 'big', group: 1, title: 'Big idea: ' + m.title, text: plain(c.bigIdea), href: '#/' + m.id + '/big', node, badge });
@@ -6825,9 +7439,23 @@ function typeset(el) {
     delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
     throwOnError: false, strict: 'ignore', macros: MACROS
   });
+  glue(el);
   refit(el);
   // KaTeX's fonts load on first use: measure again once they are in, or a formula that "fitted" in a fallback font may not
   if (document.fonts && document.fonts.status === 'loading') document.fonts.ready.then(() => { if (el.isConnected) refit(el); });
+}
+
+/* ---------- Punctuation right after inline maths stays on its line ("$0$," never leaves the comma at the start of the next line) ---------- */
+function glue(root) {
+  root.querySelectorAll('.katex').forEach((k) => {
+    if (k.closest('.katex-display')) return;
+    const w = k.parentElement; // auto-render wraps each formula in a bare <span>
+    if (!w || w.tagName !== 'SPAN' || w.childElementCount !== 1 || (w.className && w.className !== 'glue')) return;
+    const n = w.nextSibling, m = n && n.nodeType === 3 ? /^[.,;:!?)’”]+/.exec(n.nodeValue) : null;
+    if (!m) return;
+    w.className = 'glue';
+    w.append(m[0]); n.nodeValue = n.nodeValue.slice(m[0].length);
+  });
 }
 
 /* ---------- Fit wide display formulas: stack them when they do not fit their box ---------- */
@@ -7032,24 +7660,7 @@ function moduleHead(m) {
   const btn = '<button type="button" data-action="toggle-done" data-mod="' + m.id + '" aria-pressed="' + done + '" class="' + (done ? btnPrimary : btnGlass) + ' shrink-0">' + svg(IC.check, 'w-4 h-4') + '<span>' + (done ? 'Completed' : 'Mark module complete') + '</span></button>';
   return pageHead('Module ' + m.n + ' · ' + C.blocks[m.block].name + (m.anton ? ' · <span class="text-zinc-600 dark:text-zinc-400 font-normal">' + m.anton + '</span>' : ''), m.title, C[m.id] && C[m.id].intro, btn);
 }
-function jumpBar() {
-  const items = [['big', 'Big idea'], ['rules', 'Rules'], ['types', 'Question types'], ['worked', 'Worked example'], ['practice', 'Practice']];
-  return '<div class="mt-4 -mx-1 flex gap-1.5 overflow-x-auto pb-1 no-print">' + items.map(([id, t]) => '<button type="button" data-jump="' + id + '" class="' + btnGlass + ' whitespace-nowrap !py-1 !px-3 text-[13px]">' + t + '</button>').join('') + '</div>';
-}
 // Every rule and question type has a stable id (m5-rule-3, m5-type-2), so a deep link #/m5/m5-rule-3 lands on it
-function typesCard(types, mid) {
-  const body = '<div class="flex justify-end -mt-1 mb-2 no-print"><button type="button" data-action="expand-all" class="' + btnGlass + ' !py-1 text-[13px]">Expand all</button></div>' +
-    types.map((t, i) => '<details id="' + LA.ROUTE.typeId(mid, i) + '" class="inset rounded-2xl mt-2.5 overflow-hidden scroll-mt-20"' + (i === 0 ? ' open' : '') + '>' +
-      '<summary class="flex items-center gap-3 px-4 py-3 font-semibold"><span class="grid place-items-center w-7 h-7 shrink-0 rounded-lg bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-bold">' + (i + 1) + '</span><span class="flex-1 min-w-0">' + t.name + '</span><span class="chev text-zinc-500">' + svg(IC.chev, 'w-4 h-4') + '</span></summary>' +
-      '<div class="px-4 pb-4 text-[15px]">' +
-        '<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400 mt-1">What it looks like</p><p class="mt-1 italic text-zinc-800 dark:text-zinc-200">' + t.looks + '</p>' +
-        '<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400 mt-3">Method</p><ol>' + t.steps.map((s) => '<li>' + s + '</li>').join('') + '</ol>' +
-        '<div class="grid md:grid-cols-2 gap-2.5 mt-3">' +
-          '<div class="rounded-xl tint p-3"><p class="m-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-indigo-800 dark:text-indigo-300">Shortcuts & tricks</p><ul>' + t.tricks.map((s) => '<li>' + s + '</li>').join('') + '</ul></div>' +
-          '<div class="rounded-xl bad p-3"><p class="m-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-rose-700 dark:text-rose-300">Common mistakes</p><ul>' + t.mistakes.map((s) => '<li>' + s + '</li>').join('') + '</ul></div>' +
-        '</div></div></details>').join('');
-  return card('types', 'list', 'Common question types & how to solve them', body, 'sky');
-}
 function rulesCard(rules, mid) {
   return card('rules', 'book', 'Key definitions & rules', '<div class="grid md:grid-cols-2 gap-2.5">' +
     rules.map(([t, b], i) => '<div id="' + LA.ROUTE.ruleId(mid, i) + '" class="inset rounded-2xl p-3.5 min-w-0 scroll-mt-20"><p class="m-0 font-semibold text-[15px]">' + t + '</p>' + b + '</div>').join('') + '</div>', 'violet');
@@ -7074,9 +7685,10 @@ function practiceCard(mid) {
 
 /* ---------- Module pages with the 80/20 layer: a sticky section nav, Core 20%, Exam shortcuts, Fast checks, then the full material ---------- */
 const SECTIONS = [['core', 'Core 20%'], ['shortcuts', 'Shortcuts'], ['checks', 'Checks'], ['rules', 'Rules'], ['types', 'Question types'], ['worked', 'Worked example'], ['practice', 'Practice']];
-function secNav(mid) { // each link is also a deep link (#/m5/core), so it can be copied; a click scrolls without leaving the page
+function secNav(mid, c) { // each link is also a deep link (#/m5/core), so it can be copied; a click scrolls without leaving the page
+  const has = { core: !!c.core, shortcuts: !!c.shortcuts, checks: !!c.checks };
   return '<nav class="secnav no-print" aria-label="Sections of this module"><div class="secnav-in">' +
-    SECTIONS.map(([id, t]) => '<a href="#/' + mid + '/' + id + '" data-sec="' + id + '">' + t + '</a>').join('') + '</div></nav>';
+    SECTIONS.filter(([id]) => has[id] !== false).map(([id, t]) => '<a href="#/' + mid + '/' + id + '" data-sec="' + id + '">' + t + '</a>').join('') + '</div></nav>';
 }
 const mlbl = (t, cls = '') => '<p class="mlbl' + (cls ? ' ' + cls : '') + '">' + t + '</p>';
 // Where a Core item points: a rule ('rule-4') or a question type ('type-2') of the same module
@@ -7092,7 +7704,7 @@ function coreCard(c, mid) {
       '<div class="min-w-0">' +
         '<h3 class="core-t">' + k.title + '</h3>' +
         '<p class="core-l">' + k.line + '</p>' +
-        '<div class="core-f">$$' + k.formula + '$$</div>' +
+        (k.code ? '<pre class="mcode" translate="no">' + esc(k.code) + '</pre>' : '<div class="core-f">$$' + k.formula + '$$</div>') +
         '<p class="core-why"><span class="mlbl-in">Why this matters</span>' + k.why + '</p>' +
         '<a class="core-go no-print" href="#/' + mid + '/' + t.id + '" data-goto="' + t.id + '"><span>' + t.text + '</span>' + svg(IC.arrow, 'w-3.5 h-3.5 shrink-0') + '</a>' +
       '</div></li>';
@@ -7114,7 +7726,7 @@ function checksCard(c, mid) {
   const items = c.checks.map((k, i) => '<article id="' + LA.ROUTE.checkId(mid, i) + '" class="ck-item">' +
     '<h3 class="sc-t"><span class="ck-ic" aria-hidden="true">' + svg(IC.check, 'w-3.5 h-3.5') + '</span><span>' + k.title + '</span></h3>' +
     '<p class="m-0">' + k.how + '</p>' + (k.ex ? '<div class="sc-ex mt-2.5">' + k.ex + '</div>' : '') + '</article>').join('');
-  return card('checks', 'shield', 'Fast checks', '<p class="mt-0">Ways to test an answer in seconds, before you move on.</p><div class="ck-list">' + items + '</div>');
+  return card('checks', 'shield', 'Fast checks', '<p class="mt-0">Ways to test an answer in seconds, before you move on.' + (c.checksNote ? ' ' + c.checksNote : '') + '</p><div class="ck-list">' + items + '</div>');
 }
 // A question type as a flow: Method → Trick → Check → Common slip
 function typesFlowCard(types, mid) {
@@ -7228,13 +7840,10 @@ function modulePage(id) {
   const m = MODS.find((x) => x.id === id);
   const c = C[id];
   if (!c) return moduleHead(m) + card('soon', 'clock', 'Coming in ' + C.phaseName[m.phase], '<p>This module is part of the next build phase. It will cover:</p><ul>' + m.topics.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>', 'sky');
-  if (c.core) return '<div class="mpage">' + moduleHead(m) + secNav(id) + coreCard(c, id) + shortcutsCard(c, id) + checksCard(c, id) + fullHead +
+  // the 80/20 layer on top (Core 20%, Exam shortcuts, Fast checks: whichever the module has), then the full material
+  return '<div class="mpage">' + moduleHead(m) + secNav(id, c) + (c.core ? coreCard(c, id) : '') + (c.shortcuts ? shortcutsCard(c, id) : '') + (c.checks ? checksCard(c, id) : '') + fullHead +
     card('big', 'bulb', 'Big idea', c.bigIdea) + rulesCard(c.rules, id) + typesFlowCard(c.types, id) + workedCard(c.worked()) + practiceCard(id) +
     '<div class="mt-6 flex flex-wrap justify-between gap-2 no-print">' + navButtons(m) + '</div></div>';
-  return moduleHead(m) + jumpBar() +
-    card('big', 'bulb', 'Big idea', c.bigIdea, 'emerald') +
-    rulesCard(c.rules, id) + typesCard(c.types, id) + workedCard(c.worked()) + practiceCard(id) +
-    '<div class="mt-6 flex flex-wrap justify-between gap-2 no-print">' + navButtons(m) + '</div>';
 }
 function navButtons(m) {
   const i = MODS.indexOf(m), prev = MODS[i - 1], next = MODS[i + 1];
@@ -7279,7 +7888,7 @@ function render() {
   if (r.page === 'module' && C[r.id]) { if (!current[r.id]) newProblem(r.id); else renderProblem(r.id); }
   typeset(main);
   if (r.page === 'home' && LA.MAPUI) labCleanup = LA.MAPUI.init(main) || null;
-  if (r.page === 'module' && C[r.id] && C[r.id].core) labCleanup = initModule(main);
+  if (r.page === 'module' && C[r.id]) labCleanup = initModule(main);
   if (r.page === 'lab' && labUI(r.id)) labCleanup = labUI(r.id).init(main) || null;
   if (r.page === 'exam' && LA.EXAMUI) labCleanup = LA.EXAMUI.init(main) || null;
   if (r.page === 'quizzes' && LA.QUIZUI) labCleanup = LA.QUIZUI.init(main, r.sub) || null;
@@ -7294,8 +7903,6 @@ function render() {
 document.addEventListener('click', (e) => {
   const go = e.target.closest('[data-goto]'); // a deep link to a card on the same page: no new page, just the glide and the pulse
   if (go && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) { const t = document.getElementById(go.getAttribute('data-goto')); if (t && $('#main').contains(t)) { e.preventDefault(); goAnchor(t, true); return; } }
-  const jump = e.target.closest('[data-jump]');
-  if (jump) { const t = document.getElementById(jump.getAttribute('data-jump')); if (t) t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); return; }
   const el = e.target.closest('[data-action]'); if (!el) return;
   const a = el.getAttribute('data-action'), mid = el.getAttribute('data-mod');
   if (a === 'theme') {
