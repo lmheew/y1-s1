@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FAFAFA">
 <title>CLA1 Linear Algebra · Study app</title>
 <meta name="description" content="Unofficial exam-prep app for the Linear Algebra half of CLA1: rules, question types, worked examples and practice with exact answers.">
 <script>
@@ -12,6 +13,7 @@
     try { t = (JSON.parse(localStorage.getItem('cla1-la-app') || '{}') || {}).theme || null; } catch (e) { t = null; }
     var dark = t ? t === 'dark' : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
     if (dark) document.documentElement.classList.add('dark');
+    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#08080A' : '#FAFAFA'); // the bars' colour
   })();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
@@ -52,6 +54,7 @@
     --btn2-shadow: 0 1px 2px rgba(0, 0, 0, .04);
     --inset-bg: #FAFAFA;           /* controls and chips (selects, inline code, icon chips) */
     --bar: rgba(250, 250, 250, .86);
+    --bar-rgb: 250, 250, 250;      /* the bars' colour, solid: the status bar's in the Home Screen app (.sb-edge) and theme-color */
     --sidebar-bg: #FFFFFF;
     --accent: #4F46E5;
     --accent-ink: #4338CA;         /* accent text */
@@ -96,6 +99,7 @@
     --btn2-shadow: none;
     --inset-bg: #0C0C0E;
     --bar: rgba(8, 8, 10, .84);
+    --bar-rgb: 8, 8, 10;
     --sidebar-bg: #09090B;
     --accent: #818CF8;
     --accent-ink: #A5B4FC;
@@ -123,6 +127,10 @@
     --btn2-bg: rgba(255, 255, 255, .03); --btn2-fg: #A1A1AA; --btn2-hover-fg: #F4F4F5; --btn2-line: rgba(255, 255, 255, .1); --btn2-line-hover: rgba(255, 255, 255, .24);
   }
   html { -webkit-text-size-adjust: 100%; }
+  /* iOS and iPadOS 26+ blur the page under a Home Screen app's status bar unless a fixed, full-width box more than 10 px tall
+     sits at the top edge; they then fill the status bar with its colour. This strip paints nothing (as on the study site). */
+  .sb-edge { position: fixed; top: 0; left: 0; right: 0; height: 12px; z-index: 2147483647; pointer-events: none;
+    background-color: rgb(var(--bar-rgb)); -webkit-background-clip: text; background-clip: text; }
   body { background: var(--bg); color: var(--fg); overflow-x: hidden; }
 
   /* Two inks: running text in --fg, headings, bold text and maths in --fg-strong.
@@ -363,7 +371,7 @@
   @media (max-width: 639px) { #main { padding-left: .75rem; padding-right: .75rem; } } /* phones: 12 px margins, like the top bar's */
   @media (min-width: 1280px) { #main.is-mod { max-width: 64rem; } } /* room for the two columns */
   .mpage [id] { scroll-margin-top: 7rem; } /* below the phone's top bar and the section nav */
-  @media (min-width: 1024px) { .mpage [id] { scroll-margin-top: 4rem; } }
+  @media (min-width: 1024px) { .mpage [id] { scroll-margin-top: 3.75rem; } } /* the nav (45 px) and the 16 px above a section: the nav stays stuck at the top */
   .mhead-row { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
   .mhead .mdone { flex: none; }
   .mintro-wrap { margin-top: .5rem; }
@@ -466,7 +474,7 @@
   }
   /* Print: dark ink on white, in either theme; no shadows, no nav, the whole intro */
   @media print {
-    #sidebar, #topbar, #scrim, .no-print, .ov-zoom, .ov-top, .mmore { display: none !important; }
+    #sidebar, #topbar, #scrim, .no-print, .ov-zoom, .ov-top, .mmore, .sb-edge { display: none !important; }
     .lg\:pl-72 { padding-left: 0 !important; }
     :root, html.dark { color-scheme: light; --bg: #FFFFFF; --fg: #3F3F46; --fg-strong: #18181B; --fg-faint: #52525B; --line: rgba(0, 0, 0, .14); --line-strong: rgba(0, 0, 0, .24);
       --card: #FFFFFF; --card-line: rgba(0, 0, 0, .18); --well: #FFFFFF; --answer-well: #FFFFFF; --inset-bg: #FFFFFF; --answer-bg: #FFFFFF; --sub-bg: #FFFFFF; --node: #FFFFFF;
@@ -479,6 +487,7 @@
 </style>
 </head>
 <body class="min-h-screen font-sans antialiased">
+<div class="sb-edge" aria-hidden="true"></div>
 
 <!-- Phone top bar -->
 <header id="topbar" class="lg:hidden sticky top-0 z-30 flex items-center gap-3 px-3 h-14 border-b glass-bar">
@@ -7947,7 +7956,7 @@ function renderProblem(mid) {
   const p = current[mid];
   if (!p) { box.innerHTML = '<div class="rounded-xl warn p-4 text-sm">Could not make a problem just now. Press <strong>New problem</strong> again.</div>'; return; }
   box.innerHTML = '<div class="fade-in">' +
-    '<div class="inset rounded-xl px-4 py-3"><div class="flex flex-wrap items-center gap-2 mb-1">' + pill(esc(p.label), 'bg-rose-500/10 text-rose-700 dark:text-rose-300') + '<span class="text-[11px] text-zinc-500 dark:text-zinc-400">#' + p.seed.toString(36) + '</span></div>' + p.prompt + '</div>' +
+    '<div class="inset rounded-xl px-4 py-3"><div class="flex flex-wrap items-center gap-2 mb-1">' + pill(esc(p.label), 'bg-rose-500/10 text-rose-700 dark:text-rose-300') + '<span class="text-[11px] text-zinc-600 dark:text-zinc-400">#' + p.seed.toString(36) + '</span></div>' + p.prompt + '</div>' +
     '<details class="mt-2.5 rounded-xl tint overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-indigo-800 dark:text-indigo-300"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Answer</summary><div class="px-4 pb-4">' + p.answer + '</div></details>' +
     '<details class="mt-2 rounded-xl inset overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3"><ol class="steps">' + p.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' +
     '<p class="mt-2.5 text-xs text-zinc-600 dark:text-zinc-400 flex gap-1.5"><span class="text-emerald-700 dark:text-emerald-400 font-bold">✓</span><span>Self-checked from its own numbers: ' + p.check.notes.map(esc).join(' · ') + '.</span></p></div>';
@@ -8033,6 +8042,8 @@ document.addEventListener('click', (e) => {
     const dark = !document.documentElement.classList.contains('dark');
     document.documentElement.classList.toggle('dark', dark);
     store.theme = dark ? 'dark' : 'light'; save(); renderSidebar();
+    const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute('content', dark ? '#08080A' : '#FAFAFA');
+    document.querySelectorAll('.sb-edge').forEach((e) => e.replaceWith(e.cloneNode())); // iPadOS reads the strip's colour again only from a new element
     const b = sidebar.querySelector('[data-action="theme"]'); if (b) b.focus({ preventScroll: true });
   } else if (a === 'toggle-done') {
     store.done[mid] = !store.done[mid]; if (!store.done[mid]) delete store.done[mid];

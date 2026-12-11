@@ -1068,6 +1068,46 @@ try {
     }
   }
 
+  console.log('The Home Screen app\'s status bar: the strip at the top edge (iPad and phone sizes, light and dark, and a theme switch)');
+  {
+    // iPadOS and iOS 26+ blur the page under a Home Screen app's status bar unless a fixed, full-width box more than 10 px tall sits at the
+    // top edge; they fill the status bar with its colour instead. Only a device shows the status bar itself: here, the strip's place, size and colour
+    const EDGE = () => { const e = document.querySelector('.sb-edge'); if (!e) return null; const cs = getComputedStyle(e), r = e.getBoundingClientRect();
+      return { first: document.body.firstElementChild === e, n: document.querySelectorAll('.sb-edge').length, pos: cs.position, top: r.top, left: r.left, w: r.width, h: r.height, vw: document.documentElement.clientWidth,
+        z: cs.zIndex, pe: cs.pointerEvents, bg: cs.backgroundColor, clip: cs.backgroundClip || cs.webkitBackgroundClip, hidden: e.getAttribute('aria-hidden'),
+        tc: (document.querySelector('meta[name="theme-color"]') || { getAttribute: () => '' }).getAttribute('content'), dark: document.documentElement.classList.contains('dark') }; };
+    const COLOUR = { false: ['rgb(250, 250, 250)', '#FAFAFA'], true: ['rgb(8, 8, 10)', '#08080A'] };
+    const edgeOK = (e) => e && e.first && e.n === 1 && e.pos === 'fixed' && e.top === 0 && e.left === 0 && Math.abs(e.w - e.vw) <= 1 && e.h > 10 && e.z === '2147483647' && e.pe === 'none'
+      && e.bg === COLOUR[e.dark][0] && e.clip === 'text' && e.hidden === 'true' && e.tc === COLOUR[e.dark][1];
+    for (const [vp, dark] of [[{ width: 1180, height: 820 }, false], [{ width: 1180, height: 820 }, true], [{ width: 820, height: 1180 }, false], [{ width: 390, height: 844 }, true]]) {
+      const tag = vp.width + '×' + vp.height + (dark ? ' dark' : ' light');
+      const { ctx, page } = await newPage(browser, vp, { dark, reduce: true });
+      for (const h of ['#/', '#/m5', '#/quizzes', '#/exam', '#/lab/det']) {
+        await page.goto(BASE + h); await settle(page);
+        await page.evaluate(() => scrollTo(0, 400)); await page.waitForTimeout(120);
+        const e = await page.evaluate(EDGE);
+        if (!edgeOK(e)) bad(tag + ' ' + h + ': the status bar strip ' + JSON.stringify(e));
+        // it paints nothing: the top edge looks the same without it
+        const shot = () => page.screenshot({ clip: { x: 0, y: 0, width: vp.width, height: 12 } });
+        const a = await shot(); await page.evaluate(() => { document.querySelector('.sb-edge').style.display = 'none'; });
+        const b = await shot(); await page.evaluate(() => { document.querySelector('.sb-edge').style.display = ''; });
+        if (!a.equals(b)) bad(tag + ' ' + h + ': the strip paints something on the page');
+      }
+      // a theme switch: the strip and theme-color take the new colour, and the strip is a new element (the system looks again only at a new one)
+      const old = await page.evaluateHandle(() => document.querySelector('.sb-edge'));
+      await page.evaluate(() => document.querySelector('#sidebar [data-action="theme"]').click()); await page.waitForTimeout(80);
+      const sw = await page.evaluate((o) => ({ fresh: document.querySelector('.sb-edge') !== o, gone: !o.isConnected }), old);
+      const e2 = await page.evaluate(EDGE);
+      if (!sw.fresh || !sw.gone || !edgeOK(e2) || e2.dark === dark) bad(tag + ': after a theme switch the strip is ' + JSON.stringify([sw, e2]));
+      await page.reload(); await settle(page);
+      if (!edgeOK(await page.evaluate(EDGE))) bad(tag + ': the strip after a reload in the other theme ' + JSON.stringify(await page.evaluate(EDGE)));
+      await page.emulateMedia({ media: 'print' });
+      if ((await page.$eval('.sb-edge', (e) => getComputedStyle(e).display)) !== 'none') bad(tag + ': the strip is printed');
+      await page.emulateMedia({ media: 'screen' });
+      await ctx.close();
+    }
+  }
+
   console.log('Contrast of the text (every page, light and dark, desktop and phone) and the focus ring');
   {
     const PAGES = ['#/', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/lab/transform', '#/lab/rref', '#/lab/det', '#/exam', '#/quizzes', '#/quizzes/12'];
