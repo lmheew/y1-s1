@@ -14,6 +14,10 @@
     var dark = t ? t === 'dark' : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
     if (dark) document.documentElement.classList.add('dark');
     var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#08080A' : '#FAFAFA'); // the bars' colour
+    // the Home Screen app: its status bar lies over the top of the page, so the bars leave room for it (--sat)
+    var ios = window.navigator.standalone === true, app = ios || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    if (app) document.documentElement.classList.add('is-app');
+    if (ios) document.documentElement.classList.add('is-ios');
   })();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
@@ -55,6 +59,7 @@
     --inset-bg: #FAFAFA;           /* controls and chips (selects, inline code, icon chips) */
     --bar: rgba(250, 250, 250, .86);
     --bar-rgb: 250, 250, 250;      /* the bars' colour, solid: the status bar's in the Home Screen app (.sb-edge) and theme-color */
+    --sat: 0px;                    /* room for the status bar above the bars: only in the Home Screen app (html.is-app) */
     --sidebar-bg: #FFFFFF;
     --accent: #4F46E5;
     --accent-ink: #4338CA;         /* accent text */
@@ -127,6 +132,14 @@
     --btn2-bg: rgba(255, 255, 255, .03); --btn2-fg: #A1A1AA; --btn2-hover-fg: #F4F4F5; --btn2-line: rgba(255, 255, 255, .1); --btn2-line-hover: rgba(255, 255, 255, .24);
   }
   html { -webkit-text-size-adjust: 100%; }
+  html.is-app { --sat: env(safe-area-inset-top, 0px); }
+  html.is-app.is-ios { --sat: max(env(safe-area-inset-top, 0px), 24px); } /* iPadOS may report an inset of 0 under its 24 px status bar */
+  @media (orientation: landscape) and (max-width: 1023px) { html.is-app.is-ios { --sat: env(safe-area-inset-top, 0px); } } /* an iPhone held sideways has no status bar */
+  #topbar { padding-top: var(--sat); height: calc(3.5rem + var(--sat)); }
+  #sidebar > :first-child { padding-top: calc(1.25rem + var(--sat)); }
+  @media (min-width: 1024px) { #main { padding-top: calc(1.5rem + var(--sat)); } }
+  #qz-bar, #ex-bar { top: calc(4.25rem + var(--sat)); }
+  @media (min-width: 1024px) { #qz-bar, #ex-bar { top: calc(.75rem + var(--sat)); } }
   /* iOS and iPadOS 26+ blur the page under a Home Screen app's status bar unless a fixed, full-width box more than 10 px tall
      sits at the top edge; they then fill the status bar with its colour. This strip paints nothing (as on the study site). */
   .sb-edge { position: fixed; top: 0; left: 0; right: 0; height: 12px; z-index: 2147483647; pointer-events: none;
@@ -249,7 +262,7 @@
 
   /* ---------- Overview: the study map ---------- */
   #main.is-wide { max-width: none; }
-  @media (min-width: 1024px) { #main.is-wide { padding-top: 1.75rem; padding-left: 2rem; padding-right: 2rem; } }
+  @media (min-width: 1024px) { #main.is-wide { padding-top: calc(1.75rem + var(--sat)); padding-left: 2rem; padding-right: 2rem; } }
   .ov-canvas { position: relative; margin-top: 1.25rem; }
   .ov-top { position: relative; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem .625rem; }
   .ov-searchwrap { position: relative; flex: 1 1 18rem; max-width: 40rem; min-width: 0; }
@@ -310,7 +323,7 @@
 
   /* From 768 px: a canvas with a dot grid; the nodes and the wires share one transformed layer */
   @media (min-width: 768px) {
-    .ov-canvas { height: clamp(31rem, calc(100svh - 10.5rem), 56rem); overflow: hidden; border: 1px solid var(--line); border-radius: 1rem; cursor: grab; touch-action: pan-y;
+    .ov-canvas { height: clamp(31rem, calc(100svh - 10.5rem - var(--sat)), 56rem); overflow: hidden; border: 1px solid var(--line); border-radius: 1rem; cursor: grab; touch-action: pan-y;
       background-color: var(--bg); background-image: radial-gradient(circle, var(--dot) 1px, transparent 1.3px);
       background-size: var(--grid, 20px) var(--grid, 20px); background-position: var(--gx, 0px) var(--gy, 0px); }
     .ov-canvas.is-panning { cursor: grabbing; }
@@ -370,8 +383,8 @@
   /* ---------- Module pages: a short header, the sticky section nav, the 80/20 layer (Core 20%, Exam shortcuts, Fast checks), question types as a flow ---------- */
   @media (max-width: 639px) { #main { padding-left: .75rem; padding-right: .75rem; } } /* phones: 12 px margins, like the top bar's */
   @media (min-width: 1280px) { #main.is-mod { max-width: 64rem; } } /* room for the two columns */
-  .mpage [id] { scroll-margin-top: 7rem; } /* below the phone's top bar and the section nav */
-  @media (min-width: 1024px) { .mpage [id] { scroll-margin-top: 3.75rem; } } /* the nav (45 px) and the 16 px above a section: the nav stays stuck at the top */
+  .mpage [id] { scroll-margin-top: calc(7rem + var(--sat)); } /* below the phone's top bar and the section nav */
+  @media (min-width: 1024px) { .mpage [id] { scroll-margin-top: calc(3.75rem + var(--sat)); } } /* the nav (45 px) and the 16 px above a section: the nav stays stuck at the top */
   .mhead-row { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
   .mhead .mdone { flex: none; }
   .mintro-wrap { margin-top: .5rem; }
@@ -389,10 +402,10 @@
     .mmore .chev { transition: transform .2s ease; }
     .mintro-wrap.is-open .mmore .chev { transform: rotate(180deg); }
   }
-  .secnav { position: sticky; top: 3.5rem; z-index: 20; margin: .75rem -.75rem 0; padding: 0 .75rem; background: var(--bar); border-bottom: 1px solid var(--line);
+  .secnav { position: sticky; top: calc(3.5rem + var(--sat)); z-index: 20; margin: .75rem -.75rem 0; padding: 0 .75rem; background: var(--bar); border-bottom: 1px solid var(--line);
     -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); }
   @media (min-width: 640px) { .secnav { margin-left: -1.5rem; margin-right: -1.5rem; padding-left: 1.5rem; padding-right: 1.5rem; } }
-  @media (min-width: 1024px) { .secnav { top: 0; } }
+  @media (min-width: 1024px) { .secnav { top: var(--sat); } }
   .secnav-in { position: relative; display: flex; gap: .125rem; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
   .secnav-in::-webkit-scrollbar { display: none; }
   /* each link is a 44 px tap target; its pill is drawn smaller inside it */

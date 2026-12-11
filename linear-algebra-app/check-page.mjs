@@ -1106,6 +1106,25 @@ try {
       await page.emulateMedia({ media: 'screen' });
       await ctx.close();
     }
+    // The Home Screen app: the status bar lies over the top of the page, so the bars start below it (24 px where the system reports no inset,
+    // as Chromium does here); in a browser nothing moves. The phone's top bar and the sidebar, the section nav stuck on a module page, the quiz bar
+    const ROOM = async (page) => page.evaluate(() => { const px = (el, k) => el ? parseFloat(getComputedStyle(el)[k]) : null, top = (sel) => { const e = document.querySelector(sel); return e ? Math.round(e.getBoundingClientRect().top) : null; };
+      return { app: document.documentElement.classList.contains('is-app'), topbar: px(document.getElementById('topbar'), 'paddingTop'), side: px(document.querySelector('#sidebar > :first-child'), 'paddingTop'), nav: top('.secnav'), qz: top('#qz-bar') }; });
+    for (const [vp, app] of [[{ width: 1180, height: 820 }, true], [{ width: 390, height: 844 }, true], [{ width: 1180, height: 820 }, false], [{ width: 390, height: 844 }, false]]) {
+      const tag = vp.width + 'px' + (app ? ' in the Home Screen app' : ' in a browser'), room = app ? 24 : 0, wide = vp.width >= 1024;
+      const { ctx, page } = await newPage(browser, vp, { initScript: app ? () => { Object.defineProperty(navigator, 'standalone', { get: () => true }); } : undefined });
+      await page.goto(BASE + '#/m5'); await settle(page);
+      await page.evaluate(() => scrollTo(0, 3000)); await page.waitForTimeout(150);
+      let r = await ROOM(page);
+      if (r.app !== app || r.topbar !== room || r.side !== 20 + room || r.nav !== (wide ? 0 : 56) + room) bad(tag + ': room for the status bar ' + JSON.stringify(r));
+      await page.goto(BASE + '#/quizzes'); await settle(page);
+      await page.click('[data-qz="tpl"][data-v="mixed"]'); await page.click('[data-qz="mode"][data-v="practice"]'); await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar'));
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await page.waitForTimeout(150);
+      r = await ROOM(page);
+      if (r.qz !== (wide ? 12 : 68) + room) bad(tag + ': the quiz bar sticks at ' + r.qz + ', not ' + ((wide ? 12 : 68) + room));
+      await audit(page, tag + ' quiz with room for the status bar');
+      await ctx.close();
+    }
   }
 
   console.log('Contrast of the text (every page, light and dark, desktop and phone) and the focus ring');
