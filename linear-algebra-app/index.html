@@ -53,6 +53,9 @@
     --card-line: rgba(0, 0, 0, .05);  /* a barely visible hairline: the soft shadow gives the depth */
     --card-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 6px 20px -8px rgba(0, 0, 0, .10);
     --card-shadow-hover: 0 1px 2px rgba(0, 0, 0, .05), 0 12px 28px -10px rgba(0, 0, 0, .16); /* links and map nodes only */
+    --card-hover: #FFFFFF;         /* a clickable card under the pointer: white already in light mode, so its edge and shadow deepen instead */
+    --card-line-hover: rgba(0, 0, 0, .1);
+    --scrim: rgba(9, 9, 11, .38);  /* the page behind the reader */
     --well: #F4F4F5;               /* a borderless tinted area inside a card (a question, a step list, an example) */
     --answer-well: #F3F2FD;        /* an answer inside a card */
     --btn2-shadow: 0 1px 2px rgba(0, 0, 0, .04);
@@ -99,6 +102,9 @@
     --card-line: rgba(255, 255, 255, .05);
     --card-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 1px 2px rgba(0, 0, 0, .5), 0 8px 24px -12px rgba(0, 0, 0, .8); /* a top highlight and a dark drop shadow */
     --card-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, .07), 0 2px 4px rgba(0, 0, 0, .5), 0 16px 32px -12px rgba(0, 0, 0, .9);
+    --card-hover: #17171B;         /* a little brighter than the card */
+    --card-line-hover: rgba(255, 255, 255, .1);
+    --scrim: rgba(0, 0, 0, .62);
     --well: #0C0C0F;
     --answer-well: #1B1C26;
     --btn2-shadow: none;
@@ -144,6 +150,10 @@
      sits at the top edge; they then fill the status bar with its colour. This strip paints nothing (as on the study site). */
   .sb-edge { position: fixed; top: 0; left: 0; right: 0; height: 12px; z-index: 2147483647; pointer-events: none;
     background-color: rgb(var(--bar-rgb)); -webkit-background-clip: text; background-clip: text; }
+  /* The bars start below the top inset (--sat), which can be taller than the status bar the system paints (iPadOS 26 reports
+     about 56 px under its 24 px one): a solid cap in the bars' colour fills the inset, so the page never shows between the status
+     bar and the bars. Above the bars, below the drawer, its scrim and the card panel; no height in a browser */
+  .sb-cap { position: fixed; top: 0; left: 0; right: 0; height: var(--sat); z-index: 35; background: rgb(var(--bar-rgb)); }
   body { background: var(--bg); color: var(--fg); overflow-x: hidden; }
 
   /* Two inks: running text in --fg, headings, bold text and maths in --fg-strong.
@@ -402,7 +412,7 @@
     .mmore .chev { transition: transform .2s ease; }
     .mintro-wrap.is-open .mmore .chev { transform: rotate(180deg); }
   }
-  .secnav { position: sticky; top: calc(3.5rem + var(--sat)); z-index: 20; margin: .75rem -.75rem 0; padding: 0 .75rem; background: var(--bar); border-bottom: 1px solid var(--line);
+  .secnav { position: sticky; top: calc(3.5rem + var(--sat)); z-index: 20; margin: .75rem -.75rem 0; padding: 0 .75rem; background: rgb(var(--bar-rgb)); border-bottom: 1px solid var(--line);
     -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); }
   @media (min-width: 640px) { .secnav { margin-left: -1.5rem; margin-right: -1.5rem; padding-left: 1.5rem; padding-right: 1.5rem; } }
   @media (min-width: 1024px) { .secnav { top: var(--sat); } }
@@ -454,16 +464,12 @@
   .sc-ex > p { margin: .25rem 0; }
   .sc-ex .katex-display { margin: .3rem 0; }
   @media (min-width: 640px) { .core-list > li.core-item, .sc-item, .ck-item { padding: 1rem 1.25rem; } .core-list, .sc-list, .ck-list { gap: .625rem; } }
-  @media (min-width: 1280px) { /* wide screens: two columns, row by row, so the reading order is the order on the page */
-    .core-list, .sc-list, .ck-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
-  }
+
   @media (max-width: 639px) { /* phones: the number sits beside the title only, so the formulas get the card's whole width */
     .core-item { display: block; }
     .core-n { float: left; margin: 0 .6rem 0 0; }
     .core-l { clear: left; padding-top: .2rem; }
   }
-  .types-list > details + details { margin-top: .5rem; }
-  @media (min-width: 640px) { .types-list > details + details { margin-top: .625rem; } }
   .flow { list-style: none; margin: .6rem 0 0; padding: 0; }
   .flow > li.flow-step { position: relative; margin: 0; padding: 0 0 .6rem 1.5rem; }
   .flow > li.flow-step:last-child { padding-bottom: 0; }
@@ -478,16 +484,102 @@
   .full-head h2 { margin: 0; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.02em; }
   .full-head p { margin: .2rem 0 0; font-size: 14px; color: var(--fg); }
 
+  /* ---------- Card grids: clickable cards, as tall as their content; from 1280 px the column count that fills the last row ---------- */
+  .cgrid { align-items: start; }
+  @media (min-width: 1280px) { /* colsFor: 3 → 3, 4 → 2, 6 → 3, 8 → 2, 9 → 3; where none fills it (5, 7, 11), 2 with a shorter last row. Row by row, never stretched */
+    .cgrid[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cgrid[data-cols="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .core-list, .sc-list, .ck-list { gap: .75rem; }
+  }
+  .ccard { position: relative; cursor: pointer; transition: transform .3s var(--ease), box-shadow .3s var(--ease), background-color .3s var(--ease), border-color .3s var(--ease); }
+  @media (hover: hover) and (pointer: fine) { /* a pointer only: a touch screen gets no hover */
+    .ccard:hover { transform: translateY(-1px); box-shadow: var(--card-shadow-hover); background: var(--card-hover); border-color: var(--card-line-hover); }
+  }
+  .ccard-btn { display: inline; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; letter-spacing: inherit; line-height: inherit; text-align: left; cursor: pointer; }
+  .ccard-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: .25rem; }
+
+  /* ---------- Chip tabs (the reader's and the question types'): 44 px tap targets on phones, the chip drawn inside ---------- */
+  .chiptab { position: relative; isolation: isolate; flex: none; display: inline-flex; align-items: center; gap: .4rem; min-height: 2.25rem; max-width: 15rem; padding: 0 .8rem 0 .4rem;
+    font-size: 13px; font-weight: 500; line-height: 1.2; color: var(--fg); white-space: nowrap; border-radius: 99px; transition: color .3s var(--ease); }
+  .chiptab::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 99px; border: 1px solid var(--line); background: var(--btn2-bg); transition: background-color .3s var(--ease), border-color .3s var(--ease); }
+  .chiptab:hover { color: var(--fg-strong); }
+  .chiptab[aria-selected="true"] { color: var(--accent-ink); }
+  .chiptab[aria-selected="true"]::before { background: var(--accent-soft); border-color: var(--accent-line); }
+  .chiptab-n { flex: none; display: grid; place-items: center; min-width: 1.375rem; height: 1.375rem; padding: 0 .3rem; border-radius: 99px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
+    background: var(--inset-bg); color: var(--fg-strong); }
+  .chiptab[aria-selected="true"] .chiptab-n { background: var(--accent); color: var(--on-accent); }
+  .chiptab-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .chiptab-t .katex { font-size: 1em; }
+  .chiptab:focus-visible { outline-offset: 1px; }
+  @media (max-width: 639px) { .chiptab { min-height: 2.75rem; } .chiptab::before { inset: .25rem 0; } }
+
+  /* ---------- The reader: a card's content, bigger, in a large panel over the page; its section's cards as tabs pinned at the top ---------- */
+  .reader { position: fixed; inset: 0; z-index: 60; --reader-top: clamp(1.5rem, 7vh, 4.5rem); } /* the panel's distance from the top on wide screens */
+  .reader[hidden] { display: none; }
+  .reader-scrim { position: absolute; inset: 0; background: var(--scrim); animation: reader-fade .2s var(--ease) both; }
+  .reader-box { position: relative; display: flex; flex-direction: column; width: min(52rem, calc(100% - 3rem));
+    max-height: calc(100dvh - var(--sat) - var(--reader-top) - 1.5rem); min-height: min(18rem, calc(100dvh - var(--sat) - var(--reader-top) - 1.5rem));
+    margin: calc(var(--sat) + var(--reader-top)) auto 0; border-radius: 1rem; overflow: hidden; box-shadow: var(--pop-shadow); animation: reader-in .24s var(--ease) both; }
+  @media (min-width: 1024px) { .reader { padding-left: 18rem; } } /* over the main column, beside the sidebar; the scrim still covers both */
+  .reader-head { flex: none; display: flex; align-items: center; gap: .5rem; padding: .375rem .375rem .375rem .75rem; border-bottom: 1px solid var(--line); background: var(--card); }
+  .reader-tabs { flex: 1; min-width: 0; display: flex; gap: .25rem; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .reader-tabs::-webkit-scrollbar { display: none; }
+  .reader-x { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 99px; color: var(--fg); transition: color .3s var(--ease), background-color .3s var(--ease); }
+  .reader-x:hover { color: var(--fg-strong); background: var(--accent-soft); }
+  .reader-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1.25rem 1.75rem 1.75rem; }
+  .reader-body:focus { outline: none; }
+  .reader-doc { zoom: 1.15; font-size: 15px; } /* the same content, bigger: formulas grow with it */
+  .reader-card > :first-child { margin-top: 0; }
+  @keyframes reader-in { from { opacity: 0; transform: translateY(6px) scale(.99); } to { opacity: 1; transform: none; } }
+  @keyframes reader-fade { from { opacity: 0; } to { opacity: 1; } }
+  @media (max-width: 639px) { /* phones: a sheet below the status bar, with a strip of the dimmed page above it to tap */
+    .reader-box { width: 100%; height: calc(100dvh - var(--sat) - 2.75rem); min-height: 0; max-height: none; margin-top: calc(var(--sat) + 2.75rem); border-radius: 1rem 1rem 0 0; border-bottom: 0; }
+    .reader-body { padding: 1rem 1rem 1.5rem; }
+    .reader-doc { zoom: 1.06; }
+  }
+  html.reader-open { overflow: hidden; padding-right: var(--sbw, 0px); } /* the page stays put: the scrollbar's width, measured as the panel opens, stands in for it */
+  html.reader-open .reader { padding-right: var(--sbw, 0px); } /* the panel centred over the column, the dimmed page edge to edge */
+
+  /* ---------- Question types: one box at a time; tabs above, < and > beside it (on phones at the ends of the tabs) ---------- */
+  .tview { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; grid-template-areas: "prev tabs next" "list list list"; gap: .5rem .25rem; align-items: center; }
+  .tview-prev { grid-area: prev; }
+  .tview-next { grid-area: next; }
+  .tview-tabs { grid-area: tabs; display: flex; gap: .25rem; min-width: 0; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .tview-tabs::-webkit-scrollbar { display: none; }
+  .types-list { grid-area: list; min-width: 0; }
+  .tview-nav { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 99px; color: var(--fg-strong); background: var(--btn2-bg); border: 1px solid var(--btn2-line);
+    box-shadow: var(--btn2-shadow); transition: border-color .3s var(--ease); }
+  .tview-nav:hover { border-color: var(--btn2-line-hover); }
+  .tview-nav.is-edge { visibility: hidden; }
+  @media (min-width: 640px) { /* < and > beside the box, staying in view down a long one */
+    .tview { grid-template-areas: ". tabs ." "prev list next"; column-gap: .5rem; }
+    .tview-nav { align-self: start; position: sticky; top: calc(50vh - 1.375rem); }
+  }
+  .tview:not(.is-all) .types-list > .type-box:not(.is-cur) { display: none; }
+  .tview.is-all { display: block; }
+  .tview.is-all .tview-tabs, .tview.is-all .tview-nav { display: none; }
+  html.is-print .types-list > .type-box { display: block !important; }
+  .types-list > .type-box + .type-box { margin-top: .5rem; }
+  .type-box { min-width: 0; border-radius: 1rem; }
+  .type-box:focus { outline: none; }
+  .type-h { display: flex; align-items: center; gap: .75rem; margin: 0; padding: .625rem .875rem 0; font-size: 1rem; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; }
+  .type-b { padding: .5rem .875rem .875rem; font-size: 15px; }
+  .type-b .glue > .katex { white-space: normal; } /* a long inline formula breaks at its operators, as KaTeX allows, instead of running out of the box; the punctuation after it stays on its line */
+  @media (min-width: 640px) { .types-list > .type-box + .type-box { margin-top: .625rem; } .type-h { padding: .75rem 1.25rem 0; } .type-b { padding: .5rem 1.25rem 1rem; } }
+
   @media (prefers-reduced-motion: reduce) {
     .secnav a, .secnav a::before, .mmore .chev { transition: none; }
     .fade-in { animation: none; } #sidebar { transition: none; } details > summary .chev { transition: none; }
     .btn-1, .btn-2, a.glass, button.glass, .mnode, .mnode-ic, .ov-world, .ov-world.is-anim, .ov-canvas.is-anim, .ov-wire, .ov-anchor, .ov-zbtn { transition: none; }
     .btn-1:hover, .btn-2:hover, a.glass:hover, a.glass:focus-visible, button.glass:hover, .mnode:hover, .mnode:focus-visible { transform: none; }
     .la-pulse { animation: none; border-color: var(--pulse); box-shadow: 0 0 0 1px var(--pulse); }
+    .ccard, .chiptab, .chiptab::before, .tview-nav, .reader-x { transition: none; }
+    .ccard:hover { transform: none; }
+    .reader-box, .reader-scrim { animation: none; }
   }
   /* Print: dark ink on white, in either theme; no shadows, no nav, the whole intro */
   @media print {
-    #sidebar, #topbar, #scrim, .no-print, .ov-zoom, .ov-top, .mmore, .sb-edge { display: none !important; }
+    #sidebar, #topbar, #scrim, .no-print, .ov-zoom, .ov-top, .mmore, .sb-edge, .sb-cap { display: none !important; }
     .lg\:pl-72 { padding-left: 0 !important; }
     :root, html.dark { color-scheme: light; --bg: #FFFFFF; --fg: #3F3F46; --fg-strong: #18181B; --fg-faint: #52525B; --line: rgba(0, 0, 0, .14); --line-strong: rgba(0, 0, 0, .24);
       --card: #FFFFFF; --card-line: rgba(0, 0, 0, .18); --well: #FFFFFF; --answer-well: #FFFFFF; --inset-bg: #FFFFFF; --answer-bg: #FFFFFF; --sub-bg: #FFFFFF; --node: #FFFFFF;
@@ -496,11 +588,18 @@
     *, *::before, *::after { box-shadow: none !important; text-shadow: none !important; transition: none !important; }
     .glass, .glass-bar { -webkit-backdrop-filter: none; backdrop-filter: none; }
     .mintro-wrap .mintro { display: block !important; overflow: visible !important; -webkit-line-clamp: none !important; }
+    .reader { display: none !important; }
+    html.reader-open { overflow: visible !important; }
+    .tview { display: block !important; }
+    .tview-tabs, .tview-nav { display: none !important; }
+    .types-list > .type-box { display: block !important; }
+    .types-list > .type-box + .type-box { margin-top: .625rem; }
   }
 </style>
 </head>
 <body class="min-h-screen font-sans antialiased">
 <div class="sb-edge" aria-hidden="true"></div>
+<div class="sb-cap" aria-hidden="true"></div>
 
 <!-- Phone top bar -->
 <header id="topbar" class="lg:hidden sticky top-0 z-30 flex items-center gap-3 px-3 h-14 border-b glass-bar">
@@ -7653,6 +7752,7 @@ const IC = {
   star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   chev: '<path d="M9 6l6 6-6 6"/>',
+  chevl: '<path d="M15 6l-6 6 6 6"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9" fill="currentColor"/>',
@@ -7802,10 +7902,15 @@ function fitIntro(root) { // More shows only where the two lines cut the intro s
   if (wrap.classList.contains('is-open')) { b.hidden = false; return; }
   b.hidden = !(p.scrollHeight > p.clientHeight + 1);
 }
+/* ---------- Card grids: every card opens in the reader (below); its title is a real button, and the whole card answers a click ---------- */
+// From 1280 px a grid takes the column count that fills its last row (3 → 3, 4 → 2, 6 → 3, 8 → 2, 9 → 3); where none does (5, 7, 11) it keeps 2
+const colsFor = (n) => (n % 3 === 0 ? 3 : 2);
+const cardGrid = (tag, cls, cards) => '<' + tag + ' class="cgrid ' + cls + '" data-cards data-cols="' + colsFor(cards.length) + '">' + cards.join('') + '</' + tag + '>';
+const cardBtn = (title) => '<button type="button" class="ccard-btn" aria-haspopup="dialog">' + title + '</button>';
 // Every rule and question type has a stable id (m5-rule-3, m5-type-2), so a deep link #/m5/m5-rule-3 lands on it
 function rulesCard(rules, mid) {
-  return group('rules', 'book', 'Key definitions & rules', '<div class="grid md:grid-cols-2 gap-2 sm:gap-2.5">' +
-    rules.map(([t, b], i) => '<div id="' + LA.ROUTE.ruleId(mid, i) + '" class="glass rounded-2xl p-3.5 sm:px-5 min-w-0 scroll-mt-20"><p class="m-0 font-semibold text-[15px]">' + t + '</p>' + b + '</div>').join('') + '</div>');
+  return group('rules', 'book', 'Key definitions & rules', cardGrid('div', 'grid md:grid-cols-2 gap-2 sm:gap-2.5',
+    rules.map(([t, b], i) => '<div id="' + LA.ROUTE.ruleId(mid, i) + '" class="glass ccard rounded-2xl p-3.5 sm:px-5 min-w-0 scroll-mt-20" data-card><p class="m-0 font-semibold text-[15px]" data-card-title>' + cardBtn(t) + '</p>' + b + '</div>')));
 }
 function workedCard(w) {
   return card('worked', 'pencil', 'Worked example', '<div class="inset rounded-xl px-4 py-3">' + w.question + '</div>' +
@@ -7841,50 +7946,206 @@ function coreTarget(c, mid, to) {
 function coreCard(c, mid) {
   const items = c.core.map((k, i) => {
     const t = coreTarget(c, mid, k.to);
-    return '<li id="' + LA.ROUTE.coreId(mid, i) + '" class="core-item glass">' +
+    return '<li id="' + LA.ROUTE.coreId(mid, i) + '" class="core-item glass ccard" data-card data-kind="core-item">' +
       '<span class="core-n" aria-hidden="true">' + (i + 1) + '</span>' +
       '<div class="min-w-0">' +
-        '<h3 class="core-t">' + k.title + '</h3>' +
+        '<h3 class="core-t" data-card-title>' + cardBtn(k.title) + '</h3>' +
         '<p class="core-l">' + k.line + '</p>' +
         (k.code ? '<pre class="mcode" translate="no">' + esc(k.code) + '</pre>' : '<div class="core-f">$$' + k.formula + '$$</div>') +
         '<p class="core-why"><span class="mlbl-in">Why this matters</span>' + k.why + ' <a class="core-go no-print" href="#/' + mid + '/' + t.id + '" data-goto="' + t.id + '"><span>' + t.text.replace(/(\$[^$]*\$|\S+)$/, '<span class="whitespace-nowrap">$1' + svg(IC.arrow, 'w-3.5 h-3.5') + '</span>') + '</span></a></p>' +
       '</div></li>';
-  }).join('');
-  return group('core', 'target', 'Core 20%', '<p class="sec-intro">The results and question types that the quizzes and past papers ask most, ranked. Learn these first; the full material is further down.</p><ol class="core-list">' + items + '</ol>');
+  });
+  return group('core', 'target', 'Core 20%', '<p class="sec-intro">The results and question types that the quizzes and past papers ask most, ranked. Learn these first; the full material is further down.</p>' + cardGrid('ol', 'core-list', items));
 }
 function shortcutsCard(c, mid) {
-  const items = c.shortcuts.map((k, i) => '<article id="' + LA.ROUTE.shortId(mid, i) + '" class="sc-item glass">' +
-    '<h3 class="sc-t">' + k.title + '</h3>' +
+  const items = c.shortcuts.map((k, i) => '<article id="' + LA.ROUTE.shortId(mid, i) + '" class="sc-item glass ccard" data-card>' +
+    '<h3 class="sc-t" data-card-title>' + cardBtn(k.title) + '</h3>' +
     '<dl class="sc-dl">' +
       '<dt>When</dt><dd>' + k.when + '</dd>' +
       '<dt class="sc-exl">Example</dt><dd><div class="sc-ex">' + k.ex + '</div></dd>' +
       '<dt class="sc-not">Not when</dt><dd>' + k.not + '</dd>' +
       '<dt>Saves</dt><dd>' + k.saves + '</dd>' +
-    '</dl></article>').join('');
-  return group('shortcuts', 'bolt', 'Exam shortcuts', '<p class="sec-intro">Faster ways through the standard questions. Each one says when it works, shows it on its own numbers, and says when not to use it.</p><div class="sc-list">' + items + '</div>');
+    '</dl></article>');
+  return group('shortcuts', 'bolt', 'Exam shortcuts', '<p class="sec-intro">Faster ways through the standard questions. Each one says when it works, shows it on its own numbers, and says when not to use it.</p>' + cardGrid('div', 'sc-list', items));
 }
 function checksCard(c, mid) {
-  const items = c.checks.map((k, i) => '<article id="' + LA.ROUTE.checkId(mid, i) + '" class="ck-item glass">' +
-    '<h3 class="sc-t"><span class="ck-ic" aria-hidden="true">' + svg(IC.check, 'w-3.5 h-3.5') + '</span><span>' + k.title + '</span></h3>' +
-    '<p class="m-0">' + k.how + '</p>' + (k.ex ? '<div class="sc-ex mt-2.5">' + k.ex + '</div>' : '') + '</article>').join('');
-  return group('checks', 'shield', 'Fast checks', '<p class="sec-intro">Ways to test an answer in seconds, before you move on.' + (c.checksNote ? ' ' + c.checksNote : '') + '</p><div class="ck-list">' + items + '</div>');
+  const items = c.checks.map((k, i) => '<article id="' + LA.ROUTE.checkId(mid, i) + '" class="ck-item glass ccard" data-card>' +
+    '<h3 class="sc-t" data-card-title><span class="ck-ic" aria-hidden="true">' + svg(IC.check, 'w-3.5 h-3.5') + '</span>' + cardBtn(k.title) + '</h3>' +
+    '<p class="m-0">' + k.how + '</p>' + (k.ex ? '<div class="sc-ex mt-2.5">' + k.ex + '</div>' : '') + '</article>');
+  return group('checks', 'shield', 'Fast checks', '<p class="sec-intro">Ways to test an answer in seconds, before you move on.' + (c.checksNote ? ' ' + c.checksNote : '') + '</p>' + cardGrid('div', 'ck-list', items));
 }
-// A question type as a flow: Method → Trick → Check → Common slip
+// A question type as a flow: Method → Trick → Check → Common slip. The types show one box at a time (typeView): tabs above it,
+// < and > beside it (on phones at the ends of the tabs); Expand all lists every box open, and Collapse all goes back
 function typesFlowCard(types, mid) {
   const step = (label, body, cls = '') => '<li class="flow-step' + (cls ? ' ' + cls : '') + '">' + mlbl(label) + body + '</li>';
   const list = (xs) => '<ul>' + xs.map((s) => '<li>' + s + '</li>').join('') + '</ul>';
-  const expand = '<button type="button" data-action="expand-all" class="' + btnGlass + ' !py-1 text-[13px] shrink-0 no-print">Expand all</button>';
-  const body = '<div class="types-list">' +
-    types.map((t, i) => '<details id="' + LA.ROUTE.typeId(mid, i) + '" class="glass rounded-2xl overflow-hidden"' + (i === 0 ? ' open' : '') + '>' +
-      '<summary class="flex items-center gap-3 px-3.5 py-2 sm:px-5 font-semibold"><span class="num-chip">' + (i + 1) + '</span><span class="flex-1 min-w-0">' + t.name + '</span><span class="chev text-zinc-500">' + svg(IC.chev, 'w-4 h-4') + '</span></summary>' +
-      '<div class="px-3.5 pb-3.5 sm:px-5 sm:pb-4 text-[15px]">' + mlbl('What it looks like') + '<p class="mt-1 mb-0 italic">' + t.looks + '</p>' +
-        '<ol class="flow">' +
-          step('Method', '<ol class="flow-steps">' + t.steps.map((s) => '<li>' + s + '</li>').join('') + '</ol>') +
-          step('Trick', list(t.tricks)) +
-          (t.check ? step('Check', '<p class="m-0">' + t.check + '</p>') : '') +
-          step('Common slip', list(t.mistakes), 'is-slip') +
-        '</ol></div></details>').join('') + '</div>';
-  return group('types', 'list', 'Common question types & how to solve them', body, expand);
+  const boxes = types.map((t, i) => ({ id: LA.ROUTE.typeId(mid, i), title: t.name,
+    body: mlbl('What it looks like') + '<p class="mt-1 mb-0 italic">' + t.looks + '</p>' +
+      '<ol class="flow">' +
+        step('Method', '<ol class="flow-steps">' + t.steps.map((s) => '<li>' + s + '</li>').join('') + '</ol>') +
+        step('Trick', list(t.tricks)) +
+        (t.check ? step('Check', '<p class="m-0">' + t.check + '</p>') : '') +
+        step('Common slip', list(t.mistakes), 'is-slip') +
+      '</ol>' }));
+  const tv = typeView(mid + '-tview', 'Question types', 'question type', boxes);
+  return group('types', 'list', 'Common question types & how to solve them', tv.html, tv.action);
+}
+// One box at a time (a tab list over tab panels). The boxes keep their ids, so deep links still land on them (goAnchor selects the box)
+function typeView(id, label, noun, boxes) {
+  const tab = (b, i) => '<button type="button" role="tab" class="chiptab" id="' + id + '-tab-' + (i + 1) + '" aria-controls="' + b.id + '" aria-selected="' + (i === 0) + '" tabindex="' + (i === 0 ? 0 : -1) + '" data-ttab="' + i + '">' +
+    '<span class="chiptab-n">' + (i + 1) + '</span><span class="chiptab-t">' + b.title + '</span></button>';
+  const box = (b, i) => '<article id="' + b.id + '" class="glass type-box' + (i === 0 ? ' is-cur' : '') + '" role="tabpanel" aria-labelledby="' + id + '-tab-' + (i + 1) + '" tabindex="-1">' +
+    '<h3 class="type-h"><span class="num-chip">' + (i + 1) + '</span><span class="min-w-0">' + b.title + '</span></h3><div class="type-b">' + b.body + '</div></article>';
+  const nav = (d, ic, l, edge) => '<button type="button" class="tview-nav ' + (d < 0 ? 'tview-prev' : 'tview-next') + (edge ? ' is-edge' : '') + ' no-print" data-tnav="' + d + '" aria-label="' + l + '" aria-controls="' + id + '-list">' + svg(IC[ic], 'w-5 h-5') + '</button>';
+  return {
+    html: '<div class="tview" id="' + id + '" data-tview>' + nav(-1, 'chevl', 'Previous ' + noun, true) +
+      '<div class="tview-tabs no-print" role="tablist" aria-label="' + label + '">' + boxes.map(tab).join('') + '</div>' +
+      nav(1, 'chev', 'Next ' + noun, boxes.length < 2) + '<div class="types-list" id="' + id + '-list">' + boxes.map(box).join('') + '</div></div>',
+    action: '<button type="button" data-action="expand-all" aria-pressed="false" aria-controls="' + id + '" class="' + btnGlass + ' !py-1 text-[13px] shrink-0 no-print">Expand all</button>'
+  };
+}
+// Keep a tab of a sideways-scrolling strip in view, without scrolling the page
+function stripTo(strip, el) {
+  if (!strip || !el) return;
+  const pad = 16, l = el.offsetLeft - strip.offsetLeft - pad, r = l + el.offsetWidth + 2 * pad;
+  if (l < strip.scrollLeft) strip.scrollLeft = Math.max(0, l);
+  else if (r > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = r - strip.clientWidth;
+}
+function selectType(tv, i) {
+  const boxes = Array.from(tv.querySelectorAll('.type-box')), tabs = Array.from(tv.querySelectorAll('[data-ttab]'));
+  if (i < 0 || i >= boxes.length) return false;
+  boxes.forEach((b, k) => b.classList.toggle('is-cur', k === i));
+  tabs.forEach((t, k) => { t.setAttribute('aria-selected', String(k === i)); t.tabIndex = k === i ? 0 : -1; });
+  tv.querySelector('.tview-prev').classList.toggle('is-edge', i === 0);
+  tv.querySelector('.tview-next').classList.toggle('is-edge', i === boxes.length - 1);
+  stripTo(tv.querySelector('.tview-tabs'), tabs[i]);
+  refit(boxes[i]);
+  return true;
+}
+const curType = (tv) => Array.from(tv.querySelectorAll('.type-box')).findIndex((b) => b.classList.contains('is-cur'));
+function showAllTypes(tv, all) { // Expand all: every box listed open; Collapse all: one box again
+  tv.classList.toggle('is-all', all);
+  tv.querySelectorAll('.type-box').forEach((b) => { if (all) { b.removeAttribute('role'); } else b.setAttribute('role', 'tabpanel'); });
+  const btn = tv.closest('section').querySelector('[data-action="expand-all"]');
+  if (btn) { btn.textContent = all ? 'Collapse all' : 'Expand all'; btn.setAttribute('aria-pressed', String(all)); }
+  refit(tv);
+}
+// A key that scrolls a long formula, or moves in a box, never switches
+function sidewaysScroller(el, stop) {
+  for (let p = el; p && p !== stop; p = p.parentElement) {
+    if (p.matches && p.matches('[role="tablist"]')) return false;
+    if (p.scrollWidth > p.clientWidth + 1 && /(auto|scroll)/.test(getComputedStyle(p).overflowX)) return true;
+  }
+  return false;
+}
+const typing = (el) => !!(el.closest && el.closest('input, textarea, select, [contenteditable="true"]'));
+
+/* ---------- The reader: a card opens as a large panel over the page, with the same content bigger; the cards of its section become
+   tabs pinned at its top. It closes on a click outside, its X, Esc (which stops there) and the back gesture (a history entry of its own,
+   on the same address, so the #/ routes never see it). The page behind it is inert. ---------- */
+const reader = { el: null, cards: [], i: 0, pushed: false, skipPop: false, after: null, sr: 'auto', pending: null };
+function readerEl() {
+  if (reader.el) return reader.el;
+  const el = document.createElement('div');
+  el.id = 'la-reader'; el.className = 'reader'; el.hidden = true;
+  el.innerHTML = '<div class="reader-scrim" data-reader-close></div>' +
+    '<div class="reader-box glass" role="dialog" aria-modal="true" aria-labelledby="reader-title">' +
+      '<div class="reader-head"><div class="reader-tabs" role="tablist"></div>' +
+        '<button type="button" class="reader-x" data-reader-close aria-label="Close">' + svg(IC.x, 'w-5 h-5') + '</button></div>' +
+      '<div class="reader-body" id="reader-panel" role="tabpanel" tabindex="-1"><div class="reader-doc prose-la"></div></div>' +
+    '</div>';
+  document.body.appendChild(el);
+  el.addEventListener('click', onReaderClick);
+  el.addEventListener('keydown', onReaderKey);
+  reader.el = el;
+  return el;
+}
+const behindReader = () => [$('#topbar'), $('#sidebar'), $('#main') && $('#main').parentElement].filter(Boolean);
+function readerClone(card) { // the card's own content, without ids, its title a heading instead of a button
+  const c = card.cloneNode(true), box = document.createElement('div');
+  c.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
+  c.querySelectorAll('.ccard-btn').forEach((b) => b.replaceWith(...b.childNodes));
+  const t = c.querySelector('[data-card-title]'); if (t) t.id = 'reader-title';
+  box.className = 'reader-card' + (card.dataset.kind ? ' ' + card.dataset.kind : '');
+  box.append(...c.childNodes);
+  return box;
+}
+function readerShow(k) {
+  const el = readerEl(), tabs = Array.from(el.querySelectorAll('[data-rtab]'));
+  if (k < 0 || k >= reader.cards.length) return false;
+  reader.i = k;
+  tabs.forEach((t, j) => { t.setAttribute('aria-selected', String(j === k)); t.tabIndex = j === k ? 0 : -1; });
+  stripTo(el.querySelector('.reader-tabs'), tabs[k]);
+  const body = el.querySelector('.reader-body'), doc = el.querySelector('.reader-doc');
+  doc.replaceChildren(readerClone(reader.cards[k]));
+  body.setAttribute('aria-labelledby', 'rtab-' + k);
+  body.scrollTop = 0;
+  refit(doc);
+  return true;
+}
+function openReader(card) {
+  if (reader.skipPop) { reader.pending = card; return; } // its last close is still taking back its history entry: open once that is done
+  const grid = card.closest('[data-cards]'); if (!grid) return;
+  const el = readerEl(), cards = Array.from(grid.querySelectorAll(':scope > [data-card]')), sec = grid.closest('section');
+  reader.cards = cards;
+  const tabs = el.querySelector('.reader-tabs');
+  tabs.setAttribute('aria-label', sec && sec.querySelector('h2') ? sec.querySelector('h2').textContent : 'Cards');
+  tabs.innerHTML = cards.map((c, k) => '<button type="button" role="tab" class="chiptab" id="rtab-' + k + '" aria-controls="reader-panel" aria-selected="false" tabindex="-1" data-rtab="' + k + '">' +
+    '<span class="chiptab-n">' + (k + 1) + '</span><span class="chiptab-t"></span></button>').join('');
+  tabs.querySelectorAll('.chiptab-t').forEach((t, k) => { const b = cards[k].querySelector('.ccard-btn'); if (b) t.append(...Array.from(b.cloneNode(true).childNodes)); });
+  el.hidden = false;
+  document.documentElement.style.setProperty('--sbw', Math.max(0, window.innerWidth - document.documentElement.clientWidth) + 'px');
+  document.documentElement.classList.add('reader-open');
+  behindReader().forEach((x) => { x.inert = true; });
+  readerShow(Math.max(0, cards.indexOf(card)));
+  if (!reader.pushed) { // the page's own entry restores no scroll position while the reader is open: closing leaves the page where the last card is
+    try { reader.sr = history.scrollRestoration; history.scrollRestoration = 'manual'; history.pushState({ laReader: true }, ''); reader.pushed = true; }
+    catch (e) { reader.pushed = false; history.scrollRestoration = reader.sr; }
+  }
+  el.querySelector('.reader-body').focus({ preventScroll: true });
+}
+function closeReader(how) { // how: 'pop' (the back gesture took its entry already), 'nav' (a new page), or none (X, Esc, outside, a link)
+  if (!reader.el || reader.el.hidden) return;
+  reader.el.hidden = true;
+  document.documentElement.classList.remove('reader-open');
+  behindReader().forEach((x) => { x.inert = false; });
+  const card = reader.cards[reader.i];
+  reader.el.querySelector('.reader-doc').replaceChildren();
+  if (how !== 'nav' && card && card.isConnected) { const b = card.querySelector('.ccard-btn'); if (b) b.focus({ preventScroll: true }); card.scrollIntoView({ block: 'nearest' }); }
+  if (reader.pushed) {
+    reader.pushed = false;
+    if (how !== 'pop' && how !== 'nav') { reader.skipPop = true; history.back(); return; }
+    if (how === 'pop') history.scrollRestoration = reader.sr;
+  }
+  if (reader.after) { const f = reader.after; reader.after = null; f(); }
+}
+window.addEventListener('popstate', () => {
+  if (reader.skipPop) { // the entry the reader pushed, taken back by its own close
+    reader.skipPop = false; history.scrollRestoration = reader.sr;
+    if (reader.after) { const f = reader.after; reader.after = null; f(); }
+    if (reader.pending) { const c = reader.pending; reader.pending = null; if (c.isConnected) openReader(c); }
+    return;
+  }
+  if (reader.el && !reader.el.hidden) closeReader('pop');
+});
+function onReaderClick(e) {
+  if (e.target.closest('[data-reader-close]')) { closeReader(); return; }
+  const t = e.target.closest('[data-rtab]'); if (t) { readerShow(+t.dataset.rtab); return; }
+  const go = e.target.closest('[data-goto]'); // a link to a question type or a rule of the page: close, then glide there
+  if (go && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+    e.preventDefault(); e.stopPropagation();
+    const target = document.getElementById(go.getAttribute('data-goto'));
+    reader.after = () => { if (target && $('#main').contains(target)) goAnchor(target, true); };
+    closeReader();
+  }
+}
+function onReaderKey(e) {
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeReader(); return; } // only the reader: the drawer never sees it
+  if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (typing(e.target) || sidewaysScroller(e.target, reader.el)) return;
+  e.preventDefault();
+  const k = reader.i + (e.key === 'ArrowRight' ? 1 : -1);
+  if (readerShow(k) && e.target.matches('[data-rtab]')) reader.el.querySelector('#rtab-' + k).focus();
 }
 const fullHead = '<div class="full-head" id="full"><h2>The full material</h2><p>The big idea, every rule, every question type, a worked example and practice.</p></div>';
 // The section nav marks the section on screen (aria-current) and keeps its link in view; clicks scroll without leaving the page
@@ -7943,7 +8204,7 @@ function initModule(main) {
   };
 }
 
-LA.UI = { card, group, plural, pageHead, btnPrimary, btnGlass, svg, IC, typeset, esc, store, save, render };
+LA.UI = { card, group, plural, pageHead, btnPrimary, btnGlass, svg, IC, typeset, esc, store, save, render, cardGrid, cardBtn, typeView, selectType, reader: { open: openReader, close: closeReader } };
 
 /* ---------- Practice problems ---------- */
 const current = {}, lastKey = {};
@@ -7997,10 +8258,12 @@ function navButtons(m) {
 }
 
 /* ---------- Router (the routes themselves are LA.ROUTE, in la-overview) ---------- */
-// A deep link lands on its card: open it (and any <details> around it), scroll to it and pulse its border once
+// A deep link lands on its card: a question type is shown in its one-box view, any <details> around a card opens; then it scrolls there and pulses once
 function goAnchor(el, inPage) { // inPage: a link on the same page, so the glide starts from where the reader is
   if (el.tagName === 'DETAILS') el.open = true;
   for (let p = el.parentElement; p; p = p.parentElement) if (p.tagName === 'DETAILS') p.open = true;
+  const tv = el.classList.contains('type-box') && el.closest('[data-tview]');
+  if (tv && !tv.classList.contains('is-all')) selectType(tv, Array.from(tv.querySelectorAll('.type-box')).indexOf(el));
   refit(el);
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!inPage) window.scrollTo(0, 0);
@@ -8015,6 +8278,7 @@ let labCleanup = null;
 const labUI = (id) => (LA.LABUI && LA.LABUI[id]) || null;
 function render() {
   if (labCleanup) { try { labCleanup(); } catch (e) { /* the lab is gone anyway */ } labCleanup = null; }
+  closeReader('nav');
   const r = LA.ROUTE.parse(location.hash), main = $('#main');
   let html, title = 'CLA1 Linear Algebra · Study app';
   if (r.page === 'home') html = homePage();
@@ -8056,7 +8320,7 @@ document.addEventListener('click', (e) => {
     document.documentElement.classList.toggle('dark', dark);
     store.theme = dark ? 'dark' : 'light'; save(); renderSidebar();
     const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute('content', dark ? '#08080A' : '#FAFAFA');
-    document.querySelectorAll('.sb-edge').forEach((e) => e.replaceWith(e.cloneNode())); // iPadOS reads the strip's colour again only from a new element
+    document.querySelectorAll('.sb-edge, .sb-cap').forEach((e) => e.replaceWith(e.cloneNode())); // iPadOS reads the strip's colour again only from a new element
     const b = sidebar.querySelector('[data-action="theme"]'); if (b) b.focus({ preventScroll: true });
   } else if (a === 'toggle-done') {
     store.done[mid] = !store.done[mid]; if (!store.done[mid]) delete store.done[mid];
@@ -8071,11 +8335,37 @@ document.addEventListener('click', (e) => {
   } else if (a === 'new-problem') {
     newProblem(mid);
   } else if (a === 'expand-all') {
-    const ds = el.closest('section').querySelectorAll('details');
-    const open = Array.from(ds).some((d) => !d.open);
-    ds.forEach((d) => { d.open = open; });
-    el.textContent = open ? 'Collapse all' : 'Expand all';
+    const tv = el.closest('section').querySelector('[data-tview]');
+    if (tv) showAllTypes(tv, !tv.classList.contains('is-all'));
   }
+});
+// A click on a card opens it in the reader, unless it was on a link or a control inside it, or ended a text selection
+document.addEventListener('click', (e) => {
+  const card = e.target.closest('[data-card]');
+  if (!card || !$('#main').contains(card) || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  if (e.target.closest('a, button:not(.ccard-btn), input, select, textarea, summary, label')) return;
+  const sel = window.getSelection && window.getSelection();
+  if (sel && !sel.isCollapsed && card.contains(sel.anchorNode)) return;
+  openReader(card);
+});
+// The question types' tabs, < and >, and the arrow keys while the focus is inside their section
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-ttab], [data-tnav]'); if (!t) return;
+  const tv = t.closest('[data-tview]'); if (!tv) return;
+  if (t.dataset.ttab != null) { selectType(tv, +t.dataset.ttab); return; }
+  const k = curType(tv) + +t.dataset.tnav;
+  if (selectType(tv, k) && t.classList.contains('is-edge')) tv.querySelector('[data-ttab="' + k + '"]').focus(); // the button just hid itself
+});
+document.addEventListener('keydown', (e) => {
+  if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const sec = e.target.closest && e.target.closest('section'), tv = sec && sec.querySelector('[data-tview]');
+  if (!tv || tv.classList.contains('is-all') || typing(e.target) || sidewaysScroller(e.target, sec)) return;
+  const k = curType(tv) + (e.key === 'ArrowRight' ? 1 : -1);
+  if (!selectType(tv, k)) return;
+  e.preventDefault();
+  // the focus follows: from a tab to the new tab, from inside the box that went to the new box, from a < or > that hid itself to the new tab
+  if (e.target.matches('[data-ttab]') || (e.target.matches('.tview-nav') && e.target.classList.contains('is-edge'))) tv.querySelector('[data-ttab="' + k + '"]').focus();
+  else if (e.target.closest('.type-box')) tv.querySelectorAll('.type-box')[k].focus({ preventScroll: true });
 });
 document.addEventListener('change', (e) => {
   const el = e.target.closest('[data-action="ptype"]'); if (!el) return;
@@ -8086,8 +8376,11 @@ document.addEventListener('change', (e) => {
 window.addEventListener('hashchange', render);
 // Printing: dark ink on white in either theme. The print styles set the light tokens; this also takes off the dark: utilities while printing
 let printDark = false;
-window.addEventListener('beforeprint', () => { printDark = document.documentElement.classList.contains('dark'); if (printDark) document.documentElement.classList.remove('dark'); });
-window.addEventListener('afterprint', () => { if (printDark) document.documentElement.classList.add('dark'); printDark = false; });
+window.addEventListener('beforeprint', () => {
+  printDark = document.documentElement.classList.contains('dark'); if (printDark) document.documentElement.classList.remove('dark');
+  document.documentElement.classList.add('is-print'); document.querySelectorAll('[data-tview]').forEach((tv) => refit(tv)); // every question type shows
+});
+window.addEventListener('afterprint', () => { if (printDark) document.documentElement.classList.add('dark'); printDark = false; document.documentElement.classList.remove('is-print'); });
 
 function start() {
   renderSidebar();
