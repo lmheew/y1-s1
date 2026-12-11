@@ -1260,5 +1260,35 @@ test('Overview: search finds LDU, Cramer, Eigenvalues, Hermitian and Cayley–Ha
   ok(sn.startsWith('… ') && sn.endsWith(' …') && sn.includes('needle') && sn.length <= 146, 'a snippet is a window around the match: ' + sn);
 });
 
+/* ---------- The layout rules (la-overview's LA.LAYOUT): the card grids' column rule, and the scroll tracker behind the title bar that hides
+   and the back-to-top button ---------- */
+test('Layout: the column rule fills the last row wherever a count from 2 to 4 can', () => {
+  const { colsFor } = LA.LAYOUT, want = { 2: 2, 3: 3, 4: 2, 5: 2, 6: 3, 7: 2, 8: 2, 9: 3, 10: 2, 11: 2, 12: 3 };
+  for (const [n, c] of Object.entries(want)) ok(colsFor(+n) === c, n + ' cards: ' + colsFor(+n) + ' columns, want ' + c);
+  for (let n = 1; n <= 24; n++) {
+    const c = colsFor(n);
+    ok(c >= 2 && c <= 4, n + ' cards: ' + c + ' columns');
+    ok([2, 3, 4].some((k) => n % k === 0) === (n % c === 0), n + ' cards: the last row is full exactly when a count from 2 to 4 can fill it');
+  }
+});
+test('Layout: the scroll tracker, as the study site\'s totop.js', () => {
+  const run = (ys, max = 5000) => { const t = LA.LAYOUT.tracker({ travel: 24, top: 80, end: 8 }); return ys.map((y) => t.step(y, max)).join(); };
+  ok(run([0, 60, 70, 79]) === 'false,false,false,false', 'never away in the first 80 px');
+  ok(run([100, 110, 120, 125]) === 'false,false,false,true', 'away after 24 px of travel down: ' + run([100, 110, 120, 125]));
+  ok(run([100, 200, 190, 180]) === 'false,true,true,true', 'a nudge up of 20 px keeps it away');
+  ok(run([100, 200, 190, 170]) === 'false,true,true,false', '30 px up brings it back');
+  ok(run([100, 200, 79]) === 'false,true,false', 'near the top it is back at once');
+  ok(run([100, 200, 4995]) === 'false,true,false', 'at the end of the page it is back');
+  ok(run([100, 115, 105, 120, 110]) === 'false,false,false,false,false', 'jitter that never travels 24 px one way changes nothing');
+  ok(run([100, 3000]) === 'false,true', 'one jump down (a deep link) counts as travel');
+  const t = LA.LAYOUT.tracker(); t.step(300, 5000);
+  ok(t.set(true) === true && t.away && t.step(320, 5000) === true, 'set(true) decides for a glide down, and the glide keeps it');
+  ok(t.set(false) === false && !t.away && t.step(310, 5000) === false, 'set(false) for a glide up, and the glide keeps it shown');
+  const j = LA.LAYOUT.tracker(); j.step(300, 5000); j.step(400, 5000);
+  ok(j.away && j.jumped(900) === true && j.step(900, 5000) === true && j.step(880, 5000) === true, 'a jump made from code changes nothing: the next steps start from it');
+  const u = LA.LAYOUT.tracker(); u.step(300, 5000); u.step(400, 5000);
+  ok(u.jumped(150) === true && u.step(150, 5000) === true && u.step(120, 5000) === false, 'a jump up made from code keeps it away until the reader scrolls up');
+});
+
 console.log((katex ? 'KaTeX parsing on. ' : 'KaTeX not found: skipped the parse checks. ') + pass + ' passed, ' + fail + ' failed.');
 if (fail) { for (const f of failures) console.log('  ✗ ' + f); process.exit(1); }

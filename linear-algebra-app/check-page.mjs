@@ -1,7 +1,8 @@
 // Browser check for index.html: KaTeX render errors, console errors, sideways scroll,
 // the drawer, the theme, progress storage, every practice generator, the labs, the exam page, the quizzes,
-// the Overview (the study map, its search, zoom and pan, deep links, phones, reduced motion), the module pages (the 80/20 layer, the card panel,
-// the one-box question types, the column rule), the contrast of the text and the focus ring.
+// the Overview (the study map, its search, zoom and pan, deep links, phones, reduced motion), the module pages (the 80/20 layer, the card grids
+// with their cap and Show more, the big view in place, the one-box question types, the column rule, the title bar that hides, back to top,
+// the scrollbars), the contrast of the text and the focus ring.
 //   node linear-algebra-app/check-page.mjs                 (uses the real CDNs)
 //   node linear-algebra-app/check-page.mjs --assets DIR    (serves the CDN files from DIR instead:
 //        DIR/katex/… = KaTeX's dist folder, DIR/tailwind.css = a prebuilt Tailwind v3 stylesheet)
@@ -88,6 +89,20 @@ async function audit(page, where) {
 // A long glide (a deep link far down a page) takes more than a second: wait until the page has stopped moving for a dozen frames
 const stillScroll = (page) => page.evaluate(() => new Promise((res) => { let last = -1, same = 0; const t0 = performance.now();
   const tick = () => { const y = window.scrollY; if (y === last) same++; else { same = 0; last = y; } if (same >= 12 || performance.now() - t0 > 5000) res(); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); }));
+// Where a deep link (or a link inside a page) landed: a card of a grid opens in its section's big view (its tab chosen, the big box marked and
+// focused, one section open); a question type is the one shown; anything else is marked itself. The landing sits below the section nav
+const LANDED = (id) => {
+  const el = document.getElementById(id), nav = document.querySelector('.secnav'), grid = el && el.closest('[data-cards]');
+  if (!el) return { ok: false, missing: id };
+  let mark = el, land = el, ok = true;
+  if (grid) {
+    const sec = el.closest('section'), tab = sec.querySelector('[data-bvtab][aria-selected="true"]');
+    mark = sec.querySelector('.bv-box'); land = sec.querySelector('.bigview');
+    ok = sec.classList.contains('is-big') && !!tab && +tab.dataset.bvtab === [...grid.querySelectorAll(':scope > [data-card]')].indexOf(el) && document.querySelectorAll('#main section.is-big').length === 1;
+  } else if (el.classList.contains('type-box')) ok = el.classList.contains('is-cur') && el.getClientRects().length > 0;
+  const top = land ? land.getBoundingClientRect().top : -1, floor = nav ? nav.getBoundingClientRect().bottom : 0;
+  return { ok, pulse: !!mark && mark.classList.contains('la-target'), focus: !!mark && document.activeElement === mark, top: Math.round(top), floor: Math.round(floor), below: top >= floor - 2, hash: location.hash, hist: history.length };
+};
 
 // Contrast: every piece of visible text against the colours behind it (opacity included): 4.5:1, or 3:1 from 24 px (18.7 px bold).
 // Left out: text dimmed on purpose (a map node that doesn't match the search), disabled buttons, and KaTeX's hidden MathML copy.
@@ -703,8 +718,8 @@ try {
     }
     // A deep link opened directly: the module renders, the card is marked, the page has scrolled to it
     await page.goto(BASE + '#/m5/m5-rule-3'); await settle(page); await page.waitForTimeout(200); await stillScroll(page);
-    d = await page.$eval('#m5-rule-3', (el) => { const b = el.getBoundingClientRect(); return { top: Math.round(b.top), target: el.classList.contains('la-target') }; });
-    if (!d.target || d.top < 0 || d.top > 200 || (await current(page)) !== '#/m5') bad('#/m5/m5-rule-3: ' + JSON.stringify(d));
+    d = await page.evaluate(LANDED, 'm5-rule-3');
+    if (!d.ok || !d.pulse || d.top < 0 || d.top > 200 || (await current(page)) !== '#/m5') bad('#/m5/m5-rule-3: ' + JSON.stringify(d));
     await audit(page, 'Overview interactions');
     await ctx.close();
 
@@ -794,57 +809,65 @@ try {
       let n = await navState(page);
       if (n.pos !== 'sticky') bad(tag + ': the section nav is not sticky');
       for (const sec of ['types', 'checks', 'worked', L.core ? 'core' : 'checks']) {
-        await page.click('.secnav a[data-sec="' + sec + '"]'); await still(page); await page.waitForTimeout(250);
+        const y0 = await page.evaluate(() => scrollY);
+        await page.click('.secnav a[data-sec="' + sec + '"]'); await still(page); await page.waitForTimeout(400);
+        const down = (await page.evaluate(() => scrollY)) > y0;
         n = await navState(page);
         const t = await topOf(page, sec), hash = await page.evaluate(() => location.hash);
         if (n.cur !== sec || !n.inView) bad(tag + ': after clicking ' + sec + ' the nav marks "' + n.cur + '"' + (n.inView ? '' : ' (its link is scrolled out of the strip)'));
         if (t < n.bottom - 2 || t > n.bottom + 40) bad(tag + ': ' + sec + ' lands at ' + t + ', the nav ends at ' + n.bottom);
-        if (n.top !== (w < 1024 ? 56 : 0)) bad(tag + ': the nav sits at ' + n.top + ' while scrolled');
+        if (n.top !== (w < 1024 && !down ? 56 : 0)) bad(tag + ': the nav sits at ' + n.top + ' after a glide ' + (down ? 'down (the title bar slides away)' : 'up (the title bar comes back)'));
         if (hash !== '#/' + L.id) bad(tag + ': a nav click changed the address to ' + hash);
       }
-      // scrolling marks the section on screen; the end of the page marks the last one
-      await page.evaluate(() => { const el = document.getElementById('rules'), nb = document.querySelector('.secnav').getBoundingClientRect().bottom; window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - nb - 8); }); await page.waitForTimeout(250);
+      // scrolling marks the section on screen; the end of the page marks the last one. Each jump is made twice: on a phone the first may send
+      // the title bar away or bring it back, and the nav with it
+      const placeAt = async (id, off) => { for (let k = 0; k < 2; k++) { await page.evaluate(([i, o]) => { const el = document.getElementById(i), nb = document.querySelector('.secnav').getBoundingClientRect().bottom; window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - nb - o); }, [id, off]); await page.waitForTimeout(400); } };
+      await placeAt('rules', 8);
       if ((await navState(page)).cur !== 'rules') bad(tag + ': scrolling the rules up to the nav marks "' + (await navState(page)).cur + '"');
-      await page.evaluate(() => { const el = document.getElementById('rules'), nb = document.querySelector('.secnav').getBoundingClientRect().bottom; window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - nb - 200); }); await page.waitForTimeout(250);
+      await placeAt('rules', 200);
       if ((await navState(page)).cur !== 'checks') bad(tag + ': above the rules (the big idea) the nav should still mark Checks, marks "' + (await navState(page)).cur + '"');
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await page.waitForTimeout(250);
       n = await navState(page);
       if (n.cur !== 'practice' || !n.inView) bad(tag + ': the end of the page marks "' + n.cur + '"');
       await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(250);
       if (!['', L.core ? 'core' : L.shortcuts ? 'shortcuts' : 'checks'].includes((await navState(page)).cur)) bad(tag + ': the top of the page marks "' + (await navState(page)).cur + '"');
-      // a Core item's link opens its target in place: no new page, a question type shows in the one-box view (another one showed before), the pulse; the card's panel stays shut
+      // a Core item's link opens its target in place: no new page, a question type shows in the one-box view (another one showed before), a rule
+      // in its big view, with the pulse. A link the cap hides under the fade is reached through the card's own big view
       if (L.core) {
       const goto = await page.$eval('#' + L.id + '-core-1 .core-go', (a) => a.dataset.goto);
       await page.evaluate((g) => { const d = document.getElementById(g); if (d && d.classList.contains('type-box')) { const t = [...d.closest('[data-tview]').querySelectorAll('[data-ttab]')].find((x) => x.getAttribute('aria-controls') !== g); if (t) t.click(); } }, goto);
       const hist = await page.evaluate(() => history.length);
-      await page.click('#' + L.id + '-core-1 .core-go'); await still(page); await page.waitForTimeout(150);
-      const g = await page.evaluate((id) => { const el = document.getElementById(id), b = el.getBoundingClientRect(), rd = document.getElementById('la-reader');
-        return { open: !el.classList.contains('type-box') || (el.classList.contains('is-cur') && !!el.offsetParent), pulse: el.classList.contains('la-target'), top: Math.round(b.top), hash: location.hash, hist: history.length, panel: !!rd && !rd.hidden }; }, goto);
-      if (!g.open || !g.pulse || g.top < 0 || g.top > 220 || g.hash !== '#/' + L.id || g.hist !== hist || g.panel) bad(tag + ': the Core link to ' + goto + ': ' + JSON.stringify(g));
+      await page.$eval('#' + L.id + '-core-1', (el) => el.scrollIntoView({ block: 'center' })); await page.waitForTimeout(400);
+      const hidden = await page.$eval('#' + L.id + '-core-1', (c) => c.querySelector('.core-go').getBoundingClientRect().bottom > c.getBoundingClientRect().bottom - 90);
+      if (hidden) { await page.click('#' + L.id + '-core-1 .ccard-btn'); await page.waitForTimeout(500); await page.click('#core .bv-box .core-go'); }
+      else await page.click('#' + L.id + '-core-1 .core-go');
+      await page.waitForTimeout(100); await still(page); await page.waitForTimeout(150);
+      const g = await page.evaluate(LANDED, goto);
+      if (!g.ok || !g.pulse || g.top < 0 || g.top > 220 || !g.below || g.hash !== '#/' + L.id || g.hist !== hist) bad(tag + ': the Core link to ' + goto + (hidden ? ' (through the big view)' : '') + ': ' + JSON.stringify(g));
+      await page.keyboard.press('Escape'); await page.waitForTimeout(450);
       }
       // Expand all lists every question type open (its label turns to Collapse all, the tabs and < > go); Collapse all goes back to one box
-      const ea = () => page.evaluate(() => { const b = document.querySelector('#types [data-action="expand-all"]'), boxes = [...document.querySelectorAll('#types .type-box')];
-        return { label: b.textContent.trim(), pressed: b.getAttribute('aria-pressed'), shown: boxes.filter((x) => x.offsetParent).length, n: boxes.length, tabs: getComputedStyle(document.querySelector('#types .tview-tabs')).display,
-          nav: [...document.querySelectorAll('#types .tview-nav')].filter((x) => getComputedStyle(x).display !== 'none').length, panels: boxes.filter((x) => x.getAttribute('role') === 'tabpanel').length }; });
+      const ea = () => page.evaluate(() => { const b = document.querySelector('#types [data-action="expand-all"]'), boxes = [...document.querySelectorAll('#types .type-box')], shown = (e) => e.getClientRects().length > 0;
+        return { label: b.textContent.trim(), pressed: b.getAttribute('aria-pressed'), shown: boxes.filter(shown).length, n: boxes.length, tabs: shown(document.querySelector('#types .tview-tabs')),
+          nav: [...document.querySelectorAll('#types .tview-nav')].filter(shown).length, panels: boxes.filter((x) => x.getAttribute('role') === 'tabpanel').length }; });
       let e0 = await ea();
-      if (e0.label !== 'Expand all' || e0.pressed !== 'false' || e0.shown !== 1 || e0.tabs === 'none' || e0.panels !== e0.n) bad(tag + ': the question types before Expand all ' + JSON.stringify(e0));
+      if (e0.label !== 'Expand all' || e0.pressed !== 'false' || e0.shown !== 1 || !e0.tabs || e0.panels !== e0.n) bad(tag + ': the question types before Expand all ' + JSON.stringify(e0));
       await page.click('#types [data-action="expand-all"]'); await page.waitForTimeout(150);
       e0 = await ea();
-      if (e0.label !== 'Collapse all' || e0.pressed !== 'true' || e0.shown !== e0.n || e0.tabs !== 'none' || e0.nav || e0.panels) bad(tag + ': Expand all ' + JSON.stringify(e0));
+      if (e0.label !== 'Collapse all' || e0.pressed !== 'true' || e0.shown !== e0.n || e0.tabs || e0.nav || e0.panels) bad(tag + ': Expand all ' + JSON.stringify(e0));
       await page.click('#types [data-action="expand-all"]'); await page.waitForTimeout(150);
       e0 = await ea();
-      if (e0.label !== 'Expand all' || e0.pressed !== 'false' || e0.shown !== 1 || e0.tabs === 'none' || e0.panels !== e0.n) bad(tag + ': Collapse all ' + JSON.stringify(e0));
+      if (e0.label !== 'Expand all' || e0.pressed !== 'false' || e0.shown !== 1 || !e0.tabs || e0.panels !== e0.n) bad(tag + ': Collapse all ' + JSON.stringify(e0));
       await audit(page, tag);
       await ctx.close();
     }
-    // deep links straight to the new anchors (and to the last question type, a rule) land on them with the pulse
+    // deep links straight to the new anchors (and to the last question type, a rule) land on them with the pulse: a card in its section's big view
     for (const L of LAYERS) for (const [w, h] of [[1280, 800], [390, 844]]) {
       const { ctx, page } = await newPage(browser, { width: w, height: h });
       for (const a of [L.core && L.id + '-core-2', L.shortcuts && L.id + '-short-' + L.shortcuts, L.id + '-check-1', L.id + '-type-' + L.types, L.id + '-rule-2', 'checks'].filter(Boolean)) {
-        await page.goto(BASE + '#/' + L.id + '/' + a); await settle(page); await page.waitForTimeout(100); await still(page);
-        const d = await page.evaluate((id) => { const el = document.getElementById(id), b = el.getBoundingClientRect(), nav = document.querySelector('.secnav').getBoundingClientRect();
-          return { target: el.classList.contains('la-target'), open: !el.classList.contains('type-box') || (el.classList.contains('is-cur') && !!el.offsetParent), top: Math.round(b.top), below: b.top >= nav.bottom - 2, cur: (document.querySelector('#sidebar [aria-current="page"]') || {}).dataset }; }, a);
-        if (!d.target || !d.open || d.top > 220 || !d.below) bad('#/' + L.id + '/' + a + ' at ' + w + ': ' + JSON.stringify(d));
+        await page.goto(BASE + '#/' + L.id + '/' + a); await settle(page); await page.waitForTimeout(100); await still(page); await page.waitForTimeout(350);
+        const d = await page.evaluate(LANDED, a);
+        if (!d.ok || !d.pulse || !d.focus || d.top > 220 || !d.below) bad('#/' + L.id + '/' + a + ' at ' + w + ': ' + JSON.stringify(d));
       }
       await audit(page, L.id + ' deep links at ' + w);
       await ctx.close();
@@ -858,8 +881,8 @@ try {
       if (!opt) bad('search "Sarrus" does not list the Sarrus shortcut');
       else {
         await opt.click(); await page.waitForTimeout(100); await still(page);
-        const d = await page.evaluate(() => ({ hash: location.hash, pulse: document.getElementById('m5-short-1').classList.contains('la-target'), top: Math.round(document.getElementById('m5-short-1').getBoundingClientRect().top) }));
-        if (d.hash !== '#/m5/m5-short-1' || !d.pulse || d.top < 0 || d.top > 220) bad('the Sarrus search result: ' + JSON.stringify(d));
+        const d = await page.evaluate(LANDED, 'm5-short-1');
+        if (d.hash !== '#/m5/m5-short-1' || !d.ok || !d.pulse || d.top < 0 || d.top > 220 || !d.below) bad('the Sarrus search result: ' + JSON.stringify(d));
       }
       await audit(page, 'search to a shortcut');
       await ctx.close();
@@ -881,146 +904,340 @@ try {
     }
   }
 
-  console.log('Card panels and the one-box question types: a card opens in a panel (its tabs, the keys, Esc, the back gesture, outside, X, the focus, Core links), the question types one at a time, the hover rule, the column rule, the Home Screen app, print');
+  console.log('Card grids and the big view: equal cards with a cap and Show more, the big view in place (its tabs, < >, the keys, Esc, outside, X, the focus, one section at a time, Core links, deep links), the motion, the question types\' arrows, the title bar that hides, back to top, the scrollbars, the hover rule, the column rule, the Home Screen app, print');
   {
-    // The panel's state: what it shows, its tabs, where the focus is, the page behind it, its box
-    const RD = () => {
-      const el = document.getElementById('la-reader'), root = document.documentElement, behind = document.getElementById('main').parentElement;
-      if (!el || el.hidden) return { open: false, cls: root.classList.contains('reader-open'), inert: !!behind.inert, state: !!(history.state && history.state.laReader), hash: location.hash, sr: history.scrollRestoration };
-      const box = el.querySelector('.reader-box'), body = el.querySelector('.reader-body'), strip = el.querySelector('.reader-tabs'), tabs = [...el.querySelectorAll('[data-rtab]')], x = el.querySelector('.reader-x');
-      const sel = tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true'), b = box.getBoundingClientRect(), s = strip.getBoundingClientRect(), a = tabs[sel] && tabs[sel].getBoundingClientRect(), ae = document.activeElement;
-      return { open: true, role: box.getAttribute('role'), modal: box.getAttribute('aria-modal'), title: ((document.getElementById(box.getAttribute('aria-labelledby')) || {}).textContent || '').trim(),
-        n: tabs.length, sel, stops: tabs.filter((t) => t.tabIndex === 0).length, label: strip.getAttribute('aria-label'), panel: body.getAttribute('aria-labelledby') === 'rtab-' + sel,
-        focus: !el.contains(ae) ? 'outside: ' + (ae && ae.tagName) : ae === body ? 'body' : ae.dataset.rtab != null ? 'tab' + ae.dataset.rtab : String(ae.className),
-        inert: [document.getElementById('topbar'), document.getElementById('sidebar'), behind].filter(Boolean).every((e) => e.inert), cls: root.classList.contains('reader-open'),
-        state: !!(history.state && history.state.laReader), hash: location.hash, sr: history.scrollRestoration,
-        box: { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom), w: Math.round(b.width), h: Math.round(b.height) }, head: Math.round(el.querySelector('.reader-head').getBoundingClientRect().top),
-        vw: innerWidth, vh: innerHeight, wide: root.scrollWidth > innerWidth + 1 || body.scrollWidth > body.clientWidth + 1,
-        inView: !!a && a.left >= s.left - 1 && a.right <= s.right + 1, scrolls: strip.scrollWidth > strip.clientWidth + 1,
-        targets: Math.round(Math.min(...tabs.map((t) => t.getBoundingClientRect().height), x.getBoundingClientRect().height, x.getBoundingClientRect().width)) };
+    // Each card grid: every card as tall as the tallest, up to the cap; the cards cut off there (and only those) show the fade and Show more
+    const GRIDS = () => [...document.querySelectorAll('#main [data-cards]')].filter((g) => g.offsetParent).map((g) => {
+      const cards = [...g.querySelectorAll(':scope > [data-card]')], cap = parseFloat(getComputedStyle(cards[0]).maxHeight), bit = (b) => (b ? '1' : '0');
+      const shown = (el) => !!el && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility === 'visible';
+      const h = cards.map((c) => c.getBoundingClientRect().height);
+      const s = { sec: g.closest('section').id, n: cards.length, cap, h: h.map(Math.round), cut: cards.map((c) => bit(c.scrollHeight > c.clientHeight + 1)).join(''),
+        marked: cards.map((c) => bit(c.classList.contains('is-cut'))).join(''), more: cards.map((c) => bit(shown(c.querySelector('.cg-more')))).join(''),
+        fade: cards.map((c) => bit(getComputedStyle(c, '::after').visibility === 'visible')).join(''), buttons: cards.filter((c) => c.querySelector('.cg-more[data-more]')).length };
+      // what each card would take without the cap and the shared rows
+      g.style.gridAutoRows = 'auto'; g.style.alignItems = 'start'; cards.forEach((c) => { c.style.maxHeight = 'none'; });
+      const nat = cards.map((c) => c.getBoundingClientRect().height);
+      g.style.gridAutoRows = ''; g.style.alignItems = ''; cards.forEach((c) => { c.style.maxHeight = ''; });
+      const want = Math.min(cap, Math.max(...nat));
+      return { ...s, want: Math.round(want), even: h.every((x) => Math.abs(x - want) <= 1.5), natCut: nat.map((x) => bit(x > want + 1)).join('') };
+    });
+    const gridOK = (g) => g.even && g.cut === g.natCut && g.marked === g.cut && g.more === g.cut && g.fade === g.cut && g.buttons === g.n && g.h.every((x) => x <= g.cap + 0.5);
+    for (const [w, h, dark] of [[390, 844, true], [360, 760, false], [820, 1180, false], [1280, 800, false], [1920, 1080, true]]) {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce: true });
+      let cut = 0, all = 0;
+      for (let m = 1; m <= 9; m++) {
+        await page.goto(BASE + '#/m' + m); await settle(page); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(60);
+        for (const g of await page.evaluate(GRIDS)) {
+          all += g.n; cut += g.cut.split('1').length - 1;
+          if (!gridOK(g)) bad(w + 'px m' + m + ' #' + g.sec + ': the cards ' + JSON.stringify(g));
+        }
+      }
+      if (!cut || cut === all) bad(w + 'px: ' + cut + ' of ' + all + ' cards cut off; the cap should cut the tallest only');
+      for (const e of page.errors.splice(0)) bad(w + 'px card grids: ' + e);
+      await ctx.close();
+    }
+
+    // The big view's state: which section is open, its tabs and box, where the focus is; and that nothing lies over the page
+    const BV = () => {
+      const root = document.documentElement, open = [...document.querySelectorAll('#main section.is-big')], ae = document.activeElement;
+      const name = (e) => (e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + [...e.classList].slice(0, 1).join('.'));
+      const fixed = [...document.querySelectorAll('body *')].filter((e) => { const cs = getComputedStyle(e), r = e.getBoundingClientRect();
+        return cs.position === 'fixed' && cs.display !== 'none' && cs.visibility === 'visible' && +cs.opacity > 0 && r.width > 0 && r.height > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; }).map(name);
+      const s = { n: open.length, fixed, overlay: !!document.querySelector('#la-reader, .reader-box, .reader-scrim') || root.classList.contains('reader-open'),
+        lock: [root, document.body].some((e) => getComputedStyle(e).overflowY === 'hidden'), inert: [...document.querySelectorAll('[inert]')].filter((e) => !e.closest('.cg-ghosts')).map(name),
+        drawer: !document.getElementById('sidebar').classList.contains('-translate-x-full') && innerWidth < 1024, hash: location.hash, hist: history.length, esc: window.__esc || 0,
+        focus: !ae || ae === document.body ? 'body' : ae.matches('.ccard-btn') && ae.closest('[data-card]') ? 'card:' + ae.closest('[data-card]').id : ae.matches('.bv-box') ? 'box' : ae.dataset && ae.dataset.bvtab != null ? 'tab' + ae.dataset.bvtab : name(ae) };
+      if (open.length !== 1) return { open: false, ...s };
+      const sec = open[0], bv = sec.querySelector('.bigview'), box = bv.querySelector('.bv-box'), doc = box.querySelector('.bv-doc'), row = bv.querySelector('.bv-tabs');
+      const tabs = [...row.querySelectorAll('[data-bvtab]')], cards = [...sec.querySelectorAll('[data-cards] > [data-card]')], sel = tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true');
+      const vis = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility === 'visible';
+      const plain = (el) => { const c = el.cloneNode(true); c.querySelectorAll('.katex').forEach((k) => k.replaceWith('§')); c.querySelectorAll('.cg-more').forEach((k) => k.remove()); return c.textContent.replace(/\s+/g, ' ').trim(); };
+      const b = box.getBoundingClientRect(), d = doc.getBoundingClientRect(), a = tabs[sel] && tabs[sel].getBoundingClientRect(), rr = row.getBoundingClientRect(), nav = document.querySelector('.secnav');
+      const last = Math.max(...[...doc.querySelectorAll('.bv-card > *')].map((e) => e.getBoundingClientRect().bottom));
+      return { open: true, ...s, sec: sec.id, sel, ntabs: tabs.length, ncards: cards.length, grid: getComputedStyle(sec.querySelector('[data-cards]')).display, inPlace: !!bv.closest('.cg-stage') && sec.contains(bv),
+        role: row.getAttribute('role'), label: row.getAttribute('aria-label') === (sec.querySelector('h2') || {}).textContent, panel: box.getAttribute('role') === 'tabpanel' && !!tabs[sel] && box.getAttribute('aria-labelledby') === tabs[sel].id,
+        ids: tabs.every((t, k) => t.id === sec.id + '-bv-tab-' + (k + 1) && t.getAttribute('role') === 'tab' && t.getAttribute('aria-controls') === box.id), stops: tabs.filter((t) => t.tabIndex === 0).length,
+        prev: vis(bv.querySelector('.bv-prev')), next: vis(bv.querySelector('.bv-next')), x: vis(bv.querySelector('.bv-x')),
+        same: !!cards[sel] && plain(doc) === plain(cards[sel]), title: !!tabs[sel] && tabs[sel].querySelector('.chiptab-t').textContent.trim() === cards[sel].querySelector('.ccard-btn').textContent.trim(),
+        zoom: +getComputedStyle(doc).zoom, fit: Math.round(b.bottom - parseFloat(getComputedStyle(box).paddingBottom) - last), over: box.scrollHeight > box.clientHeight + 1, docH: Math.round(d.height),
+        width: Math.round(b.width), secW: Math.round(sec.getBoundingClientRect().width), secTop: Math.round(sec.getBoundingClientRect().top), barTop: Math.round(bv.getBoundingClientRect().top),
+        floor: nav ? Math.round(nav.getBoundingClientRect().bottom) : 0, inView: !!a && a.left >= rr.left - 1 && (a.right <= rr.right + 1 || a.width > rr.width - 2), scrolls: row.scrollWidth > row.clientWidth + 1, wide: root.scrollWidth > innerWidth + 1,
+        targets: Math.round(Math.min(...[...bv.querySelectorAll('.tab-nav, .bv-x')].filter(vis).map((e) => Math.min(e.getBoundingClientRect().width, e.getBoundingClientRect().height)), ...tabs.map((t) => t.getBoundingClientRect().height))),
+        boxes: [...sec.querySelectorAll('.glass, .ccard')].filter((e) => e.getClientRects().length && e.getBoundingClientRect().height > 0).length };
     };
-    // The panel shows the card's own content (formulas aside: a formula may be stacked again for the panel's width), bigger
-    const SAME = (secId) => {
-      const plain = (root) => { const c = root.cloneNode(true); c.querySelectorAll('.katex').forEach((k) => k.replaceWith('§')); return c.textContent.replace(/\s+/g, ' ').trim(); };
-      const el = document.getElementById('la-reader'), sel = [...el.querySelectorAll('[data-rtab]')].findIndex((t) => t.getAttribute('aria-selected') === 'true');
-      const card = document.querySelectorAll('#' + secId + ' [data-card]')[sel], k1 = el.querySelector('.reader-doc .katex'), k0 = card.querySelector('.katex');
-      return { same: plain(el.querySelector('.reader-doc')) === plain(card), title: card.querySelector('.ccard-btn').textContent.trim(), grow: k0 && k1 ? +(k1.getBoundingClientRect().width / k0.getBoundingClientRect().width).toFixed(2) : null };
-    };
-    const TV = (id) => {
-      const tv = document.getElementById(id), boxes = [...tv.querySelectorAll('.type-box')], tabs = [...tv.querySelectorAll('[data-ttab]')], ae = document.activeElement;
-      const cur = boxes.findIndex((b) => b.classList.contains('is-cur')), s = tv.querySelector('.tview-tabs').getBoundingClientRect(), a = tabs[cur] ? tabs[cur].getBoundingClientRect() : null;
-      const vis = (sel) => { const cs = getComputedStyle(tv.querySelector(sel)); return cs.display !== 'none' && cs.visibility === 'visible'; };
-      return { cur, n: boxes.length, shown: boxes.filter((b) => b.offsetParent).length, sel: tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true'), stops: tabs.filter((t) => t.tabIndex === 0).length,
-        prev: vis('.tview-prev'), next: vis('.tview-next'), list: !!tv.querySelector('[role="tablist"]'),
-        aria: tabs.every((t, k) => t.getAttribute('role') === 'tab' && t.getAttribute('aria-controls') === boxes[k].id && boxes[k].getAttribute('aria-labelledby') === t.id && boxes[k].getAttribute('role') === 'tabpanel'),
-        inView: !!a && a.left >= s.left - 1 && a.right <= s.right + 1, wide: document.documentElement.scrollWidth > innerWidth + 1,
-        focus: !ae ? '' : ae.dataset.ttab != null ? 'tab' + ae.dataset.ttab : ae.classList.contains('type-box') ? 'box' + boxes.indexOf(ae) : ae.tagName.toLowerCase(),
-        targets: Math.round(Math.min(...tabs.map((t) => t.getBoundingClientRect().height), ...[...tv.querySelectorAll('.tview-nav')].map((b) => Math.min(b.getBoundingClientRect().width, b.getBoundingClientRect().height)))) };
-    };
-    const shownIn = (page, id) => page.evaluate((i) => !!document.getElementById(i).closest('[data-card]') && !!document.activeElement && !!document.activeElement.closest('#' + i) && document.activeElement.matches('.ccard-btn'), id);
-    for (const [vp, dark] of [[{ width: 1280, height: 800 }, false], [{ width: 390, height: 844 }, true], [{ width: 360, height: 760 }, false]]) {
+    const CHROME = ['div.sb-edge', 'div.sb-cap', '#sidebar', 'button.totop'];
+    const noOverlay = (s) => !s.overlay && !s.lock && !s.inert.length && s.fixed.every((x) => CHROME.includes(x));
+    // every running animation that ends, to its end (a switch fades out first, then starts the rest)
+    const settled = (page) => page.evaluate(async () => {
+      for (let k = 0; k < 12; k++) {
+        const run = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && isFinite(a.effect.getComputedTiming().endTime));
+        if (!run.length) break;
+        await Promise.all(run.map((a) => a.finished.catch(() => {}))); await new Promise((r) => requestAnimationFrame(r));
+      }
+      // and the page and the tab rows still (their glides are scrolls, not animations)
+      const pos = () => [scrollY, ...[...document.querySelectorAll('.tab-row')].map((r) => r.scrollLeft)].join();
+      let last = '', same = 0; const t0 = performance.now();
+      while (same < 6 && performance.now() - t0 < 2000) { await new Promise((r) => requestAnimationFrame(r)); const p = pos(); if (p === last) same++; else { same = 0; last = p; } }
+    }).then(() => page.waitForTimeout(40));
+    for (const [vp, dark] of [[{ width: 1280, height: 800 }, false], [{ width: 390, height: 844 }, true], [{ width: 820, height: 1180 }, false]]) {
       const tag = 'm5 at ' + vp.width + (dark ? ' dark' : ''), phone = vp.width < 640;
       const { ctx, page } = await newPage(browser, vp, { dark });
-      await page.goto(BASE + '#/m5'); await settle(page); await page.evaluate(() => document.fonts.ready);
+      await page.goto(BASE + '#/m5'); await settle(page); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(100);
       // a mark on the page (a new render would drop it), and a count of the Escapes that reach the document (where the drawer listens)
       await page.evaluate(() => { document.querySelector('#main > *').dataset.keep = '1'; window.__esc = 0; document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.__esc++; }); });
       const kept = () => page.evaluate(() => document.querySelector('#main > *').dataset.keep === '1');
-      const sec = await page.evaluate(() => ({ n: document.querySelectorAll('#rules [data-card]').length, h2: document.querySelector('#rules h2').textContent.trim() }));
-      // a click on the card's text, not its title, opens it: a modal dialog over the page with the card's own content, bigger, and a tab per card of its section
-      const h0 = await page.evaluate(() => history.length);
-      await page.$eval('#m5-rule-3', (el) => el.scrollIntoView({ block: 'center' }));
-      const cb = await (await page.$('#m5-rule-3')).boundingBox();
-      await page.mouse.click(cb.x + 8, cb.y + cb.height - 6); await page.waitForTimeout(100);
-      await page.evaluate(() => Promise.all(document.getElementById('la-reader').getAnimations({ subtree: true }).map((x) => x.finished))); // the panel has glided in
-      let r = await page.evaluate(RD), s = await page.evaluate(SAME, 'rules');
-      if (!r.open || r.role !== 'dialog' || r.modal !== 'true' || r.n !== sec.n || r.sel !== 2 || r.stops !== 1 || !r.panel || r.title !== s.title || r.label !== sec.h2) bad(tag + ': a click on a rule card opens ' + JSON.stringify({ r, s }));
-      if (!s.same || !(s.grow >= (phone ? 1 : 1.1))) bad(tag + ': the panel does not show the card\'s own content, bigger ' + JSON.stringify(s));
-      if (r.focus !== 'body' || !r.inert || !r.cls || !r.state || r.hash !== '#/m5' || (await page.evaluate(() => history.length)) !== h0 + 1) bad(tag + ': the open panel: its focus, the inert page and its history entry ' + JSON.stringify(r));
-      if (r.wide || r.box.l < 0 || r.box.r > r.vw) bad(tag + ': the panel scrolls sideways or runs off the screen ' + JSON.stringify(r.box));
-      if (phone ? (r.box.l !== 0 || r.box.r !== r.vw || r.box.t !== 44 || r.box.b !== r.vh) : (r.box.w < 600 || r.box.h < 280)) bad(tag + ': the panel\'s size ' + JSON.stringify(r.box));
-      if (!r.inView || (phone && (!r.scrolls || r.targets < 44))) bad(tag + ': the tab row: the shown card\'s tab in view' + (phone ? ', scrolling sideways, 44 px targets ' : ' ') + JSON.stringify(r));
-      // a tab switches the panel; → and ← too, while the focus is inside it (on a tab the focus follows); the ends stay put
-      await page.click('#rtab-5'); r = await page.evaluate(RD); s = await page.evaluate(SAME, 'rules');
-      if (r.sel !== 5 || r.title !== s.title || !s.same || !r.inView || !r.panel) bad(tag + ': a tab does not switch the panel ' + JSON.stringify({ sel: r.sel, title: r.title, s }));
-      await page.keyboard.press('ArrowRight'); r = await page.evaluate(RD);
-      if (r.sel !== 6 || r.focus !== 'tab6') bad(tag + ': → on a tab ' + JSON.stringify([r.sel, r.focus]));
-      await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); r = await page.evaluate(RD);
-      if (r.sel !== 4 || r.focus !== 'tab4') bad(tag + ': ← on a tab ' + JSON.stringify([r.sel, r.focus]));
-      await page.focus('#la-reader .reader-body'); await page.keyboard.press('ArrowRight'); r = await page.evaluate(RD);
-      if (r.sel !== 5 || r.focus !== 'body') bad(tag + ': → in the panel\'s text ' + JSON.stringify([r.sel, r.focus]));
-      await page.click('#rtab-' + (sec.n - 1)); await page.keyboard.press('ArrowRight'); r = await page.evaluate(RD);
-      if (r.sel !== sec.n - 1 || !r.inView) bad(tag + ': → on the last card should stay there ' + JSON.stringify([r.sel, r.inView]));
-      await page.click('#rtab-0'); await page.keyboard.press('ArrowLeft'); r = await page.evaluate(RD);
-      if (r.sel !== 0 || !r.inView) bad(tag + ': ← on the first card should stay there ' + JSON.stringify([r.sel, r.inView]));
-      // a long formula that scrolls sideways keeps the arrow keys: the panel does not switch
-      const narrow = await page.addStyleTag({ content: '#la-reader .reader-doc .katex-display { max-width: 3rem; }' });
-      const sx = await page.evaluate(() => { const d = document.querySelector('#la-reader .reader-doc .katex-display'); if (!d) return false; d.tabIndex = 0; d.focus(); return d.scrollWidth > d.clientWidth; });
-      await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(250);
-      const fx = await page.evaluate(() => ({ sel: [...document.querySelectorAll('[data-rtab]')].findIndex((t) => t.getAttribute('aria-selected') === 'true'), x: document.querySelector('#la-reader .reader-doc .katex-display').scrollLeft }));
-      if (!sx || fx.sel !== 0 || !(fx.x > 0)) bad(tag + ': the arrow keys in a formula that scrolls sideways ' + JSON.stringify({ sx, ...fx }));
-      await narrow.evaluate((e) => e.remove());
-      // Tab stays in the panel: the page behind it is inert
-      await page.focus('#la-reader .reader-body');
-      const outside = [];
-      for (let k = 0; k < 12; k++) { await page.keyboard.press('Tab'); const w = await page.evaluate(() => { const a = document.activeElement; return !a || a === document.body || document.getElementById('la-reader').contains(a) ? '' : a.tagName + '.' + a.className; }); if (w) outside.push(w); }
-      if (outside.length) bad(tag + ': Tab leaves the panel for ' + outside.slice(0, 3).join(', '));
-      // Esc closes the panel and stops there (the drawer never sees it); the focus goes back to the card shown last, in view; the history entry goes, no new render
-      await page.click('#rtab-1'); await page.keyboard.press('Escape'); await page.waitForTimeout(250);
-      r = await page.evaluate(RD);
-      const f1 = await page.evaluate(() => { const c = document.getElementById('m5-rule-2').getBoundingClientRect(); return { esc: window.__esc, inView: c.bottom > 0 && c.top < innerHeight }; });
-      if (r.open || r.cls || r.inert || r.state || r.hash !== '#/m5' || r.sr !== 'auto' || f1.esc || !f1.inView || !(await shownIn(page, 'm5-rule-2')) || !(await kept())) bad(tag + ': Esc ' + JSON.stringify({ r, f1 }));
-      // the card's title is a button: Enter opens it. The back gesture closes it, with no new render and the address kept
-      await page.focus('#m5-rule-4 .ccard-btn'); await page.keyboard.press('Enter'); await page.waitForTimeout(150);
-      r = await page.evaluate(RD);
-      if (!r.open || r.sel !== 3) bad(tag + ': Enter on a card\'s title ' + JSON.stringify([r.open, r.sel]));
-      await page.click('#rtab-6'); await page.evaluate(() => history.back()); await page.waitForTimeout(350);
-      r = await page.evaluate(RD);
-      const f2 = await page.evaluate(() => { const c = document.getElementById('m5-rule-7').getBoundingClientRect(); return { inView: c.bottom > 0 && c.top < innerHeight }; });
-      if (r.open || r.inert || r.state || r.hash !== '#/m5' || r.sr !== 'auto' || !f2.inView || !(await shownIn(page, 'm5-rule-7')) || !(await kept())) bad(tag + ': the back gesture ' + JSON.stringify({ r, f2 }));
-      // a click on the panel's own text keeps it open; a click outside it closes it; so does its X
-      await page.click('#m5-rule-5 .ccard-btn'); await page.waitForTimeout(150);
-      const pb = await page.evaluate(() => { const b = document.querySelector('#la-reader .reader-body').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + 30 }; });
-      await page.mouse.click(pb.x, pb.y); await page.waitForTimeout(80);
-      if (!(await page.evaluate(RD)).open) bad(tag + ': a click inside the panel closes it');
-      await page.mouse.click(phone ? vp.width / 2 : 120, phone ? 20 : vp.height / 2); await page.waitForTimeout(250);
-      r = await page.evaluate(RD);
-      if (r.open || r.state || !(await shownIn(page, 'm5-rule-5'))) bad(tag + ': a click outside the panel ' + JSON.stringify(r));
-      await page.click('#m5-check-2 .ccard-btn'); await page.waitForTimeout(150);
-      if ((await page.evaluate(RD)).title !== (await page.$eval('#m5-check-2 .ccard-btn', (b) => b.textContent.trim()))) bad(tag + ': a check card does not open in the panel');
-      await page.click('#la-reader .reader-x'); await page.waitForTimeout(250);
-      r = await page.evaluate(RD);
-      if (r.open || r.state || !(await shownIn(page, 'm5-check-2'))) bad(tag + ': the X ' + JSON.stringify(r));
-      // a Core item's link inside the panel: the panel closes and the link's target shows (a question type in the one-box view; a rule with the pulse)
-      const goto = await page.$eval('#m5-core-1 .core-go', (a) => a.dataset.goto);
-      await page.evaluate((g) => { const t = [...document.querySelectorAll('#m5-tview [data-ttab]')].find((x) => x.getAttribute('aria-controls') !== g); t.click(); }, goto);
-      await page.click('#m5-core-1 .ccard-btn'); await page.waitForTimeout(150);
-      await page.click('#la-reader .core-go'); await page.waitForTimeout(200); await stillScroll(page); await page.waitForTimeout(150);
-      const cg = await page.evaluate((g) => { const el = document.getElementById(g), b = el.getBoundingClientRect();
-        return { open: !document.getElementById('la-reader').hidden, shown: !el.classList.contains('type-box') || (el.classList.contains('is-cur') && !!el.offsetParent), pulse: el.classList.contains('la-target'), top: Math.round(b.top), hash: location.hash, state: !!(history.state && history.state.laReader) }; }, goto);
-      if (cg.open || !cg.shown || !cg.pulse || cg.top < 0 || cg.top > 220 || cg.hash !== '#/m5' || cg.state) bad(tag + ': the Core link inside the panel to ' + goto + ': ' + JSON.stringify(cg));
-      // every card grid of the page: each card in the panel, with its own content and no sideways scroll
-      for (const id of await page.evaluate(() => [...document.querySelectorAll('#main [data-cards]')].map((g) => g.closest('section').id))) {
-        await page.click('#' + id + ' [data-card] .ccard-btn'); await page.waitForTimeout(100);
-        const n = await page.evaluate((i) => document.querySelectorAll('#' + i + ' [data-card]').length, id);
-        for (let k = 0; k < n; k++) {
-          if (k) await page.keyboard.press('ArrowRight');
-          const [a, b] = [await page.evaluate(RD), await page.evaluate(SAME, id)];
-          if (a.sel !== k || a.n !== n || a.wide || !b.same || a.title !== b.title) bad(tag + ' #' + id + ' card ' + (k + 1) + ' in the panel: ' + JSON.stringify({ sel: a.sel, n: a.n, wide: a.wide, b }));
-        }
-        await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+      const nShort = await page.evaluate(() => document.querySelectorAll('#shortcuts [data-card]').length);
+      let s = await page.evaluate(BV);
+      if (s.open || !noOverlay(s)) bad(tag + ': before any card opens ' + JSON.stringify(s));
+      // Show more on a card the cap cuts off opens it in place: the section's grid gives way to the tab row and one big box, with the card's whole content, larger
+      const cutId = await page.evaluate(() => { const c = [...document.querySelectorAll('#shortcuts [data-card]')].find((x) => x.classList.contains('is-cut') && x !== document.querySelector('#shortcuts [data-card]')); return c ? c.id : null; });
+      if (!cutId) bad(tag + ': no shortcut card past the first is cut off: Show more is not tested');
+      else {
+        const k = +cutId.split('-').pop() - 1;
+        await page.$eval('#' + cutId, (el) => el.scrollIntoView({ block: 'center' })); await page.waitForTimeout(450);
+        const b0 = await page.evaluate(() => ({ top: Math.round(document.getElementById('shortcuts').getBoundingClientRect().top), hist: history.length }));
+        await page.click('#' + cutId + ' .cg-more'); await settled(page);
+        s = await page.evaluate(BV);
+        if (!s.open || s.sec !== 'shortcuts' || s.sel !== k || s.ntabs !== nShort || s.ncards !== nShort || s.grid !== 'none' || !s.inPlace || s.role !== 'tablist' || !s.label || !s.panel || !s.ids || s.stops !== 1 || !s.x || s.prev !== (k > 0) || s.next !== (k < nShort - 1))
+          bad(tag + ': Show more on ' + cutId + ' opens ' + JSON.stringify(s));
+        if (!s.same || !s.title || !(s.zoom >= (phone ? 1.03 : 1.1))) bad(tag + ': the big view does not show the card\'s own content, larger ' + JSON.stringify({ same: s.same, title: s.title, zoom: s.zoom }));
+        if (s.fit < -2 || s.fit > 14 || s.over || Math.abs(s.width - s.secW) > 2 || s.boxes !== 1) bad(tag + ': the big box fits its content, the full width, the only card ' + JSON.stringify({ fit: s.fit, over: s.over, width: s.width, secW: s.secW, boxes: s.boxes }));
+        if (s.focus !== 'box' || !noOverlay(s) || s.hash !== '#/m5' || s.hist !== b0.hist || !(await kept())) bad(tag + ': the big view in place: its focus, nothing over the page, no new page or history entry ' + JSON.stringify(s));
+        if (Math.abs(s.secTop - b0.top) > 2 && Math.abs(s.barTop - (s.floor + 8)) > 2) bad(tag + ': the section moved from ' + b0.top + ' to ' + s.secTop + ' (its tab row at ' + s.barTop + ', the nav ends at ' + s.floor + ')');
+        if (s.barTop < s.floor - 1) bad(tag + ': the tab row opened under the bars (' + s.barTop + ' < ' + s.floor + ')');
+        if (s.wide || !s.inView || (phone && (!s.scrolls || s.targets < 44))) bad(tag + ': the tab row: the chosen tab in view' + (phone ? ', scrolling sideways, 44 px targets ' : ' ') + JSON.stringify({ wide: s.wide, inView: s.inView, scrolls: s.scrolls, targets: s.targets }));
       }
-      // the question types: one box at a time, a tab per type above it, < and > beside it (< hidden on the first, > on the last)
-      await page.$eval('#types', (el) => el.scrollIntoView());
+      // a tab, < and > switch the card (< hides on the first, > on the last); so do ← and → while the focus is inside the section (on a tab the focus follows)
+      await page.click('#shortcuts-bv-tab-2'); await settled(page); s = await page.evaluate(BV);
+      if (s.sel !== 1 || !s.same || !s.title || !s.inView || !s.panel || !s.prev || !s.next) bad(tag + ': a tab does not switch the card ' + JSON.stringify(s));
+      await page.click('#shortcuts .bv-next'); await settled(page); s = await page.evaluate(BV);
+      if (s.sel !== 2 || !s.same) bad(tag + ': > ' + JSON.stringify([s.sel, s.same]));
+      await page.click('#shortcuts .bv-prev'); await page.click('#shortcuts .bv-prev'); await settled(page); s = await page.evaluate(BV);
+      if (s.sel !== 0 || s.prev || s.focus !== 'tab0' || !s.same) bad(tag + ': < back to the first card (it hides itself; the focus goes to the first tab) ' + JSON.stringify([s.sel, s.prev, s.focus, s.same]));
+      await page.keyboard.press('ArrowRight'); await settled(page); s = await page.evaluate(BV);
+      if (s.sel !== 1 || s.focus !== 'tab1') bad(tag + ': → on a tab ' + JSON.stringify([s.sel, s.focus]));
+      await page.focus('#shortcuts-bv-box'); await page.keyboard.press('ArrowRight'); await settled(page); s = await page.evaluate(BV);
+      if (s.sel !== 2 || s.focus !== 'box') bad(tag + ': → in the box ' + JSON.stringify([s.sel, s.focus]));
+      await page.click('#shortcuts-bv-tab-' + nShort); await page.keyboard.press('ArrowRight'); await settled(page); s = await page.evaluate(BV);
+      if (s.sel !== nShort - 1 || s.next || !s.inView || !s.same) bad(tag + ': the last card (> hidden, → stays) ' + JSON.stringify([s.sel, s.next, s.inView, s.same]));
+      await page.click('#shortcuts-bv-tab-1'); await page.keyboard.press('ArrowLeft'); await settled(page); s = await page.evaluate(BV);
+      if (s.sel !== 0 || s.prev || !s.inView) bad(tag + ': the first card (< hidden, ← stays) ' + JSON.stringify([s.sel, s.prev, s.inView]));
+      // the arrow keys from outside the section do nothing to it
+      await page.focus('#m5-rule-1 .ccard-btn'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(200); s = await page.evaluate(BV);
+      if (s.sec !== 'shortcuts' || s.sel !== 0) bad(tag + ': an arrow key outside the section switched it ' + JSON.stringify([s.sec, s.sel]));
+      // a long formula that scrolls sideways keeps the arrow keys
+      const kd = await page.evaluate(() => [...document.querySelectorAll('#shortcuts [data-cards] > [data-card]')].findIndex((c) => c.querySelector('.katex-display')));
+      if (kd >= 0) {
+        await page.click('#shortcuts-bv-tab-' + (kd + 1)); await settled(page);
+        const narrow = await page.addStyleTag({ content: '#shortcuts .bv-doc .katex-display { max-width: 3rem; }' });
+        const sx = await page.evaluate(() => { const d = document.querySelector('#shortcuts .bv-doc .katex-display'); d.tabIndex = 0; d.focus(); return d.scrollWidth > d.clientWidth; });
+        await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(250);
+        const fx = await page.evaluate(() => ({ sel: [...document.querySelectorAll('#shortcuts [data-bvtab]')].findIndex((t) => t.getAttribute('aria-selected') === 'true'), x: document.querySelector('#shortcuts .bv-doc .katex-display').scrollLeft }));
+        if (!sx || fx.sel !== kd || !(fx.x > 0)) bad(tag + ': the arrow keys in a formula that scrolls sideways ' + JSON.stringify({ sx, ...fx }));
+        await narrow.evaluate((e) => e.remove());
+      }
+      // Esc closes it and stops there: the drawer's Esc never sees it; the focus goes back to the card that was open; the page stays put
+      await page.click('#shortcuts-bv-tab-2'); await settled(page);
+      let top0 = await page.evaluate(() => Math.round(document.getElementById('shortcuts').getBoundingClientRect().top));
+      await page.keyboard.press('Escape'); await settled(page); s = await page.evaluate(BV);
+      let t1 = await page.evaluate(() => Math.round(document.getElementById('shortcuts').getBoundingClientRect().top));
+      if (s.open || s.esc || s.drawer || s.focus !== 'card:m5-short-2' || s.hash !== '#/m5' || Math.abs(t1 - top0) > 2 || !noOverlay(s) || !(await kept())) bad(tag + ': Esc ' + JSON.stringify({ s, top0, t1 }));
+      const g5 = (await page.evaluate(GRIDS)).find((g) => g.sec === 'shortcuts');
+      if (!g5 || !gridOK(g5)) bad(tag + ': the grid after closing ' + JSON.stringify(g5));
+      if (phone) { // the menu button is outside the section: opening the drawer closes the big view, and Esc then closes the drawer
+        await page.click('#m5-short-3 .ccard-btn'); await settled(page);
+        await page.evaluate(() => document.getElementById('menu-btn').click()); await page.waitForTimeout(350); s = await page.evaluate(BV);
+        if (s.open || !s.drawer) bad(tag + ': opening the drawer should close the big view ' + JSON.stringify([s.open, s.drawer]));
+        await page.keyboard.press('Escape'); await page.waitForTimeout(350); s = await page.evaluate(BV);
+        if (s.open || s.drawer || s.esc !== 1) bad(tag + ': Esc should then close the drawer ' + JSON.stringify(s));
+        await page.evaluate(() => { window.__esc = 0; document.activeElement.blur(); });
+      }
+      // Enter on a card's title opens it; one section at a time: a card of another section opens there and closes this one
+      await page.focus('#m5-rule-4 .ccard-btn'); await page.keyboard.press('Enter'); await settled(page); s = await page.evaluate(BV);
+      if (!s.open || s.sec !== 'rules' || s.sel !== 3 || s.focus !== 'box') bad(tag + ': Enter on a card\'s title ' + JSON.stringify([s.open, s.sec, s.sel, s.focus]));
+      await page.$eval('#m5-check-2', (el) => el.scrollIntoView({ block: 'center' })); await page.waitForTimeout(300);
+      await page.click('#m5-check-2 .ccard-btn'); await settled(page); s = await page.evaluate(BV);
+      if (!s.open || s.n !== 1 || s.sec !== 'checks' || s.sel !== 1) bad(tag + ': one section at a time ' + JSON.stringify([s.n, s.sec, s.sel]));
+      // a click inside the box keeps it open; a click outside the section closes it (the focus back on the card, unless the click took it); so does X
+      const pb = await page.evaluate(() => { const b = document.querySelector('#checks .bv-box').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + 24 }; });
+      await page.mouse.click(pb.x, pb.y); await page.waitForTimeout(120);
+      if (!(await page.evaluate(BV)).open) bad(tag + ': a click inside the box closes it');
+      top0 = await page.evaluate(() => Math.round(document.getElementById('checks').getBoundingClientRect().top));
+      await page.evaluate(() => { const r = document.querySelector('#checks').getBoundingClientRect(); window.scrollBy(0, r.top - 140); }); await page.waitForTimeout(300);
+      const outPt = await page.evaluate(() => { const r = document.querySelector('#checks').getBoundingClientRect(); return { x: Math.round(r.left + 6), y: Math.round(r.top - 6) }; });
+      await page.mouse.click(outPt.x, outPt.y); await settled(page); s = await page.evaluate(BV);
+      if (s.open || s.focus !== 'card:m5-check-2') bad(tag + ': a click outside the section ' + JSON.stringify({ s, outPt }));
+      await page.click('#m5-check-1 .ccard-btn'); await settled(page);
+      await page.click('#checks .bv-x'); await settled(page); s = await page.evaluate(BV);
+      if (s.open || s.focus !== 'card:m5-check-1' || s.esc) bad(tag + ': X ' + JSON.stringify(s));
+      await page.click('#m5-check-1 .ccard-btn'); await settled(page);
+      await page.click('#types [data-action="expand-all"]'); await settled(page); s = await page.evaluate(BV);
+      if (s.open || !(await page.evaluate(() => document.activeElement === document.querySelector('#types [data-action="expand-all"]')))) bad(tag + ': a click on a button outside should close the big view and keep the focus there ' + JSON.stringify([s.open, s.focus]));
+      await page.click('#types [data-action="expand-all"]'); await page.waitForTimeout(100);
+      // a Core item's link inside the big box goes to its target in place (a question type becomes the one shown; a rule opens in its own big view)
+      const goto = await page.$eval('#m5-core-1 .core-go', (a) => a.dataset.goto);
+      await page.evaluate((g) => { const d = document.getElementById(g); if (d && d.classList.contains('type-box')) { const t = [...d.closest('[data-tview]').querySelectorAll('[data-ttab]')].find((x) => x.getAttribute('aria-controls') !== g); if (t) t.click(); } }, goto);
+      await page.$eval('#m5-core-1', (el) => el.scrollIntoView({ block: 'center' })); await page.waitForTimeout(300);
+      await page.click('#m5-core-1 .ccard-btn'); await settled(page);
+      const hist = await page.evaluate(() => history.length);
+      await page.click('#core .bv-box .core-go'); await page.waitForTimeout(150); await stillScroll(page); await page.waitForTimeout(150);
+      const cg = await page.evaluate(LANDED, goto);
+      if (!cg.ok || !cg.pulse || cg.top < 0 || cg.top > 220 || !cg.below || cg.hash !== '#/m5' || cg.hist !== hist) bad(tag + ': the Core link inside the big box to ' + goto + ': ' + JSON.stringify(cg));
+      if (!noOverlay(await page.evaluate(BV))) bad(tag + ': something lies over the page after the Core link');
+      await page.keyboard.press('Escape'); await settled(page);
+      // every card grid of the page: each card in the big view, with its own content and nothing that scrolls the page sideways
+      for (const id of await page.evaluate(() => [...document.querySelectorAll('#main [data-cards]')].map((g) => g.closest('section').id))) {
+        await page.$eval('#' + id, (el) => el.scrollIntoView({ block: 'start' })); await page.waitForTimeout(250);
+        await page.click('#' + id + ' [data-card] .ccard-btn'); await settled(page);
+        const n = await page.evaluate((i) => document.querySelectorAll('#' + i + ' [data-cards] > [data-card]').length, id);
+        for (let k = 0; k < n; k++) {
+          if (k) { await page.keyboard.press('ArrowRight'); await settled(page); }
+          const a = await page.evaluate(BV);
+          if (!a.open || a.sec !== id || a.sel !== k || a.ntabs !== n || a.wide || !a.same || !a.title || a.fit < -2 || a.fit > 14 || a.over || !a.inView) bad(tag + ' #' + id + ' card ' + (k + 1) + ' in the big view: ' + JSON.stringify({ sel: a.sel, n: a.ntabs, wide: a.wide, same: a.same, title: a.title, fit: a.fit, over: a.over, inView: a.inView }));
+        }
+        await page.keyboard.press('Escape'); await settled(page);
+      }
+      await audit(page, tag + ' after the big view');
+      await ctx.close();
+    }
+    // Every module, phone and desktop: the first and the last card of each grid in the big view, with no sideways scroll
+    for (const [vp, dark] of [[{ width: 390, height: 844 }, true], [{ width: 1280, height: 800 }, false]]) {
+      const { ctx, page } = await newPage(browser, vp, { dark, reduce: true });
+      for (let m = 1; m <= 9; m++) {
+        await page.goto(BASE + '#/m' + m); await settle(page);
+        for (const id of await page.evaluate(() => [...document.querySelectorAll('#main [data-cards]')].map((g) => g.closest('section').id))) {
+          const n = await page.evaluate((i) => document.querySelectorAll('#' + i + ' [data-cards] > [data-card]').length, id);
+          await page.click('#' + id + ' [data-card] .ccard-btn'); await page.waitForTimeout(40);
+          for (const k of [0, n - 1]) {
+            if (k) { await page.click('#' + id + '-bv-tab-' + (k + 1)); await page.waitForTimeout(40); }
+            const a = await page.evaluate(BV);
+            if (!a.open || a.sel !== k || a.wide || !a.same || a.fit < -2 || a.fit > 14 || a.over || a.boxes !== 1) bad(vp.width + 'px m' + m + ' #' + id + ' card ' + (k + 1) + ' in the big view: ' + JSON.stringify({ open: a.open, sel: a.sel, wide: a.wide, same: a.same, fit: a.fit, boxes: a.boxes }));
+          }
+          await page.keyboard.press('Escape'); await page.waitForTimeout(60);
+        }
+      }
+      for (const e of page.errors.splice(0)) bad(vp.width + 'px big views: ' + e);
+      await ctx.close();
+    }
+    // Deep links to a question type that isn't the first, a rule, a check and a shortcut: the type shows in the one-box view; a card opens in its section's big view, its tab chosen
+    for (const [w, h] of [[1280, 800], [360, 760]]) {
+      const { ctx, page } = await newPage(browser, { width: w, height: h });
+      await page.goto(BASE + '#/'); await settle(page);
+      for (const a of ['m5-type-3', 'm6-type-4', 'm5-rule-4', 'm5-check-2', 'm7-short-3']) {
+        const mid = a.split('-')[0];
+        await page.goto(BASE + '#/' + mid + '/' + a); await settle(page); await page.waitForTimeout(100); await stillScroll(page);
+        const d = await page.evaluate(LANDED, a), o = await page.evaluate(BV);
+        if (!d.ok || !d.pulse || !d.focus || d.top < 0 || d.top > 220 || !d.below || !noOverlay(o) || o.wide) bad('#/' + mid + '/' + a + ' at ' + w + ': ' + JSON.stringify({ d, o: { fixed: o.fixed, wide: o.wide } }));
+      }
+      await ctx.close();
+    }
+
+    // The motion (not with reduced motion): the tapped card grows into the box while the others shrink into their tabs, in about 340 ms, and the
+    // section's top stays where it was on screen all along; closing plays it back. A switch fades the old card out, then the new one in as its title rises 8 px
+    const OPENING = (sel) => new Promise((done) => {
+      const card = document.querySelector(sel), sec = card.closest('section'), y0 = sec.getBoundingClientRect().top, frames = [];
+      const close = !!sec.classList.contains('is-big');
+      (close ? sec.querySelector('.bv-x') : card.querySelector('.ccard-btn')).click();
+      const anims = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.target && sec.contains(a.effect.target));
+      const t0 = performance.now();
+      const tick = () => {
+        frames.push({ t: Math.round(performance.now() - t0), dy: Math.round((sec.getBoundingClientRect().top - y0) * 10) / 10, ghosts: sec.querySelectorAll('.cg-ghosts > *').length });
+        if (performance.now() - t0 < 700) requestAnimationFrame(tick);
+        else done({ n: anims.length, longest: Math.max(0, ...anims.map((a) => a.effect.getComputedTiming().endTime)), easing: [...new Set(anims.map((a) => a.effect.getComputedTiming().easing))],
+          shift: Math.max(...frames.map((f) => Math.abs(f.dy))), mid: (frames.find((f) => f.t >= 120) || {}).ghosts, end: frames[frames.length - 1].ghosts, frames: frames.length,
+          left: document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.target && sec.contains(a.effect.target)).length, big: sec.classList.contains('is-big') });
+      };
+      requestAnimationFrame(tick);
+    });
+    const SWITCHING = ([secId, k]) => new Promise((done) => {
+      const sec = document.getElementById(secId), tv = sec.querySelector('[data-tview]'), bv = sec.querySelector('.bigview');
+      const cur = () => (tv ? tv.querySelector('.type-box.is-cur') : bv.querySelector('.bv-doc'));
+      const titleOf = (el) => { const t = el && el.querySelector('[data-card-title], .type-h'); return t ? t.textContent.trim() : ''; };
+      const tabs = tv ? tv.querySelectorAll('[data-ttab]') : bv.querySelectorAll('[data-bvtab]'), want = titleOf(tv ? tv.querySelectorAll('.type-box')[k] : sec.querySelectorAll('[data-cards] > [data-card]')[k]);
+      const old = titleOf(cur()), frames = [], row = tabs[0].parentElement;
+      tabs[k].click();
+      const t0 = performance.now();
+      const tick = () => {
+        const el = cur(), t = el && el.querySelector('[data-card-title], .type-h');
+        frames.push({ t: Math.round(performance.now() - t0), title: titleOf(el), op: el ? +getComputedStyle(el).opacity : 1, rise: t ? getComputedStyle(t).transform : 'none', h: Math.round((tv ? tv.querySelector('.types-list') : bv.querySelector('.bv-box')).getBoundingClientRect().height), x: Math.round(row.scrollLeft) });
+        if (performance.now() - t0 < 750) requestAnimationFrame(tick);
+        else { const i = frames.findIndex((f) => f.title === want);
+          done({ old, want, swap: i < 0 ? -1 : frames[i].t, out: frames.slice(0, Math.max(i, 0)).some((f) => f.op < 0.9 && f.title === old), in: i >= 0 && frames.slice(i).some((f) => f.op < 0.9),
+            rose: i >= 0 && frames.slice(i).some((f) => /^matrix\(1, 0, 0, 1, 0, [1-8]/.test(f.rise)), end: frames[frames.length - 1], heights: new Set(frames.map((f) => f.h)).size, xs: new Set(frames.map((f) => f.x)).size }); }
+      };
+      requestAnimationFrame(tick);
+    });
+    for (const [vp, dark] of [[{ width: 1280, height: 800 }, false], [{ width: 390, height: 844 }, true]]) {
+      const tag = 'motion at ' + vp.width;
+      const { ctx, page } = await newPage(browser, vp, { dark });
+      await page.goto(BASE + '#/m5'); await settle(page); await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(() => { const el = document.getElementById('rules'), nb = document.querySelector('.secnav').getBoundingClientRect().bottom; scrollTo(0, el.getBoundingClientRect().top + scrollY - nb - 40); }); await page.waitForTimeout(450);
+      let m = await page.evaluate(OPENING, '#m5-rule-3');
+      if (!m.big || m.n < 4 || m.longest < 300 || m.longest > 400 || m.shift > 1 || !m.mid || m.end || m.left || m.frames < 10) bad(tag + ': opening ' + JSON.stringify(m));
+      if (!m.easing.includes('cubic-bezier(0.16, 1, 0.3, 1)')) bad(tag + ': the opening does not use the app\'s --ease ' + JSON.stringify(m.easing));
+      let w = await page.evaluate(SWITCHING, ['rules', 5]);
+      if (w.end.title !== w.want || w.swap < 60 || w.swap > 260 || !w.out || !w.in || !w.rose || w.end.op !== 1 || w.end.rise !== 'none') bad(tag + ': switching the big view ' + JSON.stringify(w));
+      if (vp.width < 640 && w.xs < 3) bad(tag + ': the tab row should glide to the chosen tab ' + JSON.stringify(w));
+      m = await page.evaluate(OPENING, '#m5-rule-6');
+      if (m.big || m.n < 4 || m.longest < 300 || m.longest > 400 || m.shift > 1 || !m.mid || m.end || m.left) bad(tag + ': closing ' + JSON.stringify(m));
+      w = await page.evaluate(SWITCHING, ['types', 3]);
+      if (w.end.title !== w.want || w.swap < 60 || w.swap > 260 || !w.out || !w.in || !w.rose || w.end.op !== 1) bad(tag + ': switching the question types ' + JSON.stringify(w));
+      for (const e of page.errors.splice(0)) bad(tag + ': ' + e);
+      await ctx.close();
+    }
+    { // with reduced motion: everything at once
+      const { ctx, page } = await newPage(browser, { width: 390, height: 844 }, { reduce: true });
+      await page.goto(BASE + '#/m5'); await settle(page);
+      const r = await page.evaluate(() => { const card = document.getElementById('m5-rule-2'), sec = card.closest('section'), running = () => document.getAnimations().filter((a) => a.playState === 'running').length;
+        card.querySelector('.ccard-btn').click(); const a = running(), open = sec.classList.contains('is-big');
+        sec.querySelector('[data-bvtab="4"]').click(); const b = running(), title = sec.querySelector('.bv-doc [data-card-title]').textContent.trim() === document.querySelector('#m5-rule-5 .ccard-btn').textContent.trim();
+        const tv = document.getElementById('m5-tview'); tv.querySelector('[data-ttab="2"]').click(); const c = running(), type = tv.querySelector('.type-box.is-cur') === document.getElementById('m5-type-3');
+        sec.querySelector('.bv-x').click(); const d = running();
+        return { a, b, c, d, open, title, type, closed: !sec.classList.contains('is-big'), row: getComputedStyle(sec.querySelector('.tab-row')).scrollBehavior, card: getComputedStyle(card).transitionDuration }; });
+      if (r.a || r.b || r.c || r.d || !r.open || !r.title || !r.type || !r.closed || r.row !== 'auto' || r.card !== '0s') bad('reduced motion: the big view and the question types should switch at once ' + JSON.stringify(r));
+      await ctx.close();
+    }
+
+    // The question types: one box at a time, a tab per type, < and > at the two ends of the tab row (never sticky: they move with the page);
+    // < hidden on the first, > on the last; the arrow keys inside the section only; Expand all and Collapse all
+    const TV = (id) => {
+      const tv = document.getElementById(id), boxes = [...tv.querySelectorAll('.type-box')], tabs = [...tv.querySelectorAll('[data-ttab]')], ae = document.activeElement;
+      const cur = boxes.findIndex((b) => b.classList.contains('is-cur')), row = tv.querySelector('.tview-tabs'), s = row.getBoundingClientRect(), a = tabs[cur] ? tabs[cur].getBoundingClientRect() : null;
+      const pv = tv.querySelector('.tview-prev'), nx = tv.querySelector('.tview-next'), p = pv.getBoundingClientRect(), n = nx.getBoundingClientRect(), mid = (r) => (r.top + r.bottom) / 2;
+      const vis = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility === 'visible';
+      return { cur, n: boxes.length, shown: boxes.filter((b) => b.getClientRects().length).length, sel: tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true'), stops: tabs.filter((t) => t.tabIndex === 0).length,
+        prev: vis(pv), next: vis(nx), list: !!tv.querySelector('[role="tablist"]'),
+        aria: tabs.every((t, k) => t.getAttribute('role') === 'tab' && t.getAttribute('aria-controls') === boxes[k].id && boxes[k].getAttribute('aria-labelledby') === t.id && boxes[k].getAttribute('role') === 'tabpanel'),
+        inView: !!a && a.left >= s.left - 1 && (a.right <= s.right + 1 || a.width > s.width - 2), wide: document.documentElement.scrollWidth > innerWidth + 1,
+        focus: !ae ? '' : ae.dataset.ttab != null ? 'tab' + ae.dataset.ttab : ae.classList.contains('type-box') ? 'box' + boxes.indexOf(ae) : ae.tagName.toLowerCase(),
+        targets: Math.round(Math.min(...tabs.map((t) => t.getBoundingClientRect().height), ...[pv, nx].map((b) => Math.min(b.getBoundingClientRect().width, b.getBoundingClientRect().height)))),
+        pos: getComputedStyle(pv).position + ',' + getComputedStyle(nx).position, ends: p.right <= s.left + 1 && n.left >= s.right - 1 && Math.abs(mid(p) - mid(s)) <= 3 && Math.abs(mid(n) - mid(s)) <= 3,
+        rel: [p.top - s.top, n.top - s.top, p.left - s.left, n.left - s.right].map(Math.round).join(), top: Math.round(p.top) };
+    };
+    for (const [vp, dark] of [[{ width: 1280, height: 800 }, false], [{ width: 390, height: 844 }, true], [{ width: 360, height: 760 }, false]]) {
+      const tag = 'm5 at ' + vp.width + (dark ? ' dark' : ''), phone = vp.width < 640;
+      const { ctx, page } = await newPage(browser, vp, { dark, reduce: true });
+      await page.goto(BASE + '#/m5'); await settle(page);
+      await page.evaluate(() => { const el = document.getElementById('types'), nb = document.querySelector('.secnav').getBoundingClientRect().bottom; scrollTo(0, el.getBoundingClientRect().top + scrollY - nb - 8); }); await page.waitForTimeout(150);
       let t = await page.evaluate(TV, 'm5-tview');
       if (t.cur !== 0 || t.shown !== 1 || t.sel !== 0 || t.stops !== 1 || t.prev || !t.next || !t.list || !t.aria || !t.inView || t.wide) bad(tag + ': the question types at first ' + JSON.stringify(t));
+      if (t.pos !== 'static,static' || !t.ends) bad(tag + ': < and > should sit at the two ends of the tab row, not sticky ' + JSON.stringify(t));
       if (phone && t.targets < 44) bad(tag + ': the question types\' tabs and buttons are under 44 px (' + t.targets + ')');
+      // scrolling: the arrows keep their place by the tab row and move with the page
+      const rel0 = t.rel, top0 = t.top;
+      for (const dy of [120, 300]) {
+        await page.evaluate((d) => scrollBy(0, d), dy); await page.waitForTimeout(120);
+        const u = await page.evaluate(TV, 'm5-tview');
+        if (u.rel !== rel0 || u.pos !== 'static,static') bad(tag + ': scrolled ' + dy + ' px, the arrows moved against the tab row: ' + u.rel + ' (was ' + rel0 + ')');
+        if (Math.abs(u.top - (top0 - dy)) > 1) bad(tag + ': scrolled ' + dy + ' px, an arrow moved ' + (top0 - u.top) + ' px: it should move with the page');
+        await page.evaluate((d) => scrollBy(0, -d), dy); await page.waitForTimeout(120);
+      }
       await page.click('#m5-tview .tview-next'); t = await page.evaluate(TV, 'm5-tview');
       if (t.cur !== 1 || t.sel !== 1 || !t.prev || !t.next || t.shown !== 1) bad(tag + ': > ' + JSON.stringify(t));
       await page.click('#m5-tview .tview-prev'); t = await page.evaluate(TV, 'm5-tview');
       if (t.cur !== 0 || t.prev || t.focus !== 'tab0') bad(tag + ': < back to the first box (it hides itself; the focus goes to the first tab) ' + JSON.stringify(t));
       await page.click('#m5-tview [data-ttab="' + (t.n - 1) + '"]'); t = await page.evaluate(TV, 'm5-tview');
-      if (t.cur !== t.n - 1 || t.next || !t.prev || !t.inView || t.wide || t.shown !== 1) bad(tag + ': the last tab ' + JSON.stringify(t));
-      // the arrow keys, only while the focus is inside the section: on a tab the focus follows, from inside the box the new box takes it
+      if (t.cur !== t.n - 1 || t.next || !t.prev || !t.inView || t.wide || t.shown !== 1 || !t.ends) bad(tag + ': the last tab ' + JSON.stringify(t));
       await page.keyboard.press('ArrowLeft'); t = await page.evaluate(TV, 'm5-tview');
       if (t.cur !== t.n - 2 || t.focus !== 'tab' + (t.n - 2)) bad(tag + ': ← on a tab ' + JSON.stringify(t));
       await page.focus('#m5-type-' + (t.n - 1)); await page.keyboard.press('ArrowLeft'); t = await page.evaluate(TV, 'm5-tview');
@@ -1031,49 +1248,158 @@ try {
       await page.focus('#m5-rule-1 .ccard-btn'); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowRight');
       t = await page.evaluate(TV, 'm5-tview');
       if (t.cur !== t.n - 2) bad(tag + ': the arrow keys switch the question types from outside their section (now ' + t.cur + ')');
-      if ((await page.evaluate(RD)).open) bad(tag + ': an arrow key opened the panel');
-      // Expand all lists every box open and the arrow keys do nothing; Collapse all goes back to the box that was shown
+      if ((await page.evaluate(BV)).open) bad(tag + ': an arrow key opened a big view');
       await page.click('#types [data-action="expand-all"]');
       await page.focus('#m5-type-2'); await page.keyboard.press('ArrowRight'); t = await page.evaluate(TV, 'm5-tview');
       if (t.shown !== t.n || t.cur !== t.n - 2) bad(tag + ': with every box open the arrow keys should do nothing ' + JSON.stringify(t));
       await page.click('#types [data-action="expand-all"]'); t = await page.evaluate(TV, 'm5-tview');
       if (t.shown !== 1 || t.cur !== t.n - 2) bad(tag + ': Collapse all should show the box that was shown ' + JSON.stringify(t));
-      await audit(page, tag + ' after the panel and the question types');
+      await audit(page, tag + ' after the question types');
       await ctx.close();
     }
-    // Every module, phone and desktop: the first and the last card of each grid in the panel, with nothing inside it that scrolls the page sideways
-    for (const [vp, dark] of [[{ width: 390, height: 844 }, true], [{ width: 1280, height: 800 }, false]]) {
-      const { ctx, page } = await newPage(browser, vp, { dark, reduce: true });
-      for (let m = 1; m <= 9; m++) {
-        await page.goto(BASE + '#/m' + m); await settle(page);
-        for (const id of await page.evaluate(() => [...document.querySelectorAll('#main [data-cards]')].map((g) => g.closest('section').id))) {
-          const n = await page.evaluate((i) => document.querySelectorAll('#' + i + ' [data-card]').length, id);
-          await page.click('#' + id + ' [data-card] .ccard-btn'); await page.waitForTimeout(60);
-          for (const k of [0, n - 1]) {
-            if (k) { await page.click('#rtab-' + k); await page.waitForTimeout(40); }
-            const [a, b] = [await page.evaluate(RD), await page.evaluate(SAME, id)];
-            if (!a.open || a.sel !== k || a.wide || !b.same) bad(vp.width + 'px m' + m + ' #' + id + ' card ' + (k + 1) + ' in the panel: ' + JSON.stringify({ open: a.open, sel: a.sel, wide: a.wide, b }));
+
+    // The title bar (phones and tablets, below 1024 px): after 24 px of scrolling down, past the first 80 px, it slides up and the section nav
+    // moves up with it; 24 px back up brings both back; near the top, while the drawer is open and while the focus is in it, it stays
+    const BAR = () => { const tb = document.getElementById('topbar').getBoundingClientRect(), nav = document.querySelector('.secnav'), root = document.documentElement;
+      return { y: Math.round(scrollY), away: root.classList.contains('bar-away'), fab: root.classList.contains('fab-away'), top: Math.round(tb.top), bottom: Math.round(tb.bottom), nav: nav ? Math.round(nav.getBoundingClientRect().top) : null,
+        cap: (() => { const c = document.querySelector('.sb-cap'), r = c.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height), getComputedStyle(c).transform]; })(), tr: getComputedStyle(document.getElementById('topbar')).transitionDuration }; };
+    const scrollSteps = async (page, to, step = 20) => { await page.evaluate(async ([to, step]) => { const d = Math.sign(to - scrollY); while (Math.abs(to - scrollY) > 0.5) { scrollTo(0, Math.abs(to - scrollY) < step ? to : scrollY + d * step); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); } }, [to, step]); await page.waitForTimeout(380); };
+    for (const [vp, dark, reduce] of [[{ width: 390, height: 844 }, false, false], [{ width: 360, height: 760 }, true, false], [{ width: 820, height: 1180 }, false, false], [{ width: 390, height: 844 }, false, true]]) {
+      const tag = 'the title bar at ' + vp.width + (reduce ? ', reduced motion' : '');
+      const { ctx, page } = await newPage(browser, vp, { dark, reduce });
+      await page.goto(BASE + '#/m5'); await settle(page);
+      let b = await page.evaluate(BAR);
+      if (b.away || b.top !== 0) bad(tag + ': at the top of the page ' + JSON.stringify(b));
+      await scrollSteps(page, 70); b = await page.evaluate(BAR);
+      if (b.away) bad(tag + ': it went within the first 80 px ' + JSON.stringify(b));
+      await scrollSteps(page, 900); b = await page.evaluate(BAR);
+      if (!b.away || !b.fab || b.bottom > 0 || b.nav !== 0 || b.cap.join() !== '0,0,none') bad(tag + ': scrolling down ' + JSON.stringify(b));
+      await scrollSteps(page, 885, 5); b = await page.evaluate(BAR);
+      if (!b.away) bad(tag + ': a nudge of 15 px up brought it back ' + JSON.stringify(b));
+      await scrollSteps(page, 850, 5); b = await page.evaluate(BAR);
+      if (b.away || b.fab || b.top !== 0 || b.nav !== 56) bad(tag + ': 35 px up should bring it back ' + JSON.stringify(b));
+      await scrollSteps(page, 1500); b = await page.evaluate(BAR);
+      if (!b.away) bad(tag + ': down again ' + JSON.stringify(b));
+      if (reduce ? b.tr !== '0s' : b.tr !== '0.3s') bad(tag + ': the slide should take ' + (reduce ? 'no time' : '0.3 s') + ', takes ' + b.tr);
+      // the focus in the title bar brings it back, and the page stays where it is (the browser would scroll to reveal the bar); the drawer keeps it while open
+      await page.evaluate(() => document.getElementById('menu-btn').focus()); await page.waitForTimeout(380); b = await page.evaluate(BAR);
+      if (b.away || b.top !== 0 || b.y !== 1500) bad(tag + ': the focus on the menu button should bring it back and leave the page where it was (1500) ' + JSON.stringify(b));
+      await page.keyboard.press('Enter'); await page.waitForTimeout(380); b = await page.evaluate(BAR);
+      if (b.away) bad(tag + ': it should stay while the drawer is open ' + JSON.stringify(b));
+      await page.keyboard.press('Escape'); await page.waitForTimeout(380);
+      await page.evaluate(() => document.activeElement.blur()); await page.waitForTimeout(380); b = await page.evaluate(BAR);
+      if (!b.away) bad(tag + ': with the focus gone and the page scrolled down it should go again ' + JSON.stringify(b));
+      await scrollSteps(page, 30, 200); b = await page.evaluate(BAR);
+      if (b.away || b.top !== 0) bad(tag + ': near the top ' + JSON.stringify(b));
+      await audit(page, tag);
+      await ctx.close();
+    }
+    { // a wide screen has no title bar: the section nav stays at the top
+      const { ctx, page } = await newPage(browser, { width: 1280, height: 800 });
+      await page.goto(BASE + '#/m5'); await settle(page);
+      await scrollSteps(page, 1500); const b = await page.evaluate(BAR);
+      if (b.nav !== 0 || b.cap[1] !== 0) bad('1280: the section nav should stay at the top ' + JSON.stringify(b));
+      await ctx.close();
+    }
+    // The Home Screen app: the title bar slides up under the cap over the top inset, which never moves; the section nav stops below the cap.
+    // 24 px where the system reports no inset; 56 px as iPadOS 26 reports under its 24 px status bar
+    for (const [vp, sat, dark] of [[{ width: 390, height: 844 }, 0, false], [{ width: 820, height: 1180 }, 56, true], [{ width: 1180, height: 820 }, 0, false]]) {
+      const room = sat || 24, tag = vp.width + 'px in the Home Screen app (inset ' + room + ')', wide = vp.width >= 1024;
+      const { ctx, page } = await newPage(browser, vp, { dark, reduce: true, initScript: () => { Object.defineProperty(navigator, 'standalone', { get: () => true }); } });
+      await page.goto(BASE + '#/m5'); await settle(page);
+      if (sat) await page.addStyleTag({ content: 'html.is-app { --sat: ' + sat + 'px !important; }' });
+      const seenBand = () => page.evaluate((room) => { const seen = new Set();
+        for (let y = 1; y < room; y += 4) for (const x of [12, innerWidth / 2, innerWidth - 12]) { const e = document.elementFromPoint(x, y); seen.add(!e ? 'none' : e.closest('.sb-cap') ? 'cap' : e.closest('#sidebar') ? 'sidebar' : 'page: ' + e.tagName.toLowerCase() + '.' + String(e.className).split(' ')[0]); }
+        return [...seen]; }, room);
+      await scrollSteps(page, 1500, 40); let b = await page.evaluate(BAR), band = await seenBand();
+      if (b.cap.join() !== '0,' + room + ',none' || b.nav !== room || band.some((x) => x !== 'cap' && x !== 'sidebar') || (!wide && (!b.away || b.bottom > room))) bad(tag + ': scrolled down ' + JSON.stringify({ b, band }));
+      await scrollSteps(page, 1440, 10); b = await page.evaluate(BAR); band = await seenBand();
+      if (b.cap.join() !== '0,' + room + ',none' || band.some((x) => x !== 'cap' && x !== 'sidebar') || (!wide && (b.away || b.top !== 0 || b.nav !== 56 + room))) bad(tag + ': scrolled back up ' + JSON.stringify({ b, band }));
+      await ctx.close();
+    }
+
+    // Back to top: hidden near the top, shown after max(300 px, half a screen); tucked into the right edge while the page scrolls down, back on the
+    // way up and at the end; a round 44 px button in the bottom-right corner; a tap glides to the top (at once with reduced motion) and puts the focus there
+    const TT = () => { const b = document.querySelector('.totop'), r = b.getBoundingClientRect(), cs = getComputedStyle(b);
+      return { n: document.querySelectorAll('.totop').length, show: b.classList.contains('show'), seen: cs.visibility === 'visible' && +cs.opacity > 0.99 && r.right <= innerWidth + 0.5, w: Math.round(r.width), h: Math.round(r.height),
+        right: Math.round(innerWidth - r.right), bottom: Math.round(innerHeight - r.bottom), round: cs.borderRadius, pos: cs.position, bg: cs.backgroundColor, label: b.getAttribute('aria-label'), y: Math.round(scrollY),
+        focus: document.activeElement && document.activeElement.closest('#topbar, #sidebar') && document.activeElement.getAttribute('href') === '#/' ? document.activeElement.closest('#topbar, #sidebar').id : '' }; };
+    for (const [vp, dark, reduce] of [[{ width: 390, height: 844 }, false, false], [{ width: 1280, height: 800 }, true, false], [{ width: 820, height: 1180 }, false, false], [{ width: 390, height: 844 }, true, true]]) {
+      const tag = 'back to top at ' + vp.width + (dark ? ' dark' : '') + (reduce ? ', reduced motion' : '');
+      const { ctx, page } = await newPage(browser, vp, { dark, reduce });
+      await page.goto(BASE + '#/m5'); await settle(page);
+      let t = await page.evaluate(TT);
+      const btn1 = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--btn1-bg').trim());
+      if (t.n !== 1 || t.show || t.seen || t.label !== 'Back to top' || t.pos !== 'fixed' || t.round !== '50%') bad(tag + ': at the top ' + JSON.stringify(t));
+      const at = Math.max(300, vp.height / 2);
+      await scrollSteps(page, at - 40, 40); t = await page.evaluate(TT);
+      if (t.show) bad(tag + ': shown before ' + at + ' px ' + JSON.stringify(t));
+      await scrollSteps(page, at + 400, 40); t = await page.evaluate(TT);
+      if (!t.show || t.seen) bad(tag + ': scrolling down it should be tucked into the edge ' + JSON.stringify(t));
+      await scrollSteps(page, at + 360, 5); t = await page.evaluate(TT);
+      if (!t.show || !t.seen) bad(tag + ': on the way up it should come back ' + JSON.stringify(t));
+      if (t.w !== 44 || t.h !== 44 || t.right !== (vp.width >= 860 ? 24 : 14) || t.bottom !== t.right) bad(tag + ': a 44 px button ' + (vp.width >= 860 ? 24 : 14) + ' px from the bottom-right corner ' + JSON.stringify(t));
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await page.waitForTimeout(380); t = await page.evaluate(TT);
+      if (!t.seen) bad(tag + ': at the end of the page it should show ' + JSON.stringify(t));
+      await page.click('.totop'); if (reduce) await page.waitForTimeout(60); else { await page.waitForTimeout(100); await stillScroll(page); } await page.waitForTimeout(380);
+      t = await page.evaluate(TT);
+      if (t.y !== 0 || t.focus !== (vp.width >= 1024 ? 'sidebar' : 'topbar') || t.show) bad(tag + ': a tap should glide to the top and put the focus there ' + JSON.stringify(t));
+      if (!reduce) { // the glide takes a while; with reduced motion it is at once
+        await page.evaluate(() => scrollTo(0, 3000)); await page.waitForTimeout(80); await page.evaluate(() => scrollBy(0, -40)); await page.waitForTimeout(380);
+        const y = await page.evaluate(() => { document.querySelector('.totop').click(); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(scrollY)))); });
+        if (y < 100) bad(tag + ': the tap should glide, not jump (at ' + y + ' after two frames)');
+        await stillScroll(page);
+      } else {
+        await page.evaluate(() => scrollTo(0, 3000)); await page.waitForTimeout(80); await page.evaluate(() => scrollBy(0, -40)); await page.waitForTimeout(80);
+        const y = await page.evaluate(() => { document.querySelector('.totop').click(); return scrollY; });
+        if (y !== 0) bad(tag + ': with reduced motion the tap should jump to the top (at ' + y + ')');
+      }
+      await page.emulateMedia({ media: 'print' });
+      if ((await page.$eval('.totop', (e) => getComputedStyle(e).display)) !== 'none') bad(tag + ': the button is printed');
+      await page.emulateMedia({ media: 'screen' }); await page.mouse.move(5, 5); await page.waitForTimeout(250);
+      if (!btn1 || (await page.$eval('.totop', (e) => getComputedStyle(e).backgroundColor)) !== (await page.evaluate((c) => { const d = document.createElement('div'); d.style.color = c; document.body.append(d); const v = getComputedStyle(d).color; d.remove(); return v; }, btn1))) bad(tag + ': the button should wear the main button\'s colour (' + btn1 + ')');
+      await ctx.close();
+    }
+
+    // The scrollbars (a browser that shows them, unlike the default headless one): the page and the sidebar 10 px, a chip tab row 6 px along its bottom;
+    // a thin rounded thumb in the app's grey on a clear track (the page's colour shows through), no arrows; the section nav still hides its own
+    {
+      const sb = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
+      try {
+        for (const dark of [false, true]) {
+          const tag = 'scrollbars, ' + (dark ? 'dark' : 'light');
+          for (const vp of [{ width: 1280, height: 800 }, { width: 1100, height: 480 }, { width: 390, height: 844 }]) {
+            const { ctx, page } = await newPage(sb, vp, { dark, reduce: true });
+            await page.goto(BASE + '#/m5'); await settle(page);
+            await page.evaluate(() => scrollTo(0, 2000)); await page.waitForTimeout(100);
+            const r = await page.evaluate(() => { const nav = document.querySelector('#sidebar nav'), row = document.querySelector('#m5-tview .tview-tabs'), sn = document.querySelector('.secnav-in');
+              return { page: innerWidth - document.documentElement.clientWidth, side: nav ? nav.offsetWidth - nav.clientWidth : -1, sideScroll: nav ? nav.scrollHeight > nav.clientHeight : false,
+                row: row.offsetHeight - row.clientHeight, rowScroll: row.scrollWidth > row.clientWidth, nav: sn ? sn.offsetHeight - sn.clientHeight : -1, navScroll: sn ? sn.scrollWidth > sn.clientWidth : false, bg: getComputedStyle(document.body).backgroundColor }; });
+            if (r.page !== 10) bad(tag + ' ' + vp.width + ': the page\'s scrollbar is ' + r.page + ' px, not 10');
+            if (vp.width >= 1024 && r.sideScroll && r.side !== 10) bad(tag + ': the sidebar\'s scrollbar is ' + r.side + ' px, not 10');
+            if (vp.height < 600 && !r.sideScroll) bad(tag + ': the sidebar does not scroll at ' + vp.height + ' px tall, so its bar is not tested');
+            if (r.rowScroll && r.row !== 6) bad(tag + ' ' + vp.width + ': the question types\' tab row shows a ' + r.row + ' px bar, not 6');
+            if (r.navScroll && r.nav !== 0) bad(tag + ' ' + vp.width + ': the section nav shows a scrollbar');
+            if (vp.width < 640 && !r.rowScroll) bad(tag + ': the tab row does not scroll at 390 px, so its bar is not tested');
+            // its colours: the track is the page's own colour; the thumb the app's grey (rgba over the page), no arrows at the ends
+            if (vp.width >= 1024 && vp.height >= 600) {
+              const png = await page.screenshot({ clip: { x: vp.width - 10, y: 0, width: 10, height: vp.height } });
+              const px = await page.evaluate(async (b64) => { const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode(); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+                const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data, col = (y) => { const i = (y * c.width + 5) * 4; return [d[i], d[i + 1], d[i + 2]].join(); };
+                const seen = {}; for (let y = 0; y < c.height; y++) seen[col(y)] = (seen[col(y)] || 0) + 1; return { top: col(2), bottom: col(c.height - 3), seen }; }, png.toString('base64'));
+              const bg = r.bg.match(/\d+/g).slice(0, 3).map(Number), thumb = bg.map((v) => Math.round(dark ? v + 0.18 * (255 - v) : v * 0.8));
+              const near = (s, c, tol = 4) => { const v = s.split(',').map(Number); return v.every((x, i) => Math.abs(x - c[i]) <= tol); };
+              const keys = Object.keys(px.seen);
+              if (!near(px.top, bg) || !near(px.bottom, bg)) bad(tag + ': the scrollbar\'s ends should show the page (no arrows): ' + px.top + ' / ' + px.bottom + ', the page ' + bg);
+              if (!keys.some((k) => near(k, thumb, 6))) bad(tag + ': no thumb in the app\'s grey (' + thumb + '): ' + JSON.stringify(px.seen));
+              if (keys.some((k) => !near(k, bg, 6) && !near(k, thumb, 8) && px.seen[k] > 3)) bad(tag + ': colours in the scrollbar that are neither the page nor the thumb: ' + JSON.stringify(px.seen));
+            }
+            await ctx.close();
           }
-          await page.keyboard.press('Escape'); await page.waitForTimeout(120);
         }
-      }
-      for (const e of page.errors.splice(0)) bad(vp.width + 'px panels: ' + e);
-      await ctx.close();
+      } finally { await sb.close(); }
     }
-    // Deep links to a question type that isn't the first, a rule and a check: the type shows in the one-box view, the cards pulse; Back leaves the module
-    for (const [w, h] of [[1280, 800], [360, 760]]) {
-      const { ctx, page } = await newPage(browser, { width: w, height: h });
-      await page.goto(BASE + '#/'); await settle(page);
-      for (const a of ['m5-type-3', 'm6-type-4', 'm5-rule-4', 'm5-check-2']) {
-        const mid = a.split('-')[0];
-        await page.goto(BASE + '#/' + mid + '/' + a); await settle(page); await page.waitForTimeout(100); await stillScroll(page);
-        const d = await page.evaluate((id) => { const el = document.getElementById(id), b = el.getBoundingClientRect(), tv = el.closest('[data-tview]');
-          return { shown: !el.offsetParent ? false : !tv || (el.classList.contains('is-cur') && tv.querySelector('[aria-selected="true"]').getAttribute('aria-controls') === id), pulse: el.classList.contains('la-target'),
-            top: Math.round(b.top), wide: document.documentElement.scrollWidth > innerWidth + 1, reader: !!document.getElementById('la-reader') && !document.getElementById('la-reader').hidden }; }, a);
-        if (!d.shown || !d.pulse || d.top < 0 || d.top > 220 || d.wide || d.reader) bad('#/' + mid + '/' + a + ' at ' + w + ': ' + JSON.stringify(d));
-      }
-      await ctx.close();
-    }
+
     // The hover rule for clickable cards: with a mouse a card lifts 1 px with the deeper shadow, its surface and edge brighten (tokens), and its text keeps 4.5:1.
     // In light mode the card is already white (#FFFFFF), so there only its edge and shadow deepen
     const RGB = (hex) => { const h = hex.replace('#', ''); return 'rgb(' + [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ') + ')'; };
@@ -1095,19 +1421,26 @@ try {
       }
       await ctx.close();
     }
-    // a touch screen: no hover (a card stays put under a finger) and a tap opens the card; with reduced motion nothing lifts and the panel does not glide in
+    // a touch screen: no hover (a card stays put under a finger) and a tap opens the card in its big view
     {
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
       await routeAssets(ctx); const page = await ctx.newPage();
       await page.goto(BASE + '#/m5'); await settle(page);
       const mq = await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches);
-      await page.$eval('#m5-rule-2', (el) => el.scrollIntoView({ block: 'center' }));
+      await page.$eval('#m5-rule-2', (el) => el.scrollIntoView({ block: 'center' })); await page.waitForTimeout(300);
       await page.hover('#m5-rule-2'); await page.waitForTimeout(400);
       const tf = await page.$eval('#m5-rule-2', (el) => getComputedStyle(el).transform);
       if (mq || tf !== 'none') bad('touch screen: a card should have no hover ' + JSON.stringify({ mq, tf }));
-      await page.tap('#m5-rule-2'); await page.waitForTimeout(250);
-      const r = await page.evaluate(RD);
-      if (!r.open || r.sel !== 1 || r.wide) bad('touch screen: a tap should open the card in the panel ' + JSON.stringify(r));
+      await page.tap('#m5-rule-2'); await page.waitForTimeout(600);
+      const r = await page.evaluate(BV);
+      if (!r.open || r.sec !== 'rules' || r.sel !== 1 || r.wide || !noOverlay(r)) bad('touch screen: a tap should open the card in its big view ' + JSON.stringify(r));
+      const more = await page.evaluate(() => { const c = [...document.querySelectorAll('#shortcuts [data-card]')].find((x) => x.classList.contains('is-cut')); return c ? c.id : ''; });
+      if (more) {
+        await page.$eval('#' + more, (el) => el.scrollIntoView({ block: 'center' })); await page.waitForTimeout(300);
+        await page.tap('#' + more + ' .cg-more'); await page.waitForTimeout(600);
+        const q = await page.evaluate(BV);
+        if (!q.open || q.sec !== 'shortcuts' || q.sel !== +more.split('-').pop() - 1 || q.n !== 1) bad('touch screen: a tap on Show more ' + JSON.stringify(q));
+      }
       await ctx.close();
     }
     {
@@ -1115,16 +1448,14 @@ try {
       await page.goto(BASE + '#/m5'); await settle(page);
       await page.$eval('#m5-rule-2', (el) => el.scrollIntoView({ block: 'center' })); await page.hover('#m5-rule-2'); await page.waitForTimeout(100);
       const tf = await page.$eval('#m5-rule-2', (el) => getComputedStyle(el).transform);
-      await page.click('#m5-rule-2 .ccard-btn'); await page.waitForTimeout(50);
-      const an = await page.evaluate(() => [getComputedStyle(document.querySelector('#la-reader .reader-box')).animationName, getComputedStyle(document.querySelector('#la-reader .reader-scrim')).animationName]);
-      if (tf !== 'none' || an.some((a) => a !== 'none')) bad('reduced motion: a card lifts or the panel glides in ' + JSON.stringify([tf, an]));
+      if (tf !== 'none') bad('reduced motion: a card lifts ' + tf);
       await ctx.close();
     }
     // The column rule from 1280 px: the count from 2 to 4 that fills the last row (3 → 3, 4 → 2, 6 → 3, 8 → 2, 9 → 3), else 2 with a shorter last row, left-aligned;
-    // row by row (the reading order), each card as tall as its content. Below 1280 px Core, Shortcuts and Checks take one column, and the rules two from 768 px; phones one
+    // row by row (the reading order), every card stretched to the shared height. Below 1280 px Core, Shortcuts and Checks take one column, and the rules two from 768 px; phones one
     const COLS = (n) => (n % 3 === 0 ? 3 : 2);
     for (let n = 1; n <= 12; n++) if ([2, 3, 4].some((c) => n % c === 0) !== (n % COLS(n) === 0)) bad('the column rule for ' + n + ' cards: ' + COLS(n) + ' columns');
-    for (const w of [1280, 1440, 1024, 390]) {
+    for (const w of [1280, 1440, 1920, 1024, 390]) {
       const { ctx, page } = await newPage(browser, { width: w, height: 900 });
       for (let m = 1; m <= 9; m++) {
         await page.goto(BASE + '#/m' + m); await settle(page);
@@ -1132,38 +1463,32 @@ try {
           const cs = getComputedStyle(l), it = [...l.children].map((c) => c.getBoundingClientRect());
           const order = it.every((r, k) => !k || r.top > it[k - 1].top + 1 || (Math.abs(r.top - it[k - 1].top) <= 1 && r.left > it[k - 1].left));
           const lastTop = it[it.length - 1].top, row = it.filter((r) => Math.abs(r.top - lastTop) <= 1);
-          return { sec: l.closest('section').id, n: it.length, cols: cs.gridTemplateColumns.split(' ').length, order, align: cs.alignItems, self: [...l.children].every((c) => ['auto', 'start'].includes(getComputedStyle(c).alignSelf)),
-            left: Math.abs(row[0].left - Math.min(...it.map((r) => r.left))) <= 1, attr: +l.dataset.cols };
+          return { sec: l.closest('section').id, n: it.length, cols: cs.gridTemplateColumns.split(' ').length, order, align: cs.alignItems, rows: cs.gridAutoRows, self: [...l.children].every((c) => ['auto', 'normal', 'stretch'].includes(getComputedStyle(c).alignSelf)),
+            left: Math.abs(row[0].left - Math.min(...it.map((r) => r.left))) <= 1, attr: +l.dataset.cols, even: Math.max(...it.map((r) => r.height)) - Math.min(...it.map((r) => r.height)) <= 1 };
         }));
         for (const x of g) {
           const want = w >= 1280 ? COLS(x.n) : w >= 768 && x.sec === 'rules' ? 2 : 1;
-          if (x.cols !== want || x.attr !== COLS(x.n) || !x.order || x.align !== 'start' || !x.self || !x.left) bad(w + 'px m' + m + ' #' + x.sec + ': ' + x.n + ' cards in ' + x.cols + ' column(s), want ' + want + ' ' + JSON.stringify(x));
+          if (x.cols !== want || x.attr !== COLS(x.n) || !x.order || !['normal', 'stretch'].includes(x.align) || !x.self || !x.left || !x.even) bad(w + 'px m' + m + ' #' + x.sec + ': ' + x.n + ' cards in ' + x.cols + ' column(s), want ' + want + ' ' + JSON.stringify(x));
         }
       }
       await ctx.close();
     }
-    // The Home Screen app: the panel and its pinned tab row start below the status bar (24 px where the system reports no inset); in a browser nothing moves
-    for (const [vp, app] of [[{ width: 390, height: 844 }, true], [{ width: 1180, height: 820 }, true], [{ width: 390, height: 844 }, false], [{ width: 1180, height: 820 }, false]]) {
-      const room = app ? 24 : 0, phone = vp.width < 640, tag = vp.width + 'px' + (app ? ' in the Home Screen app' : ' in a browser');
-      const { ctx, page } = await newPage(browser, vp, { reduce: true, initScript: app ? () => { Object.defineProperty(navigator, 'standalone', { get: () => true }); } : undefined });
-      await page.goto(BASE + '#/m5'); await settle(page);
-      await page.click('#m5-check-1 .ccard-btn'); await page.waitForTimeout(150);
-      const r = await page.evaluate(RD), want = room + (phone ? 44 : Math.min(72, Math.max(24, 0.07 * vp.height)));
-      if (!r.open || Math.abs(r.box.t - want) > 1 || Math.abs(r.head - r.box.t) > 1 || (phone && r.box.b !== r.vh)) bad(tag + ': the panel starts at ' + r.box.t + ' (its tabs at ' + r.head + '), want ' + Math.round(want) + ' ' + JSON.stringify(r.box));
-      await ctx.close();
-    }
-    // Print: every rule, check and question type in full; no panel, no tabs, no < and >. beforeprint shows every question type, afterprint one again
+    // Print: every card whole (no cap, no fade, no Show more), every rule, check and question type; no big view, tabs, < and > or back-to-top button,
+    // even with a big view open. beforeprint shows every question type, afterprint one again
     for (const dark of [false, true]) {
-      const { ctx, page } = await newPage(browser, { width: 1280, height: 900 }, { dark });
+      const { ctx, page } = await newPage(browser, { width: 1280, height: 900 }, { dark, reduce: true });
       await page.goto(BASE + '#/m5'); await settle(page);
-      await page.click('#m5-rule-2 .ccard-btn'); await page.waitForTimeout(120);
+      await page.click('#m5-short-2 .ccard-btn'); await page.waitForTimeout(120);
+      await page.evaluate(() => scrollTo(0, 2000)); await page.waitForTimeout(120);
       await page.emulateMedia({ media: 'print' });
-      const p = await page.evaluate(() => { const d = (s) => [...document.querySelectorAll(s)].map((e) => getComputedStyle(e).display);
-        return { reader: d('#la-reader')[0], tabs: d('.tview-tabs').concat(d('.tview-nav')).filter((x) => x !== 'none').length, types: d('#types .type-box').filter((x) => x === 'none').length,
-          cards: d('#main [data-card]').filter((x) => x === 'none').length, root: getComputedStyle(document.documentElement).overflowY, ink: getComputedStyle(document.querySelector('#m5-rule-2')).color }; });
-      if (p.reader !== 'none' || p.tabs || p.types || p.cards || p.root !== 'visible') bad((dark ? 'dark' : 'light') + ' print with the panel open: ' + JSON.stringify(p));
+      const p = await page.evaluate(() => { const d = (s) => [...document.querySelectorAll(s)].map((e) => getComputedStyle(e).display), cards = [...document.querySelectorAll('#main [data-card]')];
+        return { bigview: d('.bigview').filter((x) => x !== 'none').length, bars: d('.tab-bar').filter((x) => x !== 'none').length, types: d('#types .type-box').filter((x) => x === 'none').length,
+          grids: d('#main [data-cards]').filter((x) => x !== 'grid').length, hidden: cards.filter((c) => getComputedStyle(c).display === 'none').length, capped: cards.filter((c) => getComputedStyle(c).maxHeight !== 'none').length,
+          cut: cards.filter((c) => c.scrollHeight > c.clientHeight + 1).length, fade: cards.filter((c) => getComputedStyle(c, '::after').display !== 'none').length, more: d('.cg-more').filter((x) => x !== 'none').length,
+          totop: d('.totop')[0], root: getComputedStyle(document.documentElement).overflowY, n: cards.length }; });
+      if (p.bigview || p.bars || p.types || p.grids || p.hidden || p.capped || p.cut || p.fade || p.more || p.totop !== 'none' || p.root !== 'visible' || !p.n) bad((dark ? 'dark' : 'light') + ' print with a big view open: ' + JSON.stringify(p));
       await page.emulateMedia({ media: 'screen' });
-      await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+      await page.keyboard.press('Escape'); await page.waitForTimeout(150);
       const bp = await page.evaluate(() => { const n = () => [...document.querySelectorAll('#types .type-box')].filter((b) => getComputedStyle(b).display !== 'none').length;
         window.dispatchEvent(new Event('beforeprint')); const during = n(); window.dispatchEvent(new Event('afterprint')); return [during, n(), document.querySelectorAll('#types .type-box').length]; });
       if (bp[0] !== bp[2] || bp[1] !== 1) bad((dark ? 'dark' : 'light') + ': beforeprint should show every question type and afterprint one again: ' + bp);
@@ -1171,7 +1496,7 @@ try {
     }
   }
 
-  console.log('The compact pass: one level of cards (the card panel too), soft shadows (and none in print), the height budgets, the phone header, the plural');
+  console.log('The compact pass: one level of cards (the big view too), soft shadows (and none in print), the height budgets, the phone header, the plural');
   {
     const probe = await newPage(browser, { width: 1280, height: 800 });
     await probe.page.goto(BASE + '#/'); await settle(probe.page);
@@ -1206,11 +1531,11 @@ try {
         await nested(page, tag + ' ' + h);
       }
       await page.goto(BASE + '#/'); await settle(page); await nested(page, tag + ' the Overview\'s cards', '.ov-after');
-      // the card panel is the only card: what it shows sits in wells, its tabs are chips
+      // the big box is the only card of its section: what it shows sits in wells, its tabs are chips
       await page.goto(BASE + '#/m5'); await settle(page);
       for (const c of ['#m5-short-1', '#m5-core-2', '#m5-check-1', '#m5-rule-5']) {
         await page.click(c + ' .ccard-btn'); await page.waitForTimeout(80);
-        await nested(page, tag + ' the card panel of ' + c, '#la-reader');
+        await nested(page, tag + ' the big view of ' + c, '#' + (await page.$eval(c, (e) => e.closest('section').id)));
         await page.keyboard.press('Escape'); await page.waitForTimeout(150);
       }
       // a quiz marked after a test, and the exam page with a paper, its score and a bank question
@@ -1410,9 +1735,9 @@ try {
       const tag = vp.width + 'px' + (app ? ' in the Home Screen app' : ' in a browser'), room = app ? 24 : 0, wide = vp.width >= 1024;
       const { ctx, page } = await newPage(browser, vp, { initScript: app ? () => { Object.defineProperty(navigator, 'standalone', { get: () => true }); } : undefined });
       await page.goto(BASE + '#/m5'); await settle(page);
-      await page.evaluate(() => scrollTo(0, 3000)); await page.waitForTimeout(150);
+      await page.evaluate(() => scrollTo(0, 3000)); await page.waitForTimeout(400); // on a phone the jump down sends the title bar away: the nav stops below the status bar
       let r = await ROOM(page);
-      if (r.app !== app || r.topbar !== room || r.side !== 20 + room || r.nav !== (wide ? 0 : 56) + room) bad(tag + ': room for the status bar ' + JSON.stringify(r));
+      if (r.app !== app || r.topbar !== room || r.side !== 20 + room || r.nav !== room) bad(tag + ': room for the status bar ' + JSON.stringify(r));
       // whatever the inset, the page never shows above the bars: the cap fills it in the bars' colour (no height in a browser), and the section nav is solid
       const BAND = (sat) => page.evaluate((sat) => { const seen = new Set();
         for (let y = 1; y < sat; y += 6) for (const x of [60, 400, 700, 1000, 1170].filter((v) => v < innerWidth)) { const e = document.elementFromPoint(x, y);
@@ -1454,11 +1779,12 @@ try {
           n += await contrast(page, tag + ' ' + h + ' every question type', '#types');
         }
       }
-      // the card panel: a shortcut (with its example well) and a rule, the chosen tab
+      // the big view: a shortcut (with its example well) and a rule, the chosen tab; and Show more on a card cut off
       await page.goto(BASE + '#/m5'); await settle(page);
+      n += await contrast(page, tag + ' the shortcuts with Show more', '#shortcuts');
       for (const c of ['#m5-short-1', '#m5-rule-3']) {
         await page.click(c + ' .ccard-btn'); await page.waitForTimeout(80);
-        n += await contrast(page, tag + ' the card panel of ' + c, '#la-reader');
+        n += await contrast(page, tag + ' the big view of ' + c, '#' + (await page.$eval(c, (e) => e.closest('section').id)));
         await page.keyboard.press('Escape'); await page.waitForTimeout(150);
       }
       // the search list, with its highlights and the chosen option
@@ -1588,11 +1914,12 @@ try {
         ['compact-m5-scrolled-' + t + '.png', { width: w, height: h }, dark, '#/m5', 'shortcuts'], ['compact-quizzes-' + t + '.png', { width: w, height: h }, dark, '#/quizzes', false],
         ['compact-exam-' + t + '.png', { width: w, height: h }, dark, '#/exam', false]);
     }
-    // the card panel (a rule and a shortcut) and the one-box question types, desktop and phone, light and dark; a hovered card; the 3-column grids at 1440
-    for (const [w, h] of [[1280, 800], [390, 844]]) for (const dark of [false, true]) {
-      const t = (w > 640 ? 'desktop' : 'phone') + '-' + (dark ? 'dark' : 'light');
-      shots.push(['panel-rule-' + t + '.png', { width: w, height: h }, dark, '#/m5', 'reader:#m5-rule-3'], ['panel-shortcut-' + t + '.png', { width: w, height: h }, dark, '#/m5', 'reader:#m5-short-1'],
-        ['types-' + t + '.png', { width: w, height: h }, dark, '#/m5', 'types']);
+    // the card grids (equal cards, the fade and Show more), a card in the big view and the question types at 390 (an iPhone), 820 (an iPad), 1280 and 1920,
+    // light and dark; a hovered card; the 3-column grids at 1440
+    for (const [w, h] of [[390, 844], [820, 1180], [1280, 800], [1920, 1080]]) for (const dark of [false, true]) {
+      const t = w + '-' + (dark ? 'dark' : 'light');
+      shots.push(['cards-' + t + '.png', { width: w, height: h }, dark, '#/m5', 'grid:shortcuts'], ['bigview-' + t + '.png', { width: w, height: h }, dark, '#/m5', 'big:#m5-rule-3'],
+        ['types-' + t + '.png', { width: w, height: h }, dark, '#/m5', 'grid:types']);
     }
     shots.push(['hover-desktop-dark.png', { width: 1280, height: 800 }, true, '#/m5', 'hover:#m5-short-2'], ['hover-desktop-light.png', { width: 1280, height: 800 }, false, '#/m5', 'hover:#m5-short-2'],
       ['grid-1440-m4-rules-light.png', { width: 1440, height: 900 }, false, '#/m4', 'grid:rules'], ['grid-1440-m7-core-dark.png', { width: 1440, height: 900 }, true, '#/m7', 'grid:core'],
@@ -1601,10 +1928,14 @@ try {
       const { ctx, page } = await newPage(browser, vp, { dark, dsf: 2, reduce: h === '#/m5' });
       await page.goto(BASE + h); await settle(page); await page.waitForTimeout(400);
       if (jump === 'search') { await page.click('#ov-q'); await page.keyboard.type('Cramer'); await page.waitForTimeout(250); }
-      else if (jump && /^(reader|hover|grid):/.test(jump)) {
+      else if (jump && /^(big|hover|grid):/.test(jump)) {
         const [kind, sel] = [jump.split(':')[0], jump.slice(jump.indexOf(':') + 1)];
-        if (kind === 'grid') { await page.evaluate((id) => { const el = document.getElementById(id), nb = document.querySelector('.secnav').getBoundingClientRect().bottom; window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - nb - 8); }, sel); }
-        else { await page.$eval(sel, (el) => el.scrollIntoView({ block: 'center' })); if (kind === 'reader') await page.click(sel + ' .ccard-btn'); else await page.hover(sel); }
+        const toNav = (id) => page.evaluate((i) => { const el = document.getElementById(i), nb = document.querySelector('.secnav').getBoundingClientRect().bottom; window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - nb - 8); }, id);
+        if (kind !== 'hover') { // twice: on a phone the first jump sends the title bar away, and the nav with it
+          const id = kind === 'grid' ? sel : await page.$eval(sel, (e) => e.closest('section').id);
+          await toNav(id); await page.waitForTimeout(350); await toNav(id); await page.waitForTimeout(350);
+          if (kind === 'big') await page.click(sel + ' .ccard-btn');
+        } else { await page.$eval(sel, (el) => el.scrollIntoView({ block: 'center' })); await page.hover(sel); }
         await page.waitForTimeout(450);
       }
       else if (jump === 'answer') { await page.evaluate(() => document.querySelector('#worked .tint').scrollIntoView({ block: 'center' })); await page.waitForTimeout(450); }
@@ -1615,6 +1946,51 @@ try {
         await page.waitForTimeout(450);
       }
       await page.screenshot({ path: join(SHOTS, file) });
+      await ctx.close();
+    }
+    // the Home Screen app (navigator.standalone): the cap over the top inset; scrolling down the title bar slides away under it and the section nav stops
+    // below it; a little back up and the title bar returns with back to top. A status bar is drawn where the system draws its own (24 px), over the cap:
+    // on a phone, the 24 px the app keeps where the system reports no inset; on the iPad, the 56 px inset iPadOS 26 reports
+    for (const [w, h, sat, dark] of [[390, 844, 0, false], [390, 844, 0, true], [820, 1180, 56, false], [820, 1180, 56, true]]) {
+      const t = w + '-' + (dark ? 'dark' : 'light');
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, dsf: 2, reduce: true, initScript: () => { Object.defineProperty(navigator, 'standalone', { get: () => true }); } });
+      await page.goto(BASE + '#/m5'); await settle(page); await page.waitForTimeout(300);
+      if (sat) await page.addStyleTag({ content: 'html.is-app { --sat: ' + sat + 'px !important; }' });
+      await page.evaluate(() => { const s = document.createElement('div'); s.innerHTML = '<span>9:41</span><span>100%</span>';
+        Object.assign(s.style, { position: 'fixed', top: '0', left: '0', right: '0', height: '24px', zIndex: '2147483647', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 20px', font: '600 12px system-ui, sans-serif', color: 'var(--fg-strong)', pointerEvents: 'none' });
+        document.body.append(s); });
+      await page.evaluate(() => { const el = document.getElementById('shortcuts'); scrollTo(0, el.getBoundingClientRect().top + scrollY - 260); }); await page.waitForTimeout(300);
+      await page.evaluate(() => scrollBy(0, 200)); await page.waitForTimeout(400);
+      await page.screenshot({ path: join(SHOTS, 'app-down-' + t + '.png') });
+      await page.evaluate(() => scrollBy(0, -60)); await page.waitForTimeout(400);
+      await page.screenshot({ path: join(SHOTS, 'app-up-' + t + '.png') });
+      await ctx.close();
+    }
+    // the scrollbars, in a browser that shows them: the page, the sidebar, a chip tab row
+    {
+      const sb = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
+      for (const [w, h, dark, sec] of [[1280, 800, false, 'rules'], [1280, 800, true, 'rules'], [390, 844, false, 'types'], [390, 844, true, 'types']]) {
+        const { ctx, page } = await newPage(sb, { width: w, height: h }, { dark, dsf: 2, reduce: true });
+        await page.goto(BASE + '#/m5'); await settle(page); await page.waitForTimeout(300);
+        await page.evaluate((i) => { const el = document.getElementById(i); scrollTo(0, el.getBoundingClientRect().top + scrollY - 120); }, sec); await page.waitForTimeout(300);
+        await page.evaluate(() => scrollBy(0, -30)); await page.waitForTimeout(300);
+        await page.screenshot({ path: join(SHOTS, 'scrollbars-' + w + '-' + (dark ? 'dark' : 'light') + '.png') });
+        await ctx.close();
+      }
+      await sb.close();
+    }
+    // frames of the motion, slowed ten times: a card opening, a switch to the next card, closing (390 dark, 1280 light)
+    for (const [w, h, dark] of [[390, 844, true], [1280, 800, false]]) {
+      const t = w + '-' + (dark ? 'dark' : 'light');
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, dsf: 2 });
+      await page.goto(BASE + '#/m5'); await settle(page); await page.evaluate(() => document.fonts.ready);
+      for (let k = 0; k < 2; k++) { await page.evaluate(() => { const el = document.getElementById('rules'), nb = document.querySelector('.secnav').getBoundingClientRect().bottom; scrollTo(0, el.getBoundingClientRect().top + scrollY - nb - 12); }); await page.waitForTimeout(500); }
+      const cdp = await ctx.newCDPSession(page); await cdp.send('Animation.enable'); await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.1 });
+      const film = async (name, act, at) => { const t0 = Date.now(); await act();
+        for (const [k, ms] of at.entries()) { const wait = ms - (Date.now() - t0); if (wait > 0) await page.waitForTimeout(wait); await page.screenshot({ path: join(SHOTS, 'motion-' + t + '-' + name + '-' + (k + 1) + '.png') }); } };
+      await film('open', () => page.evaluate(() => document.querySelector('#m5-rule-3 .ccard-btn').click()), [150, 1000, 1800, 2600, 4000]);
+      await film('switch', () => page.evaluate(() => document.querySelector('#rules .bv-next').click()), [600, 1600, 2600, 4600]);
+      await film('close', () => page.evaluate(() => document.querySelector('#rules .bv-x').click()), [150, 1000, 1800, 2600, 4000]);
       await ctx.close();
     }
   }
