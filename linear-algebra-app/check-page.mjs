@@ -541,7 +541,7 @@ try {
       if (!st.wide || st.zoom !== 'flex' || st.names !== 'Zoom in|Zoom out|Fit map to view') bad(tag + ': layout or zoom buttons ' + JSON.stringify(st));
       if (st.ph !== 'Type a keyword, theorem, or module (e.g., LDU, Cramer, Eigenvalues)...' || !/K \/ \//.test(st.kbd)) bad(tag + ': search box ' + st.ph + ' / ' + st.kbd);
       if (st.prog !== '0/9 modules done') bad(tag + ': progress pill says ' + st.prog);
-      const look = dark ? ['rgb(8, 8, 10)', 'rgb(12, 12, 14)', 'rgb(244, 244, 245)'] : ['rgb(250, 250, 250)', 'rgb(255, 255, 255)', 'rgb(24, 24, 27)'];
+      const look = dark ? ['rgb(8, 8, 10)', 'rgb(18, 18, 21)', 'rgb(244, 244, 245)'] : ['rgb(250, 250, 250)', 'rgb(255, 255, 255)', 'rgb(24, 24, 27)'];
       if ([st.bg, st.node, st.ink].join() !== look.join()) bad(tag + ': theme colours ' + [st.bg, st.node, st.ink].join(' / '));
       // each column's heading (its block, dates, name and what it covers) ends above the nodes of its column
       const heads = await page.evaluate(() => [...document.querySelectorAll('.ov-stage-h')].filter((h) => getComputedStyle(h).display !== 'none').map((h) => {
@@ -869,6 +869,205 @@ try {
     }
   }
 
+  console.log('The compact pass: one level of cards, soft shadows (and none in print), the height budgets, the phone header, two columns, the plural');
+  {
+    const probe = await newPage(browser, { width: 1280, height: 800 });
+    await probe.page.goto(BASE + '#/'); await settle(probe.page);
+    const LAYERS = await probe.page.evaluate(() => Object.keys(LA.CONTENT).filter((k) => /^m\d$/.test(k) && (LA.CONTENT[k].core || LA.CONTENT[k].checks)).map((k) => ({ id: k, core: (LA.CONTENT[k].core || []).length })));
+    await probe.ctx.close();
+    // A box is an element with a visible border on all four sides or a shadow. Controls, KaTeX, inline code and small badges (the numbers, the icon chips) are left out.
+    // No box may sit inside another: a section is flat, its items are cards, and inside a card a box is a borderless well.
+    const NESTED = (rootSel) => {
+      const root = document.querySelector(rootSel); if (!root) return ['no ' + rootSel];
+      root.querySelectorAll('details').forEach((d) => { d.open = true; });
+      const seen = (c) => c && c !== 'transparent' && !/^rgba\(\d+, \d+, \d+, 0\)$/.test(c);
+      const box = (el) => {
+        if (el.closest('.katex') || el.matches('button, select, input, textarea, summary, code, kbd, .btn-1, .btn-2, .cell')) return false;
+        const r = el.getBoundingClientRect(); if (!r.width || (r.width < 44 && r.height < 44)) return false;
+        const cs = getComputedStyle(el);
+        return cs.boxShadow !== 'none' || ['Top', 'Right', 'Bottom', 'Left'].every((x) => parseFloat(cs['border' + x + 'Width']) > 0 && cs['border' + x + 'Style'] !== 'none' && seen(cs['border' + x + 'Color']));
+      };
+      const name = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + '.' + [...el.classList].slice(0, 3).join('.');
+      const out = [];
+      for (const el of root.querySelectorAll('*')) {
+        if (!box(el)) continue;
+        for (let a = el.parentElement; a && a !== root.parentElement; a = a.parentElement) if (box(a)) { out.push(name(el) + ' inside ' + name(a)); break; }
+      }
+      return out;
+    };
+    const nested = async (page, where, sel = '#main') => { const r = await page.evaluate(NESTED, sel); for (const x of r.slice(0, 6)) bad(where + ': a box inside a box: ' + x); if (r.length > 6) bad(where + ': ' + (r.length - 6) + ' more boxes inside boxes'); };
+    for (const [vp, dark] of [[{ width: 1280, height: 900 }, false], [{ width: 1280, height: 900 }, true], [{ width: 390, height: 844 }, false]]) {
+      const tag = vp.width + 'px ' + (dark ? 'dark' : 'light');
+      const { ctx, page } = await newPage(browser, vp, { dark, reduce: true });
+      for (const h of ['#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/quizzes', '#/quizzes/11', '#/quizzes/14', '#/lab/transform', '#/lab/rref', '#/lab/det']) {
+        await page.goto(BASE + h); await settle(page); await page.waitForTimeout(150);
+        await nested(page, tag + ' ' + h);
+      }
+      await page.goto(BASE + '#/'); await settle(page); await nested(page, tag + ' the Overview\'s cards', '.ov-after');
+      // a quiz marked after a test, and the exam page with a paper, its score and a bank question
+      await page.goto(BASE + '#/quizzes'); await settle(page);
+      await page.click('[data-qz="tpl"][data-v="mixed"]'); await page.click('[data-qz="mode"][data-v="test"]'); await page.selectOption('[data-qz="timer"]', '0');
+      await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar'));
+      await page.click('#qz-bar [data-qz="finish"]'); await page.click('#qz-bar [data-qz="finish"]'); await page.waitForTimeout(250);
+      await nested(page, tag + ' a marked quiz');
+      await page.goto(BASE + '#/exam'); await settle(page);
+      await page.selectOption('[data-ex="timer"]', '0'); await page.click('[data-ex="new"]'); await page.waitForTimeout(300);
+      await page.click('[data-ex="mark"][data-q="0"][data-v="1"]');
+      await page.click('[data-ex="bank"]'); await page.waitForTimeout(250);
+      await nested(page, tag + ' the exam page with a paper and a bank question');
+      await ctx.close();
+    }
+
+    // The shadow tokens: set in both themes (the dark one with its top highlight); cards and nodes wear them; a link or a node lifts on hover; none in print, and print is dark ink on white
+    for (const dark of [false, true]) {
+      const tag = dark ? 'dark' : 'light';
+      const { ctx, page } = await newPage(browser, { width: 1280, height: 900 }, { dark });
+      await page.goto(BASE + '#/m5'); await settle(page);
+      const tk = await page.evaluate(() => { const cs = getComputedStyle(document.documentElement), v = (k) => cs.getPropertyValue(k).trim();
+        return { card: v('--card-shadow'), hover: v('--card-shadow-hover'), node: v('--node-shadow'), nodeHover: v('--node-shadow-hover'), pop: v('--pop-shadow'), item: getComputedStyle(document.getElementById('m5-core-1')).boxShadow }; });
+      for (const k of ['card', 'hover', 'node', 'nodeHover', 'pop']) if (!tk[k] || tk[k] === 'none') bad(tag + ': the shadow token ' + k + ' is not set');
+      if (tk.card === tk.hover) bad(tag + ': the hover shadow is the same as the card\'s');
+      if (dark !== /inset/.test(tk.card)) bad(tag + ': ' + (dark ? 'the dark card shadow has no top highlight' : 'the light card shadow should have no inset highlight') + ': ' + tk.card);
+      if (tk.item === 'none' || (tk.item.match(/rgba?\(/g) || []).length < 2) bad(tag + ': a Core card does not wear the layered shadow: ' + tk.item);
+      await page.goto(BASE + '#/quizzes'); await settle(page);
+      const card = '#qz-sheets a.glass';
+      const s0 = await page.$eval(card, (a) => getComputedStyle(a).boxShadow);
+      await page.hover(card); await page.waitForTimeout(400);
+      const s1 = await page.$eval(card, (a) => ({ sh: getComputedStyle(a).boxShadow, tf: getComputedStyle(a).transform }));
+      if (s1.sh === s0 || s1.tf === 'none') bad(tag + ': a quiz card does not lift with a deeper shadow on hover ' + JSON.stringify(s1));
+      await page.goto(BASE + '#/'); await settle(page); await page.waitForTimeout(150);
+      const z = await page.evaluate(() => [getComputedStyle(document.querySelector('.ov-zbtn')).boxShadow, getComputedStyle(document.querySelector('.mnode')).boxShadow, getComputedStyle(document.documentElement).getPropertyValue('--pop-shadow').trim()]);
+      if (z[0] === 'none' || z[0] === z[1]) bad(tag + ': the zoom buttons should have the stronger shadow ' + JSON.stringify(z));
+      await page.hover('.mnode[data-node="m3"]'); await page.waitForTimeout(400);
+      const nh = await page.$eval('.mnode[data-node="m3"]', (n) => getComputedStyle(n).boxShadow);
+      if (nh === z[1]) bad(tag + ': a map node keeps its shadow on hover');
+      for (const h of ['#/m5', '#/quizzes', '#/exam', '#/']) {
+        await page.goto(BASE + h); await settle(page);
+        await page.emulateMedia({ media: 'print' });
+        const pr = await page.evaluate(() => { const cs = getComputedStyle(document.documentElement), v = (k) => cs.getPropertyValue(k).trim();
+          const shadows = [...document.querySelectorAll('#main *')].filter((e) => getComputedStyle(e).boxShadow !== 'none').map((e) => e.tagName + '.' + e.className.toString().split(' ')[0]);
+          return { shadows: shadows.slice(0, 4), n: shadows.length, card: v('--card-shadow'), bg: getComputedStyle(document.body).backgroundColor, ink: v('--fg-strong'), surface: v('--card') }; });
+        if (pr.n) bad(tag + ' print ' + h + ': ' + pr.n + ' elements still have a shadow: ' + pr.shadows.join(', '));
+        if (pr.card !== 'none' || pr.bg !== 'rgb(255, 255, 255)' || pr.ink.toUpperCase() !== '#18181B' || pr.surface.toUpperCase() !== '#FFFFFF') bad(tag + ' print ' + h + ': not dark ink on white ' + JSON.stringify(pr));
+        await page.emulateMedia({ media: 'screen' });
+      }
+      // printing takes off the dark theme's utilities and puts them back after
+      const pd = await page.evaluate(() => { const h = document.documentElement, was = h.classList.contains('dark'); window.dispatchEvent(new Event('beforeprint')); const during = h.classList.contains('dark'); window.dispatchEvent(new Event('afterprint')); return [was, during, h.classList.contains('dark')]; });
+      if (pd[1] || pd[2] !== pd[0]) bad(tag + ': printing should leave out the dark theme and restore it after: ' + pd);
+      await ctx.close();
+    }
+
+    // The height budgets: scrollHeight after load, nothing opened, Math.random seeded so the practice problem is the same every time.
+    // MAIN: main at 0c494c6, before this pass (measured by the user). BUDGET: what this pass brought each page down to, with about 3% for other fonts.
+    // A module page that grows back past its budget fails; at 1440 px m1, m3, m5 and m6 must stay at least 25% under main; the Quizzes and exam pages never grow.
+    const SEEDED = () => { let x = 1; Math.random = () => ((x = (x * 16807) % 2147483647) / 2147483647); };
+    const MAIN = { 1440: { m1: 10775, m3: 9256, m5: 11581, m6: 8764, quizzes: 1859, exam: 1079 }, 390: { m1: 16045, m3: 12129, m5: 16028, m6: 12386, quizzes: 2624, exam: 1688 } };
+    const BUDGET = { // measured 11 Dec 2026 (m1 7656 / 13237 px …), plus 4%
+      1440: { m1: 8000, m2: 6250, m3: 6750, m4: 6300, m5: 8300, m6: 6750, m7: 6150, m8: 3900, m9: 5600, quizzes: 1600, exam: 950 },
+      390: { m1: 13800, m2: 10350, m3: 10250, m4: 10600, m5: 13600, m6: 10600, m7: 9500, m8: 6150, m9: 8050, quizzes: 2450, exam: 1500 }
+    };
+    const seen = {};
+    for (const [w, h] of [[1440, 900], [390, 844]]) {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { reduce: true, initScript: SEEDED });
+      for (const k of Object.keys(BUDGET[w])) {
+        await page.goto(BASE + '#/' + k); await page.reload(); await settle(page); // a reload seeds Math.random again
+        await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(300);
+        const H = await page.evaluate(() => document.documentElement.scrollHeight);
+        (seen[w] = seen[w] || {})[k] = H;
+        if (H > BUDGET[w][k]) bad(w + 'px #/' + k + ': ' + H + ' px tall, over its budget of ' + BUDGET[w][k]);
+        if (MAIN[w][k] && (k === 'quizzes' || k === 'exam' ? H > MAIN[w][k] : w === 1440 && H > 0.75 * MAIN[w][k])) bad(w + 'px #/' + k + ': ' + H + ' px, ' + (k === 'quizzes' || k === 'exam' ? 'taller than on main (' + MAIN[w][k] + ')' : 'not 25% under main (' + MAIN[w][k] + ')'));
+      }
+      await ctx.close();
+    }
+    console.log('  heights: ' + JSON.stringify(seen));
+
+    // Phones: a short header, so the first Core item starts on the first screen: #core within 320 px, the first item's title above the fold
+    for (const L of LAYERS.filter((x) => x.core)) {
+      const { ctx, page } = await newPage(browser, { width: 390, height: 844 }, { reduce: true });
+      await page.goto(BASE + '#/' + L.id); await settle(page); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(200);
+      const c = await page.evaluate(() => ({ core: Math.round(document.getElementById('core').getBoundingClientRect().top), title: Math.round(document.querySelector('#core .core-t').getBoundingClientRect().bottom) }));
+      if (c.core > 320 || c.title > 844) bad(L.id + ' at 390×844: #core starts at ' + c.core + ' px and its first title ends at ' + c.title + ' px (want ≤ 320 and ≤ 844)');
+      await ctx.close();
+    }
+
+    // The phone header: Mark module complete is a small round button beside the title, with the same name and aria-pressed; it still counts in #prog-text
+    {
+      const { ctx, page } = await newPage(browser, { width: 390, height: 844 });
+      await page.goto(BASE + '#/m3'); await settle(page);
+      const b = await page.evaluate(() => { const btn = document.querySelector('[data-action="toggle-done"]'), r = btn.getBoundingClientRect(), t = document.querySelector('.mhead h1').getBoundingClientRect();
+        return { w: Math.round(r.width), h: Math.round(r.height), beside: r.top < t.bottom && r.left >= t.right - 1, pressed: btn.getAttribute('aria-pressed') }; });
+      if (b.w > 48 || b.h < 44 || !b.beside || b.pressed !== 'false') bad('phone: Mark module complete should be a 44 px button beside the title ' + JSON.stringify(b));
+      const byName = page.getByRole('button', { name: 'Mark module complete', exact: true });
+      if ((await byName.count()) !== 1) bad('phone: no button named "Mark module complete"');
+      await byName.click();
+      const after = await page.evaluate(() => ({ pressed: document.querySelector('[data-action="toggle-done"]').getAttribute('aria-pressed'), prog: document.getElementById('prog-text').textContent, top: document.getElementById('top-progress').textContent, focus: document.activeElement && document.activeElement.dataset.action }));
+      if (after.pressed !== 'true' || after.prog !== '1/9 modules done' || after.top !== '1/9 done' || after.focus !== 'toggle-done') bad('phone: marking a module complete ' + JSON.stringify(after));
+      if ((await page.getByRole('button', { name: 'Completed', exact: true }).count()) !== 1) bad('phone: the pressed button is not named "Completed"');
+      await page.keyboard.press('Enter'); await page.waitForTimeout(80);
+      if ((await page.$eval('#prog-text', (e) => e.textContent)) !== '0/9 modules done' || (await page.$eval('[data-action="toggle-done"]', (e) => e.getAttribute('aria-pressed'))) !== 'false') bad('phone: Enter on the button does not unmark the module');
+      // More: the intro shows two lines; Tab reaches More, Enter opens the whole intro (aria-expanded), Space closes it again
+      const intro = () => page.evaluate(() => { const p = document.querySelector('.mintro'), m = document.querySelector('.mmore');
+        return { lines: Math.round(p.clientHeight / parseFloat(getComputedStyle(p).lineHeight)), cut: p.scrollHeight > p.clientHeight + 1, exp: m.getAttribute('aria-expanded'), ctl: m.getAttribute('aria-controls') === p.id, shown: getComputedStyle(m).display !== 'none' && !m.hidden, text: m.textContent.trim(), h: m.getBoundingClientRect().height }; });
+      let i = await intro();
+      if (i.lines !== 2 || !i.cut || i.exp !== 'false' || !i.ctl || !i.shown || i.text !== 'More' || i.h < 44) bad('phone: the intro should show two lines and a More button ' + JSON.stringify(i));
+      await page.focus('[data-action="toggle-done"]'); await page.keyboard.press('Tab');
+      if (!(await page.evaluate(() => document.activeElement.classList.contains('mmore')))) bad('phone: Tab from Mark module complete does not reach More');
+      await page.keyboard.press('Enter'); await page.waitForTimeout(80);
+      i = await intro();
+      if (i.cut || i.exp !== 'true' || i.lines < 3 || i.text !== 'Less') bad('phone: Enter on More does not open the whole intro ' + JSON.stringify(i));
+      await page.keyboard.press('Space'); await page.waitForTimeout(80);
+      i = await intro();
+      if (!i.cut || i.exp !== 'false' || i.lines !== 2) bad('phone: Space on Less does not close the intro again ' + JSON.stringify(i));
+      // every module: More shows exactly when two lines cut the intro short
+      for (const L of LAYERS) {
+        await page.goto(BASE + '#/' + L.id); await settle(page); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(80);
+        const r = await page.evaluate(() => { const p = document.querySelector('.mintro'), m = document.querySelector('.mmore'); return { cut: p.scrollHeight > p.clientHeight + 1, shown: getComputedStyle(m).display !== 'none' }; });
+        if (r.cut !== r.shown) bad('phone ' + L.id + ': More is ' + (r.shown ? 'shown' : 'hidden') + ' though the intro ' + (r.cut ? 'is cut short' : 'fits'));
+      }
+      await audit(page, 'phone header');
+      await ctx.close();
+      // desktop keeps the whole intro and the pill with its words
+      const d = await newPage(browser, { width: 1280, height: 900 });
+      await d.page.goto(BASE + '#/m3'); await settle(d.page);
+      const dk = await d.page.evaluate(() => { const p = document.querySelector('.mintro'), m = document.querySelector('.mmore'), b = document.querySelector('[data-action="toggle-done"]');
+        return { cut: p.scrollHeight > p.clientHeight + 1, more: getComputedStyle(m).display, words: getComputedStyle(b.querySelector('.mdone-t')).position !== 'absolute' && b.getBoundingClientRect().width > 120 }; });
+      if (dk.cut || dk.more !== 'none' || !dk.words) bad('desktop: the whole intro, no More, and the pill with its words ' + JSON.stringify(dk));
+      await d.ctx.close();
+    }
+
+    // Two columns from 1280 px for Core, Shortcuts and Checks, in reading order; one column below
+    for (const [w, want] of [[1280, 2], [1440, 2], [1024, 1], [390, 1]]) {
+      const { ctx, page } = await newPage(browser, { width: w, height: 900 });
+      await page.goto(BASE + '#/m5'); await settle(page);
+      const g = await page.evaluate(() => ['.core-list', '.sc-list', '.ck-list'].map((sel) => {
+        const l = document.querySelector(sel), cols = getComputedStyle(l).gridTemplateColumns.split(' ').length, it = [...l.children].map((c) => c.getBoundingClientRect());
+        const order = it.every((r, k) => !k || r.top > it[k - 1].top + 1 || (Math.abs(r.top - it[k - 1].top) <= 1 && r.left > it[k - 1].left));
+        return { sel, cols, order };
+      }));
+      for (const x of g) if (x.cols !== want || !x.order) bad(w + 'px: ' + x.sel + ' has ' + x.cols + ' column(s), want ' + want + (x.order ? '' : ', and its items are out of reading order'));
+      await ctx.close();
+    }
+
+    // The plural: 1 question, not "1 questions", on the Quizzes page, in a template's line and in the quiz and exam bars
+    {
+      const { ctx, page } = await newPage(browser, { width: 1280, height: 900 });
+      await page.goto(BASE + '#/quizzes'); await settle(page);
+      const t = await page.evaluate(() => ({ hub: document.getElementById('qz-sheets').textContent, tpl: document.querySelector('[data-qz="tpl"][data-v="like:14"]').textContent, fn: [LA.UI.plural(1, 'question'), LA.UI.plural(4, 'question')].join('|') }));
+      if (/\b1 questions\b/.test(t.hub) || !/Quiz 14[\s\S]*· 1 question ·/.test(t.hub)) bad('the Quizzes page counts Quiz 14 as "' + (/\d+ questions?/.exec(t.hub.slice(t.hub.indexOf('Quiz 14'))) || [''])[0] + '"');
+      if (!/^Like Quiz 14\s*1 question of the kinds/.test(t.tpl)) bad('the Like Quiz 14 template says: ' + t.tpl);
+      if (t.fn !== '1 question|4 questions') bad('plural(): ' + t.fn);
+      await page.click('[data-qz="tpl"][data-v="like:14"]'); await page.click('[data-qz="mode"][data-v="test"]'); await page.selectOption('[data-qz="timer"]', '0');
+      await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar'));
+      const bar = await page.$eval('#qz-bar', (e) => e.textContent);
+      if (!/1 question · \d+ answers/.test(bar) || /1 questions/.test(bar)) bad('the quiz bar says: ' + bar);
+      await page.goto(BASE + '#/exam'); await settle(page);
+      await page.selectOption('[data-ex="count"]', '4'); await page.selectOption('[data-ex="timer"]', '0'); await page.click('[data-ex="new"]'); await page.waitForTimeout(300);
+      const eb = await page.evaluate(() => [document.getElementById('ex-bar').textContent, document.getElementById('ex-score').textContent]);
+      if (!/4 questions · 100 pt/.test(eb[0]) || !/0 of 4 questions marked/.test(eb[1])) bad('the exam bar and score say: ' + eb.join(' / '));
+      await ctx.close();
+    }
+  }
+
   console.log('Contrast of the text (every page, light and dark, desktop and phone) and the focus ring');
   {
     const PAGES = ['#/', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/lab/transform', '#/lab/rref', '#/lab/det', '#/exam', '#/quizzes', '#/quizzes/12'];
@@ -1002,6 +1201,13 @@ try {
       ['m5-desktop-types-light.png', { width: 1280, height: 800 }, false, '#/m5', 'types'], ['m5-phone-light.png', { width: 390, height: 844 }, false, '#/m5', false],
       ['m5-phone-dark.png', { width: 390, height: 844 }, true, '#/m5', false], ['m5-phone-shortcuts-dark.png', { width: 390, height: 844 }, true, '#/m5', 'shortcuts'],
       ['m5-phone-shortcuts-light.png', { width: 390, height: 844 }, false, '#/m5', 'shortcuts']];
+    // the compact pass: the Overview, Module 5 (top and scrolled), Quizzes and the exam page, at 1440×900 and 390×844, light and dark
+    for (const [w, h] of [[1440, 900], [390, 844]]) for (const dark of [false, true]) {
+      const t = w + '-' + (dark ? 'dark' : 'light');
+      shots.push(['compact-overview-' + t + '.png', { width: w, height: h }, dark, '#/', false], ['compact-m5-top-' + t + '.png', { width: w, height: h }, dark, '#/m5', false],
+        ['compact-m5-scrolled-' + t + '.png', { width: w, height: h }, dark, '#/m5', 'shortcuts'], ['compact-quizzes-' + t + '.png', { width: w, height: h }, dark, '#/quizzes', false],
+        ['compact-exam-' + t + '.png', { width: w, height: h }, dark, '#/exam', false]);
+    }
     for (const [file, vp, dark, h, jump] of shots) {
       const { ctx, page } = await newPage(browser, vp, { dark, dsf: 2, reduce: h === '#/m5' });
       await page.goto(BASE + h); await settle(page); await page.waitForTimeout(400);
