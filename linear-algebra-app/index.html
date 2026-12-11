@@ -55,7 +55,9 @@
     --card-shadow-hover: 0 1px 2px rgba(0, 0, 0, .05), 0 12px 28px -10px rgba(0, 0, 0, .16); /* links and map nodes only */
     --card-hover: #FFFFFF;         /* a clickable card under the pointer: white already in light mode, so its edge and shadow deepen instead */
     --card-line-hover: rgba(0, 0, 0, .1);
-    --scrim: rgba(9, 9, 11, .38);  /* the page behind the reader */
+    --card-cap: 15rem;             /* the height of a card grid's cards at most: a taller card is cut, fading out, with Show more */
+    --sb-thumb: rgba(0, 0, 0, .2); /* thin scrollbars: the thumb, and under the pointer */
+    --sb-thumb-hover: rgba(0, 0, 0, .36);
     --well: #F4F4F5;               /* a borderless tinted area inside a card (a question, a step list, an example) */
     --answer-well: #F3F2FD;        /* an answer inside a card */
     --btn2-shadow: 0 1px 2px rgba(0, 0, 0, .04);
@@ -104,7 +106,8 @@
     --card-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, .07), 0 2px 4px rgba(0, 0, 0, .5), 0 16px 32px -12px rgba(0, 0, 0, .9);
     --card-hover: #17171B;         /* a little brighter than the card */
     --card-line-hover: rgba(255, 255, 255, .1);
-    --scrim: rgba(0, 0, 0, .62);
+    --sb-thumb: rgba(255, 255, 255, .18);
+    --sb-thumb-hover: rgba(255, 255, 255, .34);
     --well: #0C0C0F;
     --answer-well: #1B1C26;
     --btn2-shadow: none;
@@ -152,7 +155,7 @@
     background-color: rgb(var(--bar-rgb)); -webkit-background-clip: text; background-clip: text; }
   /* The bars start below the top inset (--sat), which can be taller than the status bar the system paints (iPadOS 26 reports
      about 56 px under its 24 px one): a solid cap in the bars' colour fills the inset, so the page never shows between the status
-     bar and the bars. Above the bars, below the drawer, its scrim and the card panel; no height in a browser */
+     bar and the bars. Above the bars, below the drawer and its scrim; no height in a browser */
   .sb-cap { position: fixed; top: 0; left: 0; right: 0; height: var(--sat); z-index: 35; background: rgb(var(--bar-rgb)); }
   body { background: var(--bg); color: var(--fg); overflow-x: hidden; }
 
@@ -202,7 +205,26 @@
   .katex-display, .scroll-x, .step { position: relative; }
   .katex { font-size: 1.06em; }
   .katex-display::-webkit-scrollbar, .scroll-x::-webkit-scrollbar { height: 6px; }
-  .katex-display::-webkit-scrollbar-thumb, .scroll-x::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 99px; }
+  .katex-display::-webkit-scrollbar-thumb, .scroll-x::-webkit-scrollbar-thumb { background: var(--sb-thumb); border-radius: 99px; }
+  .katex-display::-webkit-scrollbar-thumb:hover, .scroll-x::-webkit-scrollbar-thumb:hover { background: var(--sb-thumb-hover); }
+
+  /* ---------- Thin scrollbars on the page, the sidebar and the chip tab rows: a rounded thumb in the app's grey on a clear track, a little
+     brighter under the pointer, no arrows. Firefox takes the standard properties; Chrome, Edge and Safari take the ::-webkit-scrollbar
+     rules (the standard ones, where set, would win over them there, so they go back to auto) ---------- */
+  html { scrollbar-width: thin; scrollbar-color: var(--sb-thumb) transparent; }
+  #sidebar, #sidebar *, .tab-row { scrollbar-width: thin; }
+  @supports selector(::-webkit-scrollbar) {
+    html, #sidebar, #sidebar *, .tab-row { scrollbar-width: auto; scrollbar-color: auto; }
+    html::-webkit-scrollbar, #sidebar::-webkit-scrollbar, #sidebar ::-webkit-scrollbar { width: 10px; height: 10px; }
+    .tab-row::-webkit-scrollbar { height: 6px; }
+    html::-webkit-scrollbar-track, #sidebar::-webkit-scrollbar-track, #sidebar ::-webkit-scrollbar-track, .tab-row::-webkit-scrollbar-track,
+    html::-webkit-scrollbar-corner, #sidebar ::-webkit-scrollbar-corner { background: transparent; }
+    html::-webkit-scrollbar-button, #sidebar ::-webkit-scrollbar-button, .tab-row::-webkit-scrollbar-button { display: none; }
+    html::-webkit-scrollbar-thumb, #sidebar::-webkit-scrollbar-thumb, #sidebar ::-webkit-scrollbar-thumb {
+      background-color: var(--sb-thumb); background-clip: padding-box; border: 2px solid transparent; border-radius: 99px; }
+    .tab-row::-webkit-scrollbar-thumb { background: var(--sb-thumb); border-radius: 99px; }
+    html::-webkit-scrollbar-thumb:hover, #sidebar::-webkit-scrollbar-thumb:hover, #sidebar ::-webkit-scrollbar-thumb:hover, .tab-row::-webkit-scrollbar-thumb:hover { background-color: var(--sb-thumb-hover); }
+  }
 
   /* Running text. :where() keeps these weaker than any Tailwind utility on the same element. */
   :where(.prose-la) p { margin: .35rem 0; line-height: 1.6; }
@@ -484,21 +506,37 @@
   .full-head h2 { margin: 0; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.02em; }
   .full-head p { margin: .2rem 0 0; font-size: 14px; color: var(--fg); }
 
-  /* ---------- Card grids: clickable cards, as tall as their content; from 1280 px the column count that fills the last row ---------- */
-  .cgrid { align-items: start; }
-  @media (min-width: 1280px) { /* colsFor: 3 → 3, 4 → 2, 6 → 3, 8 → 2, 9 → 3; where none fills it (5, 7, 11), 2 with a shorter last row. Row by row, never stretched */
+  /* ---------- Card grids: every card of a grid the same height (every row 1fr), up to --card-cap. A card cut off there fades into its own
+     colour (--cbg, the hover colour too) and shows Show more; a click on it, or on Show more, opens the big view. From 1280 px the column
+     count that fills the last row ---------- */
+  @property --cbg { syntax: '<color>'; inherits: true; initial-value: transparent; }
+  .cgrid { grid-auto-rows: 1fr; }
+  @media (min-width: 1280px) { /* colsFor: 3 → 3, 4 → 2, 6 → 3, 8 → 2, 9 → 3; where none fills it (5, 7, 11), 2 with a shorter last row. Row by row */
     .cgrid[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .cgrid[data-cols="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .core-list, .sc-list, .ck-list { gap: .75rem; }
   }
-  .ccard { position: relative; cursor: pointer; transition: transform .3s var(--ease), box-shadow .3s var(--ease), background-color .3s var(--ease), border-color .3s var(--ease); }
+  .ccard { --cbg: var(--card); position: relative; overflow: hidden; max-height: var(--card-cap); background: var(--cbg); cursor: pointer;
+    transition: transform .3s var(--ease), box-shadow .3s var(--ease), --cbg .3s var(--ease), border-color .3s var(--ease); }
   @media (hover: hover) and (pointer: fine) { /* a pointer only: a touch screen gets no hover */
-    .ccard:hover { transform: translateY(-1px); box-shadow: var(--card-shadow-hover); background: var(--card-hover); border-color: var(--card-line-hover); }
+    .ccard:hover { transform: translateY(-1px); box-shadow: var(--card-shadow-hover); --cbg: var(--card-hover); border-color: var(--card-line-hover); }
   }
+  .ccard::after { content: ''; position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 5.5rem; pointer-events: none; visibility: hidden;
+    background: linear-gradient(to bottom, transparent, var(--cbg) 72%); }
+  .ccard.is-cut::after { visibility: visible; }
+  .cg-more { position: absolute; z-index: 2; left: 50%; bottom: .375rem; transform: translateX(-50%); isolation: isolate; display: none; align-items: center; gap: .3rem;
+    min-height: 2.25rem; margin: 0; padding: 0 .85rem 0 1rem; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 500; line-height: 1;
+    color: var(--fg-strong); white-space: nowrap; cursor: pointer; }
+  .cg-more::before { content: ''; position: absolute; inset: .25rem 0; z-index: -1; border-radius: 99px; background: var(--card); border: 1px solid var(--btn2-line);
+    box-shadow: var(--btn2-shadow); transition: border-color .3s var(--ease); }
+  .cg-more:hover::before { border-color: var(--btn2-line-hover); }
+  .cg-more svg { transform: rotate(90deg); }
+  .ccard.is-cut .cg-more { display: inline-flex; }
+  @media (max-width: 639px) { .cg-more { min-height: 2.75rem; bottom: .125rem; } .cg-more::before { inset: .375rem 0; } }
   .ccard-btn { display: inline; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; letter-spacing: inherit; line-height: inherit; text-align: left; cursor: pointer; }
   .ccard-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: .25rem; }
 
-  /* ---------- Chip tabs (the reader's and the question types'): 44 px tap targets on phones, the chip drawn inside ---------- */
+  /* ---------- Chip tabs (the big view's and the question types'): 44 px tap targets on phones, the chip drawn inside ---------- */
   .chiptab { position: relative; isolation: isolate; flex: none; display: inline-flex; align-items: center; gap: .4rem; min-height: 2.25rem; max-width: 15rem; padding: 0 .8rem 0 .4rem;
     font-size: 13px; font-weight: 500; line-height: 1.2; color: var(--fg); white-space: nowrap; border-radius: 99px; transition: color .3s var(--ease); }
   .chiptab::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 99px; border: 1px solid var(--line); background: var(--btn2-bg); transition: background-color .3s var(--ease), border-color .3s var(--ease); }
@@ -511,53 +549,36 @@
   .chiptab-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .chiptab-t .katex { font-size: 1em; }
   .chiptab:focus-visible { outline-offset: 1px; }
-  @media (max-width: 639px) { .chiptab { min-height: 2.75rem; } .chiptab::before { inset: .25rem 0; } }
+  @media (max-width: 639px) { .chiptab { min-height: 2.75rem; max-width: 11rem; } .chiptab::before { inset: .25rem 0; } } /* a phone's row shows a tab and the start of the next */
+  /* a row of chip tabs with < and > at its two ends (the big view adds X); it scrolls sideways, smoothly, on a thin bar, never sticky */
+  .tab-bar { display: flex; align-items: center; gap: .375rem; min-width: 0; }
+  .tab-row { flex: 1; min-width: 0; display: flex; gap: .25rem; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-behavior: smooth; padding: 2px 0 3px; }
+  .tab-nav, .bv-x { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin: 0; padding: 0; border-radius: 99px; color: var(--fg-strong);
+    background: var(--btn2-bg); border: 1px solid var(--btn2-line); box-shadow: var(--btn2-shadow); cursor: pointer; transition: border-color .3s var(--ease); }
+  .tab-nav:hover, .bv-x:hover { border-color: var(--btn2-line-hover); }
+  .tab-nav.is-edge { visibility: hidden; }
+  .bv-x { color: var(--fg); }
 
-  /* ---------- The reader: a card's content, bigger, in a large panel over the page; its section's cards as tabs pinned at the top ---------- */
-  .reader { position: fixed; inset: 0; z-index: 60; --reader-top: clamp(1.5rem, 7vh, 4.5rem); } /* the panel's distance from the top on wide screens */
-  .reader[hidden] { display: none; }
-  .reader-scrim { position: absolute; inset: 0; background: var(--scrim); animation: reader-fade .2s var(--ease) both; }
-  .reader-box { position: relative; display: flex; flex-direction: column; width: min(52rem, calc(100% - 3rem));
-    max-height: calc(100dvh - var(--sat) - var(--reader-top) - 1.5rem); min-height: min(18rem, calc(100dvh - var(--sat) - var(--reader-top) - 1.5rem));
-    margin: calc(var(--sat) + var(--reader-top)) auto 0; border-radius: 1rem; overflow: hidden; box-shadow: var(--pop-shadow); animation: reader-in .24s var(--ease) both; }
-  @media (min-width: 1024px) { .reader { padding-left: 18rem; } } /* over the main column, beside the sidebar; the scrim still covers both */
-  .reader-head { flex: none; display: flex; align-items: center; gap: .5rem; padding: .375rem .375rem .375rem .75rem; border-bottom: 1px solid var(--line); background: var(--card); }
-  .reader-tabs { flex: 1; min-width: 0; display: flex; gap: .25rem; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
-  .reader-tabs::-webkit-scrollbar { display: none; }
-  .reader-x { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 99px; color: var(--fg); transition: color .3s var(--ease), background-color .3s var(--ease); }
-  .reader-x:hover { color: var(--fg-strong); background: var(--accent-soft); }
-  .reader-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1.25rem 1.75rem 1.75rem; }
-  .reader-body:focus { outline: none; }
-  .reader-doc { zoom: 1.15; font-size: 15px; } /* the same content, bigger: formulas grow with it */
-  .reader-card > :first-child { margin-top: 0; }
-  @keyframes reader-in { from { opacity: 0; transform: translateY(6px) scale(.99); } to { opacity: 1; transform: none; } }
-  @keyframes reader-fade { from { opacity: 0; } to { opacity: 1; } }
-  @media (max-width: 639px) { /* phones: a sheet below the status bar, with a strip of the dimmed page above it to tap */
-    .reader-box { width: 100%; height: calc(100dvh - var(--sat) - 2.75rem); min-height: 0; max-height: none; margin-top: calc(var(--sat) + 2.75rem); border-radius: 1rem 1rem 0 0; border-bottom: 0; }
-    .reader-body { padding: 1rem 1rem 1.5rem; }
-    .reader-doc { zoom: 1.06; }
-  }
-  html.reader-open { overflow: hidden; padding-right: var(--sbw, 0px); } /* the page stays put: the scrollbar's width, measured as the panel opens, stands in for it */
-  html.reader-open .reader { padding-right: var(--sbw, 0px); } /* the panel centred over the column, the dimmed page edge to edge */
+  /* ---------- The big view: in its own section, in place, the grid gives way to the tab row and one big box with a card's whole content,
+     larger, as tall as that content. The page stays as it is: no overlay, nothing dimmed, no scroll lock ---------- */
+  .cg-stage { position: relative; }
+  .bigview { display: none; }
+  .sec.is-big .bigview { display: block; }
+  .sec.is-big .cgrid { display: none; }
+  .bv-box { margin-top: .5rem; padding: 1.25rem 1.5rem 1.5rem; border-radius: 1rem; }
+  .bv-box:focus { outline: none; }
+  .bv-doc { zoom: 1.12; } /* the same content, larger: text, formulas and wells alike */
+  .bv-card > :first-child { margin-top: 0; }
+  .bv-card > [data-card-title] { margin-bottom: .1rem; }
+  @media (max-width: 639px) { .bv-box { padding: 1rem 1rem 1.25rem; } .bv-doc { zoom: 1.04; } }
+  .cg-ghosts { position: absolute; inset: 0; z-index: 3; pointer-events: none; } /* copies of the cards, for the motion only */
+  .cg-ghosts > * { position: absolute; margin: 0 !important; max-height: none; transform-origin: 0 0; }
 
-  /* ---------- Question types: one box at a time; tabs above, < and > beside it (on phones at the ends of the tabs) ---------- */
-  .tview { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; grid-template-areas: "prev tabs next" "list list list"; gap: .5rem .25rem; align-items: center; }
-  .tview-prev { grid-area: prev; }
-  .tview-next { grid-area: next; }
-  .tview-tabs { grid-area: tabs; display: flex; gap: .25rem; min-width: 0; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
-  .tview-tabs::-webkit-scrollbar { display: none; }
-  .types-list { grid-area: list; min-width: 0; }
-  .tview-nav { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 99px; color: var(--fg-strong); background: var(--btn2-bg); border: 1px solid var(--btn2-line);
-    box-shadow: var(--btn2-shadow); transition: border-color .3s var(--ease); }
-  .tview-nav:hover { border-color: var(--btn2-line-hover); }
-  .tview-nav.is-edge { visibility: hidden; }
-  @media (min-width: 640px) { /* < and > beside the box, staying in view down a long one */
-    .tview { grid-template-areas: ". tabs ." "prev list next"; column-gap: .5rem; }
-    .tview-nav { align-self: start; position: sticky; top: calc(50vh - 1.375rem); }
-  }
+  /* ---------- Question types: one box at a time, with the tab row above it ---------- */
+  .tview > .tab-bar { margin-bottom: .5rem; }
+  .types-list { min-width: 0; }
   .tview:not(.is-all) .types-list > .type-box:not(.is-cur) { display: none; }
-  .tview.is-all { display: block; }
-  .tview.is-all .tview-tabs, .tview.is-all .tview-nav { display: none; }
+  .tview.is-all > .tab-bar { display: none; }
   html.is-print .types-list > .type-box { display: block !important; }
   .types-list > .type-box + .type-box { margin-top: .5rem; }
   .type-box { min-width: 0; border-radius: 1rem; }
@@ -567,15 +588,45 @@
   .type-b .glue > .katex { white-space: normal; } /* a long inline formula breaks at its operators, as KaTeX allows, instead of running out of the box; the punctuation after it stays on its line */
   @media (min-width: 640px) { .types-list > .type-box + .type-box { margin-top: .625rem; } .type-h { padding: .75rem 1.25rem 0; } .type-b { padding: .5rem 1.25rem 1rem; } }
 
+  /* ---------- Phones and tablets: the title bar slides up while the page scrolls down (html.bar-away), and the section nav, a quiz bar
+     or an exam bar move up with it. The cap over the top inset (.sb-cap) never moves ---------- */
+  @media (max-width: 1023px) {
+    #topbar { transition: transform .3s var(--ease); }
+    html.bar-away #topbar { transform: translateY(-100%); }
+    .secnav, #qz-bar, #ex-bar { transition: top .3s var(--ease); }
+    html.bar-away .secnav { top: var(--sat); }
+    html.bar-away #qz-bar, html.bar-away #ex-bar { top: calc(.75rem + var(--sat)); }
+    html.bar-away .mpage [id] { scroll-margin-top: calc(3.75rem + var(--sat)); }
+  }
+
+  /* ---------- Back to top (as on the study site): hidden near the top, shown after max(300 px, half a screen); it tucks into the right edge
+     while the page scrolls down (html.fab-away) and comes back on the way up and at the end of the page ---------- */
+  .totop { position: fixed; z-index: 34; right: max(14px, calc(env(safe-area-inset-right, 0px) + 10px)); bottom: max(14px, calc(env(safe-area-inset-bottom, 0px) + 10px));
+    width: 44px; height: 44px; margin: 0; padding: 0; display: grid; place-items: center; border: 1px solid transparent; border-radius: 50%;
+    background: var(--btn1-bg); color: var(--btn1-fg); box-shadow: var(--pop-shadow); cursor: pointer; -webkit-tap-highlight-color: transparent;
+    opacity: 0; visibility: hidden; transform: translateY(12px) scale(.9);
+    transition: opacity .2s var(--ease), transform .2s var(--ease), visibility 0s linear .2s, background-color .15s ease; }
+  .totop.show { opacity: 1; visibility: visible; transform: none; transition: opacity .2s var(--ease), transform .2s var(--ease), visibility 0s, background-color .15s ease; }
+  html.fab-away .totop.show:not(:focus-visible) { opacity: 0; visibility: hidden; transform: translateX(calc(100% + 16px));
+    transition: opacity .2s var(--ease), transform .26s var(--ease), visibility 0s linear .26s, background-color .15s ease; }
+  .totop:hover { background: var(--btn1-hover); }
+  .totop:active { transform: scale(.94); }
+  .totop:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .totop svg { width: 20px; height: 20px; }
+  html.dark .totop { border-color: rgba(255, 255, 255, .2); }
+  @media (min-width: 860px) { .totop { right: max(24px, calc(env(safe-area-inset-right, 0px) + 10px)); bottom: max(24px, calc(env(safe-area-inset-bottom, 0px) + 10px)); } }
+
   @media (prefers-reduced-motion: reduce) {
     .secnav a, .secnav a::before, .mmore .chev { transition: none; }
     .fade-in { animation: none; } #sidebar { transition: none; } details > summary .chev { transition: none; }
     .btn-1, .btn-2, a.glass, button.glass, .mnode, .mnode-ic, .ov-world, .ov-world.is-anim, .ov-canvas.is-anim, .ov-wire, .ov-anchor, .ov-zbtn { transition: none; }
     .btn-1:hover, .btn-2:hover, a.glass:hover, a.glass:focus-visible, button.glass:hover, .mnode:hover, .mnode:focus-visible { transform: none; }
     .la-pulse { animation: none; border-color: var(--pulse); box-shadow: 0 0 0 1px var(--pulse); }
-    .ccard, .chiptab, .chiptab::before, .tview-nav, .reader-x { transition: none; }
+    .ccard, .chiptab, .chiptab::before, .tab-nav, .bv-x, .cg-more::before { transition: none; }
     .ccard:hover { transform: none; }
-    .reader-box, .reader-scrim { animation: none; }
+    .tab-row { scroll-behavior: auto; }
+    #topbar, .secnav, #qz-bar, #ex-bar { transition: none; }
+    .totop, .totop.show, html.fab-away .totop.show:not(:focus-visible) { transition: none; transform: none; }
   }
   /* Print: dark ink on white, in either theme; no shadows, no nav, the whole intro */
   @media print {
@@ -588,10 +639,11 @@
     *, *::before, *::after { box-shadow: none !important; text-shadow: none !important; transition: none !important; }
     .glass, .glass-bar { -webkit-backdrop-filter: none; backdrop-filter: none; }
     .mintro-wrap .mintro { display: block !important; overflow: visible !important; -webkit-line-clamp: none !important; }
-    .reader { display: none !important; }
-    html.reader-open { overflow: visible !important; }
+    .cgrid { display: grid !important; grid-auto-rows: auto !important; }
+    .ccard { max-height: none !important; overflow: visible !important; }
+    .ccard::after, .cg-more, .bigview, .cg-ghosts, .totop { display: none !important; }
     .tview { display: block !important; }
-    .tview-tabs, .tview-nav { display: none !important; }
+    .tab-bar { display: none !important; }
     .types-list > .type-box { display: block !important; }
     .types-list > .type-box + .type-box { margin-top: .625rem; }
   }
@@ -7621,6 +7673,37 @@ function search(q) {
   return res;
 }
 LA.SEARCH = { texPlain, plain, fold, highlight, snippet, tokens, search, index, KIND };
+
+/* ---------- Layout rules the interface uses, kept here (no DOM) so tests.mjs can check them: the column rule of the card grids, and the
+   scroll-direction tracker behind the title bar that hides and the back-to-top button ---------- */
+// From 1280 px a card grid takes the column count from 2 to 4 that fills its last row (3 → 3, 4 → 2, 6 → 3, 8 → 2, 9 → 3); where none
+// does (5, 7, 11), 2 with a shorter last row. A count from 2 to 4 fills every row exactly when 2 or 3 does
+const colsFor = (n) => (n % 3 === 0 ? 3 : 2);
+// The scroll direction, as the study site's totop.js: away after `travel` px of scrolling down past the first `top` px, back after `travel` px
+// up; always back near the top and within `end` px of the end of the page. step(y, max) takes scrollY and the largest scrollY; set(v)
+// decides for a glide made from code (the glide's own steps then keep it); jumped(y) takes a jump made from code that should change nothing
+// (the page kept in place as a card opens): the next step starts from y
+function tracker(o) {
+  const TRAVEL = (o && o.travel) || 24, TOP = (o && o.top) || 80, END = o && o.end != null ? o.end : 8;
+  let lastY = null, travel = 0, away = false;
+  return {
+    step(y, max) {
+      y = Math.max(0, y);
+      const dy = lastY == null ? 0 : y - lastY;
+      lastY = y;
+      if (y < TOP || y >= max - END) { travel = 0; away = false; return away; }
+      if (dy > 0) travel = Math.max(0, travel) + dy;
+      else if (dy < 0) travel = Math.min(0, travel) + dy;
+      if (travel > TRAVEL) away = true;
+      else if (travel < -TRAVEL) away = false;
+      return away;
+    },
+    set(v) { away = !!v; travel = 0; return away; },
+    jumped(y) { lastY = Math.max(0, y); travel = 0; return away; },
+    get away() { return away; }
+  };
+}
+LA.LAYOUT = { colsFor, tracker };
 })(globalThis);
 </script>
 
@@ -7837,12 +7920,14 @@ function openDrawer() {
   sidebar.classList.remove('-translate-x-full'); scrim.classList.remove('hidden');
   menuBtn.setAttribute('aria-expanded', 'true'); document.body.classList.add('overflow-hidden');
   const first = sidebar.querySelector('a, button'); if (first) first.focus({ preventScroll: true });
+  syncBars();
 }
 function closeDrawer(focusBtn) {
   if (sidebar.classList.contains('-translate-x-full')) return;
   sidebar.classList.add('-translate-x-full'); scrim.classList.add('hidden');
   menuBtn.setAttribute('aria-expanded', 'false'); document.body.classList.remove('overflow-hidden');
   if (focusBtn && !isDesktop()) menuBtn.focus({ preventScroll: true });
+  syncBars();
 }
 menuBtn.addEventListener('click', () => (sidebar.classList.contains('-translate-x-full') ? openDrawer() : closeDrawer(true)));
 scrim.addEventListener('click', () => closeDrawer(true));
@@ -7902,15 +7987,17 @@ function fitIntro(root) { // More shows only where the two lines cut the intro s
   if (wrap.classList.contains('is-open')) { b.hidden = false; return; }
   b.hidden = !(p.scrollHeight > p.clientHeight + 1);
 }
-/* ---------- Card grids: every card opens in the reader (below); its title is a real button, and the whole card answers a click ---------- */
-// From 1280 px a grid takes the column count that fills its last row (3 → 3, 4 → 2, 6 → 3, 8 → 2, 9 → 3); where none does (5, 7, 11) it keeps 2
-const colsFor = (n) => (n % 3 === 0 ? 3 : 2);
-const cardGrid = (tag, cls, cards) => '<' + tag + ' class="cgrid ' + cls + '" data-cards data-cols="' + colsFor(cards.length) + '">' + cards.join('') + '</' + tag + '>';
-const cardBtn = (title) => '<button type="button" class="ccard-btn" aria-haspopup="dialog">' + title + '</button>';
+/* ---------- Card grids: every card of a grid the same height, up to a cap (the CSS); a card cut off there fades out and shows Show more.
+   A click on a card, or on its Show more, opens it in its section's big view (below). Its title is a real button ---------- */
+// From 1280 px a grid takes the column count that fills its last row (LA.LAYOUT.colsFor: 3 → 3, 4 → 2, 6 → 3, 8 → 2, 9 → 3; else 2)
+const colsFor = LA.LAYOUT.colsFor;
+const cardGrid = (tag, cls, cards) => '<div class="cg-stage"><' + tag + ' class="cgrid ' + cls + '" data-cards data-cols="' + colsFor(cards.length) + '">' + cards.join('') + '</' + tag + '></div>';
+const cardBtn = (title) => '<button type="button" class="ccard-btn">' + title + '</button>';
+const moreBtn = (title) => '<button type="button" class="cg-more" data-more>Show more<span class="sr-only">: ' + title + '</span>' + svg(IC.chev, 'w-3.5 h-3.5') + '</button>';
 // Every rule and question type has a stable id (m5-rule-3, m5-type-2), so a deep link #/m5/m5-rule-3 lands on it
 function rulesCard(rules, mid) {
   return group('rules', 'book', 'Key definitions & rules', cardGrid('div', 'grid md:grid-cols-2 gap-2 sm:gap-2.5',
-    rules.map(([t, b], i) => '<div id="' + LA.ROUTE.ruleId(mid, i) + '" class="glass ccard rounded-2xl p-3.5 sm:px-5 min-w-0 scroll-mt-20" data-card><p class="m-0 font-semibold text-[15px]" data-card-title>' + cardBtn(t) + '</p>' + b + '</div>')));
+    rules.map(([t, b], i) => '<div id="' + LA.ROUTE.ruleId(mid, i) + '" class="glass ccard rounded-2xl p-3.5 sm:px-5 min-w-0 scroll-mt-20" data-card><p class="m-0 font-semibold text-[15px]" data-card-title>' + cardBtn(t) + '</p>' + b + moreBtn(t) + '</div>')));
 }
 function workedCard(w) {
   return card('worked', 'pencil', 'Worked example', '<div class="inset rounded-xl px-4 py-3">' + w.question + '</div>' +
@@ -7953,7 +8040,7 @@ function coreCard(c, mid) {
         '<p class="core-l">' + k.line + '</p>' +
         (k.code ? '<pre class="mcode" translate="no">' + esc(k.code) + '</pre>' : '<div class="core-f">$$' + k.formula + '$$</div>') +
         '<p class="core-why"><span class="mlbl-in">Why this matters</span>' + k.why + ' <a class="core-go no-print" href="#/' + mid + '/' + t.id + '" data-goto="' + t.id + '"><span>' + t.text.replace(/(\$[^$]*\$|\S+)$/, '<span class="whitespace-nowrap">$1' + svg(IC.arrow, 'w-3.5 h-3.5') + '</span>') + '</span></a></p>' +
-      '</div></li>';
+      '</div>' + moreBtn(k.title) + '</li>';
   });
   return group('core', 'target', 'Core 20%', '<p class="sec-intro">The results and question types that the quizzes and past papers ask most, ranked. Learn these first; the full material is further down.</p>' + cardGrid('ol', 'core-list', items));
 }
@@ -7965,13 +8052,13 @@ function shortcutsCard(c, mid) {
       '<dt class="sc-exl">Example</dt><dd><div class="sc-ex">' + k.ex + '</div></dd>' +
       '<dt class="sc-not">Not when</dt><dd>' + k.not + '</dd>' +
       '<dt>Saves</dt><dd>' + k.saves + '</dd>' +
-    '</dl></article>');
+    '</dl>' + moreBtn(k.title) + '</article>');
   return group('shortcuts', 'bolt', 'Exam shortcuts', '<p class="sec-intro">Faster ways through the standard questions. Each one says when it works, shows it on its own numbers, and says when not to use it.</p>' + cardGrid('div', 'sc-list', items));
 }
 function checksCard(c, mid) {
   const items = c.checks.map((k, i) => '<article id="' + LA.ROUTE.checkId(mid, i) + '" class="ck-item glass ccard" data-card>' +
     '<h3 class="sc-t" data-card-title><span class="ck-ic" aria-hidden="true">' + svg(IC.check, 'w-3.5 h-3.5') + '</span>' + cardBtn(k.title) + '</h3>' +
-    '<p class="m-0">' + k.how + '</p>' + (k.ex ? '<div class="sc-ex mt-2.5">' + k.ex + '</div>' : '') + '</article>');
+    '<p class="m-0">' + k.how + '</p>' + (k.ex ? '<div class="sc-ex mt-2.5">' + k.ex + '</div>' : '') + moreBtn(k.title) + '</article>');
   return group('checks', 'shield', 'Fast checks', '<p class="sec-intro">Ways to test an answer in seconds, before you move on.' + (c.checksNote ? ' ' + c.checksNote : '') + '</p>' + cardGrid('div', 'ck-list', items));
 }
 // A question type as a flow: Method → Trick → Check → Common slip. The types show one box at a time (typeView): tabs above it,
@@ -7996,30 +8083,59 @@ function typeView(id, label, noun, boxes) {
     '<span class="chiptab-n">' + (i + 1) + '</span><span class="chiptab-t">' + b.title + '</span></button>';
   const box = (b, i) => '<article id="' + b.id + '" class="glass type-box' + (i === 0 ? ' is-cur' : '') + '" role="tabpanel" aria-labelledby="' + id + '-tab-' + (i + 1) + '" tabindex="-1">' +
     '<h3 class="type-h"><span class="num-chip">' + (i + 1) + '</span><span class="min-w-0">' + b.title + '</span></h3><div class="type-b">' + b.body + '</div></article>';
-  const nav = (d, ic, l, edge) => '<button type="button" class="tview-nav ' + (d < 0 ? 'tview-prev' : 'tview-next') + (edge ? ' is-edge' : '') + ' no-print" data-tnav="' + d + '" aria-label="' + l + '" aria-controls="' + id + '-list">' + svg(IC[ic], 'w-5 h-5') + '</button>';
+  const nav = (d, ic, l, edge) => '<button type="button" class="tab-nav ' + (d < 0 ? 'tview-prev' : 'tview-next') + (edge ? ' is-edge' : '') + '" data-tnav="' + d + '" aria-label="' + l + '" aria-controls="' + id + '-list">' + svg(IC[ic], 'w-5 h-5') + '</button>';
   return {
-    html: '<div class="tview" id="' + id + '" data-tview>' + nav(-1, 'chevl', 'Previous ' + noun, true) +
-      '<div class="tview-tabs no-print" role="tablist" aria-label="' + label + '">' + boxes.map(tab).join('') + '</div>' +
-      nav(1, 'chev', 'Next ' + noun, boxes.length < 2) + '<div class="types-list" id="' + id + '-list">' + boxes.map(box).join('') + '</div></div>',
+    html: '<div class="tview" id="' + id + '" data-tview><div class="tab-bar no-print">' + nav(-1, 'chevl', 'Previous ' + noun, true) +
+      '<div class="tab-row tview-tabs" role="tablist" aria-label="' + label + '">' + boxes.map(tab).join('') + '</div>' +
+      nav(1, 'chev', 'Next ' + noun, boxes.length < 2) + '</div><div class="types-list" id="' + id + '-list">' + boxes.map(box).join('') + '</div></div>',
     action: '<button type="button" data-action="expand-all" aria-pressed="false" aria-controls="' + id + '" class="' + btnGlass + ' !py-1 text-[13px] shrink-0 no-print">Expand all</button>'
   };
 }
-// Keep a tab of a sideways-scrolling strip in view, without scrolling the page
-function stripTo(strip, el) {
+const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)', MOVE = 340; // the app's --ease, and how long a card takes to open or close
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Keep a tab of a sideways-scrolling strip in view, without scrolling the page (smoothly, unless motion is reduced)
+function stripTo(strip, el, smooth) {
   if (!strip || !el) return;
   const pad = 16, l = el.offsetLeft - strip.offsetLeft - pad, r = l + el.offsetWidth + 2 * pad;
-  if (l < strip.scrollLeft) strip.scrollLeft = Math.max(0, l);
-  else if (r > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = r - strip.clientWidth;
+  let x = null;
+  if (l < strip.scrollLeft || r - l > strip.clientWidth) x = Math.max(0, l); // a tab wider than the row shows its start
+  else if (r > strip.scrollLeft + strip.clientWidth) x = r - strip.clientWidth;
+  if (x != null) strip.scrollTo({ left: x, behavior: smooth && !reduced() ? 'smooth' : 'instant' });
 }
-function selectType(tv, i) {
+// Switching what a box shows (a big view's card, a question type), with the study site's feel (.view-in, .view-rise): the old content fades
+// out quickly, then the box's height eases to the new content, which fades in over .3 s while its title rises 8 px. A switch asked for while
+// the old content is still fading out only changes what comes next. With reduced motion: at once
+function swapIn(box, oldEl, newEl, apply) {
+  if (reduced() || !box.animate) { apply(); return; }
+  if (box._swap) { Object.assign(box._swap, { newEl, apply }); return; }
+  const st = box._swap = { newEl, apply };
+  box.getAnimations().forEach((a) => a.cancel());
+  const h0 = box.getBoundingClientRect().height, o0 = +getComputedStyle(oldEl).opacity;
+  const out = oldEl.animate([{ opacity: o0 }, { opacity: 0 }], { duration: 110, easing: 'ease-in', fill: 'forwards' });
+  out.finished.catch(() => {}).then(() => {
+    box._swap = null;
+    st.apply(); out.cancel();
+    const el = st.newEl(), h1 = box.getBoundingClientRect().height;
+    if (Math.abs(h1 - h0) > 1) {
+      box.style.overflow = 'hidden';
+      box.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: 300, easing: EASE }).finished.catch(() => {}).then(() => { if (!box._swap) box.style.overflow = ''; });
+    }
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
+    const t = el.querySelector('[data-card-title], .type-h');
+    if (t) t.animate([{ transform: 'translateY(8px)' }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2, .7, .2, 1)' });
+  });
+}
+function selectType(tv, i, anim) {
   const boxes = Array.from(tv.querySelectorAll('.type-box')), tabs = Array.from(tv.querySelectorAll('[data-ttab]'));
   if (i < 0 || i >= boxes.length) return false;
-  boxes.forEach((b, k) => b.classList.toggle('is-cur', k === i));
+  const old = boxes.find((b) => b.classList.contains('is-cur'));
   tabs.forEach((t, k) => { t.setAttribute('aria-selected', String(k === i)); t.tabIndex = k === i ? 0 : -1; });
   tv.querySelector('.tview-prev').classList.toggle('is-edge', i === 0);
   tv.querySelector('.tview-next').classList.toggle('is-edge', i === boxes.length - 1);
-  stripTo(tv.querySelector('.tview-tabs'), tabs[i]);
-  refit(boxes[i]);
+  stripTo(tv.querySelector('.tview-tabs'), tabs[i], anim);
+  const apply = () => { boxes.forEach((b, k) => b.classList.toggle('is-cur', k === i)); refit(boxes[i]); };
+  if (anim && old && old !== boxes[i] && !tv.classList.contains('is-all')) swapIn(tv.querySelector('.types-list'), old, () => boxes[i], apply);
+  else apply();
   return true;
 }
 const curType = (tv) => Array.from(tv.querySelectorAll('.type-box')).findIndex((b) => b.classList.contains('is-cur'));
@@ -8040,112 +8156,199 @@ function sidewaysScroller(el, stop) {
 }
 const typing = (el) => !!(el.closest && el.closest('input, textarea, select, [contenteditable="true"]'));
 
-/* ---------- The reader: a card opens as a large panel over the page, with the same content bigger; the cards of its section become
-   tabs pinned at its top. It closes on a click outside, its X, Esc (which stops there) and the back gesture (a history entry of its own,
-   on the same address, so the #/ routes never see it). The page behind it is inert. ---------- */
-const reader = { el: null, cards: [], i: 0, pushed: false, skipPop: false, after: null, sr: 'auto', pending: null };
-function readerEl() {
-  if (reader.el) return reader.el;
-  const el = document.createElement('div');
-  el.id = 'la-reader'; el.className = 'reader'; el.hidden = true;
-  el.innerHTML = '<div class="reader-scrim" data-reader-close></div>' +
-    '<div class="reader-box glass" role="dialog" aria-modal="true" aria-labelledby="reader-title">' +
-      '<div class="reader-head"><div class="reader-tabs" role="tablist"></div>' +
-        '<button type="button" class="reader-x" data-reader-close aria-label="Close">' + svg(IC.x, 'w-5 h-5') + '</button></div>' +
-      '<div class="reader-body" id="reader-panel" role="tabpanel" tabindex="-1"><div class="reader-doc prose-la"></div></div>' +
-    '</div>';
-  document.body.appendChild(el);
-  el.addEventListener('click', onReaderClick);
-  el.addEventListener('keydown', onReaderKey);
-  reader.el = el;
-  return el;
+/* ---------- The big view: a card opens in place, in its own section. The section's grid gives way to a row of chip tabs (every card of the
+   section, < and > at its two ends, and X) and one big box with the card's whole content, larger, as tall as that content. The page stays
+   as it is: no overlay, nothing dimmed, no scroll lock. One section at a time; X, Esc (which stops there, so the drawer never sees it) and a
+   click outside the section close it, and the focus goes back to the card. The tapped card grows from its place into the box and the others
+   shrink into their tabs; closing plays it back ---------- */
+const big = { sec: null, cards: [], i: 0 };
+const cardsOf = (grid) => Array.from(grid.querySelectorAll(':scope > [data-card]'));
+const relTo = (el, base) => { const r = el.getBoundingClientRect(); return { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height }; };
+// Which cards the cap cuts off: only those get the fade and Show more. Measured again when a grid's width changes and once the fonts are in
+function fitCards(root) {
+  const grids = root.matches && root.matches('[data-cards]') ? [root] : Array.from(root.querySelectorAll('[data-cards]'));
+  grids.forEach((g) => { if (g.offsetParent) cardsOf(g).forEach((c) => c.classList.toggle('is-cut', c.scrollHeight > c.clientHeight + 1)); });
 }
-const behindReader = () => [$('#topbar'), $('#sidebar'), $('#main') && $('#main').parentElement].filter(Boolean);
-function readerClone(card) { // the card's own content, without ids, its title a heading instead of a button
+const cardRO = typeof ResizeObserver === 'function' ? new ResizeObserver((es) => es.forEach((e) => fitCards(e.target))) : null;
+function watchCards(main) {
+  if (cardRO) { cardRO.disconnect(); main.querySelectorAll('[data-cards]').forEach((g) => cardRO.observe(g)); }
+  fitCards(main);
+  if (document.fonts && document.fonts.status === 'loading') document.fonts.ready.then(() => { if (main.isConnected) fitCards(main); });
+}
+function bigClone(card) { // the card's own content, without ids or Show more, its title a heading instead of a button
   const c = card.cloneNode(true), box = document.createElement('div');
   c.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
+  c.querySelectorAll('.cg-more').forEach((e) => e.remove());
   c.querySelectorAll('.ccard-btn').forEach((b) => b.replaceWith(...b.childNodes));
-  const t = c.querySelector('[data-card-title]'); if (t) t.id = 'reader-title';
-  box.className = 'reader-card' + (card.dataset.kind ? ' ' + card.dataset.kind : '');
+  box.className = 'bv-card' + (card.classList.contains('core-item') ? ' core-item' : '');
   box.append(...c.childNodes);
   return box;
 }
-function readerShow(k) {
-  const el = readerEl(), tabs = Array.from(el.querySelectorAll('[data-rtab]'));
-  if (k < 0 || k >= reader.cards.length) return false;
-  reader.i = k;
+function bigEl(sec, cards) { // built the first time a card of the section opens, after its grid
+  let bv = sec.querySelector('.bigview');
+  if (bv) return bv;
+  const id = sec.id + '-bv', h2 = sec.querySelector('h2');
+  const nav = (d, ic, l) => '<button type="button" class="tab-nav ' + (d < 0 ? 'bv-prev' : 'bv-next') + '" data-bvnav="' + d + '" aria-label="' + l + '" aria-controls="' + id + '-box">' + svg(IC[ic], 'w-5 h-5') + '</button>';
+  bv = document.createElement('div');
+  bv.className = 'bigview'; bv.id = id;
+  bv.innerHTML = '<div class="tab-bar">' + nav(-1, 'chevl', 'Previous card') + '<div class="tab-row bv-tabs" role="tablist" aria-label="' + esc(h2 ? h2.textContent : 'Cards') + '"></div>' +
+    nav(1, 'chev', 'Next card') + '<button type="button" class="bv-x" data-bvclose aria-label="Close" aria-controls="' + id + '-box">' + svg(IC.x, 'w-5 h-5') + '</button></div>' +
+    '<div class="bv-box glass" id="' + id + '-box" role="tabpanel" tabindex="-1"><div class="bv-doc prose-la"></div></div>';
+  const row = bv.querySelector('.bv-tabs');
+  cards.forEach((c, k) => {
+    const t = document.createElement('button');
+    t.type = 'button'; t.className = 'chiptab'; t.id = id + '-tab-' + (k + 1); t.dataset.bvtab = k; t.tabIndex = -1;
+    t.setAttribute('role', 'tab'); t.setAttribute('aria-controls', id + '-box'); t.setAttribute('aria-selected', 'false');
+    t.innerHTML = '<span class="chiptab-n">' + (k + 1) + '</span><span class="chiptab-t"></span>';
+    const b = c.querySelector('.ccard-btn'); if (b) t.lastChild.append(...Array.from(b.cloneNode(true).childNodes));
+    row.append(t);
+  });
+  cards[0].closest('.cg-stage').append(bv);
+  return bv;
+}
+function bigSelect(k, smooth) { // the tab of card k becomes the chosen one, in view; what it returns puts the card's content in the box
+  const bv = big.sec.querySelector('.bigview'), tabs = Array.from(bv.querySelectorAll('[data-bvtab]')), box = bv.querySelector('.bv-box');
+  big.i = k;
   tabs.forEach((t, j) => { t.setAttribute('aria-selected', String(j === k)); t.tabIndex = j === k ? 0 : -1; });
-  stripTo(el.querySelector('.reader-tabs'), tabs[k]);
-  const body = el.querySelector('.reader-body'), doc = el.querySelector('.reader-doc');
-  doc.replaceChildren(readerClone(reader.cards[k]));
-  body.setAttribute('aria-labelledby', 'rtab-' + k);
-  body.scrollTop = 0;
-  refit(doc);
+  bv.querySelector('.bv-prev').classList.toggle('is-edge', k === 0);
+  bv.querySelector('.bv-next').classList.toggle('is-edge', k === big.cards.length - 1);
+  box.setAttribute('aria-labelledby', tabs[k].id);
+  stripTo(bv.querySelector('.bv-tabs'), tabs[k], smooth);
+  const card = big.cards[k];
+  return () => { const doc = box.querySelector('.bv-doc'); doc.replaceChildren(bigClone(card)); refit(doc); };
+}
+// The section's top stays where it was on screen; if the tab row would then sit above the visible part (under the bars), it comes down below them.
+// These jumps are the page's, not the reader's: the title bar stays as it is (track.jumped)
+function keepTop(sec, top0, bv) {
+  const y0 = window.scrollY, dy = sec.getBoundingClientRect().top - top0;
+  if (Math.abs(dy) > 0.5) window.scrollBy({ top: dy, behavior: 'instant' });
+  if (bv) {
+    const nav = document.querySelector('.secnav'), floor = nav ? nav.getBoundingClientRect().bottom : 0, t = bv.getBoundingClientRect().top;
+    if (t < floor + 8) window.scrollBy({ top: t - floor - 8, behavior: 'instant' });
+  }
+  if (window.scrollY !== y0) track.jumped(window.scrollY);
+}
+function ghostOf(el, r) { // a copy of a card or the box at r (in the stage), for the motion only
+  const g = el.cloneNode(true);
+  g.removeAttribute('id'); g.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'));
+  g.setAttribute('aria-hidden', 'true'); g.inert = true;
+  Object.assign(g.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+  return g;
+}
+function ghostLayer(stage) { const l = document.createElement('div'); l.className = 'cg-ghosts'; l.setAttribute('aria-hidden', 'true'); stage.append(l); return l; }
+function flipOpen(stage, bv, cards, k, first) {
+  const base = stage.getBoundingClientRect(), box = bv.querySelector('.bv-box'), B = relTo(box, base);
+  const tabs = Array.from(bv.querySelectorAll('[data-bvtab]')).map((t) => relTo(t, base)), layer = ghostLayer(stage);
+  const to = (r, t) => 'translate(' + (t.x - r.x) + 'px, ' + (t.y - r.y) + 'px) scale(' + t.w / r.w + ')';
+  first.rects.forEach((r, i) => { // the other cards shrink and move up into their tabs; the tapped one swells toward the box as it fades
+    const g = ghostOf(cards[i], r); layer.append(g);
+    g.animate(i === k ? [{ transform: 'none', opacity: 1 }, { opacity: 0, offset: 0.5 }, { transform: to(r, B), opacity: 0 }]
+      : [{ transform: 'none', opacity: 1 }, { transform: to(r, tabs[i]), opacity: 0 }], { duration: MOVE, easing: EASE, fill: 'both' });
+  });
+  const r = first.rects[k]; // the box grows from the tapped card's place
+  box.style.transformOrigin = '0 0';
+  box.animate([{ transform: to(B, r), opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: 'none', opacity: 1 }], { duration: MOVE, easing: EASE });
+  bv.querySelector('.tab-bar').animate([{ opacity: 0 }, { opacity: 1 }], { duration: MOVE * 0.8, delay: MOVE * 0.2, easing: 'ease-out', fill: 'backwards' });
+  stage.style.overflow = 'clip';
+  stage.animate([{ height: first.h + 'px' }, { height: base.height + 'px' }], { duration: MOVE, easing: EASE }).finished.catch(() => {}).then(() => {
+    layer.remove(); stage.style.overflow = ''; box.style.transformOrigin = '';
+  });
+}
+function flipClose(stage, cards, k, first) {
+  const base = stage.getBoundingClientRect(), C = cards.map((c) => relTo(c, base)), layer = ghostLayer(stage);
+  const from = (r, t) => 'translate(' + (t.x - r.x) + 'px, ' + (t.y - r.y) + 'px) scale(' + t.w / r.w + ')';
+  const g = ghostOf(first.boxEl, first.box); layer.append(g); // the box shrinks back into its card's place as it fades
+  g.animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.2 }, { transform: from(first.box, C[k]), opacity: 0 }], { duration: MOVE, easing: EASE, fill: 'both' });
+  cards.forEach((c, i) => { // the other cards grow back out of their tabs
+    c.style.transformOrigin = '0 0';
+    c.animate(i === k ? [{ opacity: 0 }, { opacity: 0, offset: 0.3 }, { opacity: 1 }] : [{ transform: from(C[i], first.tabs[i]), opacity: 0 }, { transform: 'none', opacity: 1 }],
+      { duration: MOVE, easing: EASE });
+  });
+  stage.style.overflow = 'clip';
+  stage.animate([{ height: first.h + 'px' }, { height: base.height + 'px' }], { duration: MOVE, easing: EASE }).finished.catch(() => {}).then(() => {
+    layer.remove(); stage.style.overflow = ''; cards.forEach((c) => { c.style.transformOrigin = ''; });
+  });
+}
+function bigOpen(card, o = {}) { // o.animate (default true), o.focus (default true: the box)
+  const grid = card && card.closest('[data-cards]'), sec = grid && grid.closest('section');
+  if (!sec) return;
+  const cards = cardsOf(grid), k = cards.indexOf(card);
+  if (big.sec === sec) { bigSwitch(k, o); return; }
+  if (big.sec) bigClose({ animate: false, focus: false });
+  const stage = grid.parentElement, anim = o.animate !== false && !reduced() && !!card.animate;
+  const s0 = stage.getBoundingClientRect(), top0 = sec.getBoundingClientRect().top;
+  const first = anim ? { h: s0.height, rects: cards.map((c) => relTo(c, s0)) } : null;
+  const bv = bigEl(sec, cards);
+  big.sec = sec; big.cards = cards;
+  sec.classList.add('is-big'); // shown first, so the chosen tab can be scrolled into view
+  bigSelect(k, false)();
+  keepTop(sec, top0, bv);
+  if (anim) flipOpen(stage, bv, cards, k, first);
+  if (o.focus !== false) bv.querySelector('.bv-box').focus({ preventScroll: true });
+}
+function bigClose(o = {}) { // o.animate (default true), o.focus (default true: back to the card that was open)
+  const sec = big.sec; if (!sec) return;
+  const bv = sec.querySelector('.bigview'), box = bv.querySelector('.bv-box'), stage = bv.parentElement, cards = big.cards, k = big.i, card = cards[k];
+  const anim = o.animate !== false && !reduced() && !!card.animate;
+  const s0 = stage.getBoundingClientRect(), top0 = sec.getBoundingClientRect().top;
+  const first = anim ? { h: s0.height, box: relTo(box, s0), boxEl: box.cloneNode(true), tabs: Array.from(bv.querySelectorAll('[data-bvtab]')).map((t) => relTo(t, s0)) } : null;
+  big.sec = null; big.cards = [];
+  sec.classList.remove('is-big');
+  box.querySelector('.bv-doc').replaceChildren();
+  fitCards(stage);
+  keepTop(sec, top0, null);
+  if (anim) flipClose(stage, cards, k, first);
+  if (o.focus !== false) (card.querySelector('.ccard-btn') || card).focus({ preventScroll: true }); // the section stays where it is, as when it opened
+}
+function bigSwitch(k, o = {}) { // to card k of the open section; false at the ends
+  if (!big.sec || k < 0 || k >= big.cards.length) return false;
+  if (k === big.i) return true;
+  const doc = big.sec.querySelector('.bv-doc'), apply = bigSelect(k, true);
+  if (o.animate === false) apply(); else swapIn(big.sec.querySelector('.bv-box'), doc, () => doc, apply);
   return true;
 }
-function openReader(card) {
-  if (reader.skipPop) { reader.pending = card; return; } // its last close is still taking back its history entry: open once that is done
-  const grid = card.closest('[data-cards]'); if (!grid) return;
-  const el = readerEl(), cards = Array.from(grid.querySelectorAll(':scope > [data-card]')), sec = grid.closest('section');
-  reader.cards = cards;
-  const tabs = el.querySelector('.reader-tabs');
-  tabs.setAttribute('aria-label', sec && sec.querySelector('h2') ? sec.querySelector('h2').textContent : 'Cards');
-  tabs.innerHTML = cards.map((c, k) => '<button type="button" role="tab" class="chiptab" id="rtab-' + k + '" aria-controls="reader-panel" aria-selected="false" tabindex="-1" data-rtab="' + k + '">' +
-    '<span class="chiptab-n">' + (k + 1) + '</span><span class="chiptab-t"></span></button>').join('');
-  tabs.querySelectorAll('.chiptab-t').forEach((t, k) => { const b = cards[k].querySelector('.ccard-btn'); if (b) t.append(...Array.from(b.cloneNode(true).childNodes)); });
-  el.hidden = false;
-  document.documentElement.style.setProperty('--sbw', Math.max(0, window.innerWidth - document.documentElement.clientWidth) + 'px');
-  document.documentElement.classList.add('reader-open');
-  behindReader().forEach((x) => { x.inert = true; });
-  readerShow(Math.max(0, cards.indexOf(card)));
-  if (!reader.pushed) { // the page's own entry restores no scroll position while the reader is open: closing leaves the page where the last card is
-    try { reader.sr = history.scrollRestoration; history.scrollRestoration = 'manual'; history.pushState({ laReader: true }, ''); reader.pushed = true; }
-    catch (e) { reader.pushed = false; history.scrollRestoration = reader.sr; }
-  }
-  el.querySelector('.reader-body').focus({ preventScroll: true });
+const drawerOpen = () => !sidebar.classList.contains('-translate-x-full') && !isDesktop();
+
+/* ---------- One scroll-direction tracker (LA.LAYOUT.tracker, as the study site's totop.js). After 24 px of scrolling down, past the first
+   80 px, html.bar-away slides the title bar up (phones and tablets; the section nav moves up with it) and html.fab-away tucks the back-to-top
+   button into the right edge; 24 px back up, the top of the page and its end bring both back. The title bar also stays while the drawer is
+   open or the focus is in it. The cap over the top inset never moves ---------- */
+const track = LA.LAYOUT.tracker({ travel: 24, top: 80, end: 8 }), rootEl = document.documentElement;
+const totop = document.createElement('button');
+totop.type = 'button'; totop.className = 'totop'; totop.setAttribute('aria-label', 'Back to top'); totop.title = 'Back to top';
+totop.innerHTML = svg('<path d="M12 19V5.5M5.5 12L12 5.5l6.5 6.5"/>', 'w-5 h-5');
+document.body.append(totop);
+const holdBar = () => drawerOpen() || $('#topbar').contains(document.activeElement);
+function syncBars() { rootEl.classList.toggle('fab-away', track.away); rootEl.classList.toggle('bar-away', track.away && !holdBar()); }
+function onTrack() {
+  trackRaf = 0;
+  track.step(window.scrollY, rootEl.scrollHeight - window.innerHeight);
+  syncBars();
+  totop.classList.toggle('show', window.scrollY > Math.max(300, window.innerHeight * 0.5));
 }
-function closeReader(how) { // how: 'pop' (the back gesture took its entry already), 'nav' (a new page), or none (X, Esc, outside, a link)
-  if (!reader.el || reader.el.hidden) return;
-  reader.el.hidden = true;
-  document.documentElement.classList.remove('reader-open');
-  behindReader().forEach((x) => { x.inert = false; });
-  const card = reader.cards[reader.i];
-  reader.el.querySelector('.reader-doc').replaceChildren();
-  if (how !== 'nav' && card && card.isConnected) { const b = card.querySelector('.ccard-btn'); if (b) b.focus({ preventScroll: true }); card.scrollIntoView({ block: 'nearest' }); }
-  if (reader.pushed) {
-    reader.pushed = false;
-    if (how !== 'pop' && how !== 'nav') { reader.skipPop = true; history.back(); return; }
-    if (how === 'pop') history.scrollRestoration = reader.sr;
-  }
-  if (reader.after) { const f = reader.after; reader.after = null; f(); }
-}
-window.addEventListener('popstate', () => {
-  if (reader.skipPop) { // the entry the reader pushed, taken back by its own close
-    reader.skipPop = false; history.scrollRestoration = reader.sr;
-    if (reader.after) { const f = reader.after; reader.after = null; f(); }
-    if (reader.pending) { const c = reader.pending; reader.pending = null; if (c.isConnected) openReader(c); }
-    return;
-  }
-  if (reader.el && !reader.el.hidden) closeReader('pop');
+let trackRaf = 0, seenY = window.scrollY;
+window.addEventListener('scroll', () => { seenY = window.scrollY; if (!trackRaf) trackRaf = requestAnimationFrame(onTrack); }, { passive: true });
+window.addEventListener('resize', onTrack);
+// The title bar takes the focus even while it is away (Tab, Shift+Tab). The browser has then already scrolled the page to reveal it, before
+// any event: the page goes back where it was, before the next frame is painted, and the bar slides in
+$('#topbar').addEventListener('focusin', () => {
+  if (rootEl.classList.contains('bar-away') && Math.abs(window.scrollY - seenY) > 1) { window.scrollTo({ top: seenY, behavior: 'instant' }); track.jumped(seenY); }
+  syncBars();
 });
-function onReaderClick(e) {
-  if (e.target.closest('[data-reader-close]')) { closeReader(); return; }
-  const t = e.target.closest('[data-rtab]'); if (t) { readerShow(+t.dataset.rtab); return; }
-  const go = e.target.closest('[data-goto]'); // a link to a question type or a rule of the page: close, then glide there
-  if (go && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
-    e.preventDefault(); e.stopPropagation();
-    const target = document.getElementById(go.getAttribute('data-goto'));
-    reader.after = () => { if (target && $('#main').contains(target)) goAnchor(target, true); };
-    closeReader();
-  }
-}
-function onReaderKey(e) {
-  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeReader(); return; } // only the reader: the drawer never sees it
-  if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  if (typing(e.target) || sidewaysScroller(e.target, reader.el)) return;
-  e.preventDefault();
-  const k = reader.i + (e.key === 'ArrowRight' ? 1 : -1);
-  if (readerShow(k) && e.target.matches('[data-rtab]')) reader.el.querySelector('#rtab-' + k).focus();
+$('#topbar').addEventListener('focusout', () => setTimeout(syncBars));
+totop.addEventListener('click', () => {
+  window.scrollTo({ top: 0, behavior: reduced() ? 'instant' : 'smooth' });
+  track.set(false); syncBars();
+  const top = isDesktop() ? $('#sidebar a[href="#/"]') : $('#topbar a[href="#/"]');
+  if (top) top.focus({ preventScroll: true });
+});
+onTrack(); // where the page starts, so the first scroll has a direction
+// A glide made from code (a deep link, a section nav link): on phones and tablets the title bar goes before a glide downwards and comes back
+// before one upwards, so the glide works out its stop with the bars where they will be
+function barFor(el) {
+  if (isDesktop()) return;
+  const y = window.scrollY + el.getBoundingClientRect().top;
+  track.set(y > window.scrollY + 1 && y > 80); syncBars();
 }
 const fullHead = '<div class="full-head" id="full"><h2>The full material</h2><p>The big idea, every rule, every question type, a worked example and practice.</p></div>';
 // The section nav marks the section on screen (aria-current) and keeps its link in view; clicks scroll without leaving the page
@@ -8188,6 +8391,7 @@ function initModule(main) {
     hold = k; mark(k); clearTimeout(holdT); clearTimeout(holdMax);
     holdT = setTimeout(release, 160); holdMax = setTimeout(release, 4000);
     if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+    barFor(el);
     el.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' });
     el.focus({ preventScroll: true });
   };
@@ -8204,7 +8408,8 @@ function initModule(main) {
   };
 }
 
-LA.UI = { card, group, plural, pageHead, btnPrimary, btnGlass, svg, IC, typeset, esc, store, save, render, cardGrid, cardBtn, typeView, selectType, reader: { open: openReader, close: closeReader } };
+LA.UI = { card, group, plural, pageHead, btnPrimary, btnGlass, svg, IC, typeset, esc, store, save, render, cardGrid, cardBtn, typeView, selectType, fitCards,
+  big: { open: bigOpen, close: bigClose, show: bigSwitch, state: () => ({ sec: big.sec ? big.sec.id : null, i: big.i }) }, track };
 
 /* ---------- Practice problems ---------- */
 const current = {}, lastKey = {};
@@ -8258,27 +8463,35 @@ function navButtons(m) {
 }
 
 /* ---------- Router (the routes themselves are LA.ROUTE, in la-overview) ---------- */
-// A deep link lands on its card: a question type is shown in its one-box view, any <details> around a card opens; then it scrolls there and pulses once
+// A deep link lands on its card: a card of a grid opens in its section's big view, a question type is shown in its one-box view, any
+// <details> around a card opens; then it scrolls there and pulses once
 function goAnchor(el, inPage) { // inPage: a link on the same page, so the glide starts from where the reader is
-  if (el.tagName === 'DETAILS') el.open = true;
-  for (let p = el.parentElement; p; p = p.parentElement) if (p.tagName === 'DETAILS') p.open = true;
-  const tv = el.classList.contains('type-box') && el.closest('[data-tview]');
-  if (tv && !tv.classList.contains('is-all')) selectType(tv, Array.from(tv.querySelectorAll('.type-box')).indexOf(el));
-  refit(el);
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let land = el, mark = el;
+  if (el.matches('[data-card]') && el.closest('[data-cards]')) {
+    bigOpen(el, { animate: false, focus: false });
+    land = el.closest('section').querySelector('.bigview'); mark = land.querySelector('.bv-box');
+  } else {
+    if (el.tagName === 'DETAILS') el.open = true;
+    for (let p = el.parentElement; p; p = p.parentElement) if (p.tagName === 'DETAILS') p.open = true;
+    const tv = el.classList.contains('type-box') && el.closest('[data-tview]');
+    if (tv && !tv.classList.contains('is-all')) selectType(tv, Array.from(tv.querySelectorAll('.type-box')).indexOf(el));
+  }
+  refit(mark);
+  const still = reduced();
   if (!inPage) window.scrollTo(0, 0);
-  if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
-  el.classList.add('la-target');
-  el.focus({ preventScroll: true });
-  el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
-  el.classList.remove('la-pulse'); void el.offsetWidth; el.classList.add('la-pulse'); // with reduced motion: a still highlighted border
-  if (!still) el.addEventListener('animationend', function done(e) { if (e.target === el) { el.classList.remove('la-pulse'); el.removeEventListener('animationend', done); } });
+  if (!mark.hasAttribute('tabindex')) mark.setAttribute('tabindex', '-1');
+  mark.classList.add('la-target');
+  mark.focus({ preventScroll: true });
+  barFor(land);
+  land.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+  mark.classList.remove('la-pulse'); void mark.offsetWidth; mark.classList.add('la-pulse'); // with reduced motion: a still highlighted border
+  if (!still) mark.addEventListener('animationend', function done(e) { if (e.target === mark) { mark.classList.remove('la-pulse'); mark.removeEventListener('animationend', done); } });
 }
 let labCleanup = null;
 const labUI = (id) => (LA.LABUI && LA.LABUI[id]) || null;
 function render() {
   if (labCleanup) { try { labCleanup(); } catch (e) { /* the lab is gone anyway */ } labCleanup = null; }
-  closeReader('nav');
+  big.sec = null; big.cards = []; // a new page: no big view open
   const r = LA.ROUTE.parse(location.hash), main = $('#main');
   let html, title = 'CLA1 Linear Algebra · Study app';
   if (r.page === 'home') html = homePage();
@@ -8298,7 +8511,7 @@ function render() {
   if (r.page === 'module' && C[r.id]) { if (!current[r.id]) newProblem(r.id); else renderProblem(r.id); }
   typeset(main);
   if (r.page === 'home' && LA.MAPUI) labCleanup = LA.MAPUI.init(main) || null;
-  if (r.page === 'module' && C[r.id]) labCleanup = initModule(main);
+  if (r.page === 'module' && C[r.id]) { labCleanup = initModule(main); watchCards(main); }
   if (r.page === 'lab' && labUI(r.id)) labCleanup = labUI(r.id).init(main) || null;
   if (r.page === 'exam' && LA.EXAMUI) labCleanup = LA.EXAMUI.init(main) || null;
   if (r.page === 'quizzes' && LA.QUIZUI) labCleanup = LA.QUIZUI.init(main, r.sub) || null;
@@ -8339,29 +8552,62 @@ document.addEventListener('click', (e) => {
     if (tv) showAllTypes(tv, !tv.classList.contains('is-all'));
   }
 });
-// A click on a card opens it in the reader, unless it was on a link or a control inside it, or ended a text selection
+// A click on a card, or on its Show more, opens it in its section's big view, unless the click was on a link or a control inside it, or ended
+// a text selection
+let clickBig = null; // the section open when the click began: a click that opened another one never closes it again
+document.addEventListener('click', () => { clickBig = big.sec; }, true);
 document.addEventListener('click', (e) => {
   const card = e.target.closest('[data-card]');
-  if (!card || !$('#main').contains(card) || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-  if (e.target.closest('a, button:not(.ccard-btn), input, select, textarea, summary, label')) return;
+  if (!card || !card.closest('[data-cards]') || !$('#main').contains(card) || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  if (!e.target.closest('[data-more]') && e.target.closest('a, button:not(.ccard-btn), input, select, textarea, summary, label')) return;
   const sel = window.getSelection && window.getSelection();
   if (sel && !sel.isCollapsed && card.contains(sel.anchorNode)) return;
-  openReader(card);
+  bigOpen(card);
+});
+// The big view's tabs, its < and >, and X; a click anywhere outside the open section closes it
+document.addEventListener('click', (e) => {
+  if (!big.sec) return;
+  const t = e.target.closest('[data-bvtab], [data-bvnav], [data-bvclose]');
+  if (t && big.sec.contains(t)) {
+    if (t.hasAttribute('data-bvclose')) { bigClose(); return; }
+    const k = t.dataset.bvtab != null ? +t.dataset.bvtab : big.i + +t.dataset.bvnav;
+    if (bigSwitch(k) && t.classList.contains('is-edge')) big.sec.querySelector('[data-bvtab="' + k + '"]').focus(); // the button just hid itself
+    return;
+  }
+  if (big.sec === clickBig && document.contains(e.target) && !big.sec.contains(e.target)) { // the focus goes back to the card, unless the click took it to a control
+    const ae = document.activeElement;
+    bigClose({ focus: !ae || ae === document.body || ae === $('#main') || big.sec.contains(ae) });
+  }
+});
+// Esc closes the big view and stops there (in the capture phase, so the drawer's own Esc never sees it); an open drawer keeps its Esc
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !big.sec || drawerOpen()) return;
+  e.preventDefault(); e.stopPropagation();
+  bigClose();
+}, true);
+// ← and → switch the big view's card while the focus is inside its section (on a tab the focus follows)
+document.addEventListener('keydown', (e) => {
+  if (!big.sec || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (!big.sec.contains(e.target) || typing(e.target) || sidewaysScroller(e.target, big.sec)) return;
+  const k = big.i + (e.key === 'ArrowRight' ? 1 : -1);
+  if (!bigSwitch(k)) return;
+  e.preventDefault();
+  if (e.target.matches('[data-bvtab]') || (e.target.matches('.tab-nav') && e.target.classList.contains('is-edge'))) big.sec.querySelector('[data-bvtab="' + k + '"]').focus();
 });
 // The question types' tabs, < and >, and the arrow keys while the focus is inside their section
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-ttab], [data-tnav]'); if (!t) return;
   const tv = t.closest('[data-tview]'); if (!tv) return;
-  if (t.dataset.ttab != null) { selectType(tv, +t.dataset.ttab); return; }
+  if (t.dataset.ttab != null) { selectType(tv, +t.dataset.ttab, true); return; }
   const k = curType(tv) + +t.dataset.tnav;
-  if (selectType(tv, k) && t.classList.contains('is-edge')) tv.querySelector('[data-ttab="' + k + '"]').focus(); // the button just hid itself
+  if (selectType(tv, k, true) && t.classList.contains('is-edge')) tv.querySelector('[data-ttab="' + k + '"]').focus(); // the button just hid itself
 });
 document.addEventListener('keydown', (e) => {
   if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
   const sec = e.target.closest && e.target.closest('section'), tv = sec && sec.querySelector('[data-tview]');
   if (!tv || tv.classList.contains('is-all') || typing(e.target) || sidewaysScroller(e.target, sec)) return;
   const k = curType(tv) + (e.key === 'ArrowRight' ? 1 : -1);
-  if (!selectType(tv, k)) return;
+  if (!selectType(tv, k, true)) return;
   e.preventDefault();
   // the focus follows: from a tab to the new tab, from inside the box that went to the new box, from a < or > that hid itself to the new tab
   if (e.target.matches('[data-ttab]') || (e.target.matches('.tview-nav') && e.target.classList.contains('is-edge'))) tv.querySelector('[data-ttab="' + k + '"]').focus();
