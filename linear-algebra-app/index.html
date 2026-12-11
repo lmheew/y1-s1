@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FAFAFA">
 <title>CLA1 Linear Algebra · Study app</title>
 <meta name="description" content="Unofficial exam-prep app for the Linear Algebra half of CLA1: rules, question types, worked examples and practice with exact answers.">
 <script>
@@ -12,6 +13,11 @@
     try { t = (JSON.parse(localStorage.getItem('cla1-la-app') || '{}') || {}).theme || null; } catch (e) { t = null; }
     var dark = t ? t === 'dark' : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
     if (dark) document.documentElement.classList.add('dark');
+    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#08080A' : '#FAFAFA'); // the bars' colour
+    // the Home Screen app: its status bar lies over the top of the page, so the bars leave room for it (--sat)
+    var ios = window.navigator.standalone === true, app = ios || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    if (app) document.documentElement.classList.add('is-app');
+    if (ios) document.documentElement.classList.add('is-ios');
   })();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
@@ -43,10 +49,17 @@
     --fg-faint: #71717A;           /* the faintest text (4.8:1 on white) */
     --line: rgba(0, 0, 0, .08);    /* hairlines */
     --line-strong: rgba(0, 0, 0, .16);
-    --card: #FFFFFF;
-    --card-shadow: 0 1px 2px rgba(0, 0, 0, .04);
-    --inset-bg: #FAFAFA;           /* a box inside a card */
+    --card: #FFFFFF;               /* one level of cards: a card never holds another card */
+    --card-line: rgba(0, 0, 0, .05);  /* a barely visible hairline: the soft shadow gives the depth */
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 6px 20px -8px rgba(0, 0, 0, .10);
+    --card-shadow-hover: 0 1px 2px rgba(0, 0, 0, .05), 0 12px 28px -10px rgba(0, 0, 0, .16); /* links and map nodes only */
+    --well: #F4F4F5;               /* a borderless tinted area inside a card (a question, a step list, an example) */
+    --answer-well: #F3F2FD;        /* an answer inside a card */
+    --btn2-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+    --inset-bg: #FAFAFA;           /* controls and chips (selects, inline code, icon chips) */
     --bar: rgba(250, 250, 250, .86);
+    --bar-rgb: 250, 250, 250;      /* the bars' colour, solid: the status bar's in the Home Screen app (.sb-edge) and theme-color */
+    --sat: 0px;                    /* room for the status bar above the bars: only in the Home Screen app (html.is-app) */
     --sidebar-bg: #FFFFFF;
     --accent: #4F46E5;
     --accent-ink: #4338CA;         /* accent text */
@@ -65,10 +78,11 @@
     --wire: rgba(24, 24, 27, .22);
     --wire-hot: #4F46E5;
     --node: #FFFFFF;
-    --node-line: rgba(0, 0, 0, .08);
-    --node-line-hover: rgba(0, 0, 0, .22);
-    --node-shadow: 0 1px 2px rgba(0, 0, 0, .04);
-    --pop-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 16px 40px -16px rgba(0, 0, 0, .22);
+    --node-line: rgba(0, 0, 0, .05);
+    --node-line-hover: rgba(0, 0, 0, .12);
+    --node-shadow: var(--card-shadow);
+    --node-shadow-hover: var(--card-shadow-hover);
+    --pop-shadow: 0 2px 6px rgba(0, 0, 0, .06), 0 18px 44px -14px rgba(0, 0, 0, .26); /* a little stronger: the search list and the zoom buttons */
     --btn1-bg: #18181B; --btn1-fg: #FFFFFF; --btn1-hover: #27272A;
     --btn2-bg: #FFFFFF; --btn2-fg: #52525B; --btn2-hover-fg: #18181B; --btn2-line: rgba(0, 0, 0, .1); --btn2-line-hover: rgba(0, 0, 0, .22);
     --ease: cubic-bezier(0.16, 1, 0.3, 1);
@@ -81,10 +95,16 @@
     --fg-faint: #A1A1AA;
     --line: rgba(255, 255, 255, .08);
     --line-strong: rgba(255, 255, 255, .16);
-    --card: linear-gradient(180deg, rgba(255, 255, 255, .04) 0%, rgba(255, 255, 255, .01) 100%);
-    --card-shadow: none;
+    --card: #121215;               /* a little lighter than the page */
+    --card-line: rgba(255, 255, 255, .05);
+    --card-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 1px 2px rgba(0, 0, 0, .5), 0 8px 24px -12px rgba(0, 0, 0, .8); /* a top highlight and a dark drop shadow */
+    --card-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, .07), 0 2px 4px rgba(0, 0, 0, .5), 0 16px 32px -12px rgba(0, 0, 0, .9);
+    --well: #0C0C0F;
+    --answer-well: #1B1C26;
+    --btn2-shadow: none;
     --inset-bg: #0C0C0E;
     --bar: rgba(8, 8, 10, .84);
+    --bar-rgb: 8, 8, 10;
     --sidebar-bg: #09090B;
     --accent: #818CF8;
     --accent-ink: #A5B4FC;
@@ -102,15 +122,28 @@
     --dot: rgba(255, 255, 255, .07);
     --wire: rgba(255, 255, 255, .15);
     --wire-hot: rgba(129, 140, 248, .85);
-    --node: #0C0C0E;
-    --node-line: rgba(255, 255, 255, .1);
-    --node-line-hover: rgba(255, 255, 255, .3);
-    --node-shadow: none;
-    --pop-shadow: 0 0 0 1px rgba(255, 255, 255, .02), 0 20px 48px -12px rgba(0, 0, 0, .8);
+    --node: #121215;
+    --node-line: rgba(255, 255, 255, .06);
+    --node-line-hover: rgba(255, 255, 255, .2);
+    --node-shadow: var(--card-shadow);
+    --node-shadow-hover: var(--card-shadow-hover);
+    --pop-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 0 1px rgba(255, 255, 255, .02), 0 24px 52px -12px rgba(0, 0, 0, .9);
     --btn1-bg: #FAFAFA; --btn1-fg: #09090B; --btn1-hover: #FFFFFF;
     --btn2-bg: rgba(255, 255, 255, .03); --btn2-fg: #A1A1AA; --btn2-hover-fg: #F4F4F5; --btn2-line: rgba(255, 255, 255, .1); --btn2-line-hover: rgba(255, 255, 255, .24);
   }
   html { -webkit-text-size-adjust: 100%; }
+  html.is-app { --sat: env(safe-area-inset-top, 0px); }
+  html.is-app.is-ios { --sat: max(env(safe-area-inset-top, 0px), 24px); } /* iPadOS may report an inset of 0 under its 24 px status bar */
+  @media (orientation: landscape) and (max-width: 1023px) { html.is-app.is-ios { --sat: env(safe-area-inset-top, 0px); } } /* an iPhone held sideways has no status bar */
+  #topbar { padding-top: var(--sat); height: calc(3.5rem + var(--sat)); }
+  #sidebar > :first-child { padding-top: calc(1.25rem + var(--sat)); }
+  @media (min-width: 1024px) { #main { padding-top: calc(1.5rem + var(--sat)); } }
+  #qz-bar, #ex-bar { top: calc(4.25rem + var(--sat)); }
+  @media (min-width: 1024px) { #qz-bar, #ex-bar { top: calc(.75rem + var(--sat)); } }
+  /* iOS and iPadOS 26+ blur the page under a Home Screen app's status bar unless a fixed, full-width box more than 10 px tall
+     sits at the top edge; they then fill the status bar with its colour. This strip paints nothing (as on the study site). */
+  .sb-edge { position: fixed; top: 0; left: 0; right: 0; height: 12px; z-index: 2147483647; pointer-events: none;
+    background-color: rgb(var(--bar-rgb)); -webkit-background-clip: text; background-clip: text; }
   body { background: var(--bg); color: var(--fg); overflow-x: hidden; }
 
   /* Two inks: running text in --fg, headings, bold text and maths in --fg-strong.
@@ -124,7 +157,7 @@
   .btn-1, .btn-2 { transition: background-color .3s var(--ease), border-color .3s var(--ease), color .3s var(--ease), transform .3s var(--ease), box-shadow .3s var(--ease); }
   .btn-1 { background: var(--btn1-bg); color: var(--btn1-fg); border: 1px solid transparent; box-shadow: 0 1px 2px rgba(0, 0, 0, .1); }
   .btn-1:hover { background: var(--btn1-hover); transform: translateY(-1px); }
-  .btn-2 { background: var(--btn2-bg); color: var(--btn2-fg); border: 1px solid var(--btn2-line); box-shadow: var(--card-shadow); }
+  .btn-2 { background: var(--btn2-bg); color: var(--btn2-fg); border: 1px solid var(--btn2-line); box-shadow: var(--btn2-shadow); }
   .btn-2:hover { color: var(--btn2-hover-fg); border-color: var(--btn2-line-hover); transform: translateY(-1px); }
   .btn-2[aria-pressed="true"] { color: var(--fg-strong); border-color: var(--accent-line); }
   .btn-1:active, .btn-2:active { transform: none; }
@@ -132,17 +165,26 @@
   .icon-chip { background: var(--inset-bg); border: 1px solid var(--line); color: var(--fg-strong); }
   .logo-chip { background: var(--btn1-bg); color: var(--btn1-fg); }
 
-  /* Surfaces: cards, bars, boxes inside cards, answer callouts, notes */
-  .glass { background: var(--card); border: 1px solid var(--line); box-shadow: var(--card-shadow); }
+  /* Surfaces: cards, bars, boxes inside cards, answer callouts, notes.
+     One level of cards: a section is flat (its heading on the page) and its items are cards (.glass); a section of running text is one card.
+     Inside a card, a box is a borderless tinted well: no border and no shadow, so nothing sits inside two bordered boxes. */
+  .glass { background: var(--card); border: 1px solid var(--card-line); box-shadow: var(--card-shadow); }
+  a.glass, button.glass { transition: transform .3s var(--ease), box-shadow .3s var(--ease), border-color .3s var(--ease); }
+  a.glass:hover, a.glass:focus-visible, button.glass:hover { transform: translateY(-1px); box-shadow: var(--card-shadow-hover); }
   .glass-bar { background: var(--bar); border-color: var(--line); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); }
   #sidebar.glass-bar { background: var(--sidebar-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .inset { background: var(--inset-bg); border: 1px solid var(--line); }
   .tint { background: var(--answer-bg); border: 1px solid var(--answer-line); box-shadow: var(--answer-glow); }
   .warn { background: var(--warn-bg); border: 1px solid var(--warn-line); }
   .bad { background: var(--bad-bg); border: 1px solid var(--bad-line); }
+  .glass :is(.inset, .tint, .warn, .bad, .sc-ex):not(button, select, input, textarea) { border-color: transparent; box-shadow: none; }
+  .glass :is(.inset, .sc-ex):not(button, select, input, textarea) { background: var(--well); }
+  .glass .tint:not(button) { background: var(--answer-well); }
+  .glass .mcode { border-color: transparent transparent transparent var(--accent); background: var(--well); } /* only the accent rule on its left */
+  .glass .mout { border-style: solid; border-color: transparent transparent transparent var(--fg-faint); }
 
-  /* Maths never widens the page: wide formulas scroll in their own box */
-  .katex-display { overflow-x: auto; overflow-y: hidden; padding: .35rem .1rem; margin: .55rem 0; }
+  /* Maths never widens the page: wide formulas scroll in their own box. Formulas stay full size; only the space around them is tighter. */
+  .katex-display { overflow-x: auto; overflow-y: hidden; padding: .1rem; margin: .2rem 0; }
   .katex-display > .katex { text-align: left; }
   .scroll-x { overflow-x: auto; overflow-y: hidden; max-width: 100%; }
   .step { overflow-x: auto; overflow-y: hidden; }
@@ -153,10 +195,10 @@
   .katex-display::-webkit-scrollbar-thumb, .scroll-x::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 99px; }
 
   /* Running text. :where() keeps these weaker than any Tailwind utility on the same element. */
-  :where(.prose-la) p { margin: .5rem 0; line-height: 1.65; }
-  :where(.prose-la) ul { list-style: disc; padding-left: 1.25rem; margin: .4rem 0; }
-  :where(.prose-la) ol { list-style: decimal; padding-left: 1.4rem; margin: .4rem 0; }
-  :where(.prose-la) li { margin: .28rem 0; line-height: 1.6; padding-left: .1rem; }
+  :where(.prose-la) p { margin: .35rem 0; line-height: 1.6; }
+  :where(.prose-la) ul { list-style: disc; padding-left: 1.25rem; margin: .3rem 0; }
+  :where(.prose-la) ol { list-style: decimal; padding-left: 1.4rem; margin: .3rem 0; }
+  :where(.prose-la) li { margin: .15rem 0; line-height: 1.6; padding-left: .1rem; }
   :where(.prose-la) li::marker { color: var(--fg-faint); }
   :where(.prose-la) strong { font-weight: 650; }
   :where(.prose-la) code, code.inl { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; color: var(--strong, var(--fg-strong));
@@ -170,11 +212,14 @@
 
   /* Numbered solution steps */
   ol.steps { counter-reset: st; list-style: none; padding: 0; margin: 0; }
-  ol.steps > li { counter-increment: st; position: relative; padding: .55rem .75rem .55rem 2.6rem; border-radius: .85rem; margin: .45rem 0; }
-  ol.steps > li::before { content: counter(st); position: absolute; left: .7rem; top: .62rem; width: 1.45rem; height: 1.45rem;
+  ol.steps > li { counter-increment: st; position: relative; padding: .4rem .6rem .4rem 2.4rem; border-radius: .75rem; margin: .3rem 0; }
+  ol.steps > li::before { content: counter(st); position: absolute; left: .55rem; top: .5rem; width: 1.45rem; height: 1.45rem;
     border-radius: 99px; display: grid; place-items: center; font-size: .75rem; font-weight: 700;
     background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-line); }
-  @media (max-width: 639px) { ol.steps > li { padding-left: 2.3rem; padding-right: .6rem; } ol.steps > li::before { left: .5rem; } } /* phones: more room for formulas */
+  @media (max-width: 639px) { /* phones: the number runs in beside the step's first line, so its formulas get the whole width */
+    ol.steps > li { padding: .3rem 0; }
+    ol.steps > li::before { position: static; float: left; margin: .1rem .5rem 0 0; }
+  }
 
   #main:focus { outline: none; }
   .glue { white-space: nowrap; } /* inline maths and the punctuation after it */
@@ -217,7 +262,7 @@
 
   /* ---------- Overview: the study map ---------- */
   #main.is-wide { max-width: none; }
-  @media (min-width: 1024px) { #main.is-wide { padding-top: 1.75rem; padding-left: 2rem; padding-right: 2rem; } }
+  @media (min-width: 1024px) { #main.is-wide { padding-top: calc(1.75rem + var(--sat)); padding-left: 2rem; padding-right: 2rem; } }
   .ov-canvas { position: relative; margin-top: 1.25rem; }
   .ov-top { position: relative; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem .625rem; }
   .ov-searchwrap { position: relative; flex: 1 1 18rem; max-width: 40rem; min-width: 0; }
@@ -231,7 +276,7 @@
   .ov-kbd { flex: none; font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: .3rem .4rem; border-radius: .375rem;
     border: 1px solid var(--line-strong); background: var(--inset-bg); color: var(--fg); white-space: nowrap; }
   .ov-pill { flex: none; display: inline-flex; align-items: center; gap: .375rem; height: 2rem; padding: 0 .75rem; border-radius: 99px; font-size: 12px; font-weight: 500;
-    background: var(--node); border: 1px solid var(--node-line); color: var(--fg); box-shadow: var(--node-shadow); white-space: nowrap; }
+    background: var(--node); border: 1px solid var(--node-line); color: var(--fg); box-shadow: var(--card-shadow); white-space: nowrap; }
   .ov-pill b { color: var(--fg-strong); font-weight: 600; }
   .ov-results { position: absolute; left: 0; right: 0; top: calc(100% + .375rem); max-height: min(60vh, 28rem); overflow-y: auto; overscroll-behavior: contain;
     padding: .375rem; border-radius: .75rem; background: var(--node); border: 1px solid var(--node-line); box-shadow: var(--pop-shadow); text-align: left; }
@@ -250,7 +295,7 @@
   .mnode { position: relative; display: flex; flex-direction: column; gap: .5rem; padding: .75rem .8rem .7rem; border-radius: .75rem; min-width: 0;
     background: var(--node); border: 1px solid var(--node-line); box-shadow: var(--node-shadow); color: var(--fg); text-decoration: none; -webkit-tap-highlight-color: transparent;
     transition: transform .3s var(--ease), border-color .3s var(--ease), box-shadow .3s var(--ease), opacity .3s var(--ease); }
-  .mnode:hover, .mnode:focus-visible { transform: translateY(-2px); border-color: var(--node-line-hover); }
+  .mnode:hover, .mnode:focus-visible { transform: translateY(-2px); border-color: var(--node-line-hover); box-shadow: var(--node-shadow-hover); }
   .mnode:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .mnode-ic { flex: none; width: 28px; height: 28px; color: var(--fg); transition: color .3s var(--ease); }
   .mnode:hover .mnode-ic, .mnode:focus-visible .mnode-ic, .mnode.is-rel .mnode-ic { color: var(--accent); }
@@ -272,13 +317,13 @@
   .ov-col-n { margin: .2rem 0 0; font-size: 12px; line-height: 1.3; color: var(--fg-strong); font-weight: 500; }
   .ov-col-d { margin: .2rem 0 0; font-size: 11px; line-height: 1.35; color: var(--fg); }
   .ov-zbtn { width: 2.25rem; height: 2.25rem; display: grid; place-items: center; border-radius: .5rem; background: var(--node); border: 1px solid var(--node-line);
-    color: var(--fg); box-shadow: var(--node-shadow); transition: color .3s var(--ease), border-color .3s var(--ease); }
+    color: var(--fg); box-shadow: var(--pop-shadow); transition: color .3s var(--ease), border-color .3s var(--ease); }
   .ov-zbtn:hover { color: var(--fg-strong); border-color: var(--node-line-hover); }
   .ov-after { max-width: 56rem; margin: 0 auto; }
 
   /* From 768 px: a canvas with a dot grid; the nodes and the wires share one transformed layer */
   @media (min-width: 768px) {
-    .ov-canvas { height: clamp(31rem, calc(100svh - 10.5rem), 56rem); overflow: hidden; border: 1px solid var(--line); border-radius: 1rem; cursor: grab; touch-action: pan-y;
+    .ov-canvas { height: clamp(31rem, calc(100svh - 10.5rem - var(--sat)), 56rem); overflow: hidden; border: 1px solid var(--line); border-radius: 1rem; cursor: grab; touch-action: pan-y;
       background-color: var(--bg); background-image: radial-gradient(circle, var(--dot) 1px, transparent 1.3px);
       background-size: var(--grid, 20px) var(--grid, 20px); background-position: var(--gx, 0px) var(--gy, 0px); }
     .ov-canvas.is-panning { cursor: grabbing; }
@@ -310,81 +355,152 @@
     .ov-stage + .ov-stage::before { content: ''; display: block; width: 1px; height: 1.75rem; margin: .5rem auto; background: var(--line-strong); }
   }
 
-  /* ---------- Module pages: the sticky section nav, the 80/20 layer (Core 20%, Exam shortcuts, Fast checks), question types as a flow ---------- */
-  .mpage [id] { scroll-margin-top: 7.5rem; } /* below the phone's top bar and the section nav */
-  @media (min-width: 1024px) { .mpage [id] { scroll-margin-top: 4.75rem; } }
-  .secnav { position: sticky; top: 3.5rem; z-index: 20; margin: 1.25rem -1rem 0; padding: .5rem 1rem; background: var(--bar); border-bottom: 1px solid var(--line);
+  /* ---------- Sections: flat, with the heading (icon and title) on the page; their items are cards. A section of running text is one card. ---------- */
+  .sec { margin-top: 1rem; min-width: 0; }  /* 16 px between sections */
+  .sec-h { display: flex; align-items: center; gap: .625rem; margin: 0; font-size: 1.0625rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.02em; }
+  .sec-h .icon-chip { width: 1.75rem; height: 1.75rem; border-radius: .5rem; }
+  .sec-hrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .75rem; }
+  .sec-hrow > .sec-h { flex: 1 1 14rem; min-width: 0; }
+  .sec-b { margin-top: .5rem; min-width: 0; font-size: 15px; }
+  .sec-intro { margin: 0 0 .5rem !important; }
+  .sec-card { margin-top: .5rem; padding: .875rem; border-radius: 1rem; min-width: 0; font-size: 15px; }
+  @media (min-width: 640px) { .sec-b, .sec-card { margin-top: .625rem; } .sec-intro { margin-bottom: .625rem !important; } .sec-card { padding: 1.25rem; } }
+  .sec-card > :first-child, .sec-b > :first-child { margin-top: 0; }
+  .sec-card > :last-child, .sec-b > :last-child { margin-bottom: 0; }
+  .sec-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+  @media (min-width: 640px) { .sec-list { gap: .625rem; } }
+  /* option cards (a choice of template, mode or exam): the chosen one has an accent edge */
+  .opt { display: block; width: 100%; text-align: left; border-radius: 1rem; padding: .75rem 1rem; min-width: 0; }
+  .opt[aria-pressed="true"] { border-color: var(--accent); box-shadow: var(--card-shadow), 0 0 0 1px var(--accent); }
+  .opt[aria-pressed="true"]:hover { box-shadow: var(--card-shadow-hover), 0 0 0 1px var(--accent); }
+  /* a typed answer in a quiz: a well, tinted green or red once it is marked */
+  .kw { min-width: 0; padding: .75rem; border-radius: .75rem; }
+  .glass .kw.kw-ok { background: rgba(16, 185, 129, .08); }
+  .glass .kw.kw-bad { background: rgba(244, 63, 94, .07); }
+  html.dark .glass .kw.kw-ok { background: rgba(52, 211, 153, .09); }
+  html.dark .glass .kw.kw-bad { background: rgba(251, 113, 133, .09); }
+
+  /* ---------- Module pages: a short header, the sticky section nav, the 80/20 layer (Core 20%, Exam shortcuts, Fast checks), question types as a flow ---------- */
+  @media (max-width: 639px) { #main { padding-left: .75rem; padding-right: .75rem; } } /* phones: 12 px margins, like the top bar's */
+  @media (min-width: 1280px) { #main.is-mod { max-width: 64rem; } } /* room for the two columns */
+  .mpage [id] { scroll-margin-top: calc(7rem + var(--sat)); } /* below the phone's top bar and the section nav */
+  @media (min-width: 1024px) { .mpage [id] { scroll-margin-top: calc(3.75rem + var(--sat)); } } /* the nav (45 px) and the 16 px above a section: the nav stays stuck at the top */
+  .mhead-row { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+  .mhead .mdone { flex: none; }
+  .mintro-wrap { margin-top: .5rem; }
+  .mintro { margin: 0; }
+  .mmore { display: none; }
+  @media (max-width: 639px) { /* phones: Mark complete is a small round button beside the title, and the intro shows two lines with More */
+    .mhead .mdone { width: 2.75rem; height: 2.75rem; padding: 0; justify-content: center; }
+    .mhead .mdone-t { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    .mintro-wrap { display: flex; align-items: flex-end; gap: .25rem; }
+    .mintro-wrap:not(.is-open) .mintro { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+    .mintro-wrap.is-open { display: block; }
+    .mmore:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; gap: .15rem; flex: none; min-height: 2.75rem; min-width: 2.75rem; padding: 0 .2rem 0 .45rem; margin: 0 -.2rem -.6rem 0;
+      font-size: 13px; font-weight: 600; color: var(--accent-ink); border-radius: .75rem; }
+    .mintro-wrap.is-open .mmore { margin: .1rem 0 -.6rem -.45rem; }
+    .mmore .chev { transition: transform .2s ease; }
+    .mintro-wrap.is-open .mmore .chev { transform: rotate(180deg); }
+  }
+  .secnav { position: sticky; top: calc(3.5rem + var(--sat)); z-index: 20; margin: .75rem -.75rem 0; padding: 0 .75rem; background: var(--bar); border-bottom: 1px solid var(--line);
     -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); }
   @media (min-width: 640px) { .secnav { margin-left: -1.5rem; margin-right: -1.5rem; padding-left: 1.5rem; padding-right: 1.5rem; } }
-  @media (min-width: 1024px) { .secnav { top: 0; } }
-  .secnav-in { position: relative; display: flex; gap: .25rem; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  @media (min-width: 1024px) { .secnav { top: var(--sat); } }
+  .secnav-in { position: relative; display: flex; gap: .125rem; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
   .secnav-in::-webkit-scrollbar { display: none; }
-  .secnav a { flex: none; display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0 .8rem; border-radius: 99px; font-size: 13px; font-weight: 500;
-    color: var(--fg); white-space: nowrap; text-decoration: none; transition: color .3s var(--ease), background-color .3s var(--ease), box-shadow .3s var(--ease); }
+  /* each link is a 44 px tap target; its pill is drawn smaller inside it */
+  .secnav a { position: relative; isolation: isolate; flex: none; display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 .8rem; font-size: 13px; font-weight: 500;
+    color: var(--fg); white-space: nowrap; text-decoration: none; transition: color .3s var(--ease); }
+  .secnav a::before { content: ''; position: absolute; inset: .375rem 0; z-index: -1; border-radius: 99px; transition: background-color .3s var(--ease), box-shadow .3s var(--ease); }
   .secnav a:hover { color: var(--fg-strong); }
-  .secnav a[aria-current="true"] { color: var(--accent-ink); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); }
+  .secnav a[aria-current="true"] { color: var(--accent-ink); }
+  .secnav a[aria-current="true"]::before { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); }
   .secnav a:focus-visible { outline-offset: -2px; }
   .mlbl { margin: 0; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--fg); }
   .mlbl-in { display: block; margin-bottom: .15rem; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--accent-ink); }
-  .core-list { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
-  .core-list > li.core-item { margin: 0; padding: 1rem 1.1rem; }
-  .core-item { min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .875rem; border-radius: 1rem; background: var(--inset-bg); border: 1px solid var(--line); }
+  .core-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+  .core-list > li.core-item { margin: 0; padding: .875rem; }
+  .core-item { min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .75rem; border-radius: 1rem; }
   .core-n, .num-chip { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; flex: none; border-radius: .5rem; border: 1px solid var(--line-strong);
     font-size: 12px; font-weight: 700; color: var(--fg-strong); font-variant-numeric: tabular-nums; }
   .core-t, .sc-t { margin: .1rem 0 0; font-size: 15.5px; font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; }
   .sc-t { display: flex; align-items: center; gap: .5rem; margin: 0; }
-  .core-l { margin: .3rem 0 0; }
-  .core-f .katex-display { margin: .5rem 0 .3rem; }
-  .core-why { margin: .4rem 0 0; font-size: 13.5px; line-height: 1.55; }
-  .core-go { display: inline-flex; align-items: center; gap: .35rem; margin-top: .6rem; font-size: 13px; font-weight: 600; line-height: 1.4; color: var(--accent-ink); text-decoration: none; }
+  .core-l { margin: .25rem 0 0; }
+  .core-f .katex-display { margin: .35rem 0 .2rem; }
+  /* "Why this matters": a footnote of two lines or so, its label run in, with the link to the full rule after it */
+  .core-why { margin: .35rem 0 0; font-size: 13px; line-height: 1.5; color: var(--fg-faint); }
+  .core-why .mlbl-in { display: inline; margin: 0 .35rem 0 0; font-size: 10.5px; color: var(--fg); }
+  .core-go { display: inline; font-size: 13px; font-weight: 600; color: var(--accent-ink); text-decoration: none; }
+  .core-go svg { display: inline; margin-left: .2rem; vertical-align: -.15em; }
   .core-go:hover span { text-decoration: underline; text-underline-offset: 3px; }
-  .sc-list, .ck-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; margin-top: 1rem; }
-  .sc-item, .ck-item { min-width: 0; padding: 1rem 1.1rem; border-radius: 1rem; background: var(--inset-bg); border: 1px solid var(--line); }
-  .ck-item > p { margin-top: .45rem !important; }
+  .sc-list, .ck-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+  .sc-item, .ck-item { min-width: 0; padding: .875rem; border-radius: 1rem; }
+  .ck-item > p { margin-top: .35rem !important; }
   .ck-ic { display: grid; place-items: center; width: 1.375rem; height: 1.375rem; flex: none; border-radius: 99px; border: 1px solid var(--accent-line); color: var(--accent-ink); }
-  .sc-dl { margin: .5rem 0 0; display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 1rem; }
-  .sc-dl dt { margin-top: .6rem; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--fg); }
+  /* a shortcut's labels run in: each opens its line; only the example's label stands above it */
+  .sc-dl { margin: .35rem 0 0; }
+  .sc-dl dt { float: left; clear: left; margin: .45rem .5rem 0 0; font-size: 10.5px; font-weight: 600; line-height: 1.2; text-transform: uppercase; letter-spacing: .08em; color: var(--fg); }
+  .sc-dl dt.sc-exl { float: none; margin: .45rem 0 .25rem; }
   .sc-dl dt.sc-not { color: var(--bad-ink); }
-  .sc-dl dd { margin: .15rem 0 0; min-width: 0; }
-  @media (min-width: 640px) { .sc-dl { grid-template-columns: 6.25rem minmax(0, 1fr); row-gap: .55rem; } .sc-dl dt { margin-top: .2rem; } .sc-dl dd { margin: 0; } }
-  .sc-ex { min-width: 0; padding: .55rem .85rem; border-radius: .75rem; background: var(--sub-bg); border: 1px solid var(--line); }
-  .sc-ex > p { margin: .3rem 0; }
-  .sc-ex .katex-display { margin: .35rem 0; }
-  .flow { list-style: none; margin: .9rem 0 0; padding: 0; }
-  .flow > li.flow-step { position: relative; margin: 0; padding: 0 0 .9rem 1.5rem; }
+  .sc-dl dd { margin: 0 0 .3rem; min-width: 0; }
+  .sc-dl dd:last-child { margin-bottom: 0; }
+  @media (min-width: 640px) and (max-width: 1279px) { /* one column of wide cards: the labels in a column of their own */
+    .sc-dl { display: grid; grid-template-columns: 5.75rem minmax(0, 1fr); column-gap: 1rem; row-gap: .45rem; }
+    .sc-dl dt, .sc-dl dt.sc-exl { float: none; margin: .3rem 0 0; }
+    .sc-dl dd { margin: 0; }
+  }
+  .sc-ex { min-width: 0; padding: .4rem .6rem; border-radius: .75rem; background: var(--sub-bg); border: 1px solid var(--line); }
+  @media (min-width: 640px) { .sc-ex { padding: .5rem .75rem; } }
+  .sc-ex > p { margin: .25rem 0; }
+  .sc-ex .katex-display { margin: .3rem 0; }
+  @media (min-width: 640px) { .core-list > li.core-item, .sc-item, .ck-item { padding: 1rem 1.25rem; } .core-list, .sc-list, .ck-list { gap: .625rem; } }
+  @media (min-width: 1280px) { /* wide screens: two columns, row by row, so the reading order is the order on the page */
+    .core-list, .sc-list, .ck-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  }
+  @media (max-width: 639px) { /* phones: the number sits beside the title only, so the formulas get the card's whole width */
+    .core-item { display: block; }
+    .core-n { float: left; margin: 0 .6rem 0 0; }
+    .core-l { clear: left; padding-top: .2rem; }
+  }
+  .types-list > details + details { margin-top: .5rem; }
+  @media (min-width: 640px) { .types-list > details + details { margin-top: .625rem; } }
+  .flow { list-style: none; margin: .6rem 0 0; padding: 0; }
+  .flow > li.flow-step { position: relative; margin: 0; padding: 0 0 .6rem 1.5rem; }
   .flow > li.flow-step:last-child { padding-bottom: 0; }
   .flow-step::before { content: ''; position: absolute; left: .3rem; top: 1.05rem; bottom: .15rem; width: 1px; background: var(--line-strong); }
   .flow-step:last-child::before { display: none; }
-  .flow-step::after { content: ''; position: absolute; left: 0; top: .2rem; width: .65rem; height: .65rem; border-radius: 99px; background: var(--bg); border: 1.5px solid var(--accent); }
+  .flow-step::after { content: ''; position: absolute; left: 0; top: .2rem; width: .65rem; height: .65rem; border-radius: 99px; background: var(--card); border: 1.5px solid var(--accent); }
   .flow-step.is-slip::after { border-color: var(--bad-ink); }
   .flow-step.is-slip > .mlbl { color: var(--bad-ink); }
   .flow-step > .mlbl { margin-bottom: .15rem; }
   .flow-step > ul, .flow-step > ol { margin-top: .2rem; margin-bottom: 0; }
-  @media (max-width: 639px) { /* phones: the items share the card's box, with hairlines between them, so formulas keep their width */
-    .core-list, .sc-list, .ck-list { gap: 0; margin-top: .5rem; }
-    .core-list > li.core-item, .sc-item, .ck-item { padding: 1rem 0; background: none; border: 0; border-radius: 0; }
-    .core-list > li.core-item + li.core-item, .sc-item + .sc-item, .ck-item + .ck-item { border-top: 1px solid var(--line); }
-    .core-list > li.core-item:last-child, .sc-item:last-child, .ck-item:last-child { padding-bottom: 0; }
-    .core-item { display: block; }
-    .core-n { float: left; margin: 0 .6rem 0 0; }
-    .core-l { clear: left; padding-top: .2rem; }
-    .sc-ex { padding: .45rem .7rem; }
-  }
-  .full-head { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
-  .full-head h2 { margin: 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
-  .full-head p { margin: .3rem 0 0; font-size: 14px; color: var(--fg); }
+  .full-head { margin-top: 1.25rem; padding-top: .875rem; border-top: 1px solid var(--line); }
+  .full-head h2 { margin: 0; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.02em; }
+  .full-head p { margin: .2rem 0 0; font-size: 14px; color: var(--fg); }
 
   @media (prefers-reduced-motion: reduce) {
-    .secnav a { transition: none; }
+    .secnav a, .secnav a::before, .mmore .chev { transition: none; }
     .fade-in { animation: none; } #sidebar { transition: none; } details > summary .chev { transition: none; }
-    .btn-1, .btn-2, .mnode, .mnode-ic, .ov-world, .ov-world.is-anim, .ov-canvas.is-anim, .ov-wire, .ov-anchor, .ov-zbtn { transition: none; }
-    .btn-1:hover, .btn-2:hover, .mnode:hover, .mnode:focus-visible { transform: none; }
+    .btn-1, .btn-2, a.glass, button.glass, .mnode, .mnode-ic, .ov-world, .ov-world.is-anim, .ov-canvas.is-anim, .ov-wire, .ov-anchor, .ov-zbtn { transition: none; }
+    .btn-1:hover, .btn-2:hover, a.glass:hover, a.glass:focus-visible, button.glass:hover, .mnode:hover, .mnode:focus-visible { transform: none; }
     .la-pulse { animation: none; border-color: var(--pulse); box-shadow: 0 0 0 1px var(--pulse); }
   }
-  @media print { #sidebar, #topbar, #scrim, .no-print, .ov-zoom, .ov-top { display: none !important; } .lg\:pl-72 { padding-left: 0 !important; } .glass { box-shadow: none; backdrop-filter: none; } }
+  /* Print: dark ink on white, in either theme; no shadows, no nav, the whole intro */
+  @media print {
+    #sidebar, #topbar, #scrim, .no-print, .ov-zoom, .ov-top, .mmore, .sb-edge { display: none !important; }
+    .lg\:pl-72 { padding-left: 0 !important; }
+    :root, html.dark { color-scheme: light; --bg: #FFFFFF; --fg: #3F3F46; --fg-strong: #18181B; --fg-faint: #52525B; --line: rgba(0, 0, 0, .14); --line-strong: rgba(0, 0, 0, .24);
+      --card: #FFFFFF; --card-line: rgba(0, 0, 0, .18); --well: #FFFFFF; --answer-well: #FFFFFF; --inset-bg: #FFFFFF; --answer-bg: #FFFFFF; --sub-bg: #FFFFFF; --node: #FFFFFF;
+      --accent-ink: #3730A3; --bad-ink: #9F1239; --warn-bg: #FFFFFF; --bad-bg: #FFFFFF;
+      --card-shadow: none; --card-shadow-hover: none; --node-shadow: none; --node-shadow-hover: none; --pop-shadow: none; --answer-glow: none; --btn2-shadow: none; }
+    *, *::before, *::after { box-shadow: none !important; text-shadow: none !important; transition: none !important; }
+    .glass, .glass-bar { -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .mintro-wrap .mintro { display: block !important; overflow: visible !important; -webkit-line-clamp: none !important; }
+  }
 </style>
 </head>
 <body class="min-h-screen font-sans antialiased">
+<div class="sb-edge" aria-hidden="true"></div>
 
 <!-- Phone top bar -->
 <header id="topbar" class="lg:hidden sticky top-0 z-30 flex items-center gap-3 px-3 h-14 border-b glass-bar">
@@ -400,8 +516,8 @@
 <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-72 max-w-[86vw] -translate-x-full lg:translate-x-0 border-r glass-bar flex flex-col" aria-label="Contents"></aside>
 
 <div class="lg:pl-72 min-w-0">
-  <main id="main" class="max-w-4xl mx-auto px-4 sm:px-6 pt-5 pb-16 lg:pt-10 min-w-0" tabindex="-1"></main>
-  <footer class="max-w-4xl mx-auto px-4 sm:px-6 pb-10 text-xs text-zinc-600 dark:text-zinc-400">
+  <main id="main" class="max-w-4xl mx-auto px-4 sm:px-6 pt-4 pb-10 lg:pt-6 min-w-0" tabindex="-1"></main>
+  <footer class="max-w-4xl mx-auto px-4 sm:px-6 pb-8 text-xs text-zinc-600 dark:text-zinc-400">
     Unofficial study notes for CLA1 (Linear Algebra). Follows the terminology of Anton, <em>Elementary Linear Algebra</em>, in the course's exam notation. Every answer is exact: fractions and surds, never decimals.
   </footer>
 </div>
@@ -6564,7 +6680,7 @@ Q.openWith = async (key) => {
    Templates and quizzes
    =================================================================== */
 Q.sheet = (no) => Q.sheets.find((s) => s.no === String(no)) || null;
-Q.templates = () => Q.sheets.map((s) => ({ id: 'like:' + s.no, label: 'Like Quiz ' + s.no, sub: s.shape.length + ' questions of the kinds Quiz ' + s.no + ' asked (' + s.covers + '), with new numbers' }))
+Q.templates = () => Q.sheets.map((s) => ({ id: 'like:' + s.no, label: 'Like Quiz ' + s.no, sub: s.shape.length + (s.shape.length === 1 ? ' question' : ' questions') + ' of the kinds Quiz ' + s.no + ' asked (' + s.covers + '), with new numbers' }))
   .concat([{ id: 'mixed', label: 'Mixed', sub: 'Three questions from ' + Q.coveredText },
     { id: 'mistakes', label: 'Common mistakes', sub: 'Five questions built around the usual slips: AB and BA, the order in (AB)ᵀ, undefined products, cofactor signs, |2A| and more' }]);
 const MODNO = (id) => 'Module ' + String(id).replace(/^m/, '');
@@ -7548,12 +7664,21 @@ const IC = {
 // The main action of a place is an ink pill (.btn-1); the others are quiet pills with a hairline (.btn-2). Both are styled in <style>.
 const btnPrimary = 'inline-flex items-center gap-2 rounded-full btn-1 px-4 py-2 text-sm font-semibold';
 const btnGlass = 'inline-flex items-center gap-2 rounded-full btn-2 px-3.5 py-1.5 text-sm font-medium';
-// A study card. The fifth argument (a colour name) is still passed by the pages but no longer used: the look is one ink.
-function card(id, icon, title, body) {
-  return '<section id="' + id + '" class="glass rounded-2xl p-5 sm:p-8 mt-6 scroll-mt-20 fade-in min-w-0">' +
-    '<h2 class="flex items-center gap-3 text-lg font-semibold tracking-[-0.02em]"><span class="icon-chip grid place-items-center w-8 h-8 shrink-0 rounded-lg">' + svg(IC[icon], 'w-[18px] h-[18px]') + '</span><span>' + title + '</span></h2>' +
-    '<div class="prose-la mt-4 text-[15px] leading-relaxed min-w-0">' + body + '</div></section>';
+// One level of cards: a section is flat, with its heading (icon and title) on the page.
+// card(): a section of running text, its body in one card. group(): a section whose items are cards (its intro, if any, on the page).
+// Inside a card a box is a borderless well (see <style>), so nothing sits inside two bordered boxes.
+// The fifth argument (a colour name) is still passed by some pages but no longer used: the look is one ink.
+function secHead(icon, title, action) { // action: buttons beside the heading (they wrap below it when there is no room)
+  const h = '<h2 class="sec-h"><span class="icon-chip grid place-items-center shrink-0">' + svg(IC[icon], 'w-4 h-4') + '</span><span class="min-w-0">' + title + '</span></h2>';
+  return action ? '<div class="sec-hrow">' + h + action + '</div>' : h;
 }
+function card(id, icon, title, body, action) {
+  return '<section id="' + id + '" class="sec scroll-mt-20 fade-in">' + secHead(icon, title, action) + '<div class="sec-card glass prose-la">' + body + '</div></section>';
+}
+function group(id, icon, title, body, action) {
+  return '<section id="' + id + '" class="sec scroll-mt-20 fade-in">' + secHead(icon, title, action) + '<div class="sec-b prose-la">' + body + '</div></section>';
+}
+const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's'); // 1 question, 4 questions
 const pill = (text, cls = '') => '<span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ' + cls + '">' + text + '</span>';
 const doneCount = () => MODS.filter((m) => store.done[m.id]).length;
 
@@ -7628,8 +7753,8 @@ window.matchMedia('(min-width: 1024px)').addEventListener('change', (e) => { if 
 function pageHead(kicker, title, lede, right = '') {
   return '<header class="fade-in"><div class="flex flex-wrap items-start justify-between gap-3"><div class="min-w-0">' +
     '<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-indigo-700 dark:text-indigo-400">' + kicker + '</p>' +
-    '<h1 class="mt-2 text-[1.75rem] sm:text-4xl font-semibold tracking-[-0.03em] leading-tight">' + title + '</h1></div>' + right + '</div>' +
-    (lede ? '<p class="mt-3 text-[15px] sm:text-base text-zinc-600 dark:text-zinc-400 max-w-2xl leading-relaxed">' + lede + '</p>' : '') + '</header>';
+    '<h1 class="mt-1.5 text-[1.75rem] sm:text-4xl font-semibold tracking-[-0.03em] leading-tight">' + title + '</h1></div>' + right + '</div>' +
+    (lede ? '<p class="mt-2 text-[15px] sm:text-base text-zinc-600 dark:text-zinc-400 max-w-2xl leading-relaxed">' + lede + '</p>' : '') + '</header>';
 }
 
 // The Overview: the study map (la-app-map: its nodes, search, zoom and pan), with the notation and the guide below it
@@ -7646,41 +7771,58 @@ function homePage() {
   ].map((r) => '<tr class="border-t border-zinc-500/15"><td class="py-2 pr-3 align-top font-medium">' + r[0] + '</td><td class="py-2 pr-3 align-top">' + r[1] + '</td><td class="py-2 align-top text-zinc-600 dark:text-zinc-400">' + r[2] + '</td></tr>').join('');
   return LA.MAPUI.html(card('notation', 'pencil', 'Course notation', '<p>Exams use the course words; the textbook (Anton) uses the words in the middle column. Matrices are written with round brackets.</p>' +
       '<div class="scroll-x"><table class="w-full text-sm mt-2 min-w-[30rem]"><thead><tr class="text-left text-[11px] uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400"><th class="pb-1.5 pr-3 font-semibold">Course / exam</th><th class="pb-1.5 pr-3 font-semibold">Anton</th><th class="pb-1.5 font-semibold">Meaning</th></tr></thead><tbody>' + notation + '</tbody></table></div>' +
-      '<div class="mt-4 rounded-2xl tint p-3"><p class="m-0 font-semibold text-indigo-800 dark:text-indigo-300">Three rules to get right every time</p>' + String.raw`$$(AB)^{T} = B^{T}A^{T},\qquad (AB)^{-1} = B^{-1}A^{-1},\qquad |cA| = c^{n}|A|\ \ (A\ \text{is}\ n\times n)$$` + '</div>', 'violet') +
-    card('how', 'bulb', 'How each module page works', '<ol><li><strong>Big idea</strong>: the intuition in a few lines.</li><li><strong>Key definitions & rules</strong>: compact, with formulas.</li><li><strong>Common question types</strong>: what each looks like, the method step by step, shortcuts, and the usual mistakes. The most important card.</li><li><strong>Worked example</strong>: one exam-style question with every step.</li><li><strong>Practice generator</strong>: new numbers every time, built so the answer comes out clean, with a step-by-step solution that checks itself.</li></ol><p>Tick <strong>Mark module complete</strong> at the top of a module to fill the progress bar; the module gets a tick on the map. Progress and the theme stay on this device.</p><p>The search above the map finds modules, rules and question types: a rule or a question type opens its module at that card.</p>', 'amber'));
+      '<div class="mt-3 rounded-xl tint px-4 py-3"><p class="m-0 font-semibold text-indigo-800 dark:text-indigo-300">Three rules to get right every time</p>' + String.raw`$$(AB)^{T} = B^{T}A^{T},\qquad (AB)^{-1} = B^{-1}A^{-1},\qquad |cA| = c^{n}|A|\ \ (A\ \text{is}\ n\times n)$$` + '</div>') +
+    card('how', 'bulb', 'How each module page works', '<ol><li><strong>Big idea</strong>: the intuition in a few lines.</li><li><strong>Key definitions & rules</strong>: compact, with formulas.</li><li><strong>Common question types</strong>: what each looks like, the method step by step, shortcuts, and the usual mistakes. The most important card.</li><li><strong>Worked example</strong>: one exam-style question with every step.</li><li><strong>Practice generator</strong>: new numbers every time, built so the answer comes out clean, with a step-by-step solution that checks itself.</li></ol><p>Tick <strong>Mark module complete</strong> at the top of a module to fill the progress bar; the module gets a tick on the map. Progress and the theme stay on this device.</p><p>The search above the map finds modules, rules and question types: a rule or a question type opens its module at that card.</p>'));
 }
 
 function placeholderPage(title, kicker, lede, items, phase) {
   return pageHead(kicker, title, lede) +
-    card('soon', 'clock', 'Coming in ' + C.phaseName[phase], '<p>This page is part of the next build phase. It will cover:</p><ul>' + items.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul><p><a class="' + btnPrimary + ' no-underline mt-2" href="#/m1">Study Module 1 meanwhile ' + svg(IC.arrow, 'w-4 h-4') + '</a></p>', 'sky');
+    card('soon', 'clock', 'Coming in ' + C.phaseName[phase], '<p>This page is part of the next build phase. It will cover:</p><ul>' + items.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul><p><a class="' + btnPrimary + ' no-underline mt-2" href="#/m1">Study Module 1 meanwhile ' + svg(IC.arrow, 'w-4 h-4') + '</a></p>');
 }
 
-function moduleHead(m) {
+// Mark module complete: a pill beside the title; on phones a small round button there (its words stay its accessible name)
+function doneBtn(m) {
   const done = !!store.done[m.id];
-  const btn = '<button type="button" data-action="toggle-done" data-mod="' + m.id + '" aria-pressed="' + done + '" class="' + (done ? btnPrimary : btnGlass) + ' shrink-0">' + svg(IC.check, 'w-4 h-4') + '<span>' + (done ? 'Completed' : 'Mark module complete') + '</span></button>';
-  return pageHead('Module ' + m.n + ' · ' + C.blocks[m.block].name + (m.anton ? ' · <span class="text-zinc-600 dark:text-zinc-400 font-normal">' + m.anton + '</span>' : ''), m.title, C[m.id] && C[m.id].intro, btn);
+  return '<button type="button" data-action="toggle-done" data-mod="' + m.id + '" aria-pressed="' + done + '" class="mdone ' + (done ? btnPrimary : btnGlass) + '">' + svg(IC.check, 'w-4 h-4 shrink-0') + '<span class="mdone-t">' + (done ? 'Completed' : 'Mark module complete') + '</span></button>';
+}
+// A module's header. On phones its intro shows two lines, with a More button that opens it (hidden when two lines hold it all: fitIntro)
+function moduleHead(m) {
+  const intro = C[m.id] && C[m.id].intro;
+  const kicker = 'Module ' + m.n + ' · ' + C.blocks[m.block].name + (m.anton ? ' · <span class="text-zinc-600 dark:text-zinc-400 font-normal">' + m.anton + '</span>' : '');
+  return '<header class="mhead fade-in"><div class="mhead-row"><div class="min-w-0">' +
+      '<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-indigo-700 dark:text-indigo-400">' + kicker + '</p>' +
+      '<h1 class="mt-1 text-[1.5rem] sm:text-[2rem] font-semibold tracking-[-0.03em] leading-tight">' + m.title + '</h1></div>' + doneBtn(m) + '</div>' +
+    (intro ? '<div class="mintro-wrap"><p id="' + m.id + '-intro" class="mintro text-[15px] sm:text-base text-zinc-600 dark:text-zinc-400 max-w-3xl leading-relaxed">' + intro + '</p>' +
+      '<button type="button" class="mmore" data-action="intro-more" aria-expanded="false" aria-controls="' + m.id + '-intro"><span>More</span><span class="chev">' + svg('<path d="M6 9l6 6 6-6"/>', 'w-3.5 h-3.5') + '</span></button></div>' : '') +
+    '</header>';
+}
+function fitIntro(root) { // More shows only where the two lines cut the intro short
+  const wrap = root.querySelector('.mintro-wrap'); if (!wrap) return;
+  const p = wrap.querySelector('.mintro'), b = wrap.querySelector('.mmore');
+  if (wrap.classList.contains('is-open')) { b.hidden = false; return; }
+  b.hidden = !(p.scrollHeight > p.clientHeight + 1);
 }
 // Every rule and question type has a stable id (m5-rule-3, m5-type-2), so a deep link #/m5/m5-rule-3 lands on it
 function rulesCard(rules, mid) {
-  return card('rules', 'book', 'Key definitions & rules', '<div class="grid md:grid-cols-2 gap-2.5">' +
-    rules.map(([t, b], i) => '<div id="' + LA.ROUTE.ruleId(mid, i) + '" class="inset rounded-2xl p-3.5 min-w-0 scroll-mt-20"><p class="m-0 font-semibold text-[15px]">' + t + '</p>' + b + '</div>').join('') + '</div>', 'violet');
+  return group('rules', 'book', 'Key definitions & rules', '<div class="grid md:grid-cols-2 gap-2 sm:gap-2.5">' +
+    rules.map(([t, b], i) => '<div id="' + LA.ROUTE.ruleId(mid, i) + '" class="glass rounded-2xl p-3.5 sm:px-5 min-w-0 scroll-mt-20"><p class="m-0 font-semibold text-[15px]">' + t + '</p>' + b + '</div>').join('') + '</div>');
 }
 function workedCard(w) {
-  return card('worked', 'pencil', 'Worked example', '<div class="inset rounded-2xl p-4">' + w.question + '</div>' +
-    '<p class="mt-4 mb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Solution</p><ol class="steps">' + w.steps.map((s) => '<li class="step inset">' + s + '</li>').join('') + '</ol>' +
-    '<div class="mt-3 rounded-2xl tint p-4"><p class="m-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-indigo-800 dark:text-indigo-300">Answer</p>' + w.answer + '</div>', 'amber');
+  return card('worked', 'pencil', 'Worked example', '<div class="inset rounded-xl px-4 py-3">' + w.question + '</div>' +
+    '<p class="mt-3 mb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Solution</p><ol class="steps">' + w.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol>' +
+    '<div class="mt-2.5 rounded-xl tint px-4 py-3"><p class="m-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-indigo-800 dark:text-indigo-300">Answer</p>' + w.answer + '</div>');
 }
 const gensOf = (mid) => Object.keys(LA.GEN).filter((k) => LA.GEN[k].module === mid);
 function practiceCard(mid) {
   const keys = gensOf(mid);
   const sel = store.ptype && store.ptype[mid] && keys.includes(store.ptype[mid]) ? store.ptype[mid] : '';
   const opts = '<option value="">Any question type</option>' + keys.map((k) => '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + esc(LA.GEN[k].label) + '</option>').join('');
+  const controls = '<div class="flex flex-wrap items-center gap-2 min-w-0 no-print"><label class="sr-only" for="ptype-' + mid + '">Question type</label>' +
+      '<select id="ptype-' + mid + '" data-action="ptype" data-mod="' + mid + '" class="inset rounded-full pl-3.5 pr-8 py-2 text-sm font-medium max-w-full">' + opts + '</select>' +
+      '<button type="button" data-action="new-problem" data-mod="' + mid + '" class="' + btnPrimary + '">' + svg(IC.refresh, 'w-4 h-4') + 'New problem</button></div>';
   return card('practice', 'dice', 'Practice generator',
     '<p class="mt-0">Fresh numbers every time, chosen so the answer works out by hand. Try it on paper first, then open the answer and the steps.</p>' +
-    '<div class="flex flex-wrap items-center gap-2 no-print"><label class="sr-only" for="ptype-' + mid + '">Question type</label>' +
-      '<select id="ptype-' + mid + '" data-action="ptype" data-mod="' + mid + '" class="inset rounded-full pl-3.5 pr-8 py-2 text-sm font-medium max-w-full">' + opts + '</select>' +
-      '<button type="button" data-action="new-problem" data-mod="' + mid + '" class="' + btnPrimary + '">' + svg(IC.refresh, 'w-4 h-4') + 'New problem</button></div>' +
-    '<div id="prob-' + mid + '" class="mt-4" aria-live="polite"></div>', 'rose');
+    '<div id="prob-' + mid + '" class="mt-3" aria-live="polite"></div>', controls);
 }
 
 /* ---------- Module pages with the 80/20 layer: a sticky section nav, Core 20%, Exam shortcuts, Fast checks, then the full material ---------- */
@@ -7699,50 +7841,50 @@ function coreTarget(c, mid, to) {
 function coreCard(c, mid) {
   const items = c.core.map((k, i) => {
     const t = coreTarget(c, mid, k.to);
-    return '<li id="' + LA.ROUTE.coreId(mid, i) + '" class="core-item">' +
+    return '<li id="' + LA.ROUTE.coreId(mid, i) + '" class="core-item glass">' +
       '<span class="core-n" aria-hidden="true">' + (i + 1) + '</span>' +
       '<div class="min-w-0">' +
         '<h3 class="core-t">' + k.title + '</h3>' +
         '<p class="core-l">' + k.line + '</p>' +
         (k.code ? '<pre class="mcode" translate="no">' + esc(k.code) + '</pre>' : '<div class="core-f">$$' + k.formula + '$$</div>') +
-        '<p class="core-why"><span class="mlbl-in">Why this matters</span>' + k.why + '</p>' +
-        '<a class="core-go no-print" href="#/' + mid + '/' + t.id + '" data-goto="' + t.id + '"><span>' + t.text + '</span>' + svg(IC.arrow, 'w-3.5 h-3.5 shrink-0') + '</a>' +
+        '<p class="core-why"><span class="mlbl-in">Why this matters</span>' + k.why + ' <a class="core-go no-print" href="#/' + mid + '/' + t.id + '" data-goto="' + t.id + '"><span>' + t.text.replace(/(\$[^$]*\$|\S+)$/, '<span class="whitespace-nowrap">$1' + svg(IC.arrow, 'w-3.5 h-3.5') + '</span>') + '</span></a></p>' +
       '</div></li>';
   }).join('');
-  return card('core', 'target', 'Core 20%', '<p class="mt-0">The results and question types that the quizzes and past papers ask most, ranked. Learn these first; the full material is further down.</p><ol class="core-list">' + items + '</ol>');
+  return group('core', 'target', 'Core 20%', '<p class="sec-intro">The results and question types that the quizzes and past papers ask most, ranked. Learn these first; the full material is further down.</p><ol class="core-list">' + items + '</ol>');
 }
 function shortcutsCard(c, mid) {
-  const items = c.shortcuts.map((k, i) => '<article id="' + LA.ROUTE.shortId(mid, i) + '" class="sc-item">' +
+  const items = c.shortcuts.map((k, i) => '<article id="' + LA.ROUTE.shortId(mid, i) + '" class="sc-item glass">' +
     '<h3 class="sc-t">' + k.title + '</h3>' +
     '<dl class="sc-dl">' +
       '<dt>When</dt><dd>' + k.when + '</dd>' +
-      '<dt>Example</dt><dd><div class="sc-ex">' + k.ex + '</div></dd>' +
+      '<dt class="sc-exl">Example</dt><dd><div class="sc-ex">' + k.ex + '</div></dd>' +
       '<dt class="sc-not">Not when</dt><dd>' + k.not + '</dd>' +
       '<dt>Saves</dt><dd>' + k.saves + '</dd>' +
     '</dl></article>').join('');
-  return card('shortcuts', 'bolt', 'Exam shortcuts', '<p class="mt-0">Faster ways through the standard questions. Each one says when it works, shows it on its own numbers, and says when not to use it.</p><div class="sc-list">' + items + '</div>');
+  return group('shortcuts', 'bolt', 'Exam shortcuts', '<p class="sec-intro">Faster ways through the standard questions. Each one says when it works, shows it on its own numbers, and says when not to use it.</p><div class="sc-list">' + items + '</div>');
 }
 function checksCard(c, mid) {
-  const items = c.checks.map((k, i) => '<article id="' + LA.ROUTE.checkId(mid, i) + '" class="ck-item">' +
+  const items = c.checks.map((k, i) => '<article id="' + LA.ROUTE.checkId(mid, i) + '" class="ck-item glass">' +
     '<h3 class="sc-t"><span class="ck-ic" aria-hidden="true">' + svg(IC.check, 'w-3.5 h-3.5') + '</span><span>' + k.title + '</span></h3>' +
     '<p class="m-0">' + k.how + '</p>' + (k.ex ? '<div class="sc-ex mt-2.5">' + k.ex + '</div>' : '') + '</article>').join('');
-  return card('checks', 'shield', 'Fast checks', '<p class="mt-0">Ways to test an answer in seconds, before you move on.' + (c.checksNote ? ' ' + c.checksNote : '') + '</p><div class="ck-list">' + items + '</div>');
+  return group('checks', 'shield', 'Fast checks', '<p class="sec-intro">Ways to test an answer in seconds, before you move on.' + (c.checksNote ? ' ' + c.checksNote : '') + '</p><div class="ck-list">' + items + '</div>');
 }
 // A question type as a flow: Method → Trick → Check → Common slip
 function typesFlowCard(types, mid) {
   const step = (label, body, cls = '') => '<li class="flow-step' + (cls ? ' ' + cls : '') + '">' + mlbl(label) + body + '</li>';
   const list = (xs) => '<ul>' + xs.map((s) => '<li>' + s + '</li>').join('') + '</ul>';
-  const body = '<div class="flex justify-end -mt-1 mb-2 no-print"><button type="button" data-action="expand-all" class="' + btnGlass + ' !py-1 text-[13px]">Expand all</button></div>' +
-    types.map((t, i) => '<details id="' + LA.ROUTE.typeId(mid, i) + '" class="inset rounded-2xl mt-2.5 overflow-hidden"' + (i === 0 ? ' open' : '') + '>' +
-      '<summary class="flex items-center gap-3 px-4 py-3 font-semibold"><span class="num-chip">' + (i + 1) + '</span><span class="flex-1 min-w-0">' + t.name + '</span><span class="chev text-zinc-500">' + svg(IC.chev, 'w-4 h-4') + '</span></summary>' +
-      '<div class="px-4 pb-4 text-[15px]">' + mlbl('What it looks like') + '<p class="mt-1 mb-0 italic">' + t.looks + '</p>' +
+  const expand = '<button type="button" data-action="expand-all" class="' + btnGlass + ' !py-1 text-[13px] shrink-0 no-print">Expand all</button>';
+  const body = '<div class="types-list">' +
+    types.map((t, i) => '<details id="' + LA.ROUTE.typeId(mid, i) + '" class="glass rounded-2xl overflow-hidden"' + (i === 0 ? ' open' : '') + '>' +
+      '<summary class="flex items-center gap-3 px-3.5 py-2 sm:px-5 font-semibold"><span class="num-chip">' + (i + 1) + '</span><span class="flex-1 min-w-0">' + t.name + '</span><span class="chev text-zinc-500">' + svg(IC.chev, 'w-4 h-4') + '</span></summary>' +
+      '<div class="px-3.5 pb-3.5 sm:px-5 sm:pb-4 text-[15px]">' + mlbl('What it looks like') + '<p class="mt-1 mb-0 italic">' + t.looks + '</p>' +
         '<ol class="flow">' +
           step('Method', '<ol class="flow-steps">' + t.steps.map((s) => '<li>' + s + '</li>').join('') + '</ol>') +
           step('Trick', list(t.tricks)) +
           (t.check ? step('Check', '<p class="m-0">' + t.check + '</p>') : '') +
           step('Common slip', list(t.mistakes), 'is-slip') +
-        '</ol></div></details>').join('');
-  return card('types', 'list', 'Common question types & how to solve them', body);
+        '</ol></div></details>').join('') + '</div>';
+  return group('types', 'list', 'Common question types & how to solve them', body, expand);
 }
 const fullHead = '<div class="full-head" id="full"><h2>The full material</h2><p>The big idea, every rule, every question type, a worked example and practice.</p></div>';
 // The section nav marks the section on screen (aria-current) and keeps its link in view; clicks scroll without leaving the page
@@ -7788,17 +7930,20 @@ function initModule(main) {
     el.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' });
     el.focus({ preventScroll: true });
   };
+  const onResize = () => { onScroll(); fitIntro(main); };
   window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', onScroll);
+  window.addEventListener('resize', onResize);
   nav.addEventListener('click', onClick);
   update();
+  fitIntro(main);
+  if (document.fonts && document.fonts.status === 'loading') document.fonts.ready.then(() => { if (main.contains(nav)) fitIntro(main); });
   return () => {
-    window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll);
+    window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onResize);
     nav.removeEventListener('click', onClick); cancelAnimationFrame(raf); clearTimeout(holdT); clearTimeout(holdMax);
   };
 }
 
-LA.UI = { card, pageHead, btnPrimary, btnGlass, svg, IC, typeset, esc, store, save, render };
+LA.UI = { card, group, plural, pageHead, btnPrimary, btnGlass, svg, IC, typeset, esc, store, save, render };
 
 /* ---------- Practice problems ---------- */
 const current = {}, lastKey = {};
@@ -7822,11 +7967,11 @@ function makeProblem(mid, only) {
 function renderProblem(mid) {
   const box = document.getElementById('prob-' + mid); if (!box) return;
   const p = current[mid];
-  if (!p) { box.innerHTML = '<div class="rounded-2xl warn p-4 text-sm">Could not make a problem just now. Press <strong>New problem</strong> again.</div>'; return; }
+  if (!p) { box.innerHTML = '<div class="rounded-xl warn p-4 text-sm">Could not make a problem just now. Press <strong>New problem</strong> again.</div>'; return; }
   box.innerHTML = '<div class="fade-in">' +
-    '<div class="inset rounded-2xl p-4"><div class="flex flex-wrap items-center gap-2 mb-1">' + pill(esc(p.label), 'bg-rose-500/10 text-rose-700 dark:text-rose-300') + '<span class="text-[11px] text-zinc-500 dark:text-zinc-400">#' + p.seed.toString(36) + '</span></div>' + p.prompt + '</div>' +
-    '<details class="mt-3 rounded-2xl tint overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-indigo-800 dark:text-indigo-300"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Answer</summary><div class="px-4 pb-4">' + p.answer + '</div></details>' +
-    '<details class="mt-2 rounded-2xl inset overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3"><ol class="steps">' + p.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' +
+    '<div class="inset rounded-xl px-4 py-3"><div class="flex flex-wrap items-center gap-2 mb-1">' + pill(esc(p.label), 'bg-rose-500/10 text-rose-700 dark:text-rose-300') + '<span class="text-[11px] text-zinc-600 dark:text-zinc-400">#' + p.seed.toString(36) + '</span></div>' + p.prompt + '</div>' +
+    '<details class="mt-2.5 rounded-xl tint overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-indigo-800 dark:text-indigo-300"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Answer</summary><div class="px-4 pb-4">' + p.answer + '</div></details>' +
+    '<details class="mt-2 rounded-xl inset overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3"><ol class="steps">' + p.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' +
     '<p class="mt-2.5 text-xs text-zinc-600 dark:text-zinc-400 flex gap-1.5"><span class="text-emerald-700 dark:text-emerald-400 font-bold">✓</span><span>Self-checked from its own numbers: ' + p.check.notes.map(esc).join(' · ') + '.</span></p></div>';
   typeset(box);
 }
@@ -7839,11 +7984,11 @@ function newProblem(mid) {
 function modulePage(id) {
   const m = MODS.find((x) => x.id === id);
   const c = C[id];
-  if (!c) return moduleHead(m) + card('soon', 'clock', 'Coming in ' + C.phaseName[m.phase], '<p>This module is part of the next build phase. It will cover:</p><ul>' + m.topics.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>', 'sky');
+  if (!c) return moduleHead(m) + card('soon', 'clock', 'Coming in ' + C.phaseName[m.phase], '<p>This module is part of the next build phase. It will cover:</p><ul>' + m.topics.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>');
   // the 80/20 layer on top (Core 20%, Exam shortcuts, Fast checks: whichever the module has), then the full material
   return '<div class="mpage">' + moduleHead(m) + secNav(id, c) + (c.core ? coreCard(c, id) : '') + (c.shortcuts ? shortcutsCard(c, id) : '') + (c.checks ? checksCard(c, id) : '') + fullHead +
     card('big', 'bulb', 'Big idea', c.bigIdea) + rulesCard(c.rules, id) + typesFlowCard(c.types, id) + workedCard(c.worked()) + practiceCard(id) +
-    '<div class="mt-6 flex flex-wrap justify-between gap-2 no-print">' + navButtons(m) + '</div></div>';
+    '<div class="mt-5 flex flex-wrap justify-between gap-2 no-print">' + navButtons(m) + '</div></div>';
 }
 function navButtons(m) {
   const i = MODS.indexOf(m), prev = MODS[i - 1], next = MODS[i + 1];
@@ -7883,6 +8028,7 @@ function render() {
     title = 'Exam-style practice · CLA1 Linear Algebra';
   } else html = pageHead('Not found', 'No such page', 'That address doesn’t match a page of this app.') + '<p class="mt-4"><a class="' + btnPrimary + '" href="#/">Go to the overview</a></p>';
   main.classList.toggle('is-wide', r.page === 'home'); // the map uses the whole width
+  main.classList.toggle('is-mod', r.page === 'module'); // a module page: wider from 1280 px, for its two columns
   main.innerHTML = html;
   document.title = title;
   if (r.page === 'module' && C[r.id]) { if (!current[r.id]) newProblem(r.id); else renderProblem(r.id); }
@@ -7909,13 +8055,19 @@ document.addEventListener('click', (e) => {
     const dark = !document.documentElement.classList.contains('dark');
     document.documentElement.classList.toggle('dark', dark);
     store.theme = dark ? 'dark' : 'light'; save(); renderSidebar();
+    const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute('content', dark ? '#08080A' : '#FAFAFA');
+    document.querySelectorAll('.sb-edge').forEach((e) => e.replaceWith(e.cloneNode())); // iPadOS reads the strip's colour again only from a new element
     const b = sidebar.querySelector('[data-action="theme"]'); if (b) b.focus({ preventScroll: true });
   } else if (a === 'toggle-done') {
     store.done[mid] = !store.done[mid]; if (!store.done[mid]) delete store.done[mid];
     save(); renderSidebar();
-    const m = MODS.find((x) => x.id === mid), head = $('#main header');
-    if (head) { const tmp = document.createElement('div'); tmp.innerHTML = moduleHead(m); head.replaceWith(tmp.firstChild); typeset($('#main header')); }
+    const m = MODS.find((x) => x.id === mid), old = $('#main [data-action="toggle-done"]');
+    if (old) { const tmp = document.createElement('div'); tmp.innerHTML = doneBtn(m); old.replaceWith(tmp.firstChild); }
     const nb = document.querySelector('[data-action="toggle-done"]'); if (nb) nb.focus({ preventScroll: true });
+  } else if (a === 'intro-more') {
+    const wrap = el.closest('.mintro-wrap'), open = !wrap.classList.contains('is-open');
+    wrap.classList.toggle('is-open', open); el.setAttribute('aria-expanded', String(open));
+    el.firstChild.textContent = open ? 'Less' : 'More';
   } else if (a === 'new-problem') {
     newProblem(mid);
   } else if (a === 'expand-all') {
@@ -7932,6 +8084,10 @@ document.addEventListener('change', (e) => {
   newProblem(mid);
 });
 window.addEventListener('hashchange', render);
+// Printing: dark ink on white in either theme. The print styles set the light tokens; this also takes off the dark: utilities while printing
+let printDark = false;
+window.addEventListener('beforeprint', () => { printDark = document.documentElement.classList.contains('dark'); if (printDark) document.documentElement.classList.remove('dark'); });
+window.addEventListener('afterprint', () => { if (printDark) document.documentElement.classList.add('dark'); printDark = false; });
 
 function start() {
   renderSidebar();
@@ -8033,8 +8189,8 @@ UI.transform = {
       '<li>The red and green arrows are the images of ' + M('\\mathbf e_1, \\mathbf e_2') + ', so they <strong>are</strong> the columns of the matrix. Change a column and its arrow moves.</li>' +
       '<li>The shaded parallelogram is the image of the unit square. Its area is the absolute value of ' + M('|A|') + '; if ' + M('|A| < 0') + ' the picture is flipped, if ' + M('|A| = 0') + ' it collapses onto a line.</li>' +
       '<li>A dashed line is mapped onto itself at ' + M('t = 1') + ': a direction of eigenvectors, stretched by its eigenvalue ' + M('\\lambda') + ' (a negative ' + M('\\lambda') + ' flips it). A rotation (not by ' + M('0') + ' or ' + M('\\pi') + ') has none.</li></ul>';
-    return U.pageHead('Interactive lab', '2D transformation visualizer', lede) + U.card('lab-tf', 'flask', 'What the matrix does to the plane', body, 'sky') +
-      U.card('lab-tf-read', 'list', 'Readouts', '<div id="tf-read" aria-live="polite"></div><div id="tf-mt" class="mt-2"></div>', 'violet') + U.card('lab-tf-how', 'bulb', 'How to read the picture', how, 'amber');
+    return U.pageHead('Interactive lab', '2D transformation visualizer', lede) + U.card('lab-tf', 'flask', 'What the matrix does to the plane', body) +
+      U.card('lab-tf-read', 'list', 'Readouts', '<div id="tf-read" aria-live="polite"></div><div id="tf-mt" class="mt-2"></div>') + U.card('lab-tf-how', 'bulb', 'How to read the picture', how);
   },
   init(root) {
     const S = state.tf, cv = root.querySelector('#tf-canvas'), box = root.querySelector('#tf-box'), ctx = cv.getContext('2d');
@@ -8181,7 +8337,7 @@ UI.rref = {
       '<p id="rr-err" class="m-0 mt-1 text-sm text-rose-700 dark:text-rose-400" aria-live="polite"></p>' +
       '<p class="m-0 mt-1 text-xs text-zinc-600 dark:text-zinc-400">Entries: integers, fractions, decimals or complex numbers such as <code class="inl">2-i</code>. Empty boxes count as ' + M('0') + '. Everything is computed exactly.</p>';
     return U.pageHead('Interactive lab', 'RREF and system solver', 'Every row operation of Gauss–Jordan elimination, in exact fractions, up to 4 equations and 4 unknowns (or a 4×5 matrix). It ends with the ranks, the kind of roots and the roots themselves.') +
-      U.card('lab-rr', 'flask', S.aug ? 'The system' : 'The matrix', body, 'sky') + U.card('lab-rr-out', 'list', 'Steps and result', '<div id="rr-out"></div>', 'violet');
+      U.card('lab-rr', 'flask', S.aug ? 'The system' : 'The matrix', body) + U.card('lab-rr-out', 'list', 'Steps and result', '<div id="rr-out"></div>');
   },
   init(root) {
     const S = state.rr;
@@ -8238,7 +8394,7 @@ UI.det = {
     const body = controls + '<div class="mt-3">' + gridHTML('dt-grid', resize(S.cells, S.n, S.n), null) + '</div><p id="dt-err" class="m-0 mt-1 text-sm text-rose-700 dark:text-rose-400" aria-live="polite"></p>' +
       '<p class="m-0 mt-1 text-xs text-zinc-600 dark:text-zinc-400">Entries: integers, fractions, decimals or complex numbers. Empty boxes count as ' + M('0') + '.</p>';
     return U.pageHead('Interactive lab', 'Determinant and inverse stepper', 'Up to 4×4, in exact fractions: the determinant by cofactor expansion along any row or column, or by row reduction, and the inverse by Gauss–Jordan on ' + M('[A\\,|\\,I]') + ' and by the adjugate.') +
-      U.card('lab-dt', 'flask', 'The matrix', body, 'sky') + U.card('lab-dt-det', 'book', 'Determinant', '<div id="dt-det"></div>', 'violet') + U.card('lab-dt-inv', 'pencil', 'Inverse', '<div id="dt-inv"></div>', 'amber');
+      U.card('lab-dt', 'flask', 'The matrix', body) + U.card('lab-dt-det', 'book', 'Determinant', '<div id="dt-det"></div>') + U.card('lab-dt-inv', 'pencil', 'Inverse', '<div id="dt-inv"></div>');
   },
   init(root) {
     const S = state.dt;
@@ -8292,52 +8448,52 @@ function questionHTML(x, i, inPaper) {
   const lock = inPaper && st.running ? ' data-locked="1"' : '';
   const marks = inPaper ? '<div class="flex flex-wrap items-center gap-1.5 mt-3 no-print" role="group" aria-label="Mark question ' + (i + 1) + '"><span class="text-sm text-zinc-600 dark:text-zinc-400 mr-1">Mark it yourself:</span>' +
     [[1, 'Full marks'], [0.5, 'Half'], [0, 'Missed']].map(([v, t]) => '<button type="button" data-ex="mark" data-q="' + i + '" data-v="' + v + '" aria-pressed="' + (st.marks[i] === v) + '" class="' + small + (st.marks[i] === v ? ' ring-2 ring-indigo-500' : '') + '">' + t + '</button>').join('') + '</div>' : '';
-  return '<section class="glass rounded-2xl p-4 sm:p-6 mt-4 min-w-0 fade-in" id="' + (inPaper ? 'exq-' : 'exb-') + i + '">' +
+  return '<section class="glass rounded-2xl p-4 sm:p-5 mt-3 min-w-0 fade-in" id="' + (inPaper ? 'exq-' : 'exb-') + i + '">' +
     '<div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="m-0 text-lg font-semibold tracking-[-0.02em]">' + (inPaper ? 'Q' + (i + 1) + '. ' : '') + x.title + '</h2>' +
       (inPaper ? '<span class="shrink-0 inline-flex rounded-full bg-indigo-500/15 text-indigo-800 dark:text-indigo-300 px-2.5 py-0.5 text-xs font-semibold">' + x.pts + ' pt</span>' : '') + '</div>' +
     (x.starter ? '<p class="m-0 mt-2 inline-block rounded-lg warn px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-200">Starter topic: may or may not be on the final.</p>' : '') +
     '<div class="prose-la mt-2 text-[15px] leading-relaxed min-w-0">' + x.q.prompt + '</div>' +
-    '<details class="ex-ans mt-3 rounded-2xl tint overflow-hidden"' + lock + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-indigo-800 dark:text-indigo-300">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + x.q.answer + '</div></details>' +
-    '<details class="ex-ans mt-2 rounded-2xl inset overflow-hidden"' + lock + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold">' + chev + 'Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3 prose-la min-w-0"><ol class="steps">' + x.q.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' +
+    '<details class="ex-ans mt-3 rounded-xl tint overflow-hidden"' + lock + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-indigo-800 dark:text-indigo-300">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + x.q.answer + '</div></details>' +
+    '<details class="ex-ans mt-2 rounded-xl inset overflow-hidden"' + lock + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold">' + chev + 'Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3 prose-la min-w-0"><ol class="steps">' + x.q.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' +
     marks + '</section>';
 }
 function scoreText() {
   const qs = st.paper.questions, marked = qs.filter((_, i) => st.marks[i] != null);
   const got = qs.reduce((s, x, i) => s + (st.marks[i] != null ? x.pts * st.marks[i] : 0), 0);
-  return 'Self-marked: <strong>' + (Math.round(got * 10) / 10) + ' / 100</strong> · ' + marked.length + ' of ' + qs.length + ' questions marked';
+  return 'Self-marked: <strong>' + (Math.round(got * 10) / 10) + ' / 100</strong> · ' + marked.length + ' of ' + U.plural(qs.length, 'question') + ' marked';
 }
 function barStatus() {
   if (st.running) return '<span id="ex-clock" class="font-mono text-lg font-semibold tabular-nums">' + fmt(st.endAt - Date.now()) + '</span><span class="text-xs text-zinc-600 dark:text-zinc-400">answers open when you finish</span><button type="button" data-ex="finish" class="' + U.btnPrimary + ' !px-3 !py-1 ml-auto">Finish</button>';
   return '<span class="text-sm font-medium text-indigo-700 dark:text-indigo-400" id="ex-state">' + (st.timeUp ? 'Time is up: answers are open.' : st.timer ? 'Finished: answers are open.' : 'No timer: answers are open.') + '</span>';
 }
 function paperHTML() {
-  if (!st.paper) return '<p class="mt-5 text-sm text-zinc-600 dark:text-zinc-400">Choose a mode and press <strong>New paper</strong>.</p>';
+  if (!st.paper) return '<p class="mt-4 text-sm text-zinc-600 dark:text-zinc-400">Choose a mode and press <strong>New paper</strong>.</p>';
   const p = st.paper;
-  return '<div id="ex-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-5 rounded-2xl border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + NAME[p.mode] + ' paper</span><span class="text-sm text-zinc-600 dark:text-zinc-400">' + p.questions.length + ' questions · 100 pt</span>' + barStatus() + '<span id="ex-msg" class="w-full text-xs text-rose-700 dark:text-rose-400" aria-live="polite"></span></div>' +
+  return '<div id="ex-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-4 rounded-2xl border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + NAME[p.mode] + ' paper</span><span class="text-sm text-zinc-600 dark:text-zinc-400">' + U.plural(p.questions.length, 'question') + ' · 100 pt</span>' + barStatus() + '<span id="ex-msg" class="w-full text-xs text-rose-700 dark:text-rose-400" aria-live="polite"></span></div>' +
     p.questions.map((x, i) => questionHTML(x, i, true)).join('') +
-    '<div id="ex-score" class="glass rounded-2xl p-4 sm:p-5 mt-4 text-[15px]">' + scoreText() + '</div>';
+    '<div id="ex-score" class="glass rounded-2xl p-4 sm:p-5 mt-3 text-[15px]">' + scoreText() + '</div>';
 }
 function setupHTML() {
   const pool = EX.pool(st.mode), sel = 'inset rounded-full pl-3 pr-7 py-1.5 text-sm font-medium';
-  const modeBtn = (k, t, sub) => '<button type="button" data-ex="mode" data-m="' + k + '" aria-pressed="' + (st.mode === k) + '" class="text-left rounded-2xl px-4 py-3 transition ' + (st.mode === k ? 'tint ring-2 ring-indigo-500' : 'inset hover:shadow-md') + '"><span class="block font-semibold">' + t + '</span><span class="block text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">' + sub + '</span></button>';
+  const modeBtn = (k, t, sub) => '<button type="button" data-ex="mode" data-m="' + k + '" aria-pressed="' + (st.mode === k) + '" class="opt glass"><span class="block font-semibold">' + t + '</span><span class="block text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">' + sub + '</span></button>';
   const cnt = [4, 6, 99].map((v) => '<option value="' + v + '"' + (st.count === v ? ' selected' : '') + '>' + (v === 99 ? 'All ' + pool.length : v) + '</option>').join('');
   const tim = [[0, 'Off'], [60, '60 minutes'], [90, '90 minutes']].map(([v, t]) => '<option value="' + v + '"' + (st.timer === v ? ' selected' : '') + '>' + t + '</option>').join('');
   return '<div class="grid sm:grid-cols-2 gap-2.5">' + modeBtn('xmas', 'Christmas exam', 'Modules 1–6 only (25 Dec)') + modeBtn('final', 'Final', 'Everything: also LDU, the Application starters and MATLAB') + '</div>' +
-    '<div class="flex flex-wrap items-end gap-3 mt-4"><label class="text-sm"><span class="block mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Questions</span><select data-ex="count" class="' + sel + '">' + cnt + '</select></label>' +
+    '<div class="flex flex-wrap items-end gap-3 mt-3"><label class="text-sm"><span class="block mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Questions</span><select data-ex="count" class="' + sel + '">' + cnt + '</select></label>' +
     '<label class="text-sm"><span class="block mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Timer</span><select data-ex="timer" class="' + sel + '">' + tim + '</select></label>' +
     '<button type="button" data-ex="new" class="' + U.btnPrimary + '">' + U.svg('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>', 'w-4 h-4') + 'New paper</button></div>' +
     '<p class="mt-3 mb-0 text-xs text-zinc-600 dark:text-zinc-400">' + NAME[st.mode] + ' questions: ' + pool.map((t) => t.title.replace(/ \(starter topic\)/, '')).join(' · ') + '. With a timer, the answers stay closed until you press Finish or the time runs out; afterwards, mark each question yourself.</p>';
 }
 function bankHTML() {
-  return '<p class="mt-0">One question of a chosen type, with its answer open at once:</p><div class="flex flex-wrap gap-1.5">' +
+  return '<p class="sec-intro">One question of a chosen type, with its answer open at once:</p><div class="flex flex-wrap gap-1.5">' +
     EX.types.map((t) => '<button type="button" data-ex="bank" data-t="' + t.id + '" class="' + small + '">' + t.title.replace(/ \(starter topic\)/, '') + '</button>').join('') + '</div><div id="ex-bank"></div>';
 }
 const EXUI = LA.EXAMUI = {
   html(mode) { // #/exam/xmas and #/exam/final (the map's exam nodes) choose the mode of the next paper; #/exam keeps the last one
     if (mode === 'xmas' || mode === 'final') st.mode = mode;
     return U.pageHead('Exam', 'Exam-style practice', 'Whole questions of the kinds the Christmas exam and the final set, with new numbers every time. Every answer is checked by the app before it is shown.') +
-      U.card('ex-setup', 'clock', 'Set up a paper', '<div id="ex-setup-body">' + setupHTML() + '</div>', 'amber') +
-      '<div id="ex-paper">' + paperHTML() + '</div>' + U.card('ex-bank-card', 'dice', 'Practise one question type', bankHTML(), 'rose');
+      U.group('ex-setup', 'clock', 'Set up a paper', '<div id="ex-setup-body">' + setupHTML() + '</div>') +
+      '<div id="ex-paper">' + paperHTML() + '</div>' + U.group('ex-bank-card', 'dice', 'Practise one question type', bankHTML());
   },
   init(root) {
     let tick = 0;
@@ -8459,13 +8615,13 @@ const pill = (t, cls) => '<span class="inline-flex items-center rounded-full px-
 /* ---------- A question with its answer and steps (practice, and after marking) ---------- */
 function answerHTML(q, open) {
   const o = open ? ' open' : '';
-  return '<details class="mt-3 rounded-2xl tint overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-indigo-800 dark:text-indigo-300">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + q.answer + '</div></details>' +
-    '<details class="mt-2 rounded-2xl inset overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold">' + chev + 'Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3 prose-la min-w-0"><ol class="steps">' + q.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>';
+  return '<details class="mt-3 rounded-xl tint overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-indigo-800 dark:text-indigo-300">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + q.answer + '</div></details>' +
+    '<details class="mt-2 rounded-xl inset overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold">' + chev + 'Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3 prose-la min-w-0"><ol class="steps">' + q.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>';
 }
 function qHead(q) {
   return '<div class="flex flex-wrap items-center gap-2"><h2 class="m-0 text-lg font-semibold tracking-[-0.02em]">' + (q.label || 'Question') + '</h2>' + (q.tag ? pill(esc(q.tag), 'bg-rose-500/10 text-rose-700 dark:text-rose-300') : '') + '</div>';
 }
-const sectionQ = (id, inner, cls = 'glass rounded-2xl p-4 sm:p-6 mt-4') => '<section id="' + id + '" class="' + cls + ' min-w-0 fade-in">' + inner + '</section>';
+const sectionQ = (id, inner, cls = 'glass rounded-2xl p-4 sm:p-5 mt-3') => '<section id="' + id + '" class="' + cls + ' min-w-0 fade-in">' + inner + '</section>';
 const promptHTML = (q) => '<div class="prose-la mt-2 text-[15px] leading-relaxed min-w-0">' + q.prompt + '</div>';
 
 /* ---------- Answer boxes ---------- */
@@ -8516,25 +8672,25 @@ function keyRow(i, j) {
       : k.type === 'self' ? (st.self[i + '-' + j] === false ? '<p class="m-0 mt-2 text-sm font-semibold text-rose-700 dark:text-rose-400">✗ Marked as missed</p>' : '<p class="m-0 mt-2 text-sm text-zinc-600 dark:text-zinc-400">Not marked yet: it counts as missed until you tick it.</p>')
       : '<p class="m-0 mt-2 text-sm font-semibold text-rose-700 dark:text-rose-400">✗ Not right</p>' + (mk.msg ? '<p class="m-0 mt-1 text-sm">' + mk.msg + '</p>' : '') + '<p class="m-0 mt-1 text-sm">Answer: ' + Q.keyHTML(k) + '</p>';
   }
-  const tone = mk ? (mk.ok ? ' ring-1 ring-emerald-500/50' : ' ring-1 ring-rose-500/40') : '';
-  return '<div id="kw-' + i + '-' + j + '" class="rounded-2xl inset p-3 min-w-0' + tone + '"><p class="m-0 mb-2 text-sm font-semibold">' + k.label + '</p>' + widget(k, s, i, j, done, mk) + res + '</div>';
+  const tone = mk ? (mk.ok ? ' kw-ok' : ' kw-bad') : ''; // a well: tinted green or red once marked
+  return '<div id="kw-' + i + '-' + j + '" class="kw inset' + tone + '"><p class="m-0 mb-2 text-sm font-semibold">' + k.label + '</p>' + widget(k, s, i, j, done, mk) + res + '</div>';
 }
 
 /* ---------- Pages ---------- */
 function templateBtn(t) {
   const on = st.tpl === t.id;
-  return '<button type="button" data-qz="tpl" data-v="' + t.id + '" aria-pressed="' + on + '" class="text-left rounded-2xl px-4 py-3 transition min-w-0 ' + (on ? 'tint ring-2 ring-indigo-500' : 'inset hover:shadow-md') + '"><span class="block font-semibold">' + esc(t.label) + '</span><span class="block text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">' + esc(t.sub) + '</span></button>';
+  return '<button type="button" data-qz="tpl" data-v="' + t.id + '" aria-pressed="' + on + '" class="opt glass"><span class="block font-semibold">' + esc(t.label) + '</span><span class="block text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">' + esc(t.sub) + '</span></button>';
 }
 function setupHTML() {
   const sel = 'inset rounded-full pl-3 pr-7 py-1.5 text-sm font-medium';
-  const modeBtn = (k, t, sub) => '<button type="button" data-qz="mode" data-v="' + k + '" aria-pressed="' + (st.mode === k) + '" class="text-left rounded-2xl px-4 py-3 transition min-w-0 ' + (st.mode === k ? 'tint ring-2 ring-indigo-500' : 'inset hover:shadow-md') + '"><span class="block font-semibold">' + t + '</span><span class="block text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">' + sub + '</span></button>';
+  const modeBtn = (k, t, sub) => '<button type="button" data-qz="mode" data-v="' + k + '" aria-pressed="' + (st.mode === k) + '" class="opt glass"><span class="block font-semibold">' + t + '</span><span class="block text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">' + sub + '</span></button>';
   const cont = st.quiz && !st.finished ? '<a href="#/quizzes/run" class="' + U.btnGlass + '">Back to the current quiz' + (st.running ? ' (running)' : '') + '</a>' : '';
   return '<p class="m-0 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Template</p><div class="grid sm:grid-cols-3 gap-2">' + Q.templates().map(templateBtn).join('') + '</div>' +
-    '<p class="m-0 mt-4 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Mode</p><div class="grid sm:grid-cols-2 gap-2">' +
+    '<p class="m-0 mt-3 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Mode</p><div class="grid sm:grid-cols-2 gap-2">' +
       modeBtn('practice', 'Practice', 'A step-by-step solution under each question') + modeBtn('test', 'Test', 'Type each final answer; it is marked when you finish') + '</div>' +
-    (st.mode === 'test' ? '<label class="block mt-4 text-sm"><span class="block mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Timer</span><select data-qz="timer" class="' + sel + '">' +
+    (st.mode === 'test' ? '<label class="block mt-3 text-sm"><span class="block mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Timer</span><select data-qz="timer" class="' + sel + '">' +
       TIMERS.map((v) => '<option value="' + v + '"' + (st.timer === v ? ' selected' : '') + '>' + (v ? v + ' minutes' : 'Off') + '</option>').join('') + '</select></label>' : '') +
-    '<div class="flex flex-wrap items-center gap-2 mt-4"><button type="button" data-qz="new" class="' + U.btnPrimary + '">' + U.svg(U.IC.refresh, 'w-4 h-4') + 'New quiz</button>' + cont + '</div>' +
+    '<div class="flex flex-wrap items-center gap-2 mt-3"><button type="button" data-qz="new" class="' + U.btnPrimary + '">' + U.svg(U.IC.refresh, 'w-4 h-4') + 'New quiz</button>' + cont + '</div>' +
     '<p class="m-0 mt-3 text-xs text-zinc-600 dark:text-zinc-400">Every question is checked against its own numbers before it is shown. In Test mode, type fractions as <code class="inl">-3/2</code>, roots as <code class="inl">sqrt(29)</code> and complex numbers as <code class="inl">2-3i</code>; a matrix goes in a grid of boxes, and you set its size.</p>';
 }
 function historyHTML() {
@@ -8552,35 +8708,35 @@ function historyHTML() {
     '<button type="button" data-qz="clear" class="' + small + (st.clearArmed ? ' ring-2 ring-rose-500' : '') + '">' + (st.clearArmed ? 'Press again to clear' : 'Clear scores') + '</button></div>';
 }
 function hubHTML() {
-  const list = Q.sheets.map((s) => '<a href="#/quizzes/' + s.no + '" class="group inset rounded-2xl p-3.5 sm:p-4 hover:shadow-md hover:-translate-y-0.5 transition block min-w-0 no-underline">' +
+  const list = Q.sheets.map((s) => '<a href="#/quizzes/' + s.no + '" class="glass rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 block min-w-0 no-underline">' +
     '<span class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5"><span class="font-semibold text-base">Quiz ' + s.no + '</span><span class="text-xs text-zinc-600 dark:text-zinc-400">' + esc(s.date) + ' · ' + esc(s.set) + '</span></span>' +
-    '<span class="block mt-1 text-sm">Covers ' + esc(s.covers) + ' (' + esc(s.coversWhen) + ') · ' + s.shape.length + ' questions · follow-ups A and B</span>' +
+    '<span class="block mt-1 text-sm">Covers ' + esc(s.covers) + ' (' + esc(s.coversWhen) + ') · ' + U.plural(s.shape.length, 'question') + ' · follow-ups A and B</span>' +
     (s.qs ? '' : '<span class="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-violet-700 dark:text-violet-300">' + U.svg(U.IC.lock, 'w-3.5 h-3.5') + 'The sheet opens with the site password; the follow-ups are open</span>') +
     '<span class="block mt-1 text-xs text-zinc-600 dark:text-zinc-400">' + esc(s.topics) + '</span></a>').join('');
   return U.pageHead('Practice', 'Quizzes', 'The real in-class quizzes with worked answers and their follow-ups, and new quizzes in the same style. Practise with the steps open, or take one as a test: type each answer and get it marked.') +
-    U.card('qz-sheets', 'list', 'In-class quizzes', '<div class="grid gap-2.5">' + list + '</div><p class="mb-0 text-sm text-zinc-600 dark:text-zinc-400">Each one is added here, retyped with worked answers, after it is handed out.</p>', 'sky') +
-    U.card('qz-new', 'dice', 'New quiz', '<div id="qz-setup">' + setupHTML() + '</div>', 'rose') +
-    U.card('qz-history', 'clock', 'Scores', '<div id="qz-hist">' + historyHTML() + '</div>', 'amber');
+    U.group('qz-sheets', 'list', 'In-class quizzes', '<div class="sec-list">' + list + '</div><p class="mt-2.5 mb-0 text-sm text-zinc-600 dark:text-zinc-400">Each one is added here, retyped with worked answers, after it is handed out.</p>') +
+    U.group('qz-new', 'dice', 'New quiz', '<div id="qz-setup">' + setupHTML() + '</div>') +
+    U.card('qz-history', 'clock', 'Scores', '<div id="qz-hist">' + historyHTML() + '</div>');
 }
 function sheetHTML(no) {
   const s = Q.sheet(no);
   if (!s) return U.pageHead('Quizzes', 'No such quiz', 'There is no in-class quiz ' + esc(no) + ' yet.') + '<p class="mt-4"><a class="' + U.btnPrimary + '" href="#/quizzes">All quizzes</a></p>';
   const take = (tpl, t) => '<button type="button" data-qz="take" data-v="' + tpl + '" class="' + U.btnPrimary + '">' + U.svg(U.IC.clock, 'w-4 h-4') + t + '</button>';
-  const fu = (w, tone) => {
+  const fu = (w) => {
     const f = s.followups && s.followups[w]; if (!f) return '';
-    const body = '<p class="mt-0">' + esc(f.focus) + '</p><div class="no-print">' + take('fu:' + s.no + ':' + w, 'Take Follow-up ' + w + ' as a test') + '</div>' +
-      f.qs.map((q, i) => { const rq = Q.realQuestion(q); return sectionQ('fu' + w + '-' + i, qHead(rq) + promptHTML(rq) + answerHTML(rq, false), 'inset rounded-2xl p-3.5 sm:p-4 mt-3'); }).join('');
-    return U.card('fu-' + w, 'pencil', 'Follow-up ' + w + ': ' + (w === 'A' ? 'same skills, new numbers' : 'common mistakes'), body, tone);
+    const body = '<p class="sec-intro">' + esc(f.focus) + '</p><div class="no-print">' + take('fu:' + s.no + ':' + w, 'Take Follow-up ' + w + ' as a test') + '</div>' +
+      f.qs.map((q, i) => { const rq = Q.realQuestion(q); return sectionQ('fu' + w + '-' + i, qHead(rq) + promptHTML(rq) + answerHTML(rq, false)); }).join('');
+    return U.group('fu-' + w, 'pencil', 'Follow-up ' + w + ': ' + (w === 'A' ? 'same skills, new numbers' : 'common mistakes'), body);
   };
   return U.pageHead('Quizzes · In-class quiz', 'Quiz ' + s.no, 'Handed out on ' + esc(s.date) + ' (' + esc(s.set) + '). It covers ' + esc(s.covers) + ' (' + esc(s.coversWhen) + '): ' + esc(s.topics.charAt(0).toLowerCase() + s.topics.slice(1))) +
-    '<div class="mt-5 flex flex-wrap gap-2 no-print">' + (s.qs ? take('sheet:' + s.no, 'Take it as a test') : '') +
+    '<div class="mt-4 flex flex-wrap gap-2 no-print">' + (s.qs ? take('sheet:' + s.no, 'Take it as a test') : '') +
       '<button type="button" data-qz="like" data-v="like:' + s.no + '" class="' + U.btnGlass + '">' + U.svg(U.IC.dice, 'w-4 h-4') + 'New quiz like it</button>' +
       '<a href="#/quizzes" class="' + U.btnGlass + '">All quizzes</a></div>' +
-    (s.qs ? '<p class="mt-5 mb-0 text-sm text-zinc-600 dark:text-zinc-400">' + esc(s.title) + ' · the sheet retyped, with worked answers</p>' +
+    (s.qs ? '<p class="mt-4 mb-0 text-sm text-zinc-600 dark:text-zinc-400">' + esc(s.title) + ' · the sheet retyped, with worked answers</p>' +
       s.qs.map((q, i) => { const rq = Q.realQuestion(q); return sectionQ('sq-' + i, qHead(rq) + promptHTML(rq) + answerHTML(rq, false)); }).join('') +
       '<p class="mt-3 mb-0 flex flex-wrap items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400 no-print">The sheet is open in this browser.<button type="button" data-qz="lockagain" class="' + small + '">Lock again</button></p>'
       : lockPanel(s)) +
-    fu('A', 'emerald') + fu('B', 'violet');
+    fu('A') + fu('B');
 }
 function lockPanel(s) {
   const form = !Q.canOpen() ? '<p class="mb-0 text-sm text-rose-700 dark:text-rose-400">This browser can’t open the locked sheets. Try a recent Chrome, Safari or Firefox.</p>'
@@ -8591,7 +8747,7 @@ function lockPanel(s) {
       '<button type="submit" class="' + U.btnPrimary + '">Unlock</button></div>' +
       '<p id="qz-umsg" class="m-0 mt-2 min-h-[1.25rem] text-sm" role="status" aria-live="polite">' + (opening ? 'Opening…' : '') + '</p>' +
       '<label class="mt-1 inline-flex items-center gap-2 text-sm"><input type="checkbox" name="remember" class="w-4 h-4 accent-indigo-600"><span>Remember on this device</span></label></form>';
-  return U.card('qz-lock', 'lock', 'Password needed', '<p class="mt-0">The sheet, retyped with worked answers, opens with the study site’s password: the one for its locked in-class sheets. Follow-ups A and B below are open to everyone, and so is <strong>New quiz like it</strong>.</p>' + form, 'violet');
+  return U.card('qz-lock', 'lock', 'Password needed', '<p class="mt-0">The sheet, retyped with worked answers, opens with the study site’s password: the one for its locked in-class sheets. Follow-ups A and B below are open to everyone, and so is <strong>New quiz like it</strong>.</p>' + form);
 }
 function score() {
   const all = st.marks ? st.marks.flat() : [];
@@ -8607,23 +8763,23 @@ function barHTML() {
     const { got, total } = score();
     status = '<span id="qz-state" class="text-sm font-semibold text-indigo-700 dark:text-indigo-400">' + (st.timeUp ? 'Time is up. ' : '') + 'Marked: ' + got + ' of ' + total + ' right</span>';
   } else status = '<span class="text-sm text-zinc-600 dark:text-zinc-400">Practice: open the answer and the steps under each question.</span>';
-  return '<div id="qz-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-5 rounded-2xl border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + esc(z.title) + '</span><span class="text-sm text-zinc-600 dark:text-zinc-400">' + z.questions.length + ' questions' + (st.mode0 === 'test' ? ' · ' + nk + ' answers' : '') + '</span>' + status + '<span id="qz-msg" class="w-full text-xs text-rose-700 dark:text-rose-400" aria-live="polite"></span></div>';
+  return '<div id="qz-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-4 rounded-2xl border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + esc(z.title) + '</span><span class="text-sm text-zinc-600 dark:text-zinc-400">' + U.plural(z.questions.length, 'question') + (st.mode0 === 'test' ? ' · ' + U.plural(nk, 'answer') : '') + '</span>' + status + '<span id="qz-msg" class="w-full text-xs text-rose-700 dark:text-rose-400" aria-live="polite"></span></div>';
 }
 function scoreHTML() {
   const z = st.quiz, again = '<button type="button" data-qz="again" class="' + U.btnPrimary + '">' + U.svg(U.IC.refresh, 'w-4 h-4') + (z.real ? 'New quiz like it' : 'New quiz, same template') + '</button>';
   const back = '<a href="#/quizzes" class="' + U.btnGlass + '">All quizzes</a>';
-  if (st.mode0 !== 'test') return '<div class="mt-5 flex flex-wrap gap-2 no-print">' + again + '<button type="button" data-qz="astest" class="' + U.btnGlass + '">' + U.svg(U.IC.clock, 'w-4 h-4') + 'Take these as a test</button>' + back + '</div>';
-  if (!st.finished) return '<div class="mt-5 flex flex-wrap gap-2 no-print"><button type="button" data-qz="finish" class="' + U.btnPrimary + '">' + (st.armed ? 'Finish anyway' : 'Finish and mark') + '</button>' + back + '</div>';
+  if (st.mode0 !== 'test') return '<div class="mt-4 flex flex-wrap gap-2 no-print">' + again + '<button type="button" data-qz="astest" class="' + U.btnGlass + '">' + U.svg(U.IC.clock, 'w-4 h-4') + 'Take these as a test</button>' + back + '</div>';
+  if (!st.finished) return '<div class="mt-4 flex flex-wrap gap-2 no-print"><button type="button" data-qz="finish" class="' + U.btnPrimary + '">' + (st.armed ? 'Finish anyway' : 'Finish and mark') + '</button>' + back + '</div>';
   const { got, total } = score(), pct = total ? Math.round((100 * got) / total) : 0;
   const per = z.questions.map((q, i) => { const m = st.marks[i], g = m.filter((x) => x.ok).length; return '<span class="inline-flex items-center rounded-full inset px-2.5 py-0.5 text-sm tabular-nums">' + (q.label || 'Question') + ' ' + g + '/' + m.length + '</span>'; }).join(' ');
-  return '<div id="qz-score" class="glass rounded-2xl p-4 sm:p-6 mt-5 min-w-0"><p class="m-0 text-lg">Score: <strong class="tabular-nums">' + got + ' / ' + total + '</strong> <span class="text-zinc-600 dark:text-zinc-400">(' + pct + '%)</span></p>' +
+  return '<div id="qz-score" class="glass rounded-2xl p-4 sm:p-5 mt-4 min-w-0"><p class="m-0 text-lg">Score: <strong class="tabular-nums">' + got + ' / ' + total + '</strong> <span class="text-zinc-600 dark:text-zinc-400">(' + pct + '%)</span></p>' +
     '<p class="m-0 mt-1 text-sm text-zinc-600 dark:text-zinc-400">Time: ' + fmt(st.usedSecs * 1000) + (st.timer0 ? ' of ' + st.timer0 + ' minutes' : '') + (st.timeUp ? ' (the time ran out)' : '') + '. Saved with today’s date under Scores.</p>' +
     '<div class="mt-3 flex flex-wrap gap-1.5">' + per + '</div>' +
     '<div class="mt-4 flex flex-wrap gap-2 no-print">' + again + '<button type="button" data-qz="retry" class="' + U.btnGlass + '">Retake the same questions</button>' + back + '</div></div>';
 }
 function runQuestion(q, i) {
   const test = st.mode0 === 'test';
-  const body = test ? '<div class="mt-4 grid gap-2.5">' + q.keys.map((_, j) => keyRow(i, j)).join('') + '</div>' + (st.finished ? answerHTML(q, true) : '') : answerHTML(q, false);
+  const body = test ? '<div class="mt-3 grid gap-2">' + q.keys.map((_, j) => keyRow(i, j)).join('') + '</div>' + (st.finished ? answerHTML(q, true) : '') : answerHTML(q, false);
   return sectionQ('qq-' + i, qHead(q) + promptHTML(q) + body);
 }
 function runHTML() {
