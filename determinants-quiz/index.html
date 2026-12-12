@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+<title>Determinant tricks · Quiz practice</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#FAF9F5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#262624" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../favicon-math.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<script>
+  // follow the mode picked on a subject page (THEME_EARLY in src/shared/build-lib.mjs)
+  try {
+    const o = JSON.parse(localStorage.getItem('cla1-midterm-review') || 'null') || {};
+    if (o.theme === 'light' || o.theme === 'dark') document.documentElement.setAttribute('data-theme', o.theme);
+  } catch (e) { /* storage unavailable */ }
+</script>
+<style>
+  /* A temporary page for the determinant quiz (Classes 41–46): notes on five tricks, the class examples, and a
+     question generator. Self-contained, in the site's look: ivory paper, white panels, serif headings, ink buttons. */
+  :root {
+    --bg: #FAF9F5; --panel: #FFFFFF; --edge: rgba(31, 30, 29, .12); --well: #F3F1EA;
+    --ink: #1F1E1D; --ink-soft: #5E5D59; --bar: #1F1E1D; --on-bar: #FFFFFF;
+    --green: #4A7C59; --green-text: #3E6B4B; --tint: rgba(74, 124, 89, .10); --tintB: rgba(61, 95, 148, .10);
+    --good: #2F6B3F; --bad: #A33A2A; --accent: #C96442;
+    --serif: ui-serif, "New York", "Iowan Old Style", Palatino, Georgia, "Hiragino Mincho ProN", serif;
+    --font: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #262624; --panel: #30302E; --edge: rgba(242, 240, 232, .12); --well: #2A2A28;
+    --ink: #F2F0E8; --ink-soft: #B5B3AB; --bar: #F2F0E8; --on-bar: #1F1E1D;
+    --green: #7FB08A; --green-text: #8FC09A; --tint: rgba(127, 176, 138, .16); --tintB: rgba(140, 170, 220, .16);
+    --good: #8FC09A; --bad: #F09A88; color-scheme: dark; } }
+  :root[data-theme="dark"] {
+    --bg: #262624; --panel: #30302E; --edge: rgba(242, 240, 232, .12); --well: #2A2A28;
+    --ink: #F2F0E8; --ink-soft: #B5B3AB; --bar: #F2F0E8; --on-bar: #1F1E1D;
+    --green: #7FB08A; --green-text: #8FC09A; --tint: rgba(127, 176, 138, .16); --tintB: rgba(140, 170, 220, .16);
+    --good: #8FC09A; --bad: #F09A88; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--font); }
+  main { max-width: 760px; margin: 0 auto; padding: max(18px, env(safe-area-inset-top)) 14px 90px; }
+  a { color: var(--green-text); }
+  .top { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+  .top a { text-decoration: none; font-weight: 600; }
+  .kicker { margin-top: 18px; color: var(--green-text); font-size: 13px; font-weight: 600; }
+  h1 { font: 600 30px/1.2 var(--serif); margin: 2px 0 6px; letter-spacing: -.01em; }
+  h2 { font: 600 22px/1.25 var(--serif); margin: 30px 0 10px; }
+  h3 { font: 600 18px/1.3 var(--serif); margin: 0 0 6px; }
+  .lede { color: var(--ink-soft); margin: 0; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 9px; border-radius: 99px; background: var(--well); color: var(--ink-soft); }
+  .card { background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 16px; margin: 12px 0; }
+  .card p { margin: 8px 0; }
+  .card ul, .card ol { margin: 8px 0; padding-left: 22px; }
+  .card li { margin: 4px 0; }
+  .well { background: var(--well); border-radius: 12px; padding: 12px; margin: 10px 0; overflow-x: auto; }
+  .warn { border-left: 3px solid var(--accent); padding: 6px 12px; margin: 10px 0; background: var(--well); border-radius: 0 10px 10px 0; }
+  .key { border-left: 3px solid var(--green); }
+  details.card > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 10px; }
+  details.card > summary::-webkit-details-marker { display: none; }
+  details.card > summary h3 { margin: 0; flex: 1; }
+  details.card > summary::after { content: "+"; font-size: 22px; line-height: 1; color: var(--ink-soft); }
+  details.card[open] > summary::after { content: "−"; }
+  .n { font: 600 14px var(--font); color: var(--green-text); }
+
+  /* matrices and determinants */
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  .m { display: inline-grid; grid-auto-flow: row; column-gap: 0; padding: 3px 4px; border-left: 2px solid currentColor; border-right: 2px solid currentColor; border-radius: 3px; font-variant-numeric: tabular-nums; line-height: 1.5; vertical-align: middle; }
+  .m.paren { border-radius: 10px; border-top-color: transparent; border-bottom-color: transparent; }
+  .m span { text-align: right; padding: 0 7px; min-width: 2.1em; }
+  .m span.vl { border-left: 1.5px dashed var(--ink-soft); }
+  .m span.hl { border-top: 1.5px dashed var(--ink-soft); }
+  .m span.A { background: var(--tint); }
+  .m span.B { background: var(--tintB); }
+  .m span.on { background: var(--tint); font-weight: 700; }
+  .m span.off { color: var(--ink-soft); }
+  .eq { white-space: nowrap; }
+  sub { font-size: .72em; }
+
+  /* the generator */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+  .chip { font: 500 14px var(--font); padding: 8px 13px; min-height: 40px; border-radius: 99px; border: 1.5px solid var(--green); background: transparent; color: var(--ink); cursor: pointer; }
+  .chip[aria-pressed="true"] { background: var(--bar); border-color: var(--bar); color: var(--on-bar); }
+  .btn { font: 600 15px var(--font); padding: 10px 18px; min-height: 44px; border-radius: 99px; border: 1px solid var(--edge); background: transparent; color: var(--ink); cursor: pointer; }
+  .btn.go { background: var(--bar); color: var(--on-bar); border-color: var(--bar); }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .ans { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+  .ans input { font: 500 17px var(--font); width: 140px; padding: 9px 12px; border-radius: 10px; border: 1.5px solid var(--edge); background: var(--panel); color: var(--ink); }
+  .ans input:focus, .btn:focus-visible, .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .verdict { font-weight: 600; min-height: 1.6em; margin-top: 6px; }
+  .verdict.ok { color: var(--good); } .verdict.no { color: var(--bad); }
+  .score { font-size: 14px; color: var(--ink-soft); }
+  .sol { margin-top: 12px; display: none; }
+  .sol.show { display: block; }
+  .sol ol { padding-left: 22px; }
+  .sol li { margin: 8px 0; }
+  .final { font-weight: 700; }
+  footer { margin-top: 40px; font-size: 13px; color: var(--ink-soft); }
+  @media (max-width: 420px) { .m span { padding: 0 5px; min-width: 1.8em; } h1 { font-size: 26px; } }
+  @media print { .gen, .top { display: none; } body { background: #fff; color: #000; } .card { border-color: #bbb; } }
+</style>
+</head>
+<body>
+<main>
+  <nav class="top"><a href="../">← Study Notes home</a><span class="tag">Temporary</span></nav>
+  <div class="kicker">Linear Algebra · Determinants · Classes 41–46</div>
+  <h1>Determinant tricks: quiz practice</h1>
+  <p class="lede">Five tricks from the board, each with its class example, then a generator with new numbers every time and worked answers. Calculator-free: every answer is a whole number.</p>
+
+  <section id="notes">
+    <h2>The five tricks</h2>
+
+    <details class="card" open id="t1"><summary><span class="n">1</span><h3>The block trick: |A B; B A| = |A+B| · |A−B|</h3></summary>
+      <p>Cut the matrix into four equal blocks. If the top-left and bottom-right blocks are the same (A) and the top-right and bottom-left blocks are the same (B), then</p>
+      <div class="well key"><b>|A B; B A| = |A + B| × |A − B|</b></div>
+      <p>It works for any block size: 2 × 2 blocks in a 4 × 4, 3 × 3 blocks in a 6 × 6. Add and subtract entry by entry, then take two small determinants.</p>
+      <p><b>Class example (4 × 4):</b></p>
+      <div class="well" id="ex1"></div>
+      <div class="warn">The pattern must be <b>A B</b> over <b>B A</b>. A B over A B, or A B over B C, is not this trick.</div>
+    </details>
+
+    <details class="card" id="t2"><summary><span class="n">2</span><h3>Swaps to reveal the pattern</h3></summary>
+      <ul>
+        <li>Swapping two <b>rows</b> or two <b>columns</b> flips the sign of the determinant.</li>
+        <li>Two swaps: (−1)(−1) = +1, so the value is back to the start.</li>
+        <li>Look for the two blocks that repeat but sit in the wrong order, then swap columns, then rows, to put them back.</li>
+      </ul>
+      <p><b>Class example:</b> swap columns 3 ↔ 4 (sign −), then rows 3 ↔ 4 (sign + again).</p>
+      <div class="well" id="ex2"></div>
+      <div class="warn">The board showed −196 at the last step, but 52 × (−28) = <b>−1456</b> (checked by computer).</div>
+      <p><b>The 6 × 6 from the notes:</b> swap columns 4 ↔ 6, then rows 4 ↔ 6, and the blocks are 3 × 3.</p>
+      <div class="well" id="ex2b"></div>
+    </details>
+
+    <details class="card" id="t3"><summary><span class="n">3</span><h3>Cofactor expansion</h3></summary>
+      <div class="well key">
+        <p style="margin:0">|A| = a<sub>p1</sub>ã<sub>p1</sub> + a<sub>p2</sub>ã<sub>p2</sub> + … + a<sub>pn</sub>ã<sub>pn</sub> &nbsp;(along row p; columns work the same)</p>
+        <p style="margin:6px 0 0">ã<sub>pq</sub> = (−1)<sup>p+q</sup> × (the determinant left after deleting row p and column q)</p>
+      </div>
+      <ul>
+        <li>The sign is a checkerboard: + − + − on row 1, − + − + on row 2, and so on.</li>
+        <li>Expand along the row or column with the most zeros: each 0 removes a whole term.</li>
+      </ul>
+      <p><b>Class example:</b></p>
+      <div class="well" id="ex3"></div>
+      <div class="well key"><b>Key fact:</b> one row's entries times <b>another</b> row's cofactors always add to <b>0</b> (it is the determinant of a matrix with two equal rows). Only the matching row gives |A|.</div>
+      <div class="well" id="ex3b"></div>
+    </details>
+
+    <details class="card" id="t4"><summary><span class="n">4</span><h3>Triangular: multiply the diagonal</h3></summary>
+      <p>If every entry above the diagonal (or every entry below it) is 0, the determinant is the product of the diagonal.</p>
+      <div class="well" id="ex4"></div>
+      <div class="warn">A triangle along the <b>other</b> diagonal (anti-diagonal) is not the same: it picks up a sign from the row swaps needed.</div>
+    </details>
+
+    <details class="card" id="t5"><summary><span class="n">5</span><h3>Block triangular: multiply the block determinants</h3></summary>
+      <p>If the square blocks on the diagonal have only zeros above them (or only below), the determinant is the product of the determinants of the diagonal blocks. The other blocks don't matter.</p>
+      <div class="well" id="ex5"></div>
+      <p>Quick 3 × 3: subtract row 1 from rows 2 and 3 to get (1 3 2; 0 2 −1; 0 −1 1), then 1 × (2·1 − (−1)(−1)) = 1.</p>
+    </details>
+  </section>
+
+  <section id="practice" class="gen">
+    <h2>Question generator</h2>
+    <div class="card">
+      <div class="chips" role="group" aria-label="Question type" id="types"></div>
+      <div id="q" aria-live="polite"></div>
+      <div class="ans">
+        <label for="a" class="score">Answer</label>
+        <input id="a" inputmode="text" autocomplete="off" placeholder="e.g. -760">
+        <button class="btn go" id="check">Check</button>
+      </div>
+      <div class="verdict" id="verdict"></div>
+      <div class="btns">
+        <button class="btn" id="show">Show solution</button>
+        <button class="btn go" id="next">New question</button>
+      </div>
+      <div class="sol" id="sol"></div>
+      <p class="score" id="score"></p>
+    </div>
+  </section>
+
+  <footer>Unofficial notes. Every example and generated answer is checked by computing the determinant from its definition.</footer>
+</main>
+
+<script id="det-core">
+// ---- pure maths, no DOM (tests.mjs runs this block in Node) ----
+var DQ = (function () {
+  function det(M) {                    // cofactor expansion along row 1 (n <= 6 here, exact integers)
+    var n = M.length;
+    if (n === 1) return M[0][0];
+    if (n === 2) return M[0][0] * M[1][1] - M[0][1] * M[1][0];
+    var s = 0;
+    for (var j = 0; j < n; j++) if (M[0][j] !== 0) s += (j % 2 ? -1 : 1) * M[0][j] * det(minor(M, 0, j));
+    return s;
+  }
+  function minor(M, r, c) { return M.filter(function (_, i) { return i !== r; }).map(function (row) { return row.filter(function (_, j) { return j !== c; }); }); }
+  function cof(M, r, c) { return ((r + c) % 2 ? -1 : 1) * det(minor(M, r, c)); }
+  function add(A, B, k) { return A.map(function (r, i) { return r.map(function (x, j) { return x + k * B[i][j]; }); }); }
+  function block(A, B, C, D) {       // [A B; C D]
+    return A.map(function (r, i) { return r.concat(B[i]); }).concat(C.map(function (r, i) { return r.concat(D[i]); }));
+  }
+  function swapRows(M, a, b) { var N = M.map(function (r) { return r.slice(); }); var t = N[a]; N[a] = N[b]; N[b] = t; return N; }
+  function swapCols(M, a, b) { return M.map(function (r) { var s = r.slice(); var t = s[a]; s[a] = s[b]; s[b] = t; return s; }); }
+  function rng(seed) { var x = seed >>> 0 || 1; return function () { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; }
+  function mk(R) {
+    var ri = function (a, b) { return a + Math.floor(R() * (b - a + 1)); };
+    var nz = function (a, b) { var v; do v = ri(a, b); while (v === 0); return v; };
+    var mat = function (n, a, b) { var M = []; for (var i = 0; i < n; i++) { M.push([]); for (var j = 0; j < n; j++) M[i].push(ri(a, b)); } return M; };
+    return { ri: ri, nz: nz, mat: mat, pick: function (xs) { return xs[ri(0, xs.length - 1)]; } };
+  }
+
+  // Each generator returns { type, prompt: [parts], answer, steps: [parts] }. A "part" is a string (HTML) or
+  // { mat, opts } for a matrix. check(q) recomputes the answer from the definition.
+  var T = {};
+
+  T.block = function (R, big) {
+    var r = mk(R), n = big ? 3 : 2, A, B, s, d;
+    do { A = r.mat(n, -3, 5); B = r.mat(n, -3, 5); s = det(add(A, B, 1)); d = det(add(A, B, -1)); } while (s === 0 || d === 0 || Math.abs(s * d) > 9999);
+    var M = block(A, B, B, A);
+    return { type: 'block', M: M, answer: s * d,
+      prompt: ['Find the determinant.', { mat: M, opts: { det: true, split: n } }],
+      steps: [
+        ['Cut into ' + n + ' × ' + n + ' blocks: top-left = bottom-right = A, top-right = bottom-left = B, so it is |A B; B A| = |A + B| × |A − B|.', { mat: M, opts: { det: true, split: n, colour: true } }],
+        ['A + B =', { mat: add(A, B, 1), opts: { det: true } }, '= ' + fmt(s) + (n === 3 ? ' (expand along row 1)' : '')],
+        ['A − B =', { mat: add(A, B, -1), opts: { det: true } }, '= ' + fmt(d)],
+        ['<span class="final">' + fmt(s) + ' × ' + paren(d) + ' = ' + fmt(s * d) + '</span>']
+      ] };
+  };
+
+  T.swap = function (R) {
+    var r = mk(R), A, B, s, d;
+    do { A = r.mat(2, -3, 5); B = r.mat(2, -3, 5); s = det(add(A, B, 1)); d = det(add(A, B, -1)); } while (s === 0 || d === 0 || det(A) === det(B));
+    var M = block(A, B, B, A), shown = M, how = [];
+    var cs = r.pick([[2, 3], [0, 1]]), rs = r.pick([[2, 3], [0, 1]]), both = R() < 0.7;
+    shown = swapCols(shown, cs[0], cs[1]); how.push('columns ' + (cs[0] + 1) + ' ↔ ' + (cs[1] + 1));
+    if (both) { shown = swapRows(shown, rs[0], rs[1]); how.push('rows ' + (rs[0] + 1) + ' ↔ ' + (rs[1] + 1)); }
+    var sign = both ? 1 : -1, ans = sign * s * d;
+    return { type: 'swap', M: shown, answer: ans,
+      prompt: ['Find the determinant. (Hint: some swaps hide a block pattern.)', { mat: shown, opts: { det: true } }],
+      steps: [
+        ['Swap ' + how.join(', then ') + ' to get the |A B; B A| pattern. ' + (both ? 'Two swaps: the sign is (−1)(−1) = +1.' : 'One swap: the sign flips, so put a − in front.'),
+          (both ? '' : '−'), { mat: M, opts: { det: true, split: 2, colour: true } }],
+        ['A + B =', { mat: add(A, B, 1), opts: { det: true } }, '= ' + fmt(s) + ', &nbsp;A − B =', { mat: add(A, B, -1), opts: { det: true } }, '= ' + fmt(d)],
+        ['<span class="final">' + (both ? '' : '−') + '(' + fmt(s) + ' × ' + paren(d) + ') = ' + fmt(ans) + '</span>']
+      ] };
+  };
+
+  T.cofactor = function (R) {
+    var r = mk(R), M, p, q, sub, c;
+    do { M = r.mat(4, -3, 4); p = r.ri(0, 3); q = r.ri(0, 3); sub = minor(M, p, q); c = cof(M, p, q); } while (c === 0);
+    var sg = (p + q) % 2 ? -1 : 1, md = det(sub);
+    var cells = function (i, j) { return (i === p || j === q) ? 'off' : ''; };
+    return { type: 'cofactor', M: M, answer: c,
+      prompt: ['Find the cofactor ã<sub>' + (p + 1) + (q + 1) + '</sub> of', { mat: M, opts: { paren: true } }],
+      steps: [
+        ['Sign: (−1)<sup>' + (p + 1) + '+' + (q + 1) + '</sup> = ' + (sg > 0 ? '+1' : '−1') + ' (the checkerboard at row ' + (p + 1) + ', column ' + (q + 1) + ').'],
+        ['Delete row ' + (p + 1) + ' and column ' + (q + 1) + ':', { mat: M, opts: { paren: true, cls: cells } }, '→', { mat: sub, opts: { det: true } }, '= ' + fmt(md)],
+        ['<span class="final">ã<sub>' + (p + 1) + (q + 1) + '</sub> = ' + (sg > 0 ? '' : '−') + paren(md) + ' = ' + fmt(c) + '</span>']
+      ] };
+  };
+
+  T.expand = function (R) {
+    var r = mk(R), M, d, row;
+    do {
+      M = r.mat(4, -3, 4); row = r.ri(0, 3);
+      var keep = r.ri(0, 3), keep2 = r.ri(0, 3);
+      for (var j = 0; j < 4; j++) if (j !== keep && j !== keep2) M[row][j] = 0;
+      d = det(M);
+    } while (d === 0 || Math.abs(d) > 999);
+    var terms = [], parts = [];
+    for (var k = 0; k < 4; k++) if (M[row][k] !== 0) {
+      var c = cof(M, row, k);
+      terms.push(paren(M[row][k]) + ' × ' + paren(c));
+      parts.push(['a<sub>' + (row + 1) + (k + 1) + '</sub> = ' + fmt(M[row][k]) + ': ã<sub>' + (row + 1) + (k + 1) + '</sub> = ' + (((row + k) % 2) ? '−' : '+'), { mat: minor(M, row, k), opts: { det: true } }, '= ' + fmt(c)]);
+    }
+    return { type: 'expand', M: M, answer: d,
+      prompt: ['Find the determinant by cofactor expansion.', { mat: M, opts: { det: true } }],
+      steps: [['Row ' + (row + 1) + ' has the most zeros: expand along it, so only its nonzero entries count.', { mat: M, opts: { det: true, cls: function (i) { return i === row ? 'on' : ''; } } }]]
+        .concat(parts).concat([['<span class="final">|A| = ' + terms.join(' + ') + ' = ' + fmt(d) + '</span>']]) };
+  };
+
+  T.alien = function (R) {
+    var r = mk(R), M, d;
+    do { M = r.mat(4, -3, 4); d = det(M); } while (d === 0);
+    var src = r.ri(0, 3), tgt = R() < 0.75 ? (src + r.ri(1, 3)) % 4 : src;
+    var C = [0, 1, 2, 3].map(function (k) { return cof(M, src, k); });
+    var sum = 0, terms = [];
+    for (var k = 0; k < 4; k++) { sum += M[tgt][k] * C[k]; terms.push(paren(M[tgt][k]) + '·' + paren(C[k])); }
+    var lab = function (i, k) { return 'a<sub>' + (tgt + 1) + (k + 1) + '</sub>ã<sub>' + (src + 1) + (k + 1) + '</sub>'; };
+    return { type: 'alien', M: M, answer: sum,
+      prompt: ['For this matrix, the cofactors of row ' + (src + 1) + ' are ã<sub>' + (src + 1) + '1</sub>, …, ã<sub>' + (src + 1) + '4</sub> = ' + C.map(fmt).join(', ') + '.', { mat: M, opts: { det: true } },
+        'Find ' + [0, 1, 2, 3].map(function (k) { return lab(0, k); }).join(' + ') + '.'],
+      steps: tgt === src
+        ? [['Row ' + (src + 1) + "'s own entries with its own cofactors: this is the cofactor expansion, so the sum is |A|."],
+           ['<span class="final">' + terms.join(' + ') + ' = ' + fmt(sum) + ' = |A|</span>']]
+        : [['Row ' + (tgt + 1) + "'s entries with row " + (src + 1) + "'s cofactors: different rows, so the sum is the determinant of a matrix with two equal rows, which is 0. No arithmetic needed."],
+           ['Check: ' + terms.join(' + ') + ' = ' + fmt(sum)],
+           ['<span class="final">0</span>']] };
+  };
+
+  T.tri = function (R) {
+    var r = mk(R);
+    if (R() < 0.25) {                  // the class pattern: row k is k, k, …, k then zeros
+      var n = r.ri(4, 6), M = [];
+      for (var i = 0; i < n; i++) { M.push([]); for (var j = 0; j < n; j++) M[i].push(j <= i ? i + 1 : 0); }
+      var f = 1; for (var k = 2; k <= n; k++) f *= k;
+      return { type: 'tri', M: M, answer: f,
+        prompt: ['Find the determinant.', { mat: M, opts: { det: true } }],
+        steps: [['Lower triangular: multiply the diagonal.', { mat: M, opts: { det: true, cls: function (i, j) { return i === j ? 'on' : ''; } } }],
+          ['<span class="final">' + Array.from({ length: n }, function (_, i) { return i + 1; }).join(' × ') + ' = ' + n + '! = ' + f + '</span>']] };
+    }
+    var n2 = r.ri(4, 5), low = R() < 0.5, D = [], M2 = [];
+    for (var a = 0; a < n2; a++) D.push(r.nz(-3, 3));
+    for (var i2 = 0; i2 < n2; i2++) { M2.push([]); for (var j2 = 0; j2 < n2; j2++) M2[i2].push(i2 === j2 ? D[i2] : ((low ? j2 < i2 : j2 > i2) ? r.ri(-5, 9) : 0)); }
+    var p = D.reduce(function (x, y) { return x * y; }, 1);
+    return { type: 'tri', M: M2, answer: p,
+      prompt: ['Find the determinant.', { mat: M2, opts: { det: true } }],
+      steps: [[(low ? 'Lower' : 'Upper') + ' triangular (all zeros ' + (low ? 'above' : 'below') + ' the diagonal): multiply the diagonal. The other entries don\'t matter.', { mat: M2, opts: { det: true, cls: function (i, j) { return i === j ? 'on' : ''; } } }],
+        ['<span class="final">' + D.map(paren).join(' × ') + ' = ' + fmt(p) + '</span>']] };
+  };
+
+  T.blocktri = function (R) {
+    var r = mk(R), sizes = r.pick([[1, 3, 2], [2, 2, 2], [3, 1, 2], [2, 3, 1], [1, 2, 3]]), Bs, ds;
+    do { Bs = sizes.map(function (s) { return r.mat(s, -2, 4); }); ds = Bs.map(det); } while (ds.some(function (x) { return x === 0; }) || Math.abs(ds.reduce(function (x, y) { return x * y; }, 1)) > 999);
+    var n = 6, M = [], off = [], o = 0;
+    sizes.forEach(function (s) { off.push(o); o += s; });
+    var bi = function (i) { for (var b = sizes.length - 1; b >= 0; b--) if (i >= off[b]) return b; };
+    for (var i = 0; i < n; i++) { M.push([]); for (var j = 0; j < n; j++) {
+      var a = bi(i), b = bi(j);
+      M[i].push(a === b ? Bs[a][i - off[a]][j - off[b]] : (b > a ? 0 : r.ri(-4, 9)));
+    } }
+    var ans = ds.reduce(function (x, y) { return x * y; }, 1);
+    var sp = off.slice(1);
+    var hi = function (i, j) { return bi(i) === bi(j) ? 'on' : ''; };
+    return { type: 'blocktri', M: M, answer: ans,
+      prompt: ['Find the determinant.', { mat: M, opts: { det: true } }],
+      steps: [['Zeros everywhere above the diagonal blocks (sizes ' + sizes.join(', ') + '): block lower triangular, so multiply the diagonal blocks\' determinants. The blocks below don\'t matter.', { mat: M, opts: { det: true, splits: sp, cls: hi } }]]
+        .concat(Bs.map(function (B, k) { return ['Block ' + (k + 1) + ':', { mat: B, opts: { det: true } }, '= ' + fmt(ds[k])]; }))
+        .concat([['<span class="final">' + ds.map(paren).join(' × ') + ' = ' + fmt(ans) + '</span>']]) };
+  };
+
+  T.sign = function (R) {
+    var r = mk(R);
+    if (R() < 0.5) {
+      var p = r.ri(1, 6), q = r.ri(1, 6), s = (p + q) % 2 ? -1 : 1;
+      return { type: 'sign', answer: s, prompt: ['What is the sign (−1)<sup>p+q</sup> of the cofactor ã<sub>' + p + q + '</sub>? Type 1 or −1.'],
+        steps: [['<span class="final">(−1)<sup>' + p + '+' + q + '</sup> = (−1)<sup>' + (p + q) + '</sup> = ' + (s > 0 ? '1' : '−1') + '</span> (' + ((p + q) % 2 ? 'odd' : 'even') + ' exponent).']] };
+    }
+    var d = r.nz(-9, 12), rs = r.ri(0, 3), cs = r.ri(0, 3), k = rs + cs;
+    var ans = (k % 2 ? -1 : 1) * d;
+    return { type: 'sign', answer: ans,
+      prompt: ['|A| = ' + fmt(d) + '. You swap two rows ' + rs + ' time' + (rs === 1 ? '' : 's') + ' and two columns ' + cs + ' time' + (cs === 1 ? '' : 's') + '. What is the new determinant?'],
+      steps: [['Each swap (row or column) multiplies by −1: ' + k + ' swap' + (k === 1 ? '' : 's') + ' in all, so (−1)<sup>' + k + '</sup> = ' + (k % 2 ? '−1' : '+1') + '.'],
+        ['<span class="final">' + (k % 2 ? '−' : '') + paren(d) + ' = ' + fmt(ans) + '</span>']] };
+  };
+
+  function fmt(x) { return x < 0 ? '−' + (-x) : String(x); }
+  function paren(x) { return x < 0 ? '(' + fmt(x) + ')' : String(x); }
+  function parse(s) {
+    s = String(s).trim().replace(/[−–—﹣－]/g, '-').replace(/[＋]/g, '+').replace(/\s+/g, '');
+    s = s.replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
+    if (!/^[+-]?\d+$/.test(s)) return null;
+    return parseInt(s, 10);
+  }
+  function check(q) {                  // the answer, recomputed from the matrix, where there is one
+    switch (q.type) {
+      case 'block': case 'swap': case 'expand': case 'tri': case 'blocktri': return det(q.M) === q.answer;
+      default: return true;
+    }
+  }
+  var TYPES = [
+    ['mixed', 'Mixed'], ['block', 'Block |A B; B A|'], ['big', 'Block 6 × 6'], ['swap', 'Swaps + block'],
+    ['cofactor', 'A cofactor'], ['expand', 'Expansion'], ['alien', 'Other row\'s cofactors'],
+    ['tri', 'Triangular'], ['blocktri', 'Block triangular'], ['sign', 'Signs']
+  ];
+  function make(kind, R) {
+    if (kind === 'mixed') kind = mk(R).pick(['block', 'block', 'big', 'swap', 'swap', 'cofactor', 'expand', 'alien', 'tri', 'blocktri', 'blocktri', 'sign']);
+    if (kind === 'big') return T.block(R, true);
+    return T[kind](R);
+  }
+  return { det: det, minor: minor, cof: cof, add: add, block: block, swapRows: swapRows, swapCols: swapCols, rng: rng, make: make, check: check, parse: parse, fmt: fmt, paren: paren, TYPES: TYPES };
+})();
+if (typeof module !== 'undefined') module.exports = DQ;
+</script>
+
+<script>
+(function () {
+  function matHTML(M, o) {
+    o = o || {};
+    var n = M.length, w = M[0].length, splits = o.splits || (o.split ? [o.split] : []), h = '';
+    for (var i = 0; i < n; i++) for (var j = 0; j < w; j++) {
+      var c = [];
+      if (splits.indexOf(j) >= 0) c.push('vl');
+      if (splits.indexOf(i) >= 0) c.push('hl');
+      if (o.colour && o.split) c.push(((i < o.split) === (j < o.split)) ? 'A' : 'B');
+      if (o.cls) { var k = o.cls(i, j); if (k) c.push(k); }
+      h += '<span' + (c.length ? ' class="' + c.join(' ') + '"' : '') + '>' + DQ.fmt(M[i][j]) + '</span>';
+    }
+    return '<span class="m' + (o.paren ? ' paren' : '') + '" style="grid-template-columns:repeat(' + w + ',auto)" role="img" aria-label="' + (o.det ? 'determinant of ' : 'matrix ') + M.map(function (r) { return r.join(' '); }).join('; ') + '">' + h + '</span>';
+  }
+  function parts(ps) {
+    return ps.map(function (p) { return typeof p === 'string' ? (p ? '<span>' + p + '</span>' : '') : matHTML(p.mat, p.opts); }).join(' ');
+  }
+  function line(ps) { return '<div class="row">' + parts(ps) + '</div>'; }
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---- the class examples, computed here so the numbers can't drift ----
+  var E1A = [[2, 4], [0, 7]], E1B = [[-3, 1], [5, 6]];
+  var E1 = DQ.block(E1A, E1B, E1B, E1A);
+  $('ex1').innerHTML = line([{ mat: E1, opts: { det: true, split: 2, colour: true } }, '= |A + B| × |A − B|'])
+    + line(['=', { mat: DQ.add(E1A, E1B, 1), opts: { det: true } }, '×', { mat: DQ.add(E1A, E1B, -1), opts: { det: true } }])
+    + line(['= (−13 − 25) × (5 + 15) = (−38) × 20 = <b>' + DQ.fmt(DQ.det(E1)) + '</b>']);
+
+  var E2 = [[2, 3, -1, 6], [3, 5, 2, -1], [-1, 2, 5, 3], [6, -1, 3, 2]];
+  var E2c = DQ.swapCols(E2, 2, 3), E2r = DQ.swapRows(E2c, 2, 3);
+  var A2 = [[2, 3], [3, 5]], B2 = [[6, -1], [-1, 2]];
+  $('ex2').innerHTML = line([{ mat: E2, opts: { det: true } }, '= −', { mat: E2c, opts: { det: true } }])
+    + line(['= +', { mat: E2r, opts: { det: true, split: 2, colour: true } }])
+    + line(['=', { mat: DQ.add(A2, B2, 1), opts: { det: true } }, '×', { mat: DQ.add(A2, B2, -1), opts: { det: true } }, '= 52 × (−28) = <b>' + DQ.fmt(DQ.det(E2)) + '</b>']);
+
+  var E6 = [[1, 4, 2, -1, 3, 2], [4, 0, 1, 3, 5, 3], [2, 1, 4, 6, 3, -1], [-1, 3, 6, 4, 1, 2], [3, 5, 3, 1, 0, 4], [2, 3, -1, 2, 4, 1]];
+  var E6s = DQ.swapRows(DQ.swapCols(E6, 3, 5), 3, 5);
+  var A6 = E6s.slice(0, 3).map(function (r) { return r.slice(0, 3); }), B6 = E6s.slice(0, 3).map(function (r) { return r.slice(3); });
+  var s6 = DQ.det(DQ.add(A6, B6, 1)), d6 = DQ.det(DQ.add(A6, B6, -1));
+  $('ex2b').innerHTML = line([{ mat: E6, opts: { det: true } }, '= +', { mat: E6s, opts: { det: true, split: 3, colour: true } }])
+    + line(['=', { mat: DQ.add(A6, B6, 1), opts: { det: true } }, '×', { mat: DQ.add(A6, B6, -1), opts: { det: true } }])
+    + line(['= (' + DQ.fmt(s6) + ') × ' + d6 + ' = <b>' + DQ.fmt(DQ.det(E6)) + '</b>'])
+    + '<p style="margin:6px 0 0">Careful: the top-right entry of A + B is 2 + (−1) = 1.</p>';
+
+  var E3 = [[-2, 2, 0, 1], [-3, 1, -2, 3], [5, -3, 1, 2], [4, 0, 3, -1]];
+  var C3 = [0, 1, 2, 3].map(function (k) { return DQ.cof(E3, 0, k); });
+  var dot = function (i) { return E3[i].map(function (a, k) { return DQ.paren(a) + '·' + DQ.paren(C3[k]); }).join(' + ') + ' = ' + DQ.fmt(E3[i].reduce(function (s, a, k) { return s + a * C3[k]; }, 0)); };
+  $('ex3').innerHTML = line([{ mat: E3, opts: { det: true, cls: function (i) { return i === 0 ? 'on' : ''; } } }])
+    + line(['Row 1 cofactors: ã<sub>11</sub>, ã<sub>12</sub>, ã<sub>13</sub>, ã<sub>14</sub> = ' + C3.map(DQ.fmt).join(', ')])
+    + line(['|A| = ' + dot(0)]);
+  $('ex3b').innerHTML = line(['Row 2 with row 1\'s cofactors: ' + dot(1)]) + line(['Row 3 with row 1\'s cofactors: ' + dot(2)]);
+
+  var E4 = [[1, 0, 0, 0, 0], [2, 2, 0, 0, 0], [3, 3, 3, 0, 0], [4, 4, 4, 4, 0], [5, 5, 5, 5, 5]];
+  $('ex4').innerHTML = line([{ mat: E4, opts: { det: true, cls: function (i, j) { return i === j ? 'on' : ''; } } }, '= 1 × 2 × 3 × 4 × 5 = ' + DQ.det(E4)])
+    + '<p style="margin:6px 0 0">With n rows like this (row k is k, k, …, k, then zeros): 1 × 2 × … × n = <b>n!</b></p>';
+
+  var E5 = [[2, 0, 0, 0, 0, 0], [4, 1, 3, 2, 0, 0], [3, 1, 5, 1, 0, 0], [6, 1, 2, 3, 0, 0], [7, 9, 4, 5, 6, 2], [2, 8, 1, 6, 5, 1]];
+  var bk = function (i) { return i < 1 ? 0 : i < 4 ? 1 : 2; };
+  $('ex5').innerHTML = line([{ mat: E5, opts: { det: true, splits: [1, 4], cls: function (i, j) { return bk(i) === bk(j) ? 'on' : ''; } } }])
+    + line(['= 2 ×', { mat: [[1, 3, 2], [1, 5, 1], [1, 2, 3]], opts: { det: true } }, '×', { mat: [[6, 2], [5, 1]], opts: { det: true } }, '= 2 × 1 × (−4) = <b>' + DQ.det(E5) + '</b>']);
+
+  // ---- the generator ----
+  var KEY = 'det-quiz-temp', st = { kind: 'mixed', got: 0, tried: 0 };
+  try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv) st = Object.assign(st, sv); } catch (e) {}
+  var save = function () { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+  var q = null, answered = false;
+  $('types').innerHTML = DQ.TYPES.map(function (t) { return '<button class="chip" data-k="' + t[0] + '" aria-pressed="' + (t[0] === st.kind) + '">' + t[1] + '</button>'; }).join('');
+  $('types').addEventListener('click', function (e) {
+    var b = e.target.closest('.chip'); if (!b) return;
+    st.kind = b.dataset.k; save();
+    [].forEach.call($('types').children, function (c) { c.setAttribute('aria-pressed', c === b); });
+    next();
+  });
+  function next() {
+    var R = DQ.rng((Math.random() * 4294967296) >>> 0);
+    q = DQ.make(st.kind, R); answered = false;
+    $('q').innerHTML = q.prompt.map(function (p) { return typeof p === 'string' ? '<p>' + p + '</p>' : '<div class="well">' + matHTML(p.mat, p.opts) + '</div>'; }).join('');
+    $('sol').className = 'sol'; $('sol').innerHTML = '<ol>' + q.steps.map(function (s) { return '<li>' + line(s) + '</li>'; }).join('') + '</ol>';
+    $('a').value = ''; $('verdict').textContent = ''; $('verdict').className = 'verdict';
+    $('show').textContent = 'Show solution';
+    score();
+  }
+  function score() { $('score').textContent = st.tried ? 'Score this visit and before: ' + st.got + ' / ' + st.tried + ' right on the first try.' : ''; }
+  function check() {
+    var v = DQ.parse($('a').value), out = $('verdict');
+    if (v === null) { out.textContent = 'Type a whole number, such as -760.'; out.className = 'verdict no'; return; }
+    var ok = v === q.answer;
+    if (!answered) { st.tried++; if (ok) st.got++; answered = true; save(); }
+    out.textContent = ok ? 'Right!' : (v === -q.answer ? 'Check the sign.' : 'Not quite. Try again or show the solution.');
+    out.className = 'verdict ' + (ok ? 'ok' : 'no');
+    if (ok) { $('sol').classList.add('show'); $('show').textContent = 'Hide solution'; }
+    score();
+  }
+  $('check').addEventListener('click', check);
+  $('a').addEventListener('keydown', function (e) { if (e.key === 'Enter') check(); });
+  $('next').addEventListener('click', function () { next(); $('a').focus({ preventScroll: true }); });
+  $('show').addEventListener('click', function () {
+    var on = $('sol').classList.toggle('show');
+    if (on && !answered) { st.tried++; answered = true; save(); score(); }
+    $('show').textContent = on ? 'Hide solution' : 'Show solution';
+  });
+  next();
+})();
+</script>
+<link rel="stylesheet" href="../src/shared/totop.css">
+<script src="../src/shared/totop.js" defer></script>
+</body>
+</html>
