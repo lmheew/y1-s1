@@ -88,7 +88,7 @@
   .btn.go { background: var(--bar); color: var(--on-bar); border-color: var(--bar); }
   .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .ans { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
-  .ans input { font: 500 17px var(--font); width: 140px; padding: 9px 12px; border-radius: 10px; border: 1.5px solid var(--edge); background: var(--panel); color: var(--ink); }
+  .ans input { margin-left: 6px;  font: 500 17px var(--font); width: 140px; padding: 9px 12px; border-radius: 10px; border: 1.5px solid var(--edge); background: var(--panel); color: var(--ink); }
   .ans input:focus, .btn:focus-visible, .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .verdict { font-weight: 600; min-height: 1.6em; margin-top: 6px; }
   .verdict.ok { color: var(--good); } .verdict.no { color: var(--bad); }
@@ -108,10 +108,10 @@
   <nav class="top"><a href="../">← Study Notes home</a><span class="tag">Temporary</span></nav>
   <div class="kicker">Linear Algebra · Determinants · Classes 41–46</div>
   <h1>Determinant tricks: quiz practice</h1>
-  <p class="lede">Five tricks from the board, each with its class example, then a generator with new numbers every time and worked answers. Calculator-free: every answer is a whole number.</p>
+  <p class="lede">Six tricks from class, each with its class example, then a generator with new numbers every time and worked answers. Calculator-free: every answer is a whole number.</p>
 
   <section id="notes">
-    <h2>The five tricks</h2>
+    <h2>The six tricks</h2>
 
     <details class="card" open id="t1"><summary><span class="n">1</span><h3>The block trick: |A B; B A| = |A+B| · |A−B|</h3></summary>
       <p>Cut the matrix into four equal blocks. If the top-left and bottom-right blocks are the same (A) and the top-right and bottom-left blocks are the same (B), then</p>
@@ -161,26 +161,26 @@
       <div class="well" id="ex5"></div>
       <p>Quick 3 × 3: subtract row 1 from rows 2 and 3 to get (1 3 2; 0 2 −1; 0 −1 1), then 1 × (2·1 − (−1)(−1)) = 1.</p>
     </details>
+    <details class="card" id="t6"><summary><span class="n">6</span><h3>Row operations: reduce to row echelon form</h3></summary>
+      <ul>
+        <li><b>R<sub>i</sub> − k·R<sub>j</sub></b> (add a multiple of another row): the determinant does <b>not</b> change.</li>
+        <li><b>Swap two rows</b>: the sign flips.</li>
+        <li><b>Multiply a row by k</b>: the determinant is multiplied by k (so taking a factor k out of a row puts k in front).</li>
+      </ul>
+      <p>Make zeros under the diagonal one column at a time, using the diagonal entry (the pivot). Once it is upper triangular, multiply the diagonal. If a pivot is 0, swap with a row below and flip the sign.</p>
+      <div class="well" id="ex6"></div>
+    </details>
   </section>
 
   <section id="practice" class="gen">
     <h2>Question generator</h2>
-    <div class="card">
-      <div class="chips" role="group" aria-label="Question type" id="types"></div>
-      <div id="q" aria-live="polite"></div>
-      <div class="ans">
-        <label for="a" class="score">Answer</label>
-        <input id="a" inputmode="text" autocomplete="off" placeholder="e.g. -760">
-        <button class="btn go" id="check">Check</button>
-      </div>
-      <div class="verdict" id="verdict"></div>
-      <div class="btns">
-        <button class="btn" id="show">Show solution</button>
-        <button class="btn go" id="next">New question</button>
-      </div>
-      <div class="sol" id="sol"></div>
-      <p class="score" id="score"></p>
-    </div>
+    <div class="card" id="gen1"></div>
+  </section>
+
+  <section id="harder" class="gen">
+    <h2>Harder questions</h2>
+    <p class="lede">Same content as class, closer to a real quiz: no hints, the 6 × 6 hidden by swaps, rows with only one zero, cofactors you work out yourself, row operations up to 5 × 5 (midterm level), and block triangles either way up.</p>
+    <div class="card" id="gen2"></div>
   </section>
 
   <footer>Unofficial notes. Every example and generated answer is checked by computing the determinant from its definition.</footer>
@@ -231,19 +231,22 @@ var DQ = (function () {
       ] };
   };
 
-  T.swap = function (R) {
-    var r = mk(R), A, B, s, d;
-    do { A = r.mat(2, -3, 5); B = r.mat(2, -3, 5); s = det(add(A, B, 1)); d = det(add(A, B, -1)); } while (s === 0 || d === 0 || det(A) === det(B));
+  T.swap = function (R, n, hard) {
+    n = n || 2;
+    var r = mk(R), A, B, s, d, lim = n === 3 ? 30000 : 9999;
+    do { A = r.mat(n, n === 3 ? -2 : -3, n === 3 ? 4 : 5); B = r.mat(n, n === 3 ? -2 : -3, n === 3 ? 4 : 5); s = det(add(A, B, 1)); d = det(add(A, B, -1)); }
+    while (s === 0 || d === 0 || det(A) === det(B) || Math.abs(s * d) > lim);
     var M = block(A, B, B, A), shown = M, how = [];
-    var cs = r.pick([[2, 3], [0, 1]]), rs = r.pick([[2, 3], [0, 1]]), both = R() < 0.7;
+    var pairs = function (lo) { var a = lo + r.ri(0, n - 1), b; do b = lo + r.ri(0, n - 1); while (b === a); return [Math.min(a, b), Math.max(a, b)]; };
+    var cs = pairs(r.pick([0, n])), rs = pairs(r.pick([0, n])), both = hard ? R() < 0.6 : R() < 0.7;
     shown = swapCols(shown, cs[0], cs[1]); how.push('columns ' + (cs[0] + 1) + ' ↔ ' + (cs[1] + 1));
     if (both) { shown = swapRows(shown, rs[0], rs[1]); how.push('rows ' + (rs[0] + 1) + ' ↔ ' + (rs[1] + 1)); }
     var sign = both ? 1 : -1, ans = sign * s * d;
     return { type: 'swap', M: shown, answer: ans,
-      prompt: ['Find the determinant. (Hint: some swaps hide a block pattern.)', { mat: shown, opts: { det: true } }],
+      prompt: [hard ? 'Find the determinant.' : 'Find the determinant. (Hint: some swaps hide a block pattern.)', { mat: shown, opts: { det: true } }],
       steps: [
         ['Swap ' + how.join(', then ') + ' to get the |A B; B A| pattern. ' + (both ? 'Two swaps: the sign is (−1)(−1) = +1.' : 'One swap: the sign flips, so put a − in front.'),
-          (both ? '' : '−'), { mat: M, opts: { det: true, split: 2, colour: true } }],
+          (both ? '' : '−'), { mat: M, opts: { det: true, split: n, colour: true } }],
         ['A + B =', { mat: add(A, B, 1), opts: { det: true } }, '= ' + fmt(s) + ', &nbsp;A − B =', { mat: add(A, B, -1), opts: { det: true } }, '= ' + fmt(d)],
         ['<span class="final">' + (both ? '' : '−') + '(' + fmt(s) + ' × ' + paren(d) + ') = ' + fmt(ans) + '</span>']
       ] };
@@ -263,14 +266,19 @@ var DQ = (function () {
       ] };
   };
 
-  T.expand = function (R) {
+  T.expand = function (R, hard) {
     var r = mk(R), M, d, row;
     do {
       M = r.mat(4, -3, 4); row = r.ri(0, 3);
-      var keep = r.ri(0, 3), keep2 = r.ri(0, 3);
-      for (var j = 0; j < 4; j++) if (j !== keep && j !== keep2) M[row][j] = 0;
+      if (hard) {                      // exactly one zero in the best line, and no other line with more
+        for (var i0 = 0; i0 < 4; i0++) for (var j0 = 0; j0 < 4; j0++) if (M[i0][j0] === 0) M[i0][j0] = r.nz(-3, 4);
+        M[row][r.ri(0, 3)] = 0;
+      } else {
+        var keep = r.ri(0, 3), keep2 = r.ri(0, 3);
+        for (var j = 0; j < 4; j++) if (j !== keep && j !== keep2) M[row][j] = 0;
+      }
       d = det(M);
-    } while (d === 0 || Math.abs(d) > 999);
+    } while (d === 0 || Math.abs(d) > (hard ? 2000 : 999));
     var terms = [], parts = [];
     for (var k = 0; k < 4; k++) if (M[row][k] !== 0) {
       var c = cof(M, row, k);
@@ -283,16 +291,16 @@ var DQ = (function () {
         .concat(parts).concat([['<span class="final">|A| = ' + terms.join(' + ') + ' = ' + fmt(d) + '</span>']]) };
   };
 
-  T.alien = function (R) {
+  T.alien = function (R, hard) {
     var r = mk(R), M, d;
-    do { M = r.mat(4, -3, 4); d = det(M); } while (d === 0);
-    var src = r.ri(0, 3), tgt = R() < 0.75 ? (src + r.ri(1, 3)) % 4 : src;
+    do { M = r.mat(4, -3, 4); d = det(M); } while (d === 0 || (hard && Math.abs(d) > 600));
+    var src = r.ri(0, 3), tgt = R() < (hard ? 0.8 : 0.75) ? (src + r.ri(1, 3)) % 4 : src;
     var C = [0, 1, 2, 3].map(function (k) { return cof(M, src, k); });
     var sum = 0, terms = [];
     for (var k = 0; k < 4; k++) { sum += M[tgt][k] * C[k]; terms.push(paren(M[tgt][k]) + '·' + paren(C[k])); }
     var lab = function (i, k) { return 'a<sub>' + (tgt + 1) + (k + 1) + '</sub>ã<sub>' + (src + 1) + (k + 1) + '</sub>'; };
     return { type: 'alien', M: M, answer: sum,
-      prompt: ['For this matrix, the cofactors of row ' + (src + 1) + ' are ã<sub>' + (src + 1) + '1</sub>, …, ã<sub>' + (src + 1) + '4</sub> = ' + C.map(fmt).join(', ') + '.', { mat: M, opts: { det: true } },
+      prompt: [hard ? 'ã<sub>pq</sub> are the cofactors of this matrix.' : 'For this matrix, the cofactors of row ' + (src + 1) + ' are ã<sub>' + (src + 1) + '1</sub>, …, ã<sub>' + (src + 1) + '4</sub> = ' + C.map(fmt).join(', ') + '.', { mat: M, opts: { det: true } },
         'Find ' + [0, 1, 2, 3].map(function (k) { return lab(0, k); }).join(' + ') + '.'],
       steps: tgt === src
         ? [['Row ' + (src + 1) + "'s own entries with its own cofactors: this is the cofactor expansion, so the sum is |A|."],
@@ -323,22 +331,23 @@ var DQ = (function () {
         ['<span class="final">' + D.map(paren).join(' × ') + ' = ' + fmt(p) + '</span>']] };
   };
 
-  T.blocktri = function (R) {
-    var r = mk(R), sizes = r.pick([[1, 3, 2], [2, 2, 2], [3, 1, 2], [2, 3, 1], [1, 2, 3]]), Bs, ds;
-    do { Bs = sizes.map(function (s) { return r.mat(s, -2, 4); }); ds = Bs.map(det); } while (ds.some(function (x) { return x === 0; }) || Math.abs(ds.reduce(function (x, y) { return x * y; }, 1)) > 999);
+  T.blocktri = function (R, hard) {
+    var r = mk(R), sizes = r.pick(hard ? [[3, 3], [2, 1, 3], [3, 1, 2], [3, 2, 1], [2, 2, 2]] : [[1, 3, 2], [2, 2, 2], [3, 1, 2], [2, 3, 1], [1, 2, 3]]), Bs, ds;
+    var up = hard && R() < 0.6;
+    do { Bs = sizes.map(function (s) { return r.mat(s, -3, 4); }); ds = Bs.map(det); } while (ds.some(function (x) { return x === 0; }) || Math.abs(ds.reduce(function (x, y) { return x * y; }, 1)) > (hard ? 3000 : 999));
     var n = 6, M = [], off = [], o = 0;
     sizes.forEach(function (s) { off.push(o); o += s; });
     var bi = function (i) { for (var b = sizes.length - 1; b >= 0; b--) if (i >= off[b]) return b; };
     for (var i = 0; i < n; i++) { M.push([]); for (var j = 0; j < n; j++) {
       var a = bi(i), b = bi(j);
-      M[i].push(a === b ? Bs[a][i - off[a]][j - off[b]] : (b > a ? 0 : r.ri(-4, 9)));
+      M[i].push(a === b ? Bs[a][i - off[a]][j - off[b]] : ((up ? b < a : b > a) ? 0 : r.ri(-4, 9)));
     } }
     var ans = ds.reduce(function (x, y) { return x * y; }, 1);
     var sp = off.slice(1);
     var hi = function (i, j) { return bi(i) === bi(j) ? 'on' : ''; };
     return { type: 'blocktri', M: M, answer: ans,
       prompt: ['Find the determinant.', { mat: M, opts: { det: true } }],
-      steps: [['Zeros everywhere above the diagonal blocks (sizes ' + sizes.join(', ') + '): block lower triangular, so multiply the diagonal blocks\' determinants. The blocks below don\'t matter.', { mat: M, opts: { det: true, splits: sp, cls: hi } }]]
+      steps: [['Zeros everywhere ' + (up ? 'below' : 'above') + ' the diagonal blocks (sizes ' + sizes.join(', ') + '): block ' + (up ? 'upper' : 'lower') + ' triangular, so multiply the diagonal blocks\' determinants. The blocks ' + (up ? 'above' : 'below') + ' don\'t matter.', { mat: M, opts: { det: true, splits: sp, cls: hi } }]]
         .concat(Bs.map(function (B, k) { return ['Block ' + (k + 1) + ':', { mat: B, opts: { det: true } }, '= ' + fmt(ds[k])]; }))
         .concat([['<span class="final">' + ds.map(paren).join(' × ') + ' = ' + fmt(ans) + '</span>']]) };
   };
@@ -358,6 +367,43 @@ var DQ = (function () {
         ['<span class="final">' + (k % 2 ? '−' : '') + paren(d) + ' = ' + fmt(ans) + '</span>']] };
   };
 
+
+  T.rowops = function (R, hard) {
+    var r = mk(R), n, L, U, A, d, swapK = -1;
+    do {
+      n = hard ? r.pick([4, 4, 5, 5, 3]) : r.pick([3, 4, 4]);
+      L = []; U = [];
+      for (var i = 0; i < n; i++) { L.push([]); U.push([]); for (var j = 0; j < n; j++) {
+        L[i].push(i === j ? 1 : (j < i ? (R() < 0.25 ? 0 : r.nz(-2, 2)) : 0));
+        U[i].push(j < i ? 0 : (i === j ? r.nz(-3, 3) : r.ri(-3, 4)));
+      } }
+      swapK = -1;
+      if (hard && R() < 0.45) { swapK = r.ri(1, n - 1); L[swapK][0] = 0; }
+      A = L.map(function (row) { return U[0].map(function (_, j) { var s = 0; for (var k = 0; k < n; k++) s += row[k] * U[k][j]; return s; }); });
+      d = 1; for (var t = 0; t < n; t++) d *= U[t][t];
+      var big = Math.max.apply(null, A.map(function (row) { return Math.max.apply(null, row.map(Math.abs)); }));
+    } while (Math.abs(d) > (hard ? 3000 : 600) || big > (hard ? 25 : 15) || A[0][0] === 0);
+    var shown = swapK >= 0 ? swapRows(A, 0, swapK) : A, ans = swapK >= 0 ? -d : d;
+    var steps = [], W = A.map(function (row) { return row.slice(); });
+    var opT = function (i, c, m) { return 'R<sub>' + (i + 1) + '</sub> ' + (m > 0 ? '−' : '+') + ' ' + (Math.abs(m) === 1 ? '' : Math.abs(m)) + 'R<sub>' + (c + 1) + '</sub>'; };
+    if (swapK >= 0) steps.push(['The top-left entry is 0, so swap R<sub>1</sub> ↔ R<sub>' + (swapK + 1) + '</sub> first. One swap: the sign flips, so put a − in front.', '−', { mat: A, opts: { det: true } }]);
+    else steps.push(['Subtracting a multiple of one row from another row doesn\'t change the determinant. Use it to make zeros under the diagonal, one column at a time.']);
+    for (var c = 0; c < n - 1; c++) {
+      var ops = [];
+      for (var i2 = c + 1; i2 < n; i2++) { var m = L[i2][c]; if (m !== 0) { ops.push(opT(i2, c, m)); for (var j2 = 0; j2 < n; j2++) W[i2][j2] -= m * W[c][j2]; } }
+      if (!ops.length) continue;
+      (function (cc) {
+        steps.push(['Column ' + (cc + 1) + ' (pivot ' + fmt(W[cc][cc]) + '): ' + ops.join(', ') + ' →', (swapK >= 0 ? '−' : ''), { mat: W.map(function (row) { return row.slice(); }), opts: { det: true, cls: function (i, j) { return j === cc && i > cc ? 'on' : ''; } } }]);
+      })(c);
+    }
+    var D = U.map(function (row, i) { return row[i]; });
+    steps.push(['Upper triangular now: multiply the diagonal.', { mat: W, opts: { det: true, cls: function (i, j) { return i === j ? 'on' : ''; } } }]);
+    steps.push(['<span class="final">' + (swapK >= 0 ? '−(' : '') + D.map(paren).join(' × ') + (swapK >= 0 ? ')' : '') + ' = ' + fmt(ans) + '</span>']);
+    return { type: 'rowops', M: shown, answer: ans,
+      prompt: ['Find the determinant using row operations (reduce to row echelon form).', { mat: shown, opts: { det: true } }],
+      steps: steps };
+  };
+
   function fmt(x) { return x < 0 ? '−' + (-x) : String(x); }
   function paren(x) { return x < 0 ? '(' + fmt(x) + ')' : String(x); }
   function parse(s) {
@@ -368,21 +414,33 @@ var DQ = (function () {
   }
   function check(q) {                  // the answer, recomputed from the matrix, where there is one
     switch (q.type) {
-      case 'block': case 'swap': case 'expand': case 'tri': case 'blocktri': return det(q.M) === q.answer;
+      case 'block': case 'swap': case 'expand': case 'tri': case 'blocktri': case 'rowops': return det(q.M) === q.answer;
       default: return true;
     }
   }
   var TYPES = [
     ['mixed', 'Mixed'], ['block', 'Block |A B; B A|'], ['big', 'Block 6 × 6'], ['swap', 'Swaps + block'],
     ['cofactor', 'A cofactor'], ['expand', 'Expansion'], ['alien', 'Other row\'s cofactors'],
-    ['tri', 'Triangular'], ['blocktri', 'Block triangular'], ['sign', 'Signs']
+    ['tri', 'Triangular'], ['blocktri', 'Block triangular'], ['rowops', 'Row operations'], ['sign', 'Signs']
+  ];
+  var HARD = [
+    ['hmixed', 'Mixed (harder)'], ['swap6', '6 × 6 hidden by swaps'], ['hswap', '4 × 4 swaps, no hint'],
+    ['hexpand', 'Expansion, one zero'], ['halien', 'Other row\'s cofactors, none given'],
+    ['hrowops', 'Row operations up to 5 × 5'], ['hblocktri', 'Block triangular, either way'], ['cofactor', 'A cofactor']
   ];
   function make(kind, R) {
-    if (kind === 'mixed') kind = mk(R).pick(['block', 'block', 'big', 'swap', 'swap', 'cofactor', 'expand', 'alien', 'tri', 'blocktri', 'blocktri', 'sign']);
+    if (kind === 'mixed') kind = mk(R).pick(['block', 'block', 'big', 'swap', 'swap', 'cofactor', 'expand', 'alien', 'tri', 'blocktri', 'blocktri', 'rowops', 'rowops', 'sign']);
+    if (kind === 'hmixed') kind = mk(R).pick(['swap6', 'swap6', 'hswap', 'hswap', 'hexpand', 'halien', 'hblocktri', 'hrowops', 'hrowops', 'cofactor']);
     if (kind === 'big') return T.block(R, true);
+    if (kind === 'swap6') return T.swap(R, 3, true);
+    if (kind === 'hswap') return T.swap(R, 2, true);
+    if (kind === 'hexpand') return T.expand(R, true);
+    if (kind === 'halien') return T.alien(R, true);
+    if (kind === 'hblocktri') return T.blocktri(R, true);
+    if (kind === 'hrowops') return T.rowops(R, true);
     return T[kind](R);
   }
-  return { det: det, minor: minor, cof: cof, add: add, block: block, swapRows: swapRows, swapCols: swapCols, rng: rng, make: make, check: check, parse: parse, fmt: fmt, paren: paren, TYPES: TYPES };
+  return { det: det, minor: minor, cof: cof, add: add, block: block, swapRows: swapRows, swapCols: swapCols, rng: rng, make: make, check: check, parse: parse, fmt: fmt, paren: paren, TYPES: TYPES, HARD: HARD };
 })();
 if (typeof module !== 'undefined') module.exports = DQ;
 </script>
@@ -448,47 +506,61 @@ if (typeof module !== 'undefined') module.exports = DQ;
   $('ex5').innerHTML = line([{ mat: E5, opts: { det: true, splits: [1, 4], cls: function (i, j) { return bk(i) === bk(j) ? 'on' : ''; } } }])
     + line(['= 2 ×', { mat: [[1, 3, 2], [1, 5, 1], [1, 2, 3]], opts: { det: true } }, '×', { mat: [[6, 2], [5, 1]], opts: { det: true } }, '= 2 × 1 × (−4) = <b>' + DQ.det(E5) + '</b>']);
 
-  // ---- the generator ----
-  var KEY = 'det-quiz-temp', st = { kind: 'mixed', got: 0, tried: 0 };
-  try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv) st = Object.assign(st, sv); } catch (e) {}
-  var save = function () { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
-  var q = null, answered = false;
-  $('types').innerHTML = DQ.TYPES.map(function (t) { return '<button class="chip" data-k="' + t[0] + '" aria-pressed="' + (t[0] === st.kind) + '">' + t[1] + '</button>'; }).join('');
-  $('types').addEventListener('click', function (e) {
-    var b = e.target.closest('.chip'); if (!b) return;
-    st.kind = b.dataset.k; save();
-    [].forEach.call($('types').children, function (c) { c.setAttribute('aria-pressed', c === b); });
+
+  var E6r = [[1, 2, -1], [2, 5, 1], [-1, 1, 4]];
+  $('ex6').innerHTML = line([{ mat: E6r, opts: { det: true } }, 'R<sub>2</sub> − 2R<sub>1</sub>, R<sub>3</sub> + R<sub>1</sub> →', { mat: [[1, 2, -1], [0, 1, 3], [0, 3, 3]], opts: { det: true } }])
+    + line(['R<sub>3</sub> − 3R<sub>2</sub> →', { mat: [[1, 2, -1], [0, 1, 3], [0, 0, -6]], opts: { det: true, cls: function (i, j) { return i === j ? 'on' : ''; } } }, '= 1 × 1 × (−6) = <b>' + DQ.fmt(DQ.det(E6r)) + '</b>']);
+
+  // ---- the generators: mount(root, types, storage key, default type) ----
+  function mount(root, TYPES, KEY, first) {
+    root.innerHTML = '<div class="chips" role="group" aria-label="Question type"></div><div class="qq" aria-live="polite"></div>'
+      + '<div class="ans"><label class="score">Answer <input inputmode="text" autocomplete="off" placeholder="e.g. -760"></label><button class="btn go chk">Check</button></div>'
+      + '<div class="verdict"></div><div class="btns"><button class="btn shw">Show solution</button><button class="btn go nxt">New question</button></div>'
+      + '<div class="sol"></div><p class="score sc"></p>';
+    var el = function (s) { return root.querySelector(s); };
+    var types = el('.chips'), qEl = el('.qq'), inp = el('input'), out = el('.verdict'), sol = el('.sol'), shw = el('.shw'), sc = el('.sc');
+    var st = { kind: first, got: 0, tried: 0 };
+    try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv) st = Object.assign(st, sv); } catch (e) {}
+    if (!TYPES.some(function (t) { return t[0] === st.kind; })) st.kind = first;
+    var save = function () { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+    var q = null, answered = false;
+    types.innerHTML = TYPES.map(function (t) { return '<button class="chip" data-k="' + t[0] + '" aria-pressed="' + (t[0] === st.kind) + '">' + t[1] + '</button>'; }).join('');
+    types.addEventListener('click', function (e) {
+      var b = e.target.closest('.chip'); if (!b) return;
+      st.kind = b.dataset.k; save();
+      [].forEach.call(types.children, function (c) { c.setAttribute('aria-pressed', c === b); });
+      next();
+    });
+    function score() { sc.textContent = st.tried ? 'Score so far: ' + st.got + ' / ' + st.tried + ' right on the first try.' : ''; }
+    function next() {
+      q = DQ.make(st.kind, DQ.rng((Math.random() * 4294967296) >>> 0)); answered = false;
+      qEl.innerHTML = q.prompt.map(function (p) { return typeof p === 'string' ? '<p>' + p + '</p>' : '<div class="well">' + matHTML(p.mat, p.opts) + '</div>'; }).join('');
+      sol.className = 'sol'; sol.innerHTML = '<ol>' + q.steps.map(function (s) { return '<li>' + line(s) + '</li>'; }).join('') + '</ol>';
+      inp.value = ''; out.textContent = ''; out.className = 'verdict'; shw.textContent = 'Show solution';
+      score();
+    }
+    function check() {
+      var v = DQ.parse(inp.value);
+      if (v === null) { out.textContent = 'Type a whole number, such as -760.'; out.className = 'verdict no'; return; }
+      var ok = v === q.answer;
+      if (!answered) { st.tried++; if (ok) st.got++; answered = true; save(); }
+      out.textContent = ok ? 'Right!' : (v === -q.answer ? 'Check the sign.' : 'Not quite. Try again or show the solution.');
+      out.className = 'verdict ' + (ok ? 'ok' : 'no');
+      if (ok) { sol.classList.add('show'); shw.textContent = 'Hide solution'; }
+      score();
+    }
+    el('.chk').addEventListener('click', check);
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') check(); });
+    el('.nxt').addEventListener('click', function () { next(); inp.focus({ preventScroll: true }); });
+    shw.addEventListener('click', function () {
+      var on = sol.classList.toggle('show');
+      if (on && !answered) { st.tried++; answered = true; save(); score(); }
+      shw.textContent = on ? 'Hide solution' : 'Show solution';
+    });
     next();
-  });
-  function next() {
-    var R = DQ.rng((Math.random() * 4294967296) >>> 0);
-    q = DQ.make(st.kind, R); answered = false;
-    $('q').innerHTML = q.prompt.map(function (p) { return typeof p === 'string' ? '<p>' + p + '</p>' : '<div class="well">' + matHTML(p.mat, p.opts) + '</div>'; }).join('');
-    $('sol').className = 'sol'; $('sol').innerHTML = '<ol>' + q.steps.map(function (s) { return '<li>' + line(s) + '</li>'; }).join('') + '</ol>';
-    $('a').value = ''; $('verdict').textContent = ''; $('verdict').className = 'verdict';
-    $('show').textContent = 'Show solution';
-    score();
   }
-  function score() { $('score').textContent = st.tried ? 'Score this visit and before: ' + st.got + ' / ' + st.tried + ' right on the first try.' : ''; }
-  function check() {
-    var v = DQ.parse($('a').value), out = $('verdict');
-    if (v === null) { out.textContent = 'Type a whole number, such as -760.'; out.className = 'verdict no'; return; }
-    var ok = v === q.answer;
-    if (!answered) { st.tried++; if (ok) st.got++; answered = true; save(); }
-    out.textContent = ok ? 'Right!' : (v === -q.answer ? 'Check the sign.' : 'Not quite. Try again or show the solution.');
-    out.className = 'verdict ' + (ok ? 'ok' : 'no');
-    if (ok) { $('sol').classList.add('show'); $('show').textContent = 'Hide solution'; }
-    score();
-  }
-  $('check').addEventListener('click', check);
-  $('a').addEventListener('keydown', function (e) { if (e.key === 'Enter') check(); });
-  $('next').addEventListener('click', function () { next(); $('a').focus({ preventScroll: true }); });
-  $('show').addEventListener('click', function () {
-    var on = $('sol').classList.toggle('show');
-    if (on && !answered) { st.tried++; answered = true; save(); score(); }
-    $('show').textContent = on ? 'Hide solution' : 'Show solution';
-  });
-  next();
+  mount($('gen1'), DQ.TYPES, 'det-quiz-temp', 'mixed');
+  mount($('gen2'), DQ.HARD, 'det-quiz-temp-hard', 'hmixed');
 })();
 </script>
 <link rel="stylesheet" href="../src/shared/totop.css">
