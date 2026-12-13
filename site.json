@@ -60,6 +60,13 @@
   ],
   "news": [
     {
+      "date": "2026-12-14",
+      "subject": "math",
+      "title": "Calculus final: last year's final",
+      "text": "The Calculus final page has last year's final (AY2025, the Calculus part), retyped with step-by-step answers and answer boxes (password needed). It is in the layout of this year's midterms, with no MATLAB: derivatives at a point, definite integrals, two integrals by parts, extrema with the second-derivative test, the length and area of a parametric curve, and an improper integral summed as a series. Its timer runs 80 minutes.",
+      "link": "math/calculus-final/#exams"
+    },
+    {
       "date": "2026-12-10",
       "subject": "all",
       "title": "A new, calmer look for the whole site",

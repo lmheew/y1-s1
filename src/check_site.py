@@ -100,7 +100,7 @@ with sync_playwright() as p:
         check(f'{label}: the Linear Algebra and Calculus final cards say what they hold', page.locator('#exam-linear-algebra .e-stats').inner_text().replace('\n', ' ')
               == '2 of 4 lessons · 39 practice problems · 4 quizzes · 1 past midterm · 3 past finals'
               and 'Classes 35–59' in page.locator('#exam-linear-algebra .kicker').inner_text()
-              and page.locator('#exam-calculus-final .e-stats').inner_text() == '2 past finals', page.locator('#exam-linear-algebra .e-stats').inner_text())
+              and page.locator('#exam-calculus-final .e-stats').inner_text() == '3 past finals', page.locator('#exam-linear-algebra .e-stats').inner_text())
         check(f'{label}: exam picker has no sideways scroll', overflow(page) <= 0, overflow(page))
         check(f'{label}: exam picker links home', page.locator('.foot-links a[href="../"]').count() == 1)
         shot(page, f'{label}-picker')
@@ -492,7 +492,7 @@ with sync_playwright() as p:
         # opens the papers of both ----
         for slug, brand, groups, papers in (('linear-algebra', 'Linear Algebra', {'past': ['AY2024'], 'past-finals': ['AY2022', 'AY2023', 'Remedial']},
                                              {'p2024': 4, 'p2022': 3, 'p2023': 4, 'p2023r': 4}),
-                                            ('calculus-final', 'Calculus final', {'past': ['AY2022', 'AY2023']}, {'p2022': 4, 'p2023': 4})):
+                                            ('calculus-final', 'Calculus final', {'past': ['AY2022', 'AY2023', 'AY2025']}, {'p2022': 4, 'p2023': 4, 'p2025': 6})):
             notes = slug == 'linear-algebra'
             ctx = browser.new_context(viewport=vp)
             ctx.route(re.compile(r'^https?://(?!localhost[:/])'), lambda r: r.fulfill(status=200, body='', content_type='text/css'))
