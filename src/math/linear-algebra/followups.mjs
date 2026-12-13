@@ -25,7 +25,7 @@ $$\begin{aligned}A-B&=\begin{pmatrix}3-1&-1-2&2+2\\0+3&4-0&-1-1\end{pmatrix}\\[4
 **(4)** Simplify first:
 $$\begin{aligned}&3(A+B)-2(2A-B)\\&=3A+3B-4A+2B\\&=-A+5B\end{aligned}$$
 Then entry by entry:
-$$\begin{aligned}-A+5B&=\begin{pmatrix}-3+5&1+10&-2-10\\0-15&-4+0&1+5\end{pmatrix}\\[4pt]&=\begin{pmatrix}2&11&-12\\-15&-4&6\end{pmatrix}\end{aligned}$$` },
+$$\begin{aligned}&-A+5B\\&=\begin{pmatrix}-3+5&1+10&-2-10\\0-15&-4+0&1+5\end{pmatrix}\\[4pt]&=\begin{pmatrix}2&11&-12\\-15&-4&6\end{pmatrix}\end{aligned}$$` },
       { label: '[2]', pts: '', stem: R`A parallelepiped has the edges $\mathord{\mathbf a=\begin{pmatrix}1\\2\\0\end{pmatrix}}$, $\mathord{\mathbf b=\begin{pmatrix}0\\1\\3\end{pmatrix}}$ and $\mathord{\mathbf c=\begin{pmatrix}2\\1\\1\end{pmatrix}}$ from one corner. Find its volume with the scalar triple product.`,
         parts: [],
         answer: [R`$10$ (the scalar triple product $\mathbf a\cdot(\mathbf b\times\mathbf c)$ is $10$)`],
@@ -106,7 +106,7 @@ $$R^2=\begin{pmatrix}1&0\\2&-1\end{pmatrix}\begin{pmatrix}1&0\\2&-1\end{pmatrix}
   '12': [
     { added: DEC8, focus: 'Each question mirrors Quiz 12 with new numbers.', qs: [
       { label: '[1]', pts: '', stem: R`3 matrices are given as follows.
-$$\begin{gathered}A=\begin{pmatrix}2&3\\1&4\end{pmatrix},\qquad B=\begin{pmatrix}2+i&-1\\3i&4\\0&1-i\end{pmatrix},\\[4pt]C=\frac{1}{a}\begin{pmatrix}3&4\\b&-3\end{pmatrix}\end{gathered}$$`,
+$$\begin{gathered}A=\begin{pmatrix}2&3\\1&4\end{pmatrix},\\[4pt]B=\begin{pmatrix}2+i&-1\\3i&4\\0&1-i\end{pmatrix},\\[4pt]C=\frac{1}{a}\begin{pmatrix}3&4\\b&-3\end{pmatrix}\end{gathered}$$`,
         parts: [R`Find the inverse matrix of $A$.`, R`Find the Hermitian conjugate of $B$.`, R`Find the real numbers $a$ and $b$ that make $C$ an orthogonal matrix, with $a>0$.`],
         answer: [R`(1) $\mathord{A^{-1}=\frac{1}{5}\begin{pmatrix}4&-3\\-1&2\end{pmatrix}}$`, R`(2) $\mathord{B^*=\begin{pmatrix}2-i&-3i&0\\-1&4&1+i\end{pmatrix}}$`, R`(3) $a=5$, $b=4$`],
         sol: R`
@@ -137,7 +137,7 @@ $$M^{-1}=\frac{1}{5}\begin{pmatrix}3&-1\\-1&2\end{pmatrix}$$
 $$\begin{aligned}A=M'M^{-1}&=\frac{1}{5}\begin{pmatrix}9+1&-3-2\\9-4&-3+8\end{pmatrix}\\&=\begin{pmatrix}2&-1\\1&1\end{pmatrix}\end{aligned}$$
 
 **(5)** $|A|=2+1=3$, so
-$$A^{-1}=\frac{1}{3}\begin{pmatrix}1&1\\-1&2\end{pmatrix},\qquad A^{-1}\begin{pmatrix}4\\5\end{pmatrix}=\begin{pmatrix}3\\2\end{pmatrix}$$
+$$\begin{gathered}A^{-1}=\frac{1}{3}\begin{pmatrix}1&1\\-1&2\end{pmatrix}\\A^{-1}\begin{pmatrix}4\\5\end{pmatrix}=\begin{pmatrix}3\\2\end{pmatrix}\end{gathered}$$
 So $\mathrm S(3,2)$. Check: $A$ sends $(3,2)$ to $(6-2,\,3+2)=(4,5)$.` },
       { label: '[3]', pts: '', stem: R`The matrix
 $$H=\begin{pmatrix}a+2&b+ci&2ai\\d-abi&3c+ei&ad+bi\\ci&b-2-di&c+d\end{pmatrix}$$
@@ -185,19 +185,19 @@ $$\begin{aligned}C^TC&=\frac{1}{a^2}\begin{pmatrix}1&b\\2&-1\end{pmatrix}\begin{
         answer: [R`(1) $\mathord{A=\begin{pmatrix}2&1\\2&-1\end{pmatrix}}$`, R`(2) $\mathrm S\bigl(\frac{3}{2},2\bigr)$`],
         sol: R`
 **(1)** $AM=M'$, so $A=M'M^{-1}$, with $M^{-1}$ on the right:
-$$M=\begin{pmatrix}1&1\\1&2\end{pmatrix},\quad M^{-1}=\begin{pmatrix}2&-1\\-1&1\end{pmatrix},\quad M'=\begin{pmatrix}3&4\\1&0\end{pmatrix}$$
+$$\begin{gathered}M=\begin{pmatrix}1&1\\1&2\end{pmatrix},\quad M'=\begin{pmatrix}3&4\\1&0\end{pmatrix}\\M^{-1}=\begin{pmatrix}2&-1\\-1&1\end{pmatrix}\end{gathered}$$
 $$A=M'M^{-1}=\begin{pmatrix}2&1\\2&-1\end{pmatrix}$$
 The other order, $M^{-1}M'$, gives $\mathord{\begin{pmatrix}5&8\\-2&-4\end{pmatrix}}$, which does not send $(1,1)$ to $(3,1)$.
 
 **(2)** $\mathrm S$ is the point with $f(\mathrm S)=(5,1)$: undo $f$, don't apply it. $|A|=-2-2=-4$, so
-$$A^{-1}=\frac{1}{-4}\begin{pmatrix}-1&-1\\-2&2\end{pmatrix},\qquad A^{-1}\begin{pmatrix}5\\1\end{pmatrix}=\begin{pmatrix}\frac{3}{2}\\2\end{pmatrix}$$
+$$\begin{gathered}A^{-1}=\frac{1}{-4}\begin{pmatrix}-1&-1\\-2&2\end{pmatrix}\\A^{-1}\begin{pmatrix}5\\1\end{pmatrix}=\begin{pmatrix}\frac{3}{2}\\2\end{pmatrix}\end{gathered}$$
 Check: $A$ sends $\bigl(\frac{3}{2},2\bigr)$ to $(3+2,\,3-2)=(5,1)$. Applying $f$ to $(5,1)$ instead gives $(11,9)$, a different point.` },
     ] },
   ],
   '13': [
     { added: DEC10, focus: 'Each question mirrors Quiz 13 with new numbers.', qs: [
       { label: '[1]', pts: '', stem: R`Square matrices $A$ and $B$ are given by
-$$A=\begin{pmatrix}-1&1&0\\0&2&2\\0&0&-1\end{pmatrix};\qquad B=\begin{pmatrix}-3&2&2\\-1&2&2\\2&-3&-2\end{pmatrix}.$$`,
+$$\begin{gathered}A=\begin{pmatrix}-1&1&0\\0&2&2\\0&0&-1\end{pmatrix};\\B=\begin{pmatrix}-3&2&2\\-1&2&2\\2&-3&-2\end{pmatrix}.\end{gathered}$$`,
         parts: [R`Calculate $|A|$.`, R`Calculate the product $AB$.`, R`Calculate $|B|$ by use of (2).`],
         answer: [R`(1) $|A|=2$`, R`(2) $\mathord{AB=\begin{pmatrix}2&0&0\\2&-2&0\\-2&3&2\end{pmatrix}}$`, R`(3) $|B|=-4$`],
         sol: R`
@@ -249,7 +249,7 @@ Writing $A^2+I=O$ is the usual slip.
 **(2)** From (1), $AA=I$, so $A$ is its own inverse: $\mathord{A^{-1}=A=\begin{pmatrix}2&-1\\3&-2\end{pmatrix}}$. The formula agrees: $\frac{1}{-1}\begin{pmatrix}-2&1\\-3&2\end{pmatrix}=A$.
 
 **(3)** $A^2=I$, so $A^6=(A^2)^3=I$ and $A^7=A^6A=A$:
-$$\begin{aligned}A^7-2A^6+3A&=A-2I+3A=4A-2I\\&=\begin{pmatrix}6&-4\\12&-10\end{pmatrix}\end{aligned}$$` },
+$$\begin{aligned}A^7-2A^6+3A&=A-2I+3A\\&=4A-2I\\&=\begin{pmatrix}6&-4\\12&-10\end{pmatrix}\end{aligned}$$` },
     ] },
   ],
   '14': [

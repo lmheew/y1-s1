@@ -98,7 +98,7 @@ with sync_playwright() as p:
               and page.locator('.exam.soon').count() == 0)
         # Linear Algebra has notes since 24 Nov 2026 and keeps its past papers in two groups; the Calculus final has only past papers
         check(f'{label}: the Linear Algebra and Calculus final cards say what they hold', page.locator('#exam-linear-algebra .e-stats').inner_text().replace('\n', ' ')
-              == '2 of 4 lessons · 39 practice problems · 4 quizzes · 1 past midterm · 3 past finals'
+              == '8 parts · 53 practice problems · 4 quizzes · 1 past midterm · 3 past finals'
               and 'Classes 35–59' in page.locator('#exam-linear-algebra .kicker').inner_text()
               and page.locator('#exam-calculus-final .e-stats').inner_text() == '3 past finals', page.locator('#exam-linear-algebra .e-stats').inner_text())
         check(f'{label}: exam picker has no sideways scroll', overflow(page) <= 0, overflow(page))
@@ -487,9 +487,8 @@ with sync_playwright() as p:
 
         # ---- the pages with past exams in groups (Linear Algebra, the Calculus final), in a fresh browser. The Calculus
         # final holds only past exams so far: it opens on Exams and its other tabs say what is coming. Linear Algebra has
-        # notes since its first class (24 Nov 2026): it opens on Summary, with one lesson per block of the schedule (the
-        # first taught so far, the rest greyed out), and its Quizzes tab says when the first quiz is. The one password
-        # opens the papers of both ----
+        # notes since its first class (24 Nov 2026), in eight parts by topic since 14 Dec 2026: it opens on Summary, each
+        # part with the quizzes and past papers that test it. The one password opens the papers of both ----
         for slug, brand, groups, papers in (('linear-algebra', 'Linear Algebra', {'past': ['AY2024'], 'past-finals': ['AY2022', 'AY2023', 'Remedial']},
                                              {'p2024': 4, 'p2022': 3, 'p2023': 4, 'p2023r': 4}),
                                             ('calculus-final', 'Calculus final', {'past': ['AY2022', 'AY2023', 'AY2025']}, {'p2022': 4, 'p2023': 4, 'p2025': 6})):
@@ -506,33 +505,39 @@ with sync_playwright() as p:
                 page.wait_for_selector('#view-summary .unit')
                 page.wait_for_load_state('load')
                 tiles = page.locator('#view-summary .tile')
-                check(f'{label}: {brand} opens on Summary: four lessons by class number (two taught, two to come), then the habits',
+                order = [t.get_attribute('data-target') for t in tiles.all()]
+                check(f'{label}: {brand} opens on Summary: eight parts in the order the Christmas exam asks them, each with what tests it, then the habits',
                       page.locator('#view-summary').is_visible() and page.locator('.brand small').inner_text() == brand
-                      and tiles.count() == 5 and page.locator('#view-summary .tile.upcoming').count() == 2 and page.locator('#view-summary .unit').count() == 2
-                      and page.locator('#view-summary .tile[data-target="su-u1"] .tile-k').inner_text() == 'Classes 35–40'
-                      and page.locator('#su-u1 .unit-head .kicker').inner_text().startswith('Classes 35–40 · 24 Nov – 3 Dec')
-                      and 'Introduction to matrices' in page.locator('#su-u1 h2').inner_text() and 'Class 37' in page.locator('#su-u1 .unit-note').inner_text(),
-                      tiles.all_inner_texts()[:2])
+                      and order == ['su-u1', 'su-u5', 'su-u2', 'su-u6', 'su-u7', 'su-u8', 'su-u3', 'su-u9', 'su-habits']
+                      and page.locator('#view-summary .tile.upcoming').count() == 0 and page.locator('#view-summary .unit').count() == 8
+                      and page.locator('#view-summary .tile[data-target="su-u1"] .tile-k').inner_text() == 'Part 1'
+                      and page.locator('#view-summary .tile[data-target="su-u2"] .tile-q').inner_text() == 'Quizzes 13 & 14 · all 4 past papers'
+                      and page.locator('#su-u1 .unit-head .kicker').inner_text().startswith('Part 1 · Quiz 11 · 3 past papers')
+                      and 'Matrices and products' in page.locator('#su-u1 h2').inner_text() and 'On the tests:' in page.locator('#su-u1 .unit-note').inner_text()
+                      and 'Hermitian' in page.locator('#su-u5 h2').inner_text(), order)
                 check(f'{label}: {brand} Summary has no sideways scroll', overflow(page) <= 0, overflow(page))
                 shot(page, f'{label}-{slug}-summary')
                 page.click('#tab-practice')
                 page.wait_for_selector('#view-practice .prob')
-                check(f'{label}: {brand} Practice has the problems of Classes 35–40 (ids 1.1 to 1.32) and of the determinants (2.1 to 2.7)', page.locator('#pu1 .prob').count() == 32
-                      and page.locator('#prob-1-1').count() == 1 and page.locator('#prob-1-32').count() == 1 and page.locator('#pu2 .prob').count() == 7
-                      and page.locator('#prob-2-7').count() == 1 and page.locator('.uring-no').first.inner_text() == '35–40')
+                check(f'{label}: {brand} Practice has 53 problems in the eight parts, each keeping its id (1.32 in Part 5, 2.7 in Part 3)',
+                      page.locator('#view-practice .prob').count() == 53 and page.locator('#pu1 .prob').count() == 10 and page.locator('#pu2 .prob').count() == 14
+                      and page.locator('#prob-1-1').count() == 1 and page.locator('#pu7 #prob-1-32').count() == 1 and page.locator('#pu2 #prob-2-7').count() == 1
+                      and page.locator('#pu3 .prob').count() == 4 and page.locator('#prob-1-6').count() == 0
+                      and page.locator('.uring-no').all_inner_texts() == ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8'])
                 page.click('#tab-formulas')
                 page.wait_for_selector('#view-formulas .frow')
-                check(f'{label}: {brand} Formulas has a group per class, labelled with the block and the date', page.locator('#fg-g1 .frow').count() == 9
-                      and page.locator('#fg-g1 .kicker').inner_text() == 'Classes 35–40 · 24 Nov' and page.locator('#fg-g1b .frow').count() == 13
-                      and page.locator('#fg-g1b .kicker').inner_text() == 'Classes 35–40 · 26 Nov' and page.locator('#fg-g1c .frow').count() == 17
-                      and page.locator('#fg-g1c .kicker').inner_text() == 'Classes 35–40 · 30 Nov' and page.locator('#fg-g1d .frow').count() == 12
-                      and page.locator('#fg-g1d .kicker').inner_text() == 'Classes 35–40 · 1 Dec')
+                kick = {g: page.locator(f'#fg-{g} .kicker').inner_text() for g in ('g1', 'g1b', 'g5', 'g2', 'g2b', 'g6', 'g1e', 'g1d', 'g3', 'g9')}
+                check(f'{label}: {brand} Formulas has its groups by part, labelled with the part', page.locator('#fg-g1 .frow').count() == 9
+                      and page.locator('#fg-g1b .frow').count() == 11 and page.locator('#fg-g5 .frow').count() == 12 and page.locator('#fg-g2 .frow').count() == 13
+                      and page.locator('#fg-g9 .frow').count() == 8 and kick == {'g1': 'Part 1', 'g1b': 'Part 1', 'g5': 'Part 2', 'g2': 'Part 3', 'g2b': 'Part 3',
+                      'g6': 'Part 4', 'g1e': 'Part 5', 'g1d': 'Part 6', 'g3': 'Part 7', 'g9': 'Part 8'}, kick)
                 # Quiz 11 (27 Nov) covers Classes 35 and 36 of the block: its own label (quizDays), the in-class sheet locked, the
                 # follow-ups open, and no points on any of its sheets (the paper prints none)
                 page.click('#tab-quizzes')
                 page.wait_for_selector('#view-quizzes #qg11')
                 check(f'{label}: {brand} Quizzes has Quiz 11 on Classes 35 & 36: the in-class sheet locked, Follow-up A and B open, no points',
                       page.locator('#qg11 .qg-head .kicker').inner_text() == 'Quiz 11 · Classes 35 & 36' and page.locator('#qg11 .seg-btn').count() == 3
+                      and page.locator('#qg11 h2').inner_text() == 'Matrices, products and a volume' and page.locator('#qg14 .qg-head .kicker').inner_text() == 'Quiz 14 · Classes 42 & 43'
                       and page.locator('#rq11.sheet.lock').count() == 1 and page.locator('#rq11a .rq').count() == 3 and page.locator('#rq11b .rq').count() == 3
                       and 'pt' not in ' '.join(page.locator('#qg11 .sheet-sub').all_inner_texts()) and page.locator('#view-quizzes .soon-box').count() == 0,
                       page.locator('#qg11 .sheet-sub').all_inner_texts())

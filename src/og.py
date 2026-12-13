@@ -138,7 +138,7 @@ CARDS = {
               '<span class="pill">Quizzes</span><span class="pill">Exams</span>'),
     'og-math-linear-algebra.png': dict(
         title='CLA1 Review', kicker='Linear Algebra',
-        lede='Key ideas, worked solutions and formulas, added after each class, with past exams.',
+        lede='Eight parts drawn from the quizzes and past exams: key ideas, worked solutions, formulas and past papers.',
         pills='<span class="pill on">Summary</span><span class="pill">Practice</span><span class="pill">Formulas</span>'
               '<span class="pill">Quizzes</span><span class="pill">Exams</span>'),
     'og-math-calculus-final.png': dict(

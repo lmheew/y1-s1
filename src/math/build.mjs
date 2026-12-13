@@ -81,7 +81,8 @@ const probId = (u, p, pi) => p.id || `${u.id.slice(1)}.${pi + 1}`;
 // a lesson's label: its day numbers ("Day 1 & 2"), or its dates ("2 & 3 Nov") when the schedule gives no day numbers
 const dayOf = (u) => u.days || u.dates;
 // "Day 10 & 11" -> "10–11", "Classes 35–40" -> "35–40" (or "2 & 3 Nov" -> "2–3") for the small practice rings
-const dayShort = (u) => (u.days ? u.days.replace(/^(Day|Classes|Class) /, '').replace(' & ', '–') : u.dates.replace(/^(\d+) & (\d+).*$/, '$1–$2'));
+// ("Part 3" -> "P3": Linear Algebra's notes go by part since 14 Dec 2026)
+const dayShort = (u) => (u.days ? u.days.replace(/^(Day|Classes|Class) /, '').replace(/^Part /, 'P').replace(' & ', '–') : u.dates.replace(/^(\d+) & (\d+).*$/, '$1–$2'));
 // the span of an exam's lessons for its card and Formulas tab: "Days 1–12" (Linear Algebra's lessons go by class
 // numbers: "Classes 35–59"), or from the dates, "2–20 Nov" (also while only some lessons have day numbers yet, as on
 // Calculus midterm 2)
@@ -206,14 +207,25 @@ const CALCULUS_FINAL = {
     night: ['The night before', 'Comes with the notes', `Until the final has notes of its own, use the night-before sheets of ${MIDTERM_LINKS}.`],
   },
 };
-// Linear Algebra held only its past exams until its first class (24 Nov 2026); since then it has notes, one unit per
-// block of the schedule (src/math/linear-algebra/), and opens on Summary like the Calculus midterm pages. Its in-class
+// Linear Algebra held only its past exams until its first class (24 Nov 2026); since then it has notes
+// (src/math/linear-algebra/) and opens on Summary like the Calculus midterm pages. Since 14 Dec 2026 its notes are eight
+// parts by topic, in the order the Christmas exam asks them, each with the quizzes and past papers that ask it (`tested`),
+// instead of one unit per block of the schedule: so the Quizzes tab names each quiz's classes and topics itself
+// (`quizInfo`), the card's span is the classes so far (`span`), and the card counts parts (`unitNoun`). Its in-class
 // sheets (from Quiz 11, 27 Nov) are in private/inclass-linear-algebra.mjs; they print no points (`quizPoints`).
 const LINEAR_ALGEBRA = {
   id: 'linear-algebra', name: 'Linear Algebra', short: 'Linear Algebra',
   units: LA.units, habits: LA.habits, practice: LA.practice, tags: LAX.tags, formulas: LAX.formulas, followups: LAF.followups, mocks: [],
   icons: LAX.UNIT_ICONS, graphs: LAX.GRAPHS, graphsAdded: LAX.GRAPHS_ADDED, quizPoints: '',
   testbarAdded: '', seen: 'math-linear-algebra', quizFile: 'inclass-linear-algebra.mjs', pastFile: 'past-linear-algebra.mjs',
+  span: 'Classes 35–59', unitNoun: 'parts', mockSpan: 'Parts 1–8',
+  // each quiz's classes (as its sheet says) and what it asks, for its group in the Quizzes tab
+  quizInfo: {
+    11: { days: 'Classes 35 & 36', title: 'Matrices, products and a volume' },
+    12: { days: 'Classes 37–39', title: 'Inverses, complex matrices and a linear map' },
+    13: { days: 'Classes 40 & 41', title: 'Determinants and the Cayley–Hamilton theorem' },
+    14: { days: 'Classes 42 & 43', title: 'Determinants' },
+  },
   // two groups: the exam before the winter break (this year's Linear Algebra midterm) and the finals
   pastText: [
     { id: 'past', group: 'midterm', kicker: 'Before the winter break', title: 'Past midterms', noun: 'past midterms', one: 'past midterm', focus: PAST_FOCUS,
@@ -222,19 +234,19 @@ const LINEAR_ALGEBRA = {
       lock: 'The past exams are locked with the same password as the in-class sheets.' },
   ],
   conf: { store: 'cla1-linear-algebra-review', seen: 'math-linear-algebra', home: 'summary', scores: 'cla1-linear-algebra-scores',
-    suggest: ['scalar multiple', 'equality', 'determinant', 'inverse', 'Hermitian', 'rank'], tryWords: '"scalar" or "determinant"' },
+    suggest: ['Hermitian', 'determinant', 'inverse', 'rotation', 'rank', 'LDU'], tryWords: '"Hermitian" or "rank"' },
   title: 'CLA1 Linear Algebra Review',
-  description: 'Review for Linear Algebra in Calculus &amp; Linear Algebra 1: key ideas, practice problems with worked solutions and formulas, added after each class, and past exams with worked answers.',
+  description: 'Review for Linear Algebra in Calculus &amp; Linear Algebra 1, in eight parts drawn from the quizzes and past exams: key ideas, practice problems with worked solutions, formulas, and past exams with worked answers.',
   og: {
     title: 'CLA1 Review · Linear Algebra',
-    description: 'Unofficial review notes for Linear Algebra: key ideas, practice problems with worked solutions and formulas, added after each class, and past exams.',
+    description: 'Unofficial review notes for Linear Algebra in eight parts, drawn from the quizzes and past exams: key ideas, practice problems with worked solutions, formulas, and past exams.',
     url: 'math/linear-algebra/', image: 'og-math-linear-algebra.png',
     alt: 'CLA1 Review, Linear Algebra: summary, practice, formulas, quizzes and past exams',
   },
   lede: {
-    summary: 'One section per block of the course schedule, added to after each class: the key ideas, and the common mistakes to avoid.',
+    summary: 'Eight parts, in the order the Christmas exam asks them. Each says which quizzes and past papers test it, then gives the key ideas and the common mistakes to avoid.',
     practice: (total) => `${total} practice problems with worked solutions. Try each one on paper, open the answer, then mark how it went.`,
-    formulas: 'Every formula from the lessons so far on one page, plus the exact trig values you need without a calculator.',
+    formulas: 'The formulas of all eight parts on one page, plus the exact trig values that rotations need.',
     quizzes: 'In-class quizzes come almost every two classes, on dates announced after each quiz. Each sheet (password needed) and two open follow-ups are added here after the class.',
     exams: (n, lock) => `Upcoming exams with a countdown, and ${n} past exams${lock ? ' <span class="nw">(password needed)</span>' : ''}: the one before the winter break, and the finals. Start the timer, work on paper, then open the answers and mark your paper.`,
   },
@@ -269,7 +281,8 @@ function render(P, { quizzes, past, locked, lockedNos = [], lockedPast = [] }) {
     </section>`;
 
   // Summary
-  const tileQ = (u) => u.quiz || (u.starred ? 'In-class quiz' : '');
+  // a lesson's quiz, or (Linear Algebra's parts) the quizzes and past papers that test it
+  const tileQ = (u) => u.quiz || u.tested || (u.starred ? 'In-class quiz' : '');
   const tileInner = (u) => `${UNIT_ICONS[u.id]}<span class="tile-k">${esc(dayOf(u))}</span><span class="tile-t">${esc(u.title)}</span>${tileQ(u) ? `<span class="tile-q">${tileQ(u)}</span>` : ''}`;
   const tilesHTML = units.map((u) => (u.upcoming
     ? `<div class="tile upcoming">${tileInner(u)}<span class="tile-soon">Notes after class</span></div>`
@@ -299,7 +312,7 @@ function render(P, { quizzes, past, locked, lockedNos = [], lockedPast = [] }) {
   <div class="tricks"${u.tricksAdded ? ` data-added="${esc(u.tricksAdded)}"` : ''}><h3>Shortcuts</h3><p class="tricks-note">Extra tricks, not from the lectures. On a quiz, still write the usual working.</p><ul>${tricks}</ul></div>` : '';
     return `
 <section class="unit" id="su-${u.id}"${addedAttr(u)}>
-  <header class="unit-head">${UNIT_ICONS[u.id]}<div><p class="kicker">${meta([u.days, u.dates, u.quiz, u.note])}</p><h2>${esc(u.title)}</h2></div></header>
+  <header class="unit-head">${UNIT_ICONS[u.id]}<div><p class="kicker">${meta([u.days, u.dates, u.quiz || u.tested, u.note])}</p><h2>${esc(u.title)}</h2></div></header>
   ${u.intro ? `<p class="unit-note">${inline(u.intro, false)}</p>` : ''}
   <ul class="ideas">${ideas}</ul>
   ${(P.graphs[u.id] || []).map(graphHTML(P.graphsAdded)).join('')}
@@ -341,7 +354,7 @@ function render(P, { quizzes, past, locked, lockedNos = [], lockedPast = [] }) {
     }).join('');
     return `
 <section class="punit" id="p${u.id}">
-  <header class="punit-head"><div><p class="kicker">${meta([dayOf(u), u.quiz ? `like ${u.quiz}` : '', (u.note || '').toLowerCase()])}</p><h2>${esc(u.title)}</h2></div><span class="ucount">0/${probs.length}</span></header>
+  <header class="punit-head"><div><p class="kicker">${meta([dayOf(u), u.quiz ? `like ${u.quiz}` : u.tested || '', (u.note || '').toLowerCase()])}</p><h2>${esc(u.title)}</h2></div><span class="ucount">0/${probs.length}</span></header>
   <div class="probs">${cards}</div>
 </section>`;
   }).join('');
@@ -409,7 +422,8 @@ function render(P, { quizzes, past, locked, lockedNos = [], lockedPast = [] }) {
   const nos = [...new Set([...Object.keys(followups), ...(quizzes ? quizzes.map((q) => q.no) : lockedNos)])].sort();
   const quizzesHTML = nos.map((no) => {
     // a quiz's unit: the one whose `quiz` names it, or (a block with more than one quiz) whose `quizDays` lists it
-    const u = units.find((x) => x.quiz === `Quiz ${no}` || (x.quizDays && x.quizDays[no])) || { title: `Quiz ${no}`, days: '' };
+    // (P.quizInfo: a page whose units are topics, not lessons, names each quiz's classes and title itself)
+    const u = (P.quizInfo && P.quizInfo[no]) || units.find((x) => x.quiz === `Quiz ${no}` || (x.quizDays && x.quizDays[no])) || { title: `Quiz ${no}`, days: '' };
     // a block's own label for this quiz's classes (Linear Algebra: "Classes 35 & 36" in the block "Classes 35–40")
     const own = u.quizDays && u.quizDays[no];
     const q = quizzes && quizzes.find((x) => x.no === no);
@@ -442,7 +456,7 @@ function render(P, { quizzes, past, locked, lockedNos = [], lockedPast = [] }) {
   const quizUnits = units.filter((u) => u.quiz);
   const qnum = (u) => u.quiz.replace(/^Quiz /, '');
   const span = P.mockSpan || (quizUnits.length > 1 ? `Quizzes ${qnum(quizUnits[0])}–${qnum(quizUnits[quizUnits.length - 1])}` : quizUnits.length ? quizUnits[0].quiz : '');
-  const daySpan = units.length ? spanOf(units) : '';
+  const daySpan = P.span || (units.length ? spanOf(units) : '');
   const hasLocks = locked && nos.some((no) => (quizzes ? quizzes.some((q) => q.no === no) : lockedNos.includes(no)));
 
   // Exams: upcoming exams (dates from site.json; page.js shows the countdown) and the mock midterms
@@ -896,7 +910,8 @@ function statsOf(P, r) {
   const ready = P.units.filter((u) => !u.upcoming).length, all = P.units.length;
   // every lesson has notes: say so, and still list only the parts it has (no "0 mocks"); an exam still being taught:
   // the lessons so far, and only the parts it already has
-  return [ready === all ? `${all} lessons` : `${ready} of ${all} lessons`, `${r.total} practice problems`, r.nos.length ? `${r.nos.length} ${r.nos.length === 1 ? 'quiz' : 'quizzes'}` : '',
+  const noun = P.unitNoun || 'lessons';
+  return [ready === all ? `${all} ${noun}` : `${ready} of ${all} ${noun}`, `${r.total} practice problems`, r.nos.length ? `${r.nos.length} ${r.nos.length === 1 ? 'quiz' : 'quizzes'}` : '',
     P.mocks.length ? `${P.mocks.length} mocks` : '', ...past];
 }
 

@@ -199,9 +199,9 @@ with sync_playwright() as p:
               and 'days 14–25' in cards.nth(1).locator('.kicker').inner_text().lower() and '6 lessons' in cards.nth(1).locator('.e-stats').inner_text()
               and '4 mocks' in cards.nth(1).locator('.e-stats').inner_text() and ' 0 ' not in f" {cards.nth(1).locator('.e-stats').inner_text()} ",
               cards.nth(1).locator('.e-stats').inner_text())
-        # Linear Algebra has notes since 24 Nov 2026 (its lessons by class number) and its midterm a date; the Calculus final has none yet
-        check(f'{label}: picker: Linear Algebra has its midterm date, its class span and the lessons so far', 'Fri 25 Dec' in cards.nth(2).inner_text()
-              and 'classes 35–59' in cards.nth(2).locator('.kicker').inner_text().lower() and '2 of 4 lessons' in cards.nth(2).locator('.e-stats').inner_text(),
+        # Linear Algebra has notes since 24 Nov 2026 (in eight parts by topic since 14 Dec 2026) and its midterm a date; the Calculus final has none yet
+        check(f'{label}: picker: Linear Algebra has its midterm date, its class span and its parts', 'Fri 25 Dec' in cards.nth(2).inner_text()
+              and 'classes 35–59' in cards.nth(2).locator('.kicker').inner_text().lower() and '8 parts' in cards.nth(2).locator('.e-stats').inner_text(),
               cards.nth(2).inner_text())
         check(f'{label}: picker: an undated exam says so', 'Date to be announced' in cards.nth(3).inner_text())
         check(f'{label}: picker: no sideways scroll', overflow(pg) <= 0, overflow(pg))

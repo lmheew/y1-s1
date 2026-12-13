@@ -116,9 +116,9 @@ def text(p, *fields):
 def on_page(pid, what, s, fields=('stem', 'parts', 'answer', 'sol')):
     check(f"P{pid}: {what} is on the page", s in text(PROBS[pid], *fields), s)
 
-# ================= SUMMARY: Classes 35–40 =================
-U1 = next(u for u in PAGE['units'] if u['id'] == 'u1')
-IDEAS, WATCH = U1['ideas'], U1['watch']
+# ================= SUMMARY (eight parts since 14 Dec 2026: the checks read every part) =================
+IDEAS = '\n'.join(u.get('ideas', '') for u in PAGE['units'])
+WATCH = '\n'.join(u.get('watch', '') for u in PAGE['units'])
 # Class 35: the class example, 2A - 3B, with A and B read off the slide's working
 A = M([[1, 2, 3], [-2, 1, 0]]); B = M([[-1, 3, 0], [1, -4, 2]])
 R = sub(scale(2, A), scale(3, B))
@@ -155,17 +155,13 @@ for _ in range(100):
 check("summary: the expansion along the first row is a.(b x c) and the 3x3 determinant (100 random triples)", ok_exp)
 check("summary: three vectors in one plane give 0", ok_plane)
 # Class 38 (30 Nov): the zero matrix, inverses and their rules, diagonal, triangular and symmetric matrices
-A, B = M([[1, 1], [2, 2]]), M([[1, -1], [-1, 1]])
-check("summary: a product of two non-zero matrices can be O", mul(A, B) == zeros(2, 2) and A != zeros(2, 2) != B
-      and tex(A) + tex(B) + '=' + tex(zeros(2, 2)) in IDEAS)
 A = M([[4, 3], [2, 2]])
 check("summary: the 2x2 inverse example, with ad - bc = 4*2 - 3*2 = 2", det2(A) == 4 * 2 - 3 * 2 == 2
       and inv(A) == scale(Fr(1, 2), M([[2, -3], [-2, 4]])) == M([[1, Fr(-3, 2)], [-1, 2]]) and r'4\cdot2-3\cdot2=2' in IDEAS)
 check("summary: the example's working is in the Summary", tex(A) + r'^{-1}&=\frac{1}{2}' + tex(M([[2, -3], [-2, 4]])) + r'\\[4pt]&=' + tex(inv(A)) in IDEAS)
-U2 = next(u for u in PAGE['units'] if u['id'] == 'u2')
 A = M([[4, 1], [2, 3]])
-check("summary: Cayley–Hamilton example A^2 - 7A + 10I = O", add(sub(mul(A, A), scale(7, A)), scale(10, eye(2))) == zeros(2, 2) and tex(A) in U1['ideas'] and 'A^2-7A+10I=O' in U1['ideas'])
-check("summary: the triangular example is -6", det_leibniz(M([[3, 1, 5], [0, -2, 4], [0, 0, 1]])) == -6 and r'\begin{vmatrix}3&1&5\\0&-2&4\\0&0&1\end{vmatrix}=3\cdot(-2)\cdot1=-6' in U2['ideas'])
+check("summary: Cayley–Hamilton example A^2 - 7A + 10I = O", add(sub(mul(A, A), scale(7, A)), scale(10, eye(2))) == zeros(2, 2) and tex(A) in IDEAS and 'A^2-7A+10I=O' in IDEAS)
+check("summary: the triangular example is -6", det_leibniz(M([[3, 1, 5], [0, -2, 4], [0, 0, 1]])) == -6 and r'\begin{vmatrix}3&1&5\\0&-2&4\\0&0&1\end{vmatrix}=3\cdot(-2)\cdot1=-6' in IDEAS)
 check("summary: the 2x2 inverse formula is in the Summary", r'A^{-1}=\frac{1}{ad-bc}\begin{pmatrix}d&-b\\-c&a\end{pmatrix}' in IDEAS)
 ok_zero_line, ok_chain = True, True
 for _ in range(50):
@@ -179,11 +175,6 @@ for _ in range(50):
         ok_chain &= mul(mul(G, H), mul(inv(H), inv(G))) == mul(mul(G, mul(H, inv(H))), inv(G)) == eye(3)
 check("summary: a matrix with a row or a column of zeros is singular", ok_zero_line)
 check("summary: (AB)(B^-1 A^-1) = A(BB^-1)A^-1 = I", ok_chain and r'(AB)(B^{-1}A^{-1})&=A(BB^{-1})A^{-1}\\&=AA^{-1}=I' in IDEAS)
-D, A = M([[2, 0], [0, 3]]), M([[1, 4], [5, 6]])
-check("summary: D on the left scales the rows, on the right the columns", mul(D, A) == M([[2, 8], [15, 18]]) and mul(A, D) == M([[2, 12], [10, 18]])
-      and tex(D) + tex(A) + '&=' + tex(mul(D, A)) in IDEAS and tex(A) + tex(D) + '&=' + tex(mul(A, D)) in IDEAS)
-S = M([[1, 4, -2], [4, 0, 5], [-2, 5, 3]])
-check("summary: the symmetric example is symmetric", T(S) == S and tex(S) in IDEAS)
 ok_tri = {k: True for k in ('transpose', 'product', 'invertible', 'inverse')}
 ok_sym = {k: True for k in ('sum', 'product', 'commuting', 'inverse', 'aat')}
 for _ in range(100):
@@ -213,28 +204,15 @@ for k, v in ok_tri.items():
     check(f"summary: triangular matrices ({k}), 100 random ones", v)
 for k, v in ok_sym.items():
     check(f"summary: symmetric matrices ({k}), 100 random ones", v)
-check("summary: (AA^T)^T = (A^T)^T A^T = AA^T is in the Summary", r'(AA^T)^T=(A^T)^TA^T=AA^T' in IDEAS)
-for law in (r'(AB)^{-1}&=B^{-1}A^{-1}', r'(A^{-1})^{-1}&=A', r'(kA)^{-1}&=\frac{1}{k}A^{-1}', r'A^rA^s=A^{r+s},\qquad (A^r)^s=A^{rs}',
-            r'(A^T)^T&=A', r'(A\pm B)^T&=A^T\pm B^T', r'(kA)^T&=kA^T', r'(AB)^T&=B^TA^T', r'D^k=\operatorname{diag}(d_1^k,\dots,d_n^k)',
-            r'p(A)=a_0I+a_1A+\dots+a_mA^m', r'p(A)=A^2-2A+3I', r'AA^{-1}=A^{-1}A=I', r'A+O=A,\quad A-A=O,\quad AO=O'):
+for law in (r'(AB)^{-1}&=B^{-1}A^{-1}', r'(A^{-1})^{-1}&=A', r'(kA)^{-1}&=\frac{1}{k}A^{-1}', r'(A^T)^{-1}&=(A^{-1})^T',
+            r'(A\pm B)^T&=A^T\pm B^T', r'(kA)^T&=kA^T', r'(AB)^T&=B^TA^T',
+            r'p(A)=a_0I+a_1A+\dots+a_mA^m', r'p(A)=A^2-2A+3I', r'AA^{-1}=A^{-1}A=I'):
     check(f"summary: {law.replace('&', '')} is stated", law in IDEAS)
-# Class 39 (1 Dec): matrix transformations, linearity, the standard matrix, operators on the plane
-A = M([[1, 2, 0], [-1, 0, 3]])
-check("summary: the matrix transformation example sends (1,1,1) to (3,2)", mul(A, col(1, 1, 1)) == col(3, 2) and r'sends $(1,1,1)$ to $(3,2)$' in IDEAS
-      and all(mul(A, col(a, b, c)) == col(a + 2 * b, -a + 3 * c) for a, b, c in ((rng.randint(-9, 9), rng.randint(-9, 9), rng.randint(-9, 9)) for _ in range(20)))
-      and tex(A) + r'\begin{pmatrix}x_1\\x_2\\x_3\end{pmatrix}=\begin{pmatrix}x_1+2x_2\\-x_1+3x_3\end{pmatrix}' in IDEAS)
-Tf = lambda x1, x2: (2 * x1 - x2, x1 + 3 * x2, 4 * x2)
-check("summary: the standard matrix example, from T(e1) = (2,1,0) and T(e2) = (-1,3,4)", Tf(1, 0) == (2, 1, 0) and Tf(0, 1) == (-1, 3, 4)
-      and '[T]=' + tex(T(M([Tf(1, 0), Tf(0, 1)]))) in IDEAS and tex(T(M([Tf(1, 0), Tf(0, 1)]))) == tex(M([[2, -1], [1, 3], [0, 4]])))
-check("summary: a shift is not linear: T(0) = (1, 0)", (0 + 1, 0) != (0, 0) and r'$T(x,y)=(x+1,y)$' in IDEAS)
+# Part 6 (Class 39, 1 Dec): linearity, the standard matrix, rotations
 OPS = {'refl_x': (lambda x, y: (x, -y), M([[1, 0], [0, -1]])), 'refl_y': (lambda x, y: (-x, y), M([[-1, 0], [0, 1]])),
        'refl_yx': (lambda x, y: (y, x), M([[0, 1], [1, 0]])), 'proj_x': (lambda x, y: (x, 0), M([[1, 0], [0, 0]])),
        'proj_y': (lambda x, y: (0, y), M([[0, 0], [0, 1]]))}
 pts = [(Fr(rng.randint(-9, 9)), Fr(rng.randint(-9, 9))) for _ in range(30)]
-for key, (f, Mx) in OPS.items():
-    check(f"summary: the operator {key}: its matrix sends every point where the map does", all(mul(Mx, col(x, y)) == col(*f(x, y)) for x, y in pts))
-check("summary: the reflections' matrices are in the Summary, in the order of the text", ',\\quad'.join(tex(OPS[k][1]) for k in ('refl_x', 'refl_y', 'refl_yx')) in IDEAS)
-check("summary: the projections' matrices are in the Summary", ',\\quad'.join(tex(OPS[k][1]) for k in ('proj_x', 'proj_y')) in IDEAS)
 ok_rot = True
 for _ in range(50):
     th, x, y = rng.uniform(-7, 7), rng.uniform(-5, 5), rng.uniform(-5, 5)
@@ -243,7 +221,8 @@ for _ in range(50):
 check("summary: R_theta turns every point by theta (50 random ones), and a quarter turn sends (x,y) to (-y,x)", ok_rot
       and all(math.isclose(a, b, abs_tol=1e-12) for a, b in zip((math.cos(math.pi / 2) * 3 - math.sin(math.pi / 2) * 5, math.sin(math.pi / 2) * 3 + math.cos(math.pi / 2) * 5), (-5, 3)))
       and r'R_\theta=\begin{pmatrix}\cos\theta&-\sin\theta\\\sin\theta&\cos\theta\end{pmatrix}' in IDEAS and r'sends $(x,y)$ to $(-y,x)$' in IDEAS)
-for law in (r'T(\mathbf u+\mathbf v)&=T(\mathbf u)+T(\mathbf v)\\T(k\mathbf u)&=kT(\mathbf u)', r'[T]=\big(\,T(\mathbf e_1)\mid T(\mathbf e_2)\mid\cdots\mid T(\mathbf e_n)\,\big)'):
+for law in (r'f(\mathbf u+\mathbf v)&=f(\mathbf u)+f(\mathbf v)\\f(k\mathbf u)&=kf(\mathbf u)', r'A=\big(\,f(\mathbf e_1)\mid f(\mathbf e_2)\,\big)',
+            r'f(k_1\mathbf u+k_2\mathbf v)=k_1f(\mathbf u)+k_2f(\mathbf v)'):
     check(f"summary: {law.replace('&', '')[:50]} is stated", law in IDEAS)
 
 # ================= FORMULAS (random exact matrices and vectors) =================
@@ -500,6 +479,345 @@ ROWS.update({
     r'A^{-1}\ \text{exists}\iff|A|\ne0': 'dinvert',
     r'|A+B|\ne|A|+|B|\ \text{in general}': 'dsum',
 })
+# ================= FORMULAS of Parts 2, 3, 4, 6, 7 and 8 (14 Dec 2026), on random exact matrices =================
+class Z:
+    """an exact complex number with rational parts"""
+    __slots__ = ('re', 'im')
+    def __init__(self, re=0, im=0):
+        self.re, self.im = Fr(re), Fr(im)
+    def __add__(a, b):
+        b = zc(b); return Z(a.re + b.re, a.im + b.im)
+    __radd__ = __add__
+    def __sub__(a, b):
+        b = zc(b); return Z(a.re - b.re, a.im - b.im)
+    def __rsub__(a, b):
+        return zc(b) - a
+    def __mul__(a, b):
+        b = zc(b); return Z(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re)
+    __rmul__ = __mul__
+    def __neg__(a):
+        return Z(-a.re, -a.im)
+    def __truediv__(a, b):
+        b = zc(b); d = b.re * b.re + b.im * b.im
+        return a * Z(b.re / d, -b.im / d)
+    def conj(a):
+        return Z(a.re, -a.im)
+    def abs2(a):
+        return a.re * a.re + a.im * a.im
+    def __eq__(a, b):
+        b = zc(b); return a.re == b.re and a.im == b.im
+    def __ne__(a, b):
+        return not a == b
+    def __hash__(a):
+        return hash((a.re, a.im))
+def zc(x):
+    if isinstance(x, Z):
+        return x
+    if isinstance(x, complex):
+        return Z(Fr(x.real), Fr(x.imag))
+    return Z(x, 0)
+def zH(A):
+    return [[zc(A[i][j]).conj() for i in range(len(A))] for j in range(len(A[0]))]
+def zmul(A, B):
+    if len(A[0]) != len(B):
+        return None
+    return [[sum((zc(A[i][k]) * zc(B[k][j]) for k in range(len(B))), Z()) for j in range(len(B[0]))] for i in range(len(A))]
+def zeye(n):
+    return [[Z(int(i == j)) for j in range(n)] for i in range(n)]
+def zadd(A, B):
+    return [[zc(a) + zc(b) for a, b in zip(ra, rb)] for ra, rb in zip(A, B)]
+def zscale(k, A):
+    return [[zc(k) * zc(a) for a in row] for row in A]
+def zeq(A, B):
+    return shape(A) == shape(B) and all(zc(a) == zc(b) for ra, rb in zip(A, B) for a, b in zip(ra, rb))
+def zdet(A):
+    n, total = len(A), Z()
+    for p in itertools.permutations(range(n)):
+        term = Z((-1) ** sum(1 for i in range(n) for j in range(i + 1, n) if p[i] > p[j]))
+        for i in range(n):
+            term = term * zc(A[i][p[i]])
+        total = total + term
+    return total
+def zinv(A):
+    n = len(A)
+    W = [[zc(v) for v in row] + [Z(int(i == j)) for j in range(n)] for i, row in enumerate(A)]
+    for c in range(n):
+        p = next((r for r in range(c, n) if W[r][c] != 0), None)
+        if p is None:
+            return None
+        W[c], W[p] = W[p], W[c]
+        piv = W[c][c]
+        W[c] = [v / piv for v in W[c]]
+        for r in range(n):
+            if r != c and W[r][c] != 0:
+                f = W[r][c]
+                W[r] = [a - f * b for a, b in zip(W[r], W[c])]
+    return [row[n:] for row in W]
+def zrnd():
+    return Z(Fr(rng.randint(-6, 6), rng.choice((1, 1, 2))), Fr(rng.randint(-6, 6), rng.choice((1, 1, 3))))
+def zrmat(m, n):
+    return [[zrnd() for _ in range(n)] for _ in range(m)]
+def cof(A, i, j):
+    """the cofactor (-1)^(i+j) M_ij, from the definition of the determinant (0-based i, j)"""
+    return (-1) ** (i + j) * det_leibniz([[A[r][c] for c in range(len(A)) if c != j] for r in range(len(A)) if r != i])
+def adj(A):
+    """the adjugate: the cofactors, transposed"""
+    return [[cof(A, j, i) for j in range(len(A))] for i in range(len(A))]
+def gauss_jordan(A):
+    """(A | I) row reduced to (I | X), or None when no pivot is left in a column (a zero row on the left)"""
+    n = len(A)
+    W = [[Fr(v) for v in row] + eye(n)[i] for i, row in enumerate(A)]
+    for c in range(n):
+        p = next((r for r in range(c, n) if W[r][c] != 0), None)
+        if p is None:
+            return None
+        W[c], W[p] = W[p], W[c]
+        W[c] = [v / W[c][c] for v in W[c]]
+        for r in range(n):
+            if r != c:
+                W[r] = [a - W[r][c] * b for a, b in zip(W[r], W[c])]
+    return [row[n:] for row in W]
+def blocks(TL, TR, BL, BR):
+    return [a + b for a, b in zip(TL, TR)] + [a + b for a, b in zip(BL, BR)]
+def rref(Mx):
+    """the reduced row echelon form by the three row operations, and its pivot columns"""
+    W = [[Fr(v) for v in row] for row in Mx]
+    m, n = len(W), len(W[0])
+    piv, r = [], 0
+    for c in range(n):
+        p = next((i for i in range(r, m) if W[i][c] != 0), None)
+        if p is None:
+            continue
+        W[r], W[p] = W[p], W[r]
+        W[r] = [v / W[r][c] for v in W[r]]
+        for i in range(m):
+            if i != r and W[i][c] != 0:
+                W[i] = [a - W[i][c] * b for a, b in zip(W[i], W[r])]
+        piv.append(c)
+        r += 1
+        if r == m:
+            break
+    return W, piv
+def rank(Mx):
+    return len(rref(Mx)[1])
+def solve_sys(A, b):
+    """the roots of Ax = b from the reduced row echelon form: (a root, the directions of the free unknowns), or None"""
+    n = len(A[0])
+    W, piv = rref([list(row) + [bb] for row, bb in zip(A, b)])
+    if n in piv:                     # a row (0 … 0 | 1)
+        return None
+    x0 = [Fr(0)] * n
+    for r, c in enumerate(piv):
+        x0[c] = W[r][n]
+    dirs = []
+    for f in (c for c in range(n) if c not in piv):
+        d = [Fr(0)] * n
+        d[f] = Fr(1)
+        for r, c in enumerate(piv):
+            d[c] = -W[r][f]
+        dirs.append(d)
+    return x0, dirs
+def Av(A, x):
+    return [sum(Fr(A[i][j]) * x[j] for j in range(len(x))) for i in range(len(A))]
+def ldu(A):
+    """Gaussian elimination without row swaps: (L, D, U) with 1s on the diagonals of L and U, or None for a 0 pivot"""
+    n = len(A)
+    W = [[Fr(v) for v in row] for row in A]
+    L = eye(n)
+    for c in range(n):
+        if W[c][c] == 0:
+            return None
+        for r in range(c + 1, n):
+            l = W[r][c] / W[c][c]
+            L[r][c] = l
+            W[r] = [a - l * b for a, b in zip(W[r], W[c])]
+    return L, diag(*[W[i][i] for i in range(n)]), [[W[i][j] / W[i][i] for j in range(n)] for i in range(n)]
+okN = {k: True for k in ('conj', 'hconj', 'hrules', 'hmult', 'herm', 'alwaysherm', 'orth', 'unitary', 'hdets', 'keeplen',
+                         'alien', 'blocktri', 'blocktrick', 'vander3', 'adj', 'invadj', 'aadj', 'gj', 'mateq',
+                         'lincomb', 'twopoint', 'preimage', 'rot120', 'rotinv', 'compose',
+                         'sysform', 'rankuniq', 'rankindet', 'ranknone', 'sqsys', 'diaginv', 'ldu', 'ldudet', 'ldl', 'lduinv', 'linv3', 'uinv3')}
+for _ in range(100):
+    z = zrnd()
+    okN['conj'] &= z.conj() == Z(z.re, -z.im) and z * z.conj() == Z(z.abs2(), 0)
+for _ in range(60):
+    m, n, q = rng.randint(1, 3), rng.randint(1, 3), rng.randint(1, 3)
+    A, B, C, k = zrmat(m, n), zrmat(m, n), zrmat(n, q), zrnd()
+    As = zH(A)
+    okN['hconj'] &= shape(As) == (n, m) and all(As[i][j] == A[j][i].conj() for i in range(n) for j in range(m))
+    okN['hrules'] &= zeq(zH(As), A) and zeq(zH(zadd(A, B)), zadd(As, zH(B)))
+    okN['hmult'] &= zeq(zH(zscale(k, A)), zscale(k.conj(), As)) and zeq(zH(zmul(A, C)), zmul(zH(C), As))
+    G = zmul(As, A)
+    okN['alwaysherm'] &= zeq(zH(G), G) and all(G[i][i].im == 0 and G[i][i].re >= 0 for i in range(n))
+    S = zrmat(n, n)
+    okN['hdets'] &= zdet(zH(S)) == zdet(S).conj()
+    H = zadd(S, zH(S))
+    okN['herm'] &= zeq(zH(H), H) and all(H[i][i].im == 0 for i in range(n)) and all(H[j][i] == H[i][j].conj() for i in range(n) for j in range(n)) \
+        and zdet(H).im == 0
+# rational orthogonal matrices, from skew-symmetric S: Q = (I - S)(I + S)^-1 (the Cayley transform)
+for _ in range(40):
+    n = rng.randint(2, 4)
+    S = zeros(n, n)
+    for i in range(n):
+        for j in range(i + 1, n):
+            v = Fr(rng.randint(-5, 5), rng.choice((1, 2, 3)))
+            S[i][j], S[j][i] = v, -v
+    Q = mul(sub(eye(n), S), inv(add(eye(n), S)))
+    x = rmat(n, 1)
+    okN['orth'] &= mul(T(Q), Q) == eye(n) == mul(Q, T(Q)) and inv(Q) == T(Q)
+    okN['keeplen'] &= sum(v[0] ** 2 for v in mul(Q, x)) == sum(v[0] ** 2 for v in x)
+    okN['hdets'] &= det_leibniz(Q) in (1, -1) and det_leibniz(mul(Q, diag(*([-1] + [1] * (n - 1))))) == -det_leibniz(Q)
+okN['orth'] &= mul(T(M([[1, 1], [0, 1]])), M([[1, 1], [0, 1]])) != eye(2)
+# unitary matrices, from skew-Hermitian S, the same way
+for _ in range(30):
+    n = rng.randint(2, 3)
+    S = [[Z() for _ in range(n)] for _ in range(n)]
+    for i in range(n):
+        S[i][i] = Z(0, Fr(rng.randint(-4, 4), rng.choice((1, 2))))
+        for j in range(i + 1, n):
+            v = zrnd()
+            S[i][j], S[j][i] = v, -v.conj()
+    U = zmul(zadd(zeye(n), zscale(-1, S)), zinv(zadd(zeye(n), S)))
+    okN['unitary'] &= zeq(zmul(zH(U), U), zeye(n)) and zeq(zinv(U), zH(U))
+    okN['hdets'] &= zdet(U).abs2() == 1
+okN['unitary'] &= not zeq(zmul(zH([[1, 1], [0, 1]]), [[1, 1], [0, 1]]), zeye(2)) and zdet([[1, 1], [0, 1]]) == 1
+for _ in range(60):
+    n = rng.randint(2, 4)
+    A = rmat(n, n)
+    d, Ad = det_leibniz(A), adj(A)
+    okN['alien'] &= all(sum(A[k][j] * cof(A, i, j) for j in range(n)) == (d if k == i else 0) for i in range(n) for k in range(n))
+    okN['adj'] &= all(Ad[i][j] == cof(A, j, i) for i in range(n) for j in range(n))
+    okN['aadj'] &= mul(A, Ad) == scale(d, eye(n)) == mul(Ad, A)
+    if d != 0:
+        okN['invadj'] &= inv(A) == scale(1 / d, Ad)
+    X = gauss_jordan(A)
+    okN['gj'] &= (X is None) == (d == 0) and (X is None or mul(A, X) == eye(n) == mul(X, A))
+    Sg = [row[:] for row in A]
+    Sg[-1] = [2 * v for v in A[0]]
+    okN['gj'] &= gauss_jordan(Sg) is None and det_leibniz(Sg) == 0
+    okN['aadj'] &= mul(Sg, adj(Sg)) == zeros(n, n)
+for _ in range(40):
+    p, q = rng.randint(1, 3), rng.randint(1, 3)
+    A, D, B, C = rmat(p, p), rmat(q, q), rmat(p, q), rmat(q, p)
+    okN['blocktri'] &= det_leibniz(blocks(A, B, zeros(q, p), D)) == det_leibniz(A) * det_leibniz(D) == det_leibniz(blocks(A, zeros(p, q), C, D))
+    E, F = rmat(p, p), rmat(p, p)
+    okN['blocktrick'] &= det_leibniz(blocks(E, F, F, E)) == det_leibniz(add(E, F)) * det_leibniz(sub(E, F))
+    a, b, c = (Fr(rng.randint(-9, 9), rng.choice((1, 2))) for _ in range(3))
+    okN['vander3'] &= det_leibniz([[1, a, a * a], [1, b, b * b], [1, c, c * c]]) == (b - a) * (c - a) * (c - b)
+E, F, G = rmat(2, 2), rmat(2, 2), rmat(2, 2)
+okN['blocktrick'] &= det_leibniz(blocks(E, F, G, E)) != det_leibniz(add(E, F)) * det_leibniz(sub(E, F))     # A B over C A is not it
+for _ in range(40):
+    n = rng.randint(2, 3)
+    A = rmat(n, n)
+    if inv(A) is None:
+        continue
+    B = rmat(n, n)
+    okN['mateq'] &= mul(A, mul(inv(A), B)) == B and mul(mul(B, inv(A)), A) == B
+    u, v = rmat(n, 1), rmat(n, 1)
+    k1, k2 = Fr(rng.randint(-5, 5)), Fr(rng.randint(-5, 5), 2)
+    okN['lincomb'] &= mul(A, add(scale(k1, u), scale(k2, v))) == add(scale(k1, mul(A, u)), scale(k2, mul(A, v)))
+    Mp = rmat(n, n)
+    if inv(Mp) is not None:
+        Mq = mul(A, Mp)              # the images of the columns of Mp
+        okN['twopoint'] &= mul(Mq, inv(Mp)) == A
+    Sp = rmat(n, 1)
+    okN['preimage'] &= mul(A, mul(inv(A), Sp)) == Sp
+    F, G = rmat(n, rng.randint(1, 3)), rmat(rng.randint(1, 3), n)
+    x = rmat(len(F[0]), 1)
+    okN['compose'] &= mul(G, mul(F, x)) == mul(mul(G, F), x)
+    Ar = rmat(rng.randint(1, 4), n)
+    xs = [v[0] for v in rmat(n, 1)]
+    okN['sysform'] &= [r[0] for r in mul(Ar, col(*xs))] == Av(Ar, xs)
+okN['mateq'] &= any(inv(A) is not None and mul(inv(A), B) != mul(B, inv(A)) for A, B in ((rmat(2, 2), rmat(2, 2)) for _ in range(5)))
+th = 2 * math.pi / 3
+okN['rot120'] = all(math.isclose(a, b, abs_tol=1e-12) for a, b in zip((math.cos(th), -math.sin(th), math.sin(th), math.cos(th)),
+                                                                      (-0.5, -math.sqrt(3) / 2, math.sqrt(3) / 2, -0.5)))
+for _ in range(30):
+    t = rng.uniform(-7, 7)
+    Rt = [[math.cos(t), -math.sin(t)], [math.sin(t), math.cos(t)]]
+    Rm = [[math.cos(-t), -math.sin(-t)], [math.sin(-t), math.cos(-t)]]
+    okN['rotinv'] &= all(math.isclose(sum(Rt[i][k] * Rm[k][j] for k in range(2)), float(i == j), abs_tol=1e-12) for i in range(2) for j in range(2)) \
+        and all(math.isclose(Rm[i][j], Rt[j][i], abs_tol=1e-12) for i in range(2) for j in range(2))
+for _ in range(120):
+    m, n = rng.randint(1, 4), rng.randint(1, 4)
+    r = rng.randint(1, min(m, n))
+    A = mul(rmat(m, r), rmat(r, n))                  # rank at most r
+    b = Av(A, [v[0] for v in rmat(n, 1)]) if rng.random() < 0.5 else [v[0] for v in rmat(m, 1)]
+    rA, rAb, sol = rank(A), rank([row + [bb] for row, bb in zip(A, b)]), solve_sys(A, b)
+    okN['rankuniq'] &= (rA == rAb == n) == (sol is not None and not sol[1]) and rA <= min(m, n)
+    okN['rankindet'] &= (rA == rAb < n) == (sol is not None and len(sol[1]) == n - rA > 0)
+    okN['ranknone'] &= (rA < rAb) == (sol is None)
+    if sol is not None:          # every root found solves the system, whatever the parameters
+        x0, dirs = sol
+        for _ in range(3):
+            ts = [Fr(rng.randint(-5, 5)) for _ in dirs]
+            okN['rankindet'] &= Av(A, [x0[j] + sum(t * d[j] for t, d in zip(ts, dirs)) for j in range(n)]) == b
+    if m == n:
+        okN['sqsys'] &= (det_leibniz(A) != 0) == (rA == n)
+for _ in range(30):
+    n = rng.randint(1, 4)
+    A = rmat(n, n)
+    okN['sqsys'] &= (det_leibniz(A) != 0) == (rank(A) == n)
+for _ in range(60):
+    n = rng.randint(2, 4)
+    A = rmat(n, n)
+    f = ldu(A)
+    d = [Fr(rng.choice((-1, 1)) * rng.randint(1, 9), rng.randint(1, 3)) for _ in range(n)]
+    okN['diaginv'] &= inv(diag(*d)) == diag(*[1 / x for x in d])
+    l21, l31, l32, u12, u13, u23 = (Fr(rng.randint(-9, 9), rng.choice((1, 2))) for _ in range(6))
+    okN['linv3'] &= inv(M([[1, 0, 0], [l21, 1, 0], [l31, l32, 1]])) == M([[1, 0, 0], [-l21, 1, 0], [l21 * l32 - l31, -l32, 1]])
+    okN['uinv3'] &= inv(M([[1, u12, u13], [0, 1, u23], [0, 0, 1]])) == M([[1, -u12, u12 * u23 - u13], [0, 1, -u23], [0, 0, 1]])
+    if f is None:
+        continue
+    L, D, U = f
+    okN['ldu'] &= all(L[i][j] == (1 if i == j else 0) for i in range(n) for j in range(i, n)) \
+        and all(U[i][j] == (1 if i == j else 0) for i in range(n) for j in range(i + 1)) and mul(mul(L, D), U) == A
+    okN['ldudet'] &= det_leibniz(A) == math.prod(D[i][i] for i in range(n))
+    if det_leibniz(A) != 0:
+        okN['lduinv'] &= inv(A) == mul(mul(inv(U), inv(D)), inv(L))
+    g = ldu(add(A, T(A)))
+    if g is not None:
+        okN['ldl'] &= g[2] == T(g[0]) and mul(mul(g[0], g[1]), T(g[0])) == add(A, T(A))
+okN['ldu'] &= ldu(M([[0, 1], [1, 0]])) is None          # a 0 pivot: no LDU without a swap
+ok.update(okN)
+ROWS.update({
+    r'\overline{a+bi}=a-bi,\quad z\bar z=|z|^2': 'conj',
+    r'A^*=\bar A^{\,T},\quad (A^*)_{ij}=\overline{a_{ji}}': 'hconj',
+    r'(A^*)^*=A,\quad (A+B)^*=A^*+B^*': 'hrules',
+    r'(kA)^*=\bar k\,A^*,\quad (AB)^*=B^*A^*': 'hmult',
+    r'A^*=A,\quad a_{ji}=\overline{a_{ij}}': 'herm',
+    r'(A^*A)^*=A^*A': 'alwaysherm',
+    r'Q^TQ=I,\quad Q^{-1}=Q^T': 'orth',
+    r'U^*U=I,\quad U^{-1}=U^*': 'unitary',
+    r'|A^*|=\overline{|A|},\quad |Q|=\pm1,\quad |\det U|=1': 'hdets',
+    r'|Q\mathbf x|=|\mathbf x|': 'keeplen',
+    r'\sum_{j=1}^{n}a_{kj}C_{ij}=0\quad(k\ne i)': 'alien',
+    r'\begin{vmatrix}A&B\\O&D\end{vmatrix}=|A||D|': 'blocktri',
+    r'\begin{vmatrix}A&B\\B&A\end{vmatrix}=|A+B|\,|A-B|': 'blocktrick',
+    r'\begin{vmatrix}1&a&a^2\\1&b&b^2\\1&c&c^2\end{vmatrix}=(b-a)(c-a)(c-b)': 'vander3',
+    r'(\operatorname{adj}A)_{ij}=C_{ji}': 'adj',
+    r'A^{-1}=\frac{1}{|A|}\operatorname{adj}A': 'invadj',
+    r'A\operatorname{adj}A=|A|I': 'aadj',
+    r'(A\mid I)\longrightarrow(I\mid A^{-1})': 'gj',
+    r'AX=B\iff X=A^{-1}B,\quad XA=B\iff X=BA^{-1}': 'mateq',
+    r'T(k_1\mathbf u+k_2\mathbf v)=k_1T(\mathbf u)+k_2T(\mathbf v)': 'lincomb',
+    r"A=(\mathrm P'\ \mathrm Q')(\mathrm P\ \mathrm Q)^{-1}": 'twopoint',
+    r"\mathrm S=A^{-1}\mathrm S'": 'preimage',
+    r'R_{120^\circ}=\frac{1}{2}\begin{pmatrix}-1&-\sqrt3\\\sqrt3&-1\end{pmatrix}': 'rot120',
+    r'R_\theta^{-1}=R_{-\theta}=R_\theta^T': 'rotinv',
+    r'[g\circ f]=[g]\,[f]': 'compose',
+    r'A\mathbf x=\mathbf b,\quad (A\mid\mathbf b)': 'sysform',
+    r'\operatorname{rank}A=\operatorname{rank}(A\mid\mathbf b)=n': 'rankuniq',
+    r'\operatorname{rank}A=\operatorname{rank}(A\mid\mathbf b)<n': 'rankindet',
+    r'\operatorname{rank}A<\operatorname{rank}(A\mid\mathbf b)': 'ranknone',
+    r'\text{unique roots}\iff|A|\ne0': 'sqsys',
+    r'D^{-1}=\operatorname{diag}\big(\tfrac{1}{d_1},\dots,\tfrac{1}{d_n}\big)': 'diaginv',
+    r'A=LDU': 'ldu',
+    r'|A|=d_1d_2\cdots d_n': 'ldudet',
+    r'A=LDL^T': 'ldl',
+    r'A^{-1}=U^{-1}D^{-1}L^{-1}': 'lduinv',
+    r'\begin{aligned}&\begin{pmatrix}1&0&0\\l_{21}&1&0\\l_{31}&l_{32}&1\end{pmatrix}^{-1}\\&=\begin{pmatrix}1&0&0\\-l_{21}&1&0\\l_{21}l_{32}-l_{31}&-l_{32}&1\end{pmatrix}\end{aligned}': 'linv3',
+    r'\begin{aligned}&\begin{pmatrix}1&u_{12}&u_{13}\\0&1&u_{23}\\0&0&1\end{pmatrix}^{-1}\\&=\begin{pmatrix}1&-u_{12}&u_{12}u_{23}-u_{13}\\0&1&-u_{23}\\0&0&1\end{pmatrix}\end{aligned}': 'uinv3',
+})
 # a row that is only a matrix must name its operator: (kind of map, the line or axis)
 NAMED = {'refl_x': ('Reflection', 'x-axis'), 'refl_y': ('Reflection', 'y-axis'), 'refl_yx': ('Reflection', 'y = x'),
          'proj_x': ('Projection', 'x-axis'), 'proj_y': ('Projection', 'y-axis')}
@@ -511,7 +829,7 @@ for g in PAGE['formulas']:
         if key:
             checked.add(f"{g['id']}.{k}")
 for law in (r'A+B&=B+A', r'(A+B)+C&=A+(B+C)', r'r(A+B)&=rA+rB', r'(r+s)A&=rA+sA',
-            r'(AB)C&=A(BC)', r'A(B+C)&=AB+AC', r'(A+B)C&=AC+BC', r'r(AB)&=(rA)B=A(rB)', r'(A+B)^2=A^2+AB+BA+B^2'):
+            r'(AB)C&=A(BC)', r'A(B+C)&=AB+AC', r'(A+B)C&=AC+BC', r'r(AB)&=(rA)B=A(rB)'):
     check(f"summary: the law {law.replace('&', '')} is stated", law in IDEAS)
 A, B = M([[1, 2, 3], [-2, 1, 0]]), M([[-1, 3, 0], [1, -4, 2]])
 check("summary: X = (A + B)/2 solves 2X - A = B", (lambda X: sub(scale(2, X), A) == B)(scale(Fr(1, 2), add(A, B))))
@@ -564,29 +882,6 @@ check("P1.5 (1): the only solution (x + y = 7 and x - y = 1 have determinant -2)
 check("P1.5 (2): a + 1 = 3 needs a = 2, but a = 1: no solution", [a for a in (Fr(k, 4) for k in range(-40, 41)) if a + 1 == 3 and a == 1] == [])
 check("P1.5: the answers", PROBS['1.5']['answer'] == [r'(1) $x=4$, $y=3$, $z=-2$', r'(2) No solution'], PROBS['1.5']['answer'])
 checked.add('1.5')
-# 1.6  3X + A = 2B
-A = M([[1, -4], [6, 0]]); B = M([[2, 1], [0, -3]])
-X = scale(Fr(1, 3), sub(scale(2, B), A))
-check("P1.6: X = (2B - A)/3", X == M([[1, 2], [-2, -2]]))
-check("P1.6: 3X + A = 2B", add(scale(3, X), A) == scale(2, B))
-on_page('1.6', 'A', tex(A), ('stem',)); on_page('1.6', 'B', tex(B), ('stem',))
-on_page('1.6', 'X', tex(X), ('answer',))
-on_page('1.6', 'the working of 2B - A', working(scale(2, B), A, '-'), ('sol',))
-on_page('1.6', '2B - A', tex(sub(scale(2, B), A)), ('sol',))
-on_page('1.6', 'the working of the check 3X + A', working(scale(3, X), A, '+'), ('sol',))
-on_page('1.6', '2B in the check', tex(scale(2, B)) + '=2B', ('sol',))
-checked.add('1.6')
-# 1.7  X + Y = A and X - Y = B
-A = M([[4, 2], [-2, 6]]); B = M([[2, -4], [0, 2]])
-X, Y = scale(Fr(1, 2), add(A, B)), scale(Fr(1, 2), sub(A, B))
-check("P1.7: X = (A + B)/2 and Y = (A - B)/2", X == M([[3, -1], [-1, 4]]) and Y == M([[1, 3], [-1, 2]]))
-check("P1.7: X + Y = A and X - Y = B", add(X, Y) == A and sub(X, Y) == B)
-for what, s in (('A', tex(A)), ('B', tex(B))):
-    on_page('1.7', what, s, ('stem',))
-for what, s in (('X', tex(X)), ('Y', tex(Y))):
-    on_page('1.7', what, s, ('answer',))
-on_page('1.7', 'A + B', tex(add(A, B)), ('sol',)); on_page('1.7', 'A - B', tex(sub(A, B)), ('sol',))
-checked.add('1.7')
 
 # ---- Class 36 (26 Nov) ----
 # 1.8  transpose, then combine
@@ -633,32 +928,6 @@ check("P1.12: AB and BA, which differ", mul(A, B) == M([[4, 7], [-6, 3]]) and mu
 on_page('1.12', 'A', tex(A), ('stem',)); on_page('1.12', 'B', tex(B), ('stem',))
 on_page('1.12', 'AB', tex(mul(A, B)), ('answer',)); on_page('1.12', 'BA', tex(mul(B, A)), ('answer',))
 checked.add('1.12')
-# 1.13  every X with AX = XA, for A = [[1, 1], [0, 1]]: exactly c = 0 and d = a (all integer entries in -3..3)
-A = M([[1, 1], [0, 1]])
-grid = [M([[a, b], [c, d]]) for a, b, c, d in itertools.product(range(-3, 4), repeat=4)]
-comm = [X for X in grid if mul(A, X) == mul(X, A)]
-check("P1.13: AX = XA exactly when c = 0 and d = a", all(X[1][0] == 0 and X[1][1] == X[0][0] for X in comm)
-      and len(comm) == 7 * 7 and all(mul(A, X) == mul(X, A) for X in grid if X[1][0] == 0 and X[1][1] == X[0][0]))
-check("P1.13: AX and XA with letters, at a = 2, b = 5, c = -1, d = 3", (lambda a, b, c, d: mul(A, M([[a, b], [c, d]])) == M([[a + c, b + d], [c, d]])
-      and mul(M([[a, b], [c, d]]), A) == M([[a, a + b], [c, c + d]]))(2, 5, -1, 3))
-on_page('1.13', 'A', tex(A), ('stem',))
-on_page('1.13', 'the answer', r'X=\begin{pmatrix}a&b\\0&a\end{pmatrix}', ('answer',))
-on_page('1.13', 'AX and XA', r'AX=\begin{pmatrix}a+c&b+d\\c&d\end{pmatrix},\quad XA=\begin{pmatrix}a&a+b\\c&c+d\end{pmatrix}', ('sol',))
-checked.add('1.13')
-# 1.14  the square of a sum
-A = M([[1, 2], [0, 1]]); B = M([[1, 0], [1, 1]])
-S = add(A, B); L = mul(S, S); W = add(add(mul(A, A), scale(2, mul(A, B))), mul(B, B))
-check("P1.14 (1): (A + B)^2", S == M([[2, 2], [1, 2]]) and L == M([[6, 8], [4, 6]]))
-check("P1.14 (2): A^2 + 2AB + B^2", W == M([[8, 8], [4, 4]]))
-check("P1.14 (3): they differ by BA - AB", sub(L, W) == sub(mul(B, A), mul(A, B)) == M([[-2, 0], [0, 2]]) and mul(B, A) == M([[1, 2], [1, 3]]))
-for what, s in (('A', tex(A)), ('B', tex(B))):
-    on_page('1.14', what, s, ('stem',))
-for what, s in (('(1)', tex(L)), ('(2)', tex(W)), ('(3)', tex(sub(mul(B, A), mul(A, B))))):
-    on_page('1.14', what, s, ('answer',))
-for what, s in (('A + B', tex(S)), ('A^2', 'A^2=' + tex(mul(A, A))), ('AB', 'AB=' + tex(mul(A, B))), ('B^2', 'B^2=' + tex(mul(B, B))),
-                ('BA', 'BA=' + tex(mul(B, A)))):
-    on_page('1.14', what, s, ('sol',))
-checked.add('1.14')
 # 1.15  the volume of a parallelepiped, and three vectors in one plane
 a, b, c = (2, 0, 1), (1, 3, 0), (0, 1, 4)
 check("P1.15 (1): b x c = (12, -4, 1) and a.(b x c) = 25", cross(b, c) == (12, -4, 1) and dot(a, cross(b, c)) == 25 == det_leibniz([a, b, c]))
@@ -676,16 +945,6 @@ check("P1.16 (2): x^2 - 6 = 10 has the roots 4 and -4, and no others", roots == 
 checked.add('1.16')
 
 # ---- Class 38 (30 Nov) ----
-# 1.17  a product of zero, and no cancelling
-A = M([[1, 2], [2, 4]]); B = M([[2, -4], [-1, 2]])
-check("P1.17 (1)(2): AB = O, but BA is not", mul(A, B) == zeros(2, 2) and mul(B, A) == M([[-6, -12], [3, 6]]))
-check("P1.17: the entries written out", [1 * 2 + 2 * (-1), 1 * (-4) + 2 * 2, 2 * 2 + 4 * (-1), 2 * (-4) + 4 * 2] == [0, 0, 0, 0] and 2 * 1 + (-4) * 2 == -6 == mul(B, A)[0][0]
-      and r'$1\cdot2+2\cdot(-1)=0$, $1\cdot(-4)+2\cdot2=0$, $2\cdot2+4\cdot(-1)=0$ and $2\cdot(-4)+4\cdot2=0$' in PROBS['1.17']['sol'] and r'$2\cdot1+(-4)\cdot2=-6$' in PROBS['1.17']['sol'])
-check("P1.17 (3): C = O, or any kB with k != 1, gives AC = AB; A is singular (1*4 - 2*2 = 0)", mul(A, zeros(2, 2)) == mul(A, B)
-      and all(mul(A, scale(k, B)) == mul(A, B) and scale(k, B) != B for k in (-3, -1, 0, 2, 5)) and det2(A) == 1 * 4 - 2 * 2 == 0 and inv(A) is None)
-on_page('1.17', 'A', tex(A), ('stem',)); on_page('1.17', 'B', tex(B), ('stem',))
-on_page('1.17', '(1)', tex(zeros(2, 2)), ('answer',)); on_page('1.17', '(2)', tex(mul(B, A)), ('answer',))
-checked.add('1.17')
 # 1.18  inverses of 2 x 2 matrices
 X1, X2, X3 = M([[5, 3], [3, 2]]), M([[4, -2], [3, 1]]), M([[6, 4], [9, 6]])
 check("P1.18 (1): ad - bc = 1 and the inverse", det2(X1) == 5 * 2 - 3 * 3 == 1 and inv(X1) == M([[2, -3], [-3, 5]]) and mul(X1, inv(X1)) == eye(2)
@@ -716,8 +975,8 @@ check("P1.20: A^-1, X = A^-1 B and X = B A^-1, which differ", Ai == M([[1, -1], 
 on_page('1.20', 'A', tex(A), ('stem',)); on_page('1.20', 'B', tex(B), ('stem',))
 on_page('1.20', '(1)', tex(X1), ('answer',)); on_page('1.20', '(2)', tex(X2), ('answer',))
 on_page('1.20', 'A^-1', 'A^{-1}=' + tex(Ai), ('sol',))
-on_page('1.20', 'X = A^-1 B', 'X=A^{-1}B=' + tex(Ai) + tex(B) + '=' + tex(X1), ('sol',))
-on_page('1.20', 'X = B A^-1', 'X=BA^{-1}=' + tex(B) + tex(Ai) + '=' + tex(X2), ('sol',))
+on_page('1.20', 'X = A^-1 B', 'X=A^{-1}B&=' + tex(Ai) + tex(B) + r'\\&=' + tex(X1), ('sol',))
+on_page('1.20', 'X = B A^-1', 'X=BA^{-1}&=' + tex(B) + tex(Ai) + r'\\&=' + tex(X2), ('sol',))
 on_page('1.20', 'the check XA = B', tex(X2) + tex(A) + '=' + tex(B), ('sol',))
 checked.add('1.20')
 # 1.21  the inverse of a product, and of a transpose
@@ -731,7 +990,7 @@ check("P1.21 (4): (A^T)^-1 = (A^-1)^T, and A^T has ad - bc = 1", inv(T(A)) == T(
 on_page('1.21', 'A', tex(A), ('stem',)); on_page('1.21', 'B', tex(B), ('stem',))
 for what, s in (('A^-1', 'A^{-1}=' + tex(Ai)), ('B^-1', 'B^{-1}=' + tex(Bi)), ('(AB)^-1', tex(inv(AB))), ('A^-1 B^-1', 'A^{-1}B^{-1}=' + tex(mul(Ai, Bi))), ('(A^T)^-1', tex(T(Ai)))):
     on_page('1.21', what, s, ('answer',))
-for what, s in (('AB', 'AB=' + tex(AB)), ('(AB)^-1', '(AB)^{-1}=' + tex(inv(AB))), ('B^-1 A^-1', 'B^{-1}A^{-1}=' + tex(Bi) + tex(Ai) + '=' + tex(mul(Bi, Ai))),
+for what, s in (('AB', 'AB=' + tex(AB)), ('(AB)^-1', '(AB)^{-1}=' + tex(inv(AB))), ('B^-1 A^-1', 'B^{-1}A^{-1}&=' + tex(Bi) + tex(Ai) + r'\\&=' + tex(mul(Bi, Ai))),
                 ('A^-1 B^-1', 'A^{-1}B^{-1}=' + tex(mul(Ai, Bi))), ('(A^T)^-1', '(A^T)^{-1}=(A^{-1})^T=' + tex(T(Ai))), ('A^T', 'A^T=' + tex(T(A)))):
     on_page('1.21', what, s, ('sol',))
 checked.add('1.21')
@@ -785,15 +1044,6 @@ on_page('1.25', 'BA', 'BA=' + tex(mul(B, A)), ('sol',))
 checked.add('1.25')
 
 # ---- Class 39 (1 Dec), ahead of the class ----
-# 1.26  a matrix transformation
-A = M([[2, -1, 0], [1, 3, -2]])
-check("P1.26 (1): 2 x 3, so R^3 -> R^2", shape(A) == (2, 3) and r'$T_A:\mathbb{R}^3\to\mathbb{R}^2$' in PROBS['1.26']['answer'][0])
-check("P1.26 (2): T_A(1, 2, -1) = (0, 9)", mul(A, col(1, 2, -1)) == col(0, 9) and [2 - 2 + 0, 1 + 6 + 2] == [0, 9] and PROBS['1.26']['answer'][1] == r'(2) $(0,9)$')
-check("P1.26 (3): the images of e1, e2 and e3 are the columns", [mul(A, col(*e)) for e in ((1, 0, 0), (0, 1, 0), (0, 0, 1))] == [col(2, 1), col(-1, 3), col(0, -2)]
-      and PROBS['1.26']['answer'][2].startswith('(3) $(2,1)$, $(-1,3)$ and $(0,-2)$'))
-on_page('1.26', 'A', 'A=' + tex(A), ('stem',))
-on_page('1.26', 'the working', 'A' + tex(col(1, 2, -1)) + r'=\begin{pmatrix}2-2+0\\1+6+2\end{pmatrix}=' + tex(col(0, 9)), ('sol',))
-checked.add('1.26')
 # 1.27  the standard matrix from a formula
 Tf = lambda x1, x2: (x1 - 2 * x2, 3 * x1, x1 + x2)
 std = T(M([Tf(1, 0), Tf(0, 1)]))
@@ -804,41 +1054,6 @@ check("P1.27 (2): T(2, -1) = (4, 6, 1) by [T] and by the formula", mul(std, col(
 on_page('1.27', '(1)', tex(std), ('answer',)); on_page('1.27', '[T]', '[T]=' + tex(std), ('sol',))
 on_page('1.27', 'the working', '[T]' + tex(col(2, -1)) + r'=\begin{pmatrix}2+2\\6+0\\2-1\end{pmatrix}=' + tex(col(4, 6, 1)), ('sol',))
 checked.add('1.27')
-# 1.28  linear or not
-def is_linear(f, n):
-    """additive and homogeneous on 40 random vectors and numbers (a map that isn't fails at once)"""
-    for _ in range(40):
-        u, v, k = [Fr(rng.randint(-9, 9)) for _ in range(n)], [Fr(rng.randint(-9, 9)) for _ in range(n)], Fr(rng.randint(-9, 9))
-        if f(*[a + b for a, b in zip(u, v)]) != tuple(a + b for a, b in zip(f(*u), f(*v))) or f(*[k * a for a in u]) != tuple(k * a for a in f(*u)):
-            return False
-    return True
-f1, f2, f3, f4 = (lambda x, y: (x + y, 2 * x)), (lambda x, y: (x + 1, y)), (lambda x, y: (x * y, x)), (lambda x, y, z: (z, x - y))
-check("P1.28: (1) and (4) are linear, (2) and (3) are not", [is_linear(f1, 2), is_linear(f2, 2), is_linear(f3, 2), is_linear(f4, 3)] == [True, False, False, True])
-check("P1.28 (1): its standard matrix", T(M([f1(1, 0), f1(0, 1)])) == M([[1, 1], [2, 0]]))
-check("P1.28 (2): T(0, 0) = (1, 0)", f2(0, 0) == (1, 0))
-check("P1.28 (3): T(0, 0) = (0, 0), but T(2, 2) = (4, 2) and 2T(1, 1) = (2, 2)", f3(0, 0) == (0, 0) and f3(1, 1) == (1, 1) and f3(2, 2) == (4, 2) and tuple(2 * v for v in f3(1, 1)) == (2, 2))
-check("P1.28 (4): T(e1), T(e2), T(e3) and the standard matrix", [f4(1, 0, 0), f4(0, 1, 0), f4(0, 0, 1)] == [(0, 1), (0, -1), (1, 0)]
-      and T(M([f4(1, 0, 0), f4(0, 1, 0), f4(0, 0, 1)])) == M([[0, 0, 1], [1, -1, 0]]))
-on_page('1.28', '(1)', tex(M([[1, 1], [2, 0]])), ('answer',)); on_page('1.28', '(4)', tex(M([[0, 0, 1], [1, -1, 0]])), ('answer',))
-on_page('1.28', '(1) as a product', r'T(x,y)=' + tex(M([[1, 1], [2, 0]])) + r'\begin{pmatrix}x\\y\end{pmatrix}', ('sol',))
-on_page('1.28', '(4) in the steps', '[T]=' + tex(M([[0, 0, 1], [1, -1, 0]])), ('sol',))
-checked.add('1.28')
-# 1.29  operators on the plane (the rotations in floating point: sqrt 3 isn't a fraction)
-check("P1.29 (1): the reflection about y = x sends (3, -1) to (-1, 3)", mul(OPS['refl_yx'][1], col(3, -1)) == col(-1, 3)
-      and tex(OPS['refl_yx'][1]) + tex(col(3, -1)) + '=' + tex(col(-1, 3)) in PROBS['1.29']['sol'])
-check("P1.29 (2): the projection onto the x-axis sends (3, -1) to (3, 0)", mul(OPS['proj_x'][1], col(3, -1)) == col(3, 0)
-      and tex(OPS['proj_x'][1]) + tex(col(3, -1)) + '=' + tex(col(3, 0)) in PROBS['1.29']['sol'])
-r3, c, s = math.sqrt(3), math.cos(math.pi / 3), math.sin(math.pi / 3)
-check("P1.29 (3): R_(pi/3) = (1/2)(1, -sqrt3; sqrt3, 1), and (2, 0) goes to (1, sqrt3), still 2 from the origin at the angle pi/3",
-      all(math.isclose(a, b / 2, abs_tol=1e-12) for a, b in zip((c, -s, s, c), (1, -r3, r3, 1)))
-      and math.isclose(c * 2 - s * 0, 1) and math.isclose(s * 2 + c * 0, r3) and math.isclose(math.hypot(1, r3), 2) and math.isclose(math.atan2(r3, 1), math.pi / 3)
-      and r'R_{\pi/3}=\begin{pmatrix}\frac{1}{2}&-\frac{\sqrt3}{2}\\\frac{\sqrt3}{2}&\frac{1}{2}\end{pmatrix}=\frac{1}{2}\begin{pmatrix}1&-\sqrt3\\\sqrt3&1\end{pmatrix}' in PROBS['1.29']['sol'])
-c, s = math.cos(math.pi / 2), math.sin(math.pi / 2)
-check("P1.29 (4): R_(pi/2) = (0, -1; 1, 0) and (1, 2) goes to (-2, 1)", all(math.isclose(a, b, abs_tol=1e-12) for a, b in zip((c, -s, s, c), (0, -1, 1, 0)))
-      and mul(M([[0, -1], [1, 0]]), col(1, 2)) == col(-2, 1) and r'R_{\pi/2}=\begin{pmatrix}0&-1\\1&0\end{pmatrix},\qquad (1,2)\mapsto(-2,1)' in PROBS['1.29']['sol'])
-check("P1.29: the answers", PROBS['1.29']['answer'] == [r'(1) $\begin{pmatrix}0&1\\1&0\end{pmatrix}$; $(-1,3)$', r'(2) $\begin{pmatrix}1&0\\0&0\end{pmatrix}$; $(3,0)$',
-      r'(3) $\frac{1}{2}\begin{pmatrix}1&-\sqrt3\\\sqrt3&1\end{pmatrix}$; $(1,\sqrt3)$', r'(4) $\begin{pmatrix}0&-1\\1&0\end{pmatrix}$; $(-2,1)$'])
-checked.add('1.29')
 # 1.30  a linear T from two images
 Te1 = tuple(Fr(1, 2) * (a + b) for a, b in zip((3, 1), (1, 5))); Te2 = tuple(Fr(1, 2) * (a - b) for a, b in zip((3, 1), (1, 5)))
 std = T(M([Te1, Te2]))
@@ -1124,6 +1339,347 @@ for _ in range(50):
 check("F14B [2]: a swap, a doubled row, an added multiple and 3A, on 50 random matrices; with |A| = 5: -5, 10, 5, 135", ok
       and x['answer'] == [r'(1) $-5$', r'(2) $10$', r'(3) $5$', r'(4) $135$'])
 checked.add('F14B[2]')
+
+# ================= THE PARTS (14 Dec 2026): the Summary's new examples and the new practice problems =================
+def atex(A, k):
+    """an augmented matrix as the page writes it: k columns, a bar, then the rest"""
+    return r'\left(\begin{array}{' + 'c' * k + '|' + 'c' * (len(A[0]) - k) + '}' + r'\\'.join('&'.join(fmt(v) for v in row) for row in A) + r'\end{array}\right)'
+def herm_any(H):
+    return all(complex(H[j][i]) == complex(H[i][j]).conjugate() for i in range(len(H)) for j in range(len(H)))
+def rowop(Mx, i, j, k):
+    """row i - k * row j"""
+    W = [list(r) for r in Mx]
+    W[i] = [x - k * y for x, y in zip(W[i], W[j])]
+    return W
+# ---- Part 1 ----
+X, Y = rmat(2, 3), rmat(2, 3)
+check("summary (Part 1): 3(A - 2B) - 2(A - B) = A - 4B", sub(scale(3, sub(X, scale(2, Y))), scale(2, sub(X, Y))) == sub(X, scale(4, Y))
+      and r'$3(A-2B)-2(A-B)=A-4B$' in IDEAS)
+mats = {'A': rmat(2, 3), 'B': rmat(3, 3), 'C': rmat(3, 1)}
+dp = defined_products(mats)
+check("summary (Part 1): with sizes 2x3, 3x3 and 3x1 exactly AB, AC, B^2 and BC are defined", dp == ['AB', 'AC', 'BB', 'BC']
+      and [shape(mul(mats[x[0]], mats[x[1]])) for x in dp] == [(2, 3), (2, 1), (3, 3), (3, 1)]
+      and r'AB\ (2\times3),\quad AC\ (2\times1)\\B^2\ (3\times3),\quad BC\ (3\times1)' in IDEAS and r'$A^2$, $BA$, $CA$, $CB$ and $C^2$' in IDEAS)
+# ---- Part 2 ----
+A = [[2 + 1j, -1], [3j, 4], [1 - 1j, -2j]]
+check("summary (Part 2): the Hermitian conjugate example", ctex(A) + r'\\A^*=' + ctex(hconj(A)) in IDEAS
+      and ctex(hconj(A)) == r'\begin{pmatrix}2-i&-3i&1+i\\-1&4&2i\end{pmatrix}')
+H = [[2, 1 - 1j, 3j], [1 + 1j, -1, 4], [-3j, 4, 0]]
+check("summary (Part 2): the Hermitian example is Hermitian", herm_any(H) and ctex(H) in IDEAS)
+def H2(p, q, r):
+    return [[complex(q + r), complex(p, q)], [complex(p * q, r), complex(2, p + r)]]
+grid = [Fr(k, 2) for k in range(-8, 9)]
+sols = [(p, q, r) for p in grid for q in grid for r in grid if herm_any(H2(p, q, r))]
+check("summary (Part 2): the 2x2 example is Hermitian exactly for (p, q, r) = (0, 0, 0) and (1, 1, -1) (a grid of halves)", sols == [(0, 0, 0), (1, 1, -1)]
+      and r'\begin{pmatrix}q+r&p+qi\\pq+ri&2+(p+r)i\end{pmatrix}' in IDEAS and r'p=0:\ H=' + ctex(H2(0, 0, 0)) in IDEAS and r'p=1:\ H=' + ctex(H2(1, 1, -1)) in IDEAS
+      and r'$p+r=0$ (the corner is real), $pq=p$ and $r=-q$ (the mirror pair)' in IDEAS, sols)
+Q5 = M([[3, -4], [4, 3]])
+check("summary (Part 2): Q = (1/5)(3 -4; 4 3) is orthogonal", mul(T(Q5), Q5) == scale(25, eye(2)) and det_leibniz(Q5) == 25
+      and r'Q=\frac{1}{5}' + tex(Q5) + r'\\Q^TQ=\frac{1}{25}' + tex(mul(T(Q5), Q5)) + '=I' in IDEAS)
+V = [[1, 1j], [1j, 1]]
+check("summary (Part 2): U = (1/sqrt2)(1 i; i 1) is unitary", [[sum(hconj(V)[i][k] * V[k][j] for k in range(2)) for j in range(2)] for i in range(2)] == [[2, 0], [0, 2]]
+      and abs(cdet(V) / 2) == 1 and r'U=\frac{1}{\sqrt2}' + ctex(V) + r',\quad U^*=\frac{1}{\sqrt2}' + ctex(hconj(V)) in IDEAS
+      and r'U^*U=\frac{1}{2}\begin{pmatrix}2&0\\0&2\end{pmatrix}=I' in IDEAS)
+check("summary (Part 2): |1 + 2i|^2 = 5 but (1 + 2i)^2 = -3 + 4i; the conjugate of -2 + i is -2 - i",
+      (1 + 2j) * (1 - 2j) == 5 and (1 + 2j) ** 2 == -3 + 4j and (-2 + 1j).conjugate() == -2 - 1j
+      and r'$|1+2i|^2=5$, while $(1+2i)^2=-3+4i$' in WATCH and r'$\overline{-2+i}=-2-i$' in WATCH)
+# ---- Part 3 ----
+E5 = M([[2, 0, 0, 0, 0, 0], [4, 1, 3, 2, 0, 0], [3, 1, 5, 1, 0, 0], [6, 1, 2, 3, 0, 0], [7, 9, 4, 5, 6, 2], [2, 8, 1, 6, 5, 1]])
+B3, B2 = M([[1, 3, 2], [1, 5, 1], [1, 2, 3]]), M([[6, 2], [5, 1]])
+check("summary (Part 3): the class example of a block triangle, 2 * 1 * (-4) = -8", det_leibniz(E5) == -8 == 2 * det_leibniz(B3) * det_leibniz(B2)
+      and det_leibniz(B3) == 1 and det_leibniz(B2) == -4 and all(E5[i][j] == 0 for i, j in ((0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (1, 4), (1, 5), (2, 4), (2, 5), (3, 4), (3, 5)))
+      and vtex(E5) in IDEAS and r'=2\cdot' + vtex(B3) + r'\cdot' + vtex(B2) + r'\\&=2\cdot1\cdot(-4)=-8' in IDEAS)
+E2 = M([[2, 3, -1, 6], [3, 5, 2, -1], [-1, 2, 5, 3], [6, -1, 3, 2]])
+E2s = [row[:2] + [row[3], row[2]] for row in E2]
+E2s[2], E2s[3] = E2s[3], E2s[2]
+Ab, Bb = M([[2, 3], [3, 5]]), M([[6, -1], [-1, 2]])
+check("summary (Part 3): the class example of the block trick, columns 3, 4 and rows 3, 4 swapped: 52 * (-28) = -1456",
+      det_leibniz(E2) == det_leibniz(E2s) == -1456 and [r[:2] for r in E2s[:2]] == Ab == [r[2:] for r in E2s[2:]] and [r[2:] for r in E2s[:2]] == Bb == [r[:2] for r in E2s[2:]]
+      and det_leibniz(add(Ab, Bb)) == 52 and det_leibniz(sub(Ab, Bb)) == -28
+      and vtex(E2) + r'\\&=' + vtex(E2s) + r'\\&=' + vtex(add(Ab, Bb)) + vtex(sub(Ab, Bb)) + r'\\&=52\cdot(-28)=-1456' in IDEAS
+      and '$A=' + tex(Ab) + '$ and $B=' + tex(Bb) + '$' in IDEAS)
+Mn = M([[min(i, j) for j in range(1, 5)] for i in range(1, 5)])
+Rn = M([[1 if j >= i else 0 for j in range(4)] for i in range(4)])
+check("summary (Part 3): the min(i,j) example, row k minus row k-1 from the bottom up: a triangle of 1s", det_leibniz(Mn) == 1
+      and [[Mn[i][j] - (Mn[i - 1][j] if i else 0) for j in range(4)] for i in range(4)] == Rn and vtex(Mn) + r'\\&=' + vtex(Rn) + '=1' in IDEAS)
+ok_s = True
+for _ in range(30):
+    n = rng.randint(1, 6)
+    s_ = [Fr(rng.randint(-9, 9), rng.choice((1, 2))) for _ in range(n)]
+    ok_s &= det_leibniz([[s_[min(i, j)] for j in range(n)] for i in range(n)]) == s_[0] * math.prod(s_[k] - s_[k - 1] for k in range(1, n))
+check("summary (Part 3): entries s_min(i,j) give s1 (s2 - s1) ... (sn - s(n-1)), 30 random sequences", ok_s and r's_1(s_2-s_1)(s_3-s_2)\cdots(s_n-s_{n-1})' in IDEAS)
+check("summary (Part 3): the rules include |A*| = conj|A| and the Vandermonde formula", okN['hdets'] and okN['vander3'] and r'|A^*|=\overline{|A|}' in IDEAS
+      and r'\begin{vmatrix}1&a&a^2\\1&b&b^2\\1&c&c^2\end{vmatrix}=(b-a)(c-a)(c-b)' in IDEAS)
+# ---- Part 4 ----
+A = M([[1, 2, 0], [0, 1, 1], [1, 0, 2]])
+check("summary (Part 4): the adjugate example: |A| = 4, its cofactors, adj A, and A^-1 = adj A / 4", det_leibniz(A) == 4
+      and [cof(A, i, j) for i in range(3) for j in range(3)] == [2, 1, -1, -4, 2, 2, 2, -1, 1] and adj(A) == M([[2, -4, 2], [1, 2, -1], [-1, 2, 1]])
+      and inv(A) == scale(Fr(1, 4), adj(A)) and tex(A) + r',\quad|A|=4' in IDEAS and r'\operatorname{adj}A=' + tex(adj(A)) + r'\\A^{-1}=\frac{1}{4}\operatorname{adj}A' in IDEAS
+      and r'$2,1,-1$ (row 1), $-4,2,2$ (row 2) and $2,-1,1$ (row 3)' in IDEAS)
+# ---- Part 6 ----
+Mq, Mp = M([[3, 4], [1, 3]]), M([[1, 1], [1, 2]])
+A = mul(Mq, inv(Mp))
+check("summary (Part 6): P(1,1) -> P'(3,1) and Q(1,2) -> Q'(4,3) give A = (2 1; -1 2); R = 2P - Q = (1,0) -> (2,-1)",
+      inv(Mp) == M([[2, -1], [-1, 1]]) and A == M([[2, 1], [-1, 2]]) and mul(A, col(1, 1)) == col(3, 1) and mul(A, col(1, 2)) == col(4, 3)
+      and add(scale(2, col(1, 1)), scale(-1, col(1, 2))) == col(1, 0) and mul(A, col(1, 0)) == add(scale(2, col(3, 1)), scale(-1, col(4, 3))) == col(2, -1)
+      and r'A&=' + tex(Mq) + tex(Mp) + r'^{-1}\\&=' + tex(Mq) + tex(inv(Mp)) + r'\\&=' + tex(A) in IDEAS)
+check("summary (Part 6): R_120 = (1/2)(-1 -sqrt3; sqrt3 -1)", okN['rot120'] and r'R_{120^\circ}=\frac{1}{2}\begin{pmatrix}-1&-\sqrt3\\\sqrt3&-1\end{pmatrix}' in IDEAS)
+# ---- Part 7 ----
+Ae, be = M([[1, 1, 1], [1, 2, 3], [2, 3, 4]]), [Fr(2), Fr(5), Fr(7)]
+aug = [r + [b] for r, b in zip(Ae, be)]
+st = rowop(rowop(rowop(aug, 1, 0, 1), 2, 0, 2), 2, 1, 1)
+check("summary (Part 7): the example's augmented matrix, row echelon form and roots (-1 + t, 3 - 2t, t)", atex(aug, 3) in IDEAS and atex(st, 3) in IDEAS
+      and st[2] == [0, 0, 0, 0] and rank(Ae) == 2 and all(Av(Ae, [-1 + t, 3 - 2 * t, t]) == be for t in map(Fr, range(-5, 6)))
+      and r'(x,y,z)=(-1+t,\ 3-2t,\ t)' in IDEAS)
+check("summary (Part 7): with 8 in place of the last 7, the row (0 0 0 | 1): no roots", solve_sys(Ae, [Fr(2), Fr(5), Fr(8)]) is None
+      and rowop(rowop(rowop([r + [b] for r, b in zip(Ae, (2, 5, 8))], 1, 0, 1), 2, 0, 2), 2, 1, 1)[2] == [0, 0, 0, 1] and r'$(0\ 0\ 0\mid1)$' in IDEAS)
+# ---- Part 8 ----
+A = M([[1, 2, -1], [2, 7, 1], [-1, 4, 9]])
+L, D, U = ldu(A)
+check("summary (Part 8): the LDU example, and |A| = 1 * 3 * 2 = 6", L == M([[1, 0, 0], [2, 1, 0], [-1, 2, 1]]) and D == diag(1, 3, 2)
+      and U == M([[1, 2, -1], [0, 1, 1], [0, 0, 1]]) and det_leibniz(A) == 6 and tex(A) in IDEAS and tex(mul(D, U)) in IDEAS
+      and r'L=' + tex(L) + r',\quad D=' + tex(D) + r'\\U=' + tex(U) in IDEAS)
+check("summary (Part 8): the L^-1 formula", okN['linv3'] and r'\begin{pmatrix}1&0&0\\-l_{21}&1&0\\l_{21}l_{32}-l_{31}&-l_{32}&1\end{pmatrix}' in IDEAS)
+
+# ---- the new practice problems ----
+p = PROBS['5.1']
+A = [[1 - 1j, 2, 3j], [-4, 2 + 5j, -1]]
+Ab = [[complex(v).conjugate() for v in r] for r in A]
+B = [[2j], [1 + 1j], [-3]]
+C = M([[3, -1], [0, 2]])
+check("P5.1: the conjugate, the Hermitian conjugate (3 x 2), B* and C* = C^T", ctex(A) in p['stem'] and ctex(Ab) in p['answer'][0] and ctex(Ab) in p['sol']
+      and ctex(hconj(A)) in p['answer'][1] and ctex(hconj(A)) in p['sol'] and (len(hconj(A)), len(hconj(A)[0])) == (3, 2)
+      and ctex(B) in p['stem'] and ctex(hconj(B)) in p['answer'][2] and tex(C) in p['stem'] and tex(T(C)) in p['answer'][2]
+      and hconj(A)[2][1] == complex(A[1][2]).conjugate() == -1)
+checked.add('5.1')
+p = PROBS['5.2']
+K = [[1, 1j], [1j, 2], [1 - 1j, 0]]
+KT = [list(c) for c in zip(*K)]
+KtK = [[sum(KT[i][k] * K[k][j] for k in range(3)) for j in range(2)] for i in range(2)]
+KsK = [[sum(hconj(K)[i][k] * K[k][j] for k in range(3)) for j in range(2)] for i in range(2)]
+check("P5.2: K^T K = (-2i 3i; 3i 3), symmetric but not Hermitian; K* K = (4 -i; i 5), Hermitian", ctex(K) in p['stem']
+      and KtK == [[-2j, 3j], [3j, 3]] and KsK == [[4, -1j], [1j, 5]] and ctex(KtK) in p['answer'][0] and ctex(KsK) in p['answer'][1]
+      and ctex(KT) in p['sol'] and ctex(hconj(K)) in p['sol'] and herm_any(KsK) and not herm_any(KtK) and KtK == [list(c) for c in zip(*KtK)])
+checked.add('5.2')
+p = PROBS['5.3']
+def H53(a, b, c, d):
+    return [[complex(a + 2), complex(a, 2), complex(c, 1)], [complex(a * b, -2), complex(2 * b), complex(b, d)],
+            [complex(2 - d, -1), complex(c + 1, -a), complex(c - 1)]]
+g = range(-6, 7)
+sols = [(a, b, c, d) for a in g for b in g for c in g for d in g if herm_any(H53(a, b, c, d))]
+gh = [Fr(k, 2) for k in range(-6, 7)]
+same = all(herm_any(H53(a, b, c, d)) == (a * b == a and c + d == 2 and b == c + 1 and d == a) for a in gh for b in gh for c in gh for d in gh)
+check("P5.3: Hermitian exactly when pq = p, r + s = 2, q = r + 1, s = p; the two cases (0,3,2,0) and (2,1,0,2)", sols == [(0, 3, 2, 0), (2, 1, 0, 2)] and same
+      and r'\begin{pmatrix}p+2&p+2i&r+i\\pq-2i&2q&q+si\\2-s-i&r+1-pi&r-1\end{pmatrix}' in p['stem'] and p['answer'][0] == r'(1) $pq=p$, $r+s=2$, $q=r+1$ and $s=p$'
+      and ctex(H53(0, 3, 2, 0)) in p['answer'][1] and ctex(H53(0, 3, 2, 0)) in p['sol'] and ctex(H53(2, 1, 0, 2)) in p['answer'][2] and ctex(H53(2, 1, 0, 2)) in p['sol'], sols)
+checked.add('5.3')
+p = PROBS['5.4']
+def Q54(a, b):
+    return M([[1, 2, a], [2, 1, b], [2, -2, 1]])          # 3Q
+gq = [Fr(k, 2) for k in range(-12, 13)]
+sols = [(a, b) for a in gq for b in gq if mul(T(Q54(a, b)), Q54(a, b)) == scale(9, eye(3))]
+Q3 = Q54(2, -2)
+ok54 = all(mul(T(Q54(a, b)), Q54(a, b))[0][2] == a + 2 * b + 2 and mul(T(Q54(a, b)), Q54(a, b))[1][2] == 2 * a + b - 2
+           and mul(T(Q54(a, b)), Q54(a, b))[2][2] == a * a + b * b + 1 for a, b in ((Fr(rng.randint(-9, 9)), Fr(rng.randint(-9, 9))) for _ in range(10)))
+check("P5.4: orthogonal only for a = 2, b = -2; Q^-1 = Q^T = Q; |Q| = -27/27 = -1", sols == [(2, -2)] and ok54
+      and inv(scale(Fr(1, 3), Q3)) == scale(Fr(1, 3), T(Q3)) == scale(Fr(1, 3), Q3) and det_leibniz(Q3) == -27 == -3 - 12 - 12
+      and p['answer'][0] == r'(1) $a=2$, $b=-2$' and r'\frac{1}{3}' + tex(Q3) in p['answer'][1] and r'\frac{1}{3}' + tex(Q3) in p['sol']
+      and r'\frac{1}{27}' + vtex(Q3) + r'\\&=\frac{-3-12-12}{27}=-1' in p['sol'] and p['answer'][2] == r'(3) $-1$', sols)
+checked.add('5.4')
+p = PROBS['5.5']
+V, W = [[3, 4j], [4j, 3]], [[1, 1], [0, 1]]
+VsV = [[sum(hconj(V)[i][k] * V[k][j] for k in range(2)) for j in range(2)] for i in range(2)]
+WtW = [[sum(W[k][i] * W[k][j] for k in range(2)) for j in range(2)] for i in range(2)]
+Hs = [[1, 1 - 1j, 0], [1 + 1j, 2, 1j], [0, -1j, 0]]        # a Hermitian matrix
+dH = cdet(Hs)
+check("P5.5: U*U = I with |U| = 1; W*W != I though |W| = 1; |3H| = 27|H|, |H*| = |H|, |H^-1| = 1/|H|; 3H and H^2 Hermitian, iH not",
+      VsV == [[25, 0], [0, 25]] and cdet(V) == 25 and WtW == [[1, 1], [1, 2]] and cdet(W) == 1
+      and r'\frac{1}{5}' + ctex(V) in p['stem'] and ctex(W) in p['stem'] and ctex(WtW) in p['answer'][1] and r'\frac{1}{5}' + ctex(hconj(V)) in p['sol'] and r'U^*U&=\frac{1}{25}\begin{pmatrix}9+16&12i-12i\\-12i+12i&16+9\end{pmatrix}\\&=I' in p['sol']
+      and herm_any(Hs) and dH.imag == 0 and cdet([[3 * v for v in r] for r in Hs]) == 27 * dH and cdet(hconj(Hs)) == dH.conjugate() == dH
+      and 3 ** 3 * (-2) == -54 and herm_any([[3 * v for v in r] for r in Hs]) and herm_any([[sum(Hs[i][k] * Hs[k][j] for k in range(3)) for j in range(3)] for i in range(3)])
+      and not herm_any([[1j * v for v in r] for r in Hs])
+      and p['answer'][2] == r'(3) $|3H|=-54$, $|H^*|=-2$, $|H^{-1}|=-\frac{1}{2}$' and p['answer'][3] == r'(4) $3H$ and $H^2$; not $iH$')
+checked.add('5.5')
+p = PROBS['2.8']
+A28, B28 = M([[1, -2, 0], [3, 1, 4]]), M([[5, -3], [2, 1]])
+C28 = [[2, -1j, 1 + 1j], [3, 4, -1], [2j, 1, -1 + 1j]]
+D28 = M([[0, 0, 0, 3], [0, 0, 2, 1], [0, -1, 4, 5], [2, 6, 1, -2]])
+Drev, minor3 = D28[::-1], M([[0, 0, 3], [0, 2, 1], [-1, 4, 5]])
+check("P2.8: only B, C, D are square; |B| = 11; row 3 of C is i times row 1, |C| = 0; |D| = -12 both ways",
+      shape(A28) == (2, 3) and det_leibniz(B28) == 11 and all(C28[2][j] == 1j * C28[0][j] for j in range(3)) and cdet(C28) == 0
+      and det_leibniz(D28) == -12 == det_leibniz(Drev) and all(Drev[i][j] == 0 for i in range(4) for j in range(i))
+      and det_leibniz(minor3) == 6 == -1 * det2(M([[0, 3], [2, 1]])) and -2 * det_leibniz(minor3) == -12
+      and tex(A28) in p['stem'] and tex(B28) in p['stem'] and ctex(C28) in p['stem'] and tex(D28) in p['stem']
+      and vtex(Drev) + r'\\&=2\cdot(-1)\cdot2\cdot3=-12' in p['sol'] and '-2' + vtex(minor3) in p['sol']
+      and [x.split(' ', 1)[1] for x in p['answer'][1:]] == ['$11$', '$0$', '$-12$'])
+checked.add('2.8')
+p = PROBS['2.9']
+F = M([[3, 1, 0, 0, 0], [2, 1, 0, 0, 0], [4, -1, 1, 2, 0], [0, 5, 3, 1, 1], [7, 2, 0, 1, 2]])
+Hd = M([[1, 2, 0, 2], [-1, 3, -2, 1], [1, -2, 3, -1], [2, 0, 2, 1]])
+Hw = [row[:2] + [row[3], row[2]] for row in Hd]
+Hw[2], Hw[3] = Hw[3], Hw[2]
+A9, B9 = M([[1, 2], [-1, 3]]), M([[2, 0], [1, -2]])
+check("P2.9 (1): a block triangle, 1 * (-11) = -11", det_leibniz(F) == -11 == det_leibniz(M([[3, 1], [2, 1]])) * det_leibniz(M([[1, 2, 0], [3, 1, 1], [0, 1, 2]]))
+      and all(F[i][j] == 0 for i in range(2) for j in range(2, 5)) and vtex(F) in p['parts'][0] and p['answer'][0] == r'(1) $-11$')
+check("P2.9 (2): two swaps show A B over B A: |A+B||A-B| = 3 * (-1) = -3", det_leibniz(Hd) == det_leibniz(Hw) == -3
+      and [r[:2] for r in Hw[:2]] == A9 == [r[2:] for r in Hw[2:]] and [r[2:] for r in Hw[:2]] == B9 == [r[:2] for r in Hw[2:]]
+      and det_leibniz(add(A9, B9)) == 3 and det_leibniz(sub(A9, B9)) == -1 and vtex(Hd) in p['parts'][1] and vtex(Hw) in p['sol']
+      and vtex(add(A9, B9)) + vtex(sub(A9, B9)) in p['sol'] and p['answer'][1] == r'(2) $-3$')
+checked.add('2.9')
+p = PROBS['2.10']
+An = lambda n: M([[min(i, j) ** 2 for j in range(1, n + 1)] for i in range(1, n + 1)])
+check("P2.10: |A_n| = 1 * 3 * 5 ... (2n - 1) for n = 1 to 6, and |A_4| = 105",
+      all(det_leibniz(An(n)) == math.prod(2 * k - 1 for k in range(1, n + 1)) for n in range(1, 7)) and det_leibniz(An(4)) == 105 and tex(An(4)) in p['stem']
+      and vtex([[An(4)[i][j] - (An(4)[i - 1][j] if i else 0) for j in range(4)] for i in range(4)]) + r'=1\cdot3\cdot5\cdot7=105' in p['sol'])
+checked.add('2.10')
+p = PROBS['2.11']
+def M211(a):
+    return M([[1, 2, -1, 1], [2, a + 3, -1, 2], [1, a + 1, a + 1, 3], [-1, -2, a + 2, a - 1]])
+ok211 = True
+for a in map(Fr, range(-6, 7)):
+    X = rowop(rowop(rowop(M211(a), 1, 0, 2), 2, 0, 1), 3, 0, -1)
+    ok211 &= X == M([[1, 2, -1, 1], [0, a - 1, 1, 0], [0, a - 1, a + 2, 2], [0, 0, a + 1, a]])
+    X = rowop(rowop(X, 2, 1, 1), 3, 2, 1)
+    ok211 &= X == M([[1, 2, -1, 1], [0, a - 1, 1, 0], [0, 0, a + 1, 2], [0, 0, 0, a - 2]]) and det_leibniz(M211(a)) == (a - 1) * (a + 1) * (a - 2)
+check("P2.11: the row operations of the solution, and |M| = (a - 1)(a + 1)(a - 2) at 13 values of a (it is at most a cubic)", ok211
+      and r'\begin{pmatrix}1&2&-1&1\\2&a+3&-1&2\\1&a+1&a+1&3\\-1&-2&a+2&a-1\end{pmatrix}' in p['stem']
+      and r'\begin{vmatrix}1&2&-1&1\\0&a-1&1&0\\0&a-1&a+2&2\\0&0&a+1&a\end{vmatrix}' in p['sol']
+      and r'\begin{vmatrix}1&2&-1&1\\0&a-1&1&0\\0&0&a+1&2\\0&0&0&a-2\end{vmatrix}' in p['sol']
+      and [a for a in range(-9, 10) if det_leibniz(M211(Fr(a))) == 0] == [-1, 1, 2])
+checked.add('2.11')
+p = PROBS['2.12']
+V1 = M([[1, -1, 1], [1, 2, 4], [1, 3, 9]])
+check("P2.12 (1): the Vandermonde determinant of -1, 2, 3 is 3 * 4 * 1 = 12", det_leibniz(V1) == 12 == (2 + 1) * (3 + 1) * (3 - 2)
+      and (18 - 12) + (9 - 4) + (3 - 2) == 12 and vtex(V1) in p['parts'][0] and p['answer'][0] == r'(1) $12$')
+check("P2.12 (2): the determinant is 3(t - 1)(4 - t), 0 exactly at t = 1 and t = 4",
+      all(det_leibniz(M([[1, 1, 1], [1, t, t * t], [1, 4, 16]])) == 3 * (t - 1) * (4 - t) for t in range(-6, 7))
+      and [t for t in range(-20, 21) if det_leibniz(M([[1, 1, 1], [1, t, t * t], [1, 4, 16]])) == 0] == [1, 4] and p['answer'][1] == r'(2) $t=1$ and $t=4$')
+checked.add('2.12')
+p = PROBS['6.1']
+A61, B61, C61, D61 = M([[2, -1], [0, 3], [1, 4]]), M([[4, 6], [2, 3]]), M([[3, 5], [1, 2]]), M([[1, 2, 3], [0, 1, 1], [1, 3, 4]])
+check("P6.1: A is 3 x 2; |B| = 0, |C| = 1, |D| = 0 (row 3 = row 1 + row 2); only C^-1 = (2 -5; -1 3)",
+      shape(A61) == (3, 2) and det_leibniz(B61) == 0 and det_leibniz(C61) == 1 and det_leibniz(D61) == 0 and D61[2] == [a + b for a, b in zip(D61[0], D61[1])]
+      and inv(B61) is None and inv(D61) is None and inv(C61) == M([[2, -5], [-1, 3]]) and tex(inv(C61)) in p['answer'][2] and mul(C61, inv(C61)) == eye(2)
+      and all(tex(X) in p['stem'] for X in (A61, B61, C61, D61)))
+checked.add('6.1')
+p = PROBS['6.2']
+A62 = M([[2, 1, 0], [1, 1, 1], [0, 2, 3]])
+check("P6.2: |A| = -1, the nine cofactors, adj A, and A^-1 = -adj A", det_leibniz(A62) == -1
+      and [cof(A62, i, j) for i in range(3) for j in range(3)] == [1, -3, 2, -3, 6, -4, 1, -2, 1]
+      and adj(A62) == M([[1, -3, 1], [-3, 6, -2], [2, -4, 1]]) and inv(A62) == scale(-1, adj(A62)) == M([[-1, 3, -1], [3, -6, 2], [-2, 4, -1]])
+      and tex(A62) in p['stem'] and tex(adj(A62)) in p['answer'][1] and tex(adj(A62)) in p['sol'] and tex(inv(A62)) in p['answer'][2] and tex(inv(A62)) in p['sol']
+      and r'C_{11}=1,\ C_{12}=-3,\ C_{13}=2\\&C_{21}=-3,\ C_{22}=6,\ C_{23}=-4\\&C_{31}=1,\ C_{32}=-2,\ C_{33}=1' in p['sol']
+      and mul(A62, inv(A62)) == eye(3) and (2 * -1 + 1 * 3, 2 * 3 + 1 * -6, 2 * -1 + 1 * 2) == (1, 0, 0))
+checked.add('6.2')
+p = PROBS['6.3']
+B63 = M([[1, 2, 1], [1, 3, 2], [2, 4, 3]])
+s1 = rowop(rowop([r + e for r, e in zip(B63, eye(3))], 1, 0, 1), 2, 0, 2)
+s2 = rowop(rowop(s1, 1, 2, 1), 0, 2, 1)
+s3 = rowop(s2, 0, 1, 2)
+check("P6.3: the three stages of (B | I), B^-1 = (1 -2 1; 1 1 -1; -2 0 1), and x = B^-1 (1,0,2) = (3,-1,0)",
+      all(atex(s, 3) in p['sol'] for s in (s1, s2, s3)) and [r[:3] for r in s3] == eye(3) and [r[3:] for r in s3] == inv(B63)
+      and inv(B63) == M([[1, -2, 1], [1, 1, -1], [-2, 0, 1]]) and tex(inv(B63)) in p['answer'][0]
+      and mul(inv(B63), col(1, 0, 2)) == col(3, -1, 0) and mul(B63, col(3, -1, 0)) == col(1, 0, 2) and tex(B63) in p['stem'])
+checked.add('6.3')
+p = PROBS['8.1']
+A81 = M([[1, 2], [3, -2]])
+Mm, Mp = M([[1, 3], [2, 1]]), M([[5, 5], [-1, 7]])
+b81, a81 = 15 - 10, Fr(5 - 7, 2)              # R' = 2P' + Q' = (10 + b, 2a + 7) = (15, 5)
+check("P8.1: R = (5,5), a = -1, b = 5; A = M'M^-1 = (1 2; 3 -2); S = A^-1 (4,4) = (2,1)",
+      (2 * 1 + 3, 2 * 2 + 1) == (5, 5) and (a81, b81) == (-1, 5) and mul(A81, col(1, 2)) == col(5, a81) and mul(A81, col(3, 1)) == col(b81, 7)
+      and mul(A81, col(5, 5)) == col(15, 5) and inv(Mm) == scale(Fr(1, 5), M([[-1, 3], [2, -1]])) and mul(Mp, inv(Mm)) == A81
+      and scale(5, mul(Mp, inv(Mm))) == M([[-5 + 10, 15 - 5], [1 + 14, -3 - 7]]) and inv(A81) == scale(Fr(1, 8), M([[2, 2], [3, -1]]))
+      and mul(inv(A81), col(4, 4)) == col(2, 1) and tex(Mm) in p['sol'] and tex(Mp) in p['sol'] and tex(A81) in p['answer'][1]
+      and p['answer'][0] == r'(1) $\mathrm R(5,5)$, $a=-1$, $b=5$' and p['answer'][2] == r'(3) $\mathrm S(2,1)$')
+checked.add('8.1')
+p = PROBS['8.2']
+th = 2 * math.pi / 3
+R120f = [[math.cos(th), -math.sin(th)], [math.sin(th), math.cos(th)]]
+ap = lambda Rm, v: [Rm[0][0] * v[0] + Rm[0][1] * v[1], Rm[1][0] * v[0] + Rm[1][1] * v[1]]
+s3 = math.sqrt(3)
+near = lambda u, v: all(math.isclose(x, y, abs_tol=1e-12) for x, y in zip(u, v))
+R90, A82 = M([[0, -1], [1, 0]]), M([[1, 1], [0, 2]])
+check("P8.2: (2,-4) turns to (-1 + 2 sqrt3, 2 + sqrt3); (2,0) turns to (-1, sqrt3); R_90 A = (0 -2; 1 1) sends (1,1) to (-2,2)",
+      near(ap(R120f, (2, -4)), (-1 + 2 * s3, 2 + s3)) and near(ap([[R120f[0][0], R120f[1][0]], [R120f[0][1], R120f[1][1]]], (-1, s3)), (2, 0))
+      and near(ap(R120f, (2, 0)), (-1, s3)) and near((0.5 * (-2 + 4 * s3), 0.5 * (2 * s3 + 4)), (-1 + 2 * s3, 2 + s3))
+      and mul(R90, A82) == M([[0, -2], [1, 1]]) and mul(mul(R90, A82), col(1, 1)) == col(-2, 2) == mul(R90, mul(A82, col(1, 1)))
+      and r'\frac{1}{2}\begin{pmatrix}-1&-\sqrt3\\\sqrt3&-1\end{pmatrix}' in p['answer'][0] and p['answer'][1] == r'(2) $(-1+2\sqrt3,\ 2+\sqrt3)$'
+      and p['answer'][2] == r'(3) $(2,0)$' and tex(R90) + tex(A82) + r'\\&=' + tex(mul(R90, A82)) in p['sol'])
+checked.add('8.2')
+p = PROBS['8.3']
+A3 = M([[2, -2, 1], [1, 2, 2], [2, 1, -2]])          # 3A
+Sp_, Tp_ = scale(Fr(1, 3), mul(A3, col(1, 2, 2))), scale(Fr(1, 3), mul(A3, col(3, 0, 1)))
+check("P8.3: A^T A = I; S' = (0,3,0), T' = (7/3, 5/3, 4/3); |S'T'| = |ST| = 3", mul(T(A3), A3) == scale(9, eye(3))
+      and Sp_ == col(0, 3, 0) and Tp_ == col(Fr(7, 3), Fr(5, 3), Fr(4, 3)) and sum(v[0] ** 2 for v in sub(Tp_, Sp_)) == 9 == sum(v[0] ** 2 for v in sub(col(3, 0, 1), col(1, 2, 2)))
+      and r'\frac{1}{3}' + tex(A3) in p['stem'] and p['answer'][1] == r'(2) $3$')
+checked.add('8.3')
+p = PROBS['3.1']
+A31, b31 = M([[1, 2, -1], [2, 3, 1], [-1, 1, 2]]), [Fr(3), Fr(7), Fr(4)]
+aug = [r + [b] for r, b in zip(A31, b31)]
+st1 = rowop(rowop(aug, 1, 0, 2), 2, 0, -1)
+st2 = rowop(st1, 2, 1, -3)
+check("P3.1: the augmented matrix, the row echelon form, the roots (0,2,1) and |A| = -10", atex(aug, 3) in p['sol'] and atex(st1, 3) in p['sol']
+      and atex(st2, 3) in p['sol'] and atex(st2, 3) in p['answer'][1] and solve_sys(A31, b31) == ([0, 2, 1], []) and Av(A31, [0, 2, 1]) == b31
+      and det_leibniz(A31) == -10 == st2[0][0] * st2[1][1] * st2[2][2] and tex(A31) in p['answer'][0]
+      and tex(A31) + r'\begin{pmatrix}x\\y\\z\end{pmatrix}=' + tex(col(*b31)) in p['sol'])
+checked.add('3.1')
+p = PROBS['3.2']
+A32, b32 = M([[1, 2, -1, 1], [2, 4, -1, 3], [-1, -2, 3, 1]]), [Fr(1), Fr(4), Fr(3)]
+aug = [r + [b] for r, b in zip(A32, b32)]
+st = rowop(rowop(aug, 1, 0, 2), 2, 0, -1)
+st2 = rowop(st, 2, 1, 2)
+check("P3.2: the row echelon form, both ranks 2, and the roots (3 - 2s - 2t, s, 2 - t, t)", atex(st2, 4) in p['sol'] and atex(st2, 4) in p['answer'][0]
+      and st[1][2:] == [1, 1, 2] and st[2][2:] == [2, 2, 4] and st2[2] == [0] * 5 and rank(A32) == 2 == rank(aug) and len(solve_sys(A32, b32)[1]) == 2
+      and all(Av(A32, [3 - 2 * s - 2 * t, s, 2 - t, t]) == b32 for s in map(Fr, range(-3, 4)) for t in map(Fr, range(-3, 4))))
+checked.add('3.2')
+p = PROBS['3.3']
+ok33 = True
+for a in map(Fr, range(-6, 9)):
+    A_, b_ = M([[1, 1, 1], [1, 2, a], [2, 3, a * a - 3 * a + 4]]), [Fr(1), Fr(3), a + 1]
+    aug = [r + [b] for r, b in zip(A_, b_)]
+    st = rowop(rowop(aug, 1, 0, 1), 2, 0, 2)
+    st2 = rowop(st, 2, 1, 1)
+    ok33 &= st[2] == [0, 1, a * a - 3 * a + 2, a - 1] and st2[2] == [0, 0, (a - 1) * (a - 3), a - 3] and det_leibniz(A_) == (a - 1) * (a - 3)
+    sol = solve_sys(A_, b_)
+    if a not in (1, 3):
+        ok33 &= sol == ([-1 / (a - 1), 1, 1 / (a - 1)], [])
+    elif a == 3:
+        ok33 &= sol is not None and len(sol[1]) == 1 and all(Av(A_, [-1 + t, 2 - 2 * t, t]) == b_ for t in map(Fr, range(-4, 5)))
+    else:
+        ok33 &= sol is None and rank(A_) == 2 and rank(aug) == 3
+check("P3.3: the row echelon form at 15 values of a, |A| = (a - 1)(a - 3): unique roots unless a = 1 or 3, a parameter at a = 3, none at a = 1", ok33
+      and r'\left(\begin{array}{ccc|c}1&1&1&1\\0&1&a-1&2\\0&0&(a-1)(a-3)&a-3\end{array}\right)' in p['sol'] and r'(a^2-3a+4)z=a+1' in p['stem'])
+checked.add('3.3')
+p = PROBS['3.4']
+cases = [(M([[1, 2, 0, 3], [0, 0, 1, -1], [0, 0, 0, 0]]), (2, 2)), (M([[1, -1, 2, 0], [0, 1, 1, 2], [0, 0, 0, 5]]), (2, 3)),
+         (M([[2, 1, 1, 6], [0, 3, -1, 4], [0, 0, 4, 8]]), (3, 3)), (M([[1, 0, 2, 1], [0, 1, -1, 2], [0, 0, 1, 3], [0, 0, 0, 0]]), (3, 3))]
+Ar, br = (lambda W_: [r[:3] for r in W_]), (lambda W_: [r[3] for r in W_])
+check("P3.4: the ranks of the four row echelon forms, and their roots",
+      all(atex(W_, 3) in p['parts'][k] and (rank(Ar(W_)), rank(W_)) == rr for k, (W_, rr) in enumerate(cases))
+      and all(Av(Ar(cases[0][0]), [3 - 2 * t, t, -1]) == br(cases[0][0]) for t in map(Fr, range(-4, 5)))
+      and solve_sys(Ar(cases[1][0]), br(cases[1][0])) is None
+      and solve_sys(Ar(cases[2][0]), br(cases[2][0])) == ([1, 2, 2], []) and solve_sys(Ar(cases[3][0]), br(cases[3][0])) == ([-5, 5, 3], []))
+checked.add('3.4')
+p = PROBS['9.1']
+A91 = M([[2, -1, 3], [4, 1, 5], [2, -7, 9]])
+L, D, U = ldu(A91)
+check("P9.1: l21 = 2, l31 = 1, l32 = -2; D = diag(2,3,4); U; |A| = 24", L == M([[1, 0, 0], [2, 1, 0], [1, -2, 1]]) and D == diag(2, 3, 4)
+      and U == M([[1, Fr(-1, 2), Fr(3, 2)], [0, 1, Fr(-1, 3)], [0, 0, 1]]) and det_leibniz(A91) == 24 and mul(mul(L, D), U) == A91
+      and tex(mul(D, U)) in p['answer'][0] and all(tex(X) in p['answer'][1] for X in (L, D, U))
+      and tex(rowop(rowop(A91, 1, 0, 2), 2, 0, 1)) in p['sol'] and tex(mul(D, U)) in p['sol'] and tex(A91) in p['stem'])
+checked.add('9.1')
+p = PROBS['9.2']
+A92 = M([[2, 6, -2], [6, 17, -8], [-2, -8, 1]])
+L, D, U = ldu(A92)
+Li, Ai = inv(L), inv(A92)
+check("P9.2: L, D = diag(2,-1,3), U = L^T; L^-1 with 7 in the corner; A^-1 = (1/6)(47 -10 14; -10 2 -4; 14 -4 2)",
+      L == M([[1, 0, 0], [3, 1, 0], [-1, 2, 1]]) and D == diag(2, -1, 3) and U == T(L) and Li == M([[1, 0, 0], [-3, 1, 0], [7, -2, 1]])
+      and inv(D) == diag(Fr(1, 2), -1, Fr(1, 3)) and Ai == scale(Fr(1, 6), M([[47, -10, 14], [-10, 2, -4], [14, -4, 2]]))
+      and Ai == mul(mul(inv(U), inv(D)), Li) and inv(U) == T(Li) and mul(inv(D), Li) == M([[Fr(1, 2), 0, 0], [3, -1, 0], [Fr(7, 3), Fr(-2, 3), Fr(1, 3)]])
+      and tex(L) in p['answer'][0] and tex(Li) in p['answer'][1] and r'\frac{1}{6}' + tex(M([[47, -10, 14], [-10, 2, -4], [14, -4, 2]])) in p['answer'][2]
+      and tex(mul(inv(D), Li)) in p['sol'] and tex(T(Li)) in p['sol'] and r'\frac{1}{6}(94-60-28)=1' in p['sol'] and tex(A92) in p['stem']
+      and tex(rowop(rowop(A92, 1, 0, 3), 2, 0, -1)) in p['sol'] and tex(mul(D, U)) in p['sol'])
+checked.add('9.2')
 
 # ================= every problem, follow-up question and formula row has a check, every problem its tags =================
 missing = [pid for pid in PROBS if pid not in checked]

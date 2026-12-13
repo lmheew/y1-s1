@@ -62,6 +62,13 @@
     {
       "date": "2026-12-14",
       "subject": "math",
+      "title": "Linear Algebra in eight parts",
+      "text": "The Linear Algebra page is rearranged into eight parts, in the order the Christmas exam asks them, each starting with the quizzes and past papers that test it: matrices and products, complex matrices (Hermitian, orthogonal, unitary), determinants with the block tricks from class, inverses (3 × 3 too), the Cayley–Hamilton theorem, linear transformations, simultaneous equations (before their classes) and LDU decomposition. 22 new practice problems; topics no test has asked are gone. Wide formulas now fit a phone.",
+      "link": "math/linear-algebra/"
+    },
+    {
+      "date": "2026-12-14",
+      "subject": "math",
       "title": "Calculus final: last year's final",
       "text": "The Calculus final page has last year's final (AY2025, the Calculus part), retyped with step-by-step answers and answer boxes (password needed). It is in the layout of this year's midterms, with no MATLAB: derivatives at a point, definite integrals, two integrals by parts, extrema with the second-derivative test, the length and area of a parametric curve, and an improper integral summed as a series. Its timer runs 80 minutes.",
       "link": "math/calculus-final/#exams"
