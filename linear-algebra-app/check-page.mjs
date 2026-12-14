@@ -60,8 +60,12 @@ async function newPage(browser, viewport, opts = {}) {
   page.on('requestfailed', (r) => page.errors.push('request failed: ' + r.url()));
   return { ctx, page };
 }
-// A page is typeset in steps (its first screen at once, the rest while the page is idle): #main gets data-ready="1" once all of it is
-async function settle(page) { await page.waitForFunction(() => { const m = document.querySelector('#main'); return m.children.length > 0 && m.dataset.ready === '1'; }); await page.waitForTimeout(60); }
+// A page change fades (a view transition: html.vt while it runs), and the page is drawn in its update (#main's data-route is the address it
+// drew); it is typeset in steps (its first screen at once, the rest while the page is idle): #main gets data-ready="1" once all of it is
+async function settle(page) {
+  await page.waitForFunction(() => { const m = document.querySelector('#main'); return m.children.length > 0 && m.dataset.route === location.hash && m.dataset.ready === '1' && !document.documentElement.classList.contains('vt'); });
+  await page.waitForTimeout(60);
+}
 async function audit(page, where) {
   const r = await page.evaluate(() => {
     document.querySelectorAll('#main details').forEach((d) => { d.open = true; });
@@ -1576,7 +1580,7 @@ try {
     }
   }
 
-  console.log('Phone transitions: with a phone CPU (4x slower) no page switch, new paper or big view holds the page for long; a page is typeset in steps (its first screen at once, the rest hidden until typeset, everything before a jump), a closed answer when it opens; the motions animate transform, opacity and clip-path, never height');
+  console.log('Phone transitions: with a phone CPU (4x slower) no page switch, new paper or big view holds the page for long; a page is typeset in steps (its first screen at once, the rest hidden until typeset, everything before a jump), a closed answer when it opens; the motions animate transform, opacity and clip-path, never height; a page change cross-fades (not with reduced motion)');
   {
     // Long tasks (PerformanceObserver) from a moment on, and the animations that ran, with the CPU slowed 4x through the DevTools protocol
     const LT = () => { window.__lt = []; try { new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__lt.push([e.startTime, e.duration]))).observe({ type: 'longtask' }); } catch (e) { /* none */ } };
@@ -1656,6 +1660,33 @@ try {
     console.log('  ' + steps.join(' · '));
     for (const e of page.errors.splice(0)) bad('phone transitions: ' + e);
     await ctx.close();
+    // A page change fades (a view transition): the old page and the new one cross-fade in 0.32 s, html.vt marks it while it runs, and the
+    // new page is the one asked for; with reduced motion there is no fade
+    const FADE = (h) => new Promise((res) => {
+      const seen = new Set(); let vt = false, k = 0;
+      location.hash = h;
+      const tick = () => {
+        if (document.documentElement.classList.contains('vt')) vt = true;
+        document.getAnimations().forEach((a) => { const pe = a.effect && a.effect.pseudoElement; if (pe && /view-transition-(old|new)\(root\)/.test(pe)) seen.add(pe + ' ' + Math.round(a.effect.getComputedTiming().duration)); });
+        if (++k < 40) requestAnimationFrame(tick); else res({ vt, seen: [...seen].sort(), route: document.querySelector('#main').dataset.route, left: document.documentElement.classList.contains('vt') });
+      };
+      requestAnimationFrame(tick);
+    });
+    for (const [vp, reduce] of [[{ width: 390, height: 844 }, false], [{ width: 1280, height: 800 }, false], [{ width: 390, height: 844 }, true]]) {
+      const f = await newPage(browser, vp, { mobile: vp.width < 800, reduce });
+      await f.page.goto(BASE + '#/'); await settle(f.page);
+      const r = await f.page.evaluate(FADE, '#/m6');
+      const tag = 'the page fade at ' + vp.width + (reduce ? ' with reduced motion' : '');
+      if (!reduce && (!r.vt || r.seen.join() !== '::view-transition-new(root) 320,::view-transition-old(root) 320')) bad(tag + ': no cross-fade of 0.32 s ' + JSON.stringify(r));
+      if (reduce && (r.vt || r.seen.length)) bad(tag + ': it should not fade ' + JSON.stringify(r));
+      if (r.route !== '#/m6' || r.left) bad(tag + ': the new page is not the one asked for, or the fade never ended ' + JSON.stringify(r));
+      // a second page change during the fade skips the first fade: the second page shows, and nothing is reported as an error
+      await f.page.evaluate(() => { location.hash = '#/m5'; setTimeout(() => { location.hash = '#/quizzes'; }, 60); }); await f.page.waitForTimeout(150); await settle(f.page);
+      const twice = await f.page.evaluate(() => document.querySelector('#main').dataset.route);
+      if (twice !== '#/quizzes') bad(tag + ': after two quick page changes the page is ' + twice);
+      for (const e of f.page.errors.splice(0)) bad(tag + ': ' + e);
+      await f.ctx.close();
+    }
   }
 
   console.log('The compact pass: one level of cards (the big view too), soft shadows (and none in print), the height budgets, the phone header, the plural');
@@ -1921,8 +1952,8 @@ try {
         await tall.evaluate((e) => e.remove());
       }
       await page.goto(BASE + '#/quizzes'); await settle(page);
-      await page.click('[data-qz="tpl"][data-v="mixed"]'); await page.click('[data-qz="mode"][data-v="practice"]'); await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar'));
-      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await page.waitForTimeout(150);
+      await page.click('[data-qz="tpl"][data-v="mixed"]'); await page.click('[data-qz="mode"][data-v="practice"]'); await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await settle(page);
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await page.waitForTimeout(450); // the bars' slides take 0.3 s
       r = await ROOM(page);
       if (r.qz !== (wide ? 12 : 68) + room) bad(tag + ': the quiz bar sticks at ' + r.qz + ', not ' + ((wide ? 12 : 68) + room));
       await audit(page, tag + ' quiz with room for the status bar');
