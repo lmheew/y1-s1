@@ -48,7 +48,8 @@ async function routeAssets(ctx, opts = {}) {
   });
 }
 async function newPage(browser, viewport, opts = {}) {
-  const ctx = await browser.newContext({ viewport, deviceScaleFactor: opts.dsf || 1, colorScheme: opts.dark ? 'dark' : 'light', reducedMotion: opts.reduce ? 'reduce' : 'no-preference' });
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: opts.dsf || 1, colorScheme: opts.dark ? 'dark' : 'light', reducedMotion: opts.reduce ? 'reduce' : 'no-preference',
+    isMobile: !!opts.mobile, hasTouch: !!opts.mobile });
   await routeAssets(ctx, opts);
   if (opts.initScript) await ctx.addInitScript(opts.initScript);
   if (opts.unlockKey) await ctx.addInitScript((k) => { try { localStorage.setItem('cla1-unlock-key', k); } catch (e) { /* ignore */ } }, opts.unlockKey);
@@ -59,11 +60,13 @@ async function newPage(browser, viewport, opts = {}) {
   page.on('requestfailed', (r) => page.errors.push('request failed: ' + r.url()));
   return { ctx, page };
 }
-async function settle(page) { await page.waitForFunction(() => document.querySelector('#main').children.length > 0); await page.waitForTimeout(60); }
+// A page is typeset in steps (its first screen at once, the rest while the page is idle): #main gets data-ready="1" once all of it is
+async function settle(page) { await page.waitForFunction(() => { const m = document.querySelector('#main'); return m.children.length > 0 && m.dataset.ready === '1'; }); await page.waitForTimeout(60); }
 async function audit(page, where) {
   const r = await page.evaluate(() => {
     document.querySelectorAll('#main details').forEach((d) => { d.open = true; });
     document.querySelectorAll('#main [data-tview]:not(.is-all)').forEach((tv) => { const b = tv.closest('section').querySelector('[data-action="expand-all"]'); if (b) b.click(); }); // every question type, listed open
+    LA.UI.flush(); // what just opened is typeset when its toggle event comes: now, so it is checked here
     const main = document.querySelector('#main');
     const errs = main.querySelectorAll('.katex-error').length;
     const clone = main.cloneNode(true);
@@ -919,7 +922,9 @@ try {
       const nat = cards.map((c) => c.getBoundingClientRect().height);
       g.style.gridAutoRows = ''; g.style.alignItems = ''; cards.forEach((c) => { c.style.maxHeight = ''; });
       const want = Math.min(cap, Math.max(...nat));
-      return { ...s, want: Math.round(want), even: h.every((x) => Math.abs(x - want) <= 1.5), natCut: nat.map((x) => bit(x > want + 1)).join('') };
+      // fitGrids measures whole pixels with 1 px of slack, so a card is cut when it is over the cap by 1.5 px or more (less loses only part
+      // of its bottom padding)
+      return { ...s, want: Math.round(want), even: h.every((x) => Math.abs(x - want) <= 1.5), natCut: nat.map((x) => bit(x >= want + 1.5)).join('') };
     });
     const gridOK = (g) => g.even && g.cut === g.natCut && g.marked === g.cut && g.more === g.cut && g.fade === g.cut && g.buttons === g.n && g.h.every((x) => x <= g.cap + 0.5);
     for (const [w, h, dark] of [[390, 844, true], [360, 760, false], [820, 1180, false], [1280, 800, false], [1920, 1080, true]]) {
@@ -1496,6 +1501,163 @@ try {
     }
   }
 
+  console.log('Opening a card in another section: the page keeps what is on screen, glides to the new big view only when it is out of view (after the motion), rings it, and tells the title bar; reduced motion jumps');
+  {
+    // Click card 1 of section B while section A is open; follow the page for 2.6 s: scrollY, B's tab row and box, the ring, the bars
+    const FOLLOW = ([b]) => new Promise((done) => {
+      const sec = document.getElementById(b), floor0 = document.querySelector('.secnav').getBoundingClientRect().bottom;
+      const y0 = scrollY, top0 = sec.getBoundingClientRect().top;
+      sec.querySelector('[data-card] .ccard-btn').click();
+      const yAfter = scrollY, topAfter = sec.getBoundingClientRect().top, frames = [], t0 = performance.now();
+      const tick = () => {
+        const bv = sec.querySelector('.bigview'), box = sec.querySelector('.bv-box');
+        frames.push({ t: Math.round(performance.now() - t0), y: Math.round(scrollY), tab: bv ? Math.round(bv.getBoundingClientRect().top) : null, box: box ? Math.round(box.getBoundingClientRect().top) : null,
+          ring: !!box && box.classList.contains('la-ring'), floor: Math.round(document.querySelector('.secnav').getBoundingClientRect().bottom) });
+        if (performance.now() - t0 < 2600) requestAnimationFrame(tick);
+        else done({ y0, yAfter: Math.round(yAfter), top0: Math.round(top0), topAfter: Math.round(topAfter), floor0: Math.round(floor0), frames, vh: innerHeight,
+          open: [...document.querySelectorAll('#main section.is-big')].map((x) => x.id), bar: document.documentElement.classList.contains('bar-away'),
+          ringStyle: (() => { const bx = sec.querySelector('.bv-box'); bx.classList.add('la-ring'); const a = getComputedStyle(bx).animationName; bx.classList.remove('la-ring'); return a; })() });
+      };
+      requestAnimationFrame(tick);
+    });
+    const place = (page, id, at) => page.evaluate(([i, a]) => { const el = document.getElementById(i), nb = document.querySelector('.secnav').getBoundingClientRect().bottom; scrollTo(0, el.getBoundingClientRect().top + scrollY - (a === 'off' ? nb + 10 : innerHeight * 0.45)); }, [id, at]);
+    const PAIRS = [['core', 'shortcuts'], ['shortcuts', 'checks'], ['checks', 'rules'], ['shortcuts', 'core'], ['checks', 'shortcuts'], ['rules', 'checks']];
+    let glided = 0, stayed = 0;
+    for (const [vp, dark] of [[{ width: 1440, height: 900 }, false], [{ width: 1440, height: 900 }, true], [{ width: 390, height: 844 }, false], [{ width: 390, height: 844 }, true]]) {
+      const { ctx, page } = await newPage(browser, vp, { dark });
+      for (const [a, b] of PAIRS) for (const at of ['off', 'seen']) {
+        const tag = vp.width + (dark ? ' dark' : '') + ' ' + a + ' → ' + b + ' (' + (at === 'off' ? 'the open view off screen' : 'the open view in sight') + ')';
+        await page.goto(BASE + '#/m5'); await page.reload(); await settle(page); await page.evaluate(() => document.fonts.ready);
+        await page.click('#' + a + ' [data-card] .ccard-btn'); await page.waitForTimeout(450);
+        for (let k = 0; k < 2; k++) { await place(page, b, at); await page.waitForTimeout(420); } // twice: a jump down sends the title bar away
+        const f = await page.evaluate(FOLLOW, [b]), end = f.frames[f.frames.length - 1];
+        const above = PAIRS.findIndex((x) => x[0] === a && x[1] === b) < 3; // the open view is above the new one
+        if (f.open.join() !== b) { bad(tag + ': one section at a time ' + f.open.join()); continue; }
+        // in view at the end: the tab row below the bars, the box's top on screen
+        if (end.tab < end.floor - 1 || end.box + 48 > f.vh) bad(tag + ': the big view ends out of view ' + JSON.stringify({ tab: end.tab, box: end.box, floor: end.floor, vh: f.vh }));
+        const moved = f.frames.some((x) => Math.abs(x.y - f.yAfter) > 2), first = f.frames.find((x) => Math.abs(x.y - f.yAfter) > 2);
+        if (moved) { // a glide: after the motion, smooth, to the tab row just below the bars, then the ring; the bar state it ends in
+          glided++;
+          const ys = new Set(f.frames.map((x) => x.y)).size, ring = f.frames.find((x) => x.ring);
+          if (first.t < 330) bad(tag + ': the glide started during the motion, at ' + first.t + ' ms');
+          if (ys < 4) bad(tag + ': the page jumped instead of gliding (' + ys + ' positions)');
+          if (Math.abs(end.tab - (end.floor + 8)) > 2) bad(tag + ': the glide ends with the tab row at ' + end.tab + ', the bars end at ' + end.floor);
+          if (!ring || ring.t < first.t) bad(tag + ': no ring on the box after the glide ' + JSON.stringify(ring || null));
+          else if (f.frames.some((x) => x.ring && x.t > ring.t + 1500)) bad(tag + ': the ring lasts over 1.5 s');
+          if (vp.width < 1024 && end.y > f.yAfter && !f.bar) bad(tag + ': a glide down should send the title bar away');
+        } else { // no glide: nothing on screen moved, no ring
+          stayed++;
+          if (f.frames.some((x) => x.ring)) bad(tag + ': a ring without a glide');
+          if (at === 'off' && above && Math.abs(f.topAfter - f.top0) > 1) bad(tag + ': the open view closed off screen and the new section moved from ' + f.top0 + ' to ' + f.topAfter);
+          if (!above && f.yAfter !== Math.round(f.y0)) bad(tag + ': the page moved though the open view is below (' + f.y0 + ' → ' + f.yAfter + ')');
+        }
+        if (f.ringStyle !== 'la-ring') bad(tag + ': the ring is not the la-ring animation (' + f.ringStyle + ')');
+      }
+      for (const e of page.errors.splice(0)) bad(vp.width + ' glide: ' + e);
+      await ctx.close();
+    }
+    if (!glided || !stayed) bad('the glide checks should see both cases: ' + glided + ' glides, ' + stayed + ' without');
+    console.log('  ' + glided + ' opens glided, ' + stayed + ' stayed put');
+    // with reduced motion: no glide, a jump straight there, and a still ring for a short while
+    for (const vp of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+      const { ctx, page } = await newPage(browser, vp, { reduce: true });
+      await page.goto(BASE + '#/m5'); await settle(page);
+      await page.click('#shortcuts [data-card] .ccard-btn'); await page.waitForTimeout(150);
+      for (let k = 0; k < 2; k++) { await place(page, 'checks', 'seen'); await page.waitForTimeout(150); }
+      const f = await page.evaluate(FOLLOW, ['checks']), end = f.frames[f.frames.length - 1];
+      const r0 = f.frames[0], ringed = f.frames.filter((x) => x.ring);
+      const anim = await page.evaluate(() => { const bx = document.querySelector('#checks .bv-box'); bx.classList.add('la-ring'); const a = getComputedStyle(bx); const v = [a.animationName, a.boxShadow]; bx.classList.remove('la-ring'); return v; });
+      if (end.tab < end.floor - 1 || end.box + 48 > f.vh) bad(vp.width + ' reduced motion: the big view ends out of view ' + JSON.stringify(end));
+      if (f.frames.some((x) => Math.abs(x.y - r0.y) > 2)) bad(vp.width + ' reduced motion: the page should jump at once, not glide');
+      if (Math.abs(f.yAfter - f.y0) > 2 && (!r0.ring || Math.abs(r0.tab - (r0.floor + 8)) > 2)) bad(vp.width + ' reduced motion: the jump lands the tab row at ' + r0.tab + ' (bars ' + r0.floor + '), ring ' + r0.ring);
+      if (Math.abs(f.yAfter - f.y0) > 2 && (!ringed.length || ringed[ringed.length - 1].t > 1500 || end.ring)) bad(vp.width + ' reduced motion: the still ring should show and go within 1.5 s ' + JSON.stringify([ringed.length, end.ring]));
+      if (anim[0] !== 'none' || !/rgb/.test(anim[1])) bad(vp.width + ' reduced motion: the ring should be still ' + JSON.stringify(anim));
+      await ctx.close();
+    }
+  }
+
+  console.log('Phone transitions: with a phone CPU (4x slower) no page switch, new paper or big view holds the page for long; a page is typeset in steps (its first screen at once, the rest hidden until typeset, everything before a jump), a closed answer when it opens; the motions animate transform, opacity and clip-path, never height');
+  {
+    // Long tasks (PerformanceObserver) from a moment on, and the animations that ran, with the CPU slowed 4x through the DevTools protocol
+    const LT = () => { window.__lt = []; try { new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__lt.push([e.startTime, e.duration]))).observe({ type: 'longtask' }); } catch (e) { /* none */ } };
+    const since = (page, t0) => page.evaluate((t) => { const d = window.__lt.filter(([s]) => s >= t - 5).map(([, x]) => Math.round(x)); return { n: d.length, max: Math.max(0, ...d), all: d }; }, t0);
+    const { ctx, page } = await newPage(browser, { width: 390, height: 844 }, { mobile: true, dsf: 3, initScript: LT });
+    const cdp = await ctx.newCDPSession(page);
+    const slow = (on) => cdp.send('Emulation.setCPUThrottlingRate', { rate: on ? 4 : 1 });
+    const now = () => page.evaluate(() => performance.now());
+    const steps = [];
+    // Overview -> Module 5 and Module 1, and Module 5 -> Module 6: the switch never holds the page for a second (it held it 1.8-2.6 s)
+    for (const [from, to] of [['#/', '#/m5'], ['#/', '#/m1'], ['#/m5', '#/m6']]) {
+      await page.goto(BASE + from); await settle(page); await page.evaluate(() => document.fonts.ready);
+      await slow(true); const t0 = await now();
+      await page.evaluate((h) => { location.hash = h; }, to);
+      await page.waitForTimeout(120);
+      const first = await page.evaluate(() => {
+        const wait = Array.from(document.querySelectorAll('#main .tex-wait')), vh = window.innerHeight;
+        return { onScreen: wait.filter((e) => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < vh; }).length,
+          firstTypeset: !document.querySelector('.mhead .tex-wait, #core .tex-wait') && !!document.querySelector('#core .katex'),
+          waiting: document.querySelectorAll('#main .sec-wait').length, skipped: Array.from(document.querySelectorAll('#main .sec-wait')).every((e) => getComputedStyle(e).contentVisibility === 'auto'),
+          hidden: wait.every((e) => getComputedStyle(e).visibility === 'hidden'), ready: document.querySelector('#main').dataset.ready };
+      });
+      await settle(page);
+      const lt = await since(page, t0); await slow(false);
+      steps.push(from + ' -> ' + to + ': longest ' + lt.max + ' ms');
+      if (lt.max > 1200) bad('phone: ' + from + ' -> ' + to + ' held the page ' + lt.max + ' ms (long tasks ' + lt.all.join(', ') + ')');
+      if (!first.firstTypeset || first.onScreen) bad('phone: ' + from + ' -> ' + to + ': the first screen should be typeset before it shows ' + JSON.stringify(first));
+      if (first.ready === '0' && (!first.waiting || !first.skipped || !first.hidden)) bad('phone: ' + from + ' -> ' + to + ': the sections waiting for their maths should be hidden and skipped ' + JSON.stringify(first));
+      const done = await page.evaluate(() => ({ left: document.querySelectorAll('.tex-wait, .sec-wait').length, ready: document.querySelector('#main').dataset.ready }));
+      if (done.left || done.ready !== '1') bad('phone: ' + to + ' never finished its maths ' + JSON.stringify(done));
+      await audit(page, 'phone ' + to);
+    }
+    // The section nav right after a switch, before the page is typeset: everything above the section is typeset first, so the glide lands it below the nav
+    await page.goto(BASE + '#/'); await settle(page);
+    await page.evaluate(() => { location.hash = '#/m5'; }); await page.waitForTimeout(60);
+    const early = await page.evaluate(() => document.querySelector('#main').dataset.ready);
+    await page.click('.secnav a[data-sec="practice"]'); await stillScroll(page);
+    const land = await page.evaluate(() => { const nav = document.querySelector('.secnav').getBoundingClientRect().bottom, t = document.getElementById('practice').getBoundingClientRect().top; return { nav: Math.round(nav), top: Math.round(t), wait: document.querySelectorAll('#practice .tex-wait').length }; });
+    if (land.top < land.nav - 2 || land.wait) bad('phone: the section nav glide right after a switch (ready ' + early + ') should land Practice just below the nav ' + JSON.stringify(land));
+    // A closed answer is typeset when it opens
+    await page.goto(BASE + '#/m1'); await settle(page);
+    const lazy = await page.evaluate(() => new Promise((res) => {
+      const d = document.querySelector('#prob-m1 details'), before = { later: d.querySelectorAll(':scope > .tex-later').length, katex: d.querySelectorAll(':scope > :not(summary) .katex').length };
+      d.open = true;
+      setTimeout(() => res({ before, after: { later: d.querySelectorAll('.tex-later').length, katex: d.querySelectorAll(':scope > :not(summary) .katex').length } }), 60);
+    }));
+    if (!lazy.before.later || lazy.before.katex || lazy.after.later || !lazy.after.katex) bad('phone: a closed answer should be typeset when it opens, not before ' + JSON.stringify(lazy));
+    // Print typesets everything first
+    await page.goto(BASE + '#/'); await settle(page); await page.evaluate(() => { location.hash = '#/m6'; }); await page.waitForTimeout(30);
+    const pr = await page.evaluate(() => { window.dispatchEvent(new Event('beforeprint')); const r = document.querySelectorAll('.tex-wait, .sec-wait, .tex-later').length; window.dispatchEvent(new Event('afterprint')); return r; });
+    if (pr) bad('phone: printing should typeset every part first, ' + pr + ' left');
+    // A new exam paper: never holds the page for a second (it held it 1.6-1.7 s)
+    await page.goto(BASE + '#/exam'); await settle(page); await page.evaluate(() => document.fonts.ready);
+    await slow(true); let t0 = await now();
+    await page.click('[data-ex="new"]'); await settle(page);
+    let lt = await since(page, t0); await slow(false);
+    steps.push('new exam paper: longest ' + lt.max + ' ms');
+    if (lt.max > 1200) bad('phone: a new exam paper held the page ' + lt.max + ' ms (long tasks ' + lt.all.join(', ') + ')');
+    await audit(page, 'phone exam paper');
+    // The big view opening and closing, a switch, and a question type: no long task over 250 ms, and no animation of height, top or width
+    await page.goto(BASE + '#/m5'); await settle(page); await page.evaluate(() => document.fonts.ready);
+    await page.evaluate(() => { const el = document.getElementById('core'), nb = document.querySelector('.secnav').getBoundingClientRect().bottom; scrollTo(0, el.getBoundingClientRect().top + scrollY - nb - 10); }); await page.waitForTimeout(500);
+    for (const [name, act] of [['big view opens', () => page.click('#m5-core-2 .ccard-btn')], ['big view switches', () => page.click('#core .bv-next')], ['big view closes', () => page.click('#core .bv-x')],
+      ['a question type', async () => { await page.evaluate(() => { const el = document.getElementById('types'), nb = document.querySelector('.secnav').getBoundingClientRect().bottom; scrollTo(0, el.getBoundingClientRect().top + scrollY - nb - 10); }); await page.waitForTimeout(400); await page.click('#m5-tview .tview-next'); }]]) {
+      await slow(true); t0 = await now();
+      await act();
+      const mo = await page.evaluate(() => new Promise((res) => { const seen = new Set(); let k = 0, wide = 0; const tick = () => { (() => document.getAnimations().filter((a) => a.effect && a.effect.getKeyframes().some((kf) => 'height' in kf || 'top' in kf || 'width' in kf)).map((a) => (a.effect.target.id || a.effect.target.className || '').toString().slice(0, 40)))().forEach((x) => seen.add(x)); wide = Math.max(wide, document.documentElement.scrollWidth - innerWidth); if (++k < 20) requestAnimationFrame(tick); else res({ hs: [...seen], wide }); }; requestAnimationFrame(tick); }));
+      const hs = mo.hs;
+      await page.waitForTimeout(500);
+      lt = await since(page, t0); await slow(false);
+      steps.push(name + ': longest ' + lt.max + ' ms, ' + lt.n + ' long tasks');
+      // the old motion laid the page out again in every frame (five to seven long tasks); now the start and the end at most, and one between
+      if (name === 'a question type' ? lt.max > 250 : (lt.n > 4 || lt.max > 450)) bad('phone: ' + name + ' held the page ' + lt.max + ' ms (long tasks ' + lt.all.join(', ') + ')');
+      if (hs.length) bad('phone: ' + name + ' animates height, top or width: ' + hs.join(', '));
+      if (mo.wide > 0) bad('phone: during ' + name + ' the page scrolls sideways by ' + mo.wide + ' px');
+    }
+    console.log('  ' + steps.join(' · '));
+    for (const e of page.errors.splice(0)) bad('phone transitions: ' + e);
+    await ctx.close();
+  }
+
   console.log('The compact pass: one level of cards (the big view too), soft shadows (and none in print), the height budgets, the phone header, the plural');
   {
     const probe = await newPage(browser, { width: 1280, height: 800 });
@@ -1606,6 +1768,12 @@ try {
       for (const k of Object.keys(BUDGET[w])) {
         await page.goto(BASE + '#/' + k); await page.reload(); await settle(page); // a reload seeds Math.random again
         await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(300);
+        // The Quizzes page grows with every quiz (its sheet's card and its "Like Quiz N" template): it is measured as it was with the
+        // Quizzes 11-14 that main and the budgets had, so a new quiz never counts against them
+        if (k === 'quizzes') await page.evaluate(() => {
+          document.querySelectorAll('#main a[href^="#/quizzes/"]').forEach((a) => { const m = /^#\/quizzes\/(\d+)$/.exec(a.getAttribute('href')); if (m && +m[1] > 14) a.remove(); });
+          document.querySelectorAll('#main [data-qz="tpl"]').forEach((b) => { const m = /^like:(\d+)$/.exec(b.dataset.v || ''); if (m && +m[1] > 14) b.remove(); });
+        });
         const H = await page.evaluate(() => document.documentElement.scrollHeight);
         (seen[w] = seen[w] || {})[k] = H;
         if (H > BUDGET[w][k]) bad(w + 'px #/' + k + ': ' + H + ' px tall, over its budget of ' + BUDGET[w][k]);

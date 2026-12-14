@@ -750,6 +750,10 @@ test('Quizzes: Mixed uses only the modules taught so far; Common mistakes mixes 
   ok(pool.length >= 12 && pool.every((x) => seenMixed.has(x)), 'every Mixed source is used: missing ' + pool.filter((x) => !seenMixed.has(x)));
   ok(Object.keys(QZ.kinds).filter((k) => QZ.kinds[k].mistake).every((k) => seenMk.has(k)), 'every slip is used');
   ok(['mk.order', 'mk.transpose', 'mk.defined', 'mk.cofactor', 'mk.scalar'].every((k) => QZ.kinds[k] && QZ.kinds[k].mistake === 'main'), 'the five slips asked for');
+  // Cramer's rule is on Quiz 16 (15 Dec): Mixed draws it, with an answer box per unknown that marks the right roots right
+  ok(pool.includes('m5.cramer') && seenMixed.has('m5.cramer'), "Mixed draws Cramer's rule");
+  const cr = [...Array(150).keys()].map((s) => QZ.make('mixed', s + 1)).flatMap((z) => z.questions).filter((q) => q.src === 'm5.cramer');
+  ok(cr.length > 0 && cr.every((q) => q.keys.length >= 2 && q.keys.every((k) => k.type === 'num' && QZ.mark(k, QZ.solved(k)).ok)), "Cramer's answer boxes: one per unknown, the roots marked right");
 });
 
 /* ---------- The Overview (la-overview): routes and deep links, the study map, plain text, the search ---------- */

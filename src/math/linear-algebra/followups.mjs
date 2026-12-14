@@ -5,6 +5,7 @@ const R = String.raw;
 const NOV29 = '2026-11-29';
 const DEC8 = '2026-12-08';
 const DEC10 = '2026-12-10';
+const DEC14 = '2026-12-14';
 
 export const followups = {
   '11': [
@@ -311,6 +312,81 @@ $$-\Bigl(-3\begin{vmatrix}1&2\\-3&4\end{vmatrix}\Bigr)=-(-3\cdot10)=30$$` },
 **(3)** Adding a multiple of one row to another changes nothing: $5$.
 
 **(4)** All $3$ rows are multiplied by $3$: $|3A|=3^3\cdot5=135$, not $15$.` },
+    ] },
+  ],
+  '15': [
+    { added: DEC14, focus: 'Each question mirrors Quiz 15 with new numbers.', qs: [
+      { label: '[1]', pts: '', stem: R`Calculate the following determinant by cofactor expansion.
+$$\begin{vmatrix}-2&-2&2&3\\3&2&2&-2\\0&-2&0&-2\\2&-2&3&1\end{vmatrix}$$`,
+        parts: [],
+        answer: [R`$-90$`],
+        sol: R`
+**(1)** Expand along row 3, $(0,-2,0,-2)$: only two terms are left, in places $(3,2)$ and $(3,4)$, both with sign $-$:
+$$\begin{aligned}&-(-2)\begin{vmatrix}-2&2&3\\3&2&-2\\2&3&1\end{vmatrix}\\&\quad-(-2)\begin{vmatrix}-2&-2&2\\3&2&2\\2&-2&3\end{vmatrix}\end{aligned}$$
+
+**(2)** The two minors, along row 1:
+$$\begin{aligned}&-2(2+6)-2(3+4)+3(9-4)=-15\\&-2(6+4)+2(9-4)+2(-6-4)=-30\end{aligned}$$
+
+**(3)** So the determinant is $2\cdot(-15)+2\cdot(-30)=-30-60=-90$.` },
+      { label: '[2]', pts: '', stem: R`Calculate the following determinants. Include the calculation process as necessary.`,
+        parts: [R`$\begin{vmatrix}5&2&0&0&0\\3&1&0&0&0\\4&-2&2&0&0\\1&6&-3&3&1\\-2&5&7&4&2\end{vmatrix}$`,
+                R`$\begin{vmatrix}4&4&1&5\\1&-1&-1&3\\3&3&5&2\\3&5&-1&5\end{vmatrix}$`],
+        answer: [R`(1) $-4$`, R`(2) $-60$`],
+        sol: R`
+**(1)** Everything above the blocks on the diagonal is $0$: block lower triangular, with the blocks $\begin{pmatrix}5&2\\3&1\end{pmatrix}$, $(2)$ and $\begin{pmatrix}3&1\\4&2\end{pmatrix}$ on the diagonal:
+$$\begin{aligned}&\begin{vmatrix}5&2\\3&1\end{vmatrix}\cdot2\cdot\begin{vmatrix}3&1\\4&2\end{vmatrix}\\&=(5-6)\cdot2\cdot(6-4)=-4\end{aligned}$$
+
+**(2)** Row 2 starts with $1$: row 1 $-\,4\times$ row 2, row 3 $-\,3\times$ row 2, row 4 $-\,3\times$ row 2:
+$$\begin{vmatrix}0&8&5&-7\\1&-1&-1&3\\0&6&8&-7\\0&8&2&-4\end{vmatrix}$$
+
+**(3)** Column 1 has only the $1$ in place $(2,1)$, sign $-$. Along row 1 of the $3\times3$ that is left:
+$$\begin{aligned}&-\begin{vmatrix}8&5&-7\\6&8&-7\\8&2&-4\end{vmatrix}\\&=-\bigl(8(-32+14)-5(-24+56)-7(12-64)\bigr)\\&=-(-144-160+364)=-60\end{aligned}$$` },
+      { label: '[3]', pts: '', stem: R`Calculate the following determinant. Switch rows and columns first.
+$$\begin{vmatrix}1&-2&1&-1&2&0\\2&3&0&3&0&1\\-1&1&2&1&-1&2\\2&-1&1&2&1&-1\\1&0&3&0&3&2\\0&2&-1&1&-2&1\end{vmatrix}$$`,
+        parts: [],
+        answer: [R`$-9$`],
+        sol: R`
+**(1)** Swap rows 1 and 3, then columns 1 and 3: the two sign changes cancel. The matrix becomes
+$$\begin{vmatrix}2&1&-1&1&-1&2\\0&3&2&3&0&1\\1&-2&1&-1&2&0\\1&-1&2&2&1&-1\\3&0&1&0&3&2\\-1&2&0&1&-2&1\end{vmatrix}=\begin{vmatrix}A&B\\B&A\end{vmatrix}$$
+with
+$$\begin{gathered}A=\begin{pmatrix}2&1&-1\\0&3&2\\1&-2&1\end{pmatrix}\\B=\begin{pmatrix}1&-1&2\\3&0&1\\-1&2&0\end{pmatrix}\end{gathered}$$
+
+**(2)** Add rows 4–6 to rows 1–3, then subtract columns 1–3 from columns 4–6: the determinant is $|A+B|\,|A-B|$.
+
+**(3)** $\mathord{A+B=\begin{pmatrix}3&0&1\\3&3&3\\0&0&1\end{pmatrix}}$: its row 3 has only the $1$ in place $(3,3)$, so $|A+B|=\begin{vmatrix}3&0\\3&3\end{vmatrix}=9$.
+
+**(4)** $\mathord{A-B=\begin{pmatrix}1&2&-3\\-3&3&1\\2&-4&1\end{pmatrix}}$: $|A-B|=1(3+4)-2(-3-2)-3(12-6)=7+10-18=-1$.
+
+**(5)** The determinant is $9\cdot(-1)=-9$.` },
+    ] },
+    { added: DEC14, focus: 'Targets the usual slips: the checkerboard sign along a column, a block triangular matrix taken as triangular, (A B; B A) taken as |A|² − |B|², and what switching rows and columns does to the sign.', qs: [
+      { label: '[1]', pts: '', stem: R`Calculate the following determinants.`,
+        parts: [R`$\begin{vmatrix}-2&3&-2&-2\\-2&0&-1&-1\\4&0&3&4\\1&3&3&-1\end{vmatrix}$ (expand along column 2)`,
+                R`$\begin{vmatrix}2&3&1&4\\1&4&-2&5\\0&0&3&-1\\0&0&2&1\end{vmatrix}$`,
+                R`$\begin{vmatrix}1&2&0&1\\3&4&1&1\\0&1&1&2\\1&1&3&4\end{vmatrix}$`],
+        answer: [R`(1) $-45$`, R`(2) $25$`, R`(3) $-7$`],
+        sol: R`
+**(1)** Column 2 is $(3,0,0,3)$. The $3$ in place $(1,2)$ has sign $(-1)^{1+2}=-1$, and the $3$ in place $(4,2)$ has sign $(-1)^{4+2}=+1$:
+$$\begin{aligned}&-3\begin{vmatrix}-2&-1&-1\\4&3&4\\1&3&-1\end{vmatrix}+3\begin{vmatrix}-2&-2&-2\\-2&-1&-1\\4&3&4\end{vmatrix}\\&=-3\cdot13+3\cdot(-2)=-45\end{aligned}$$
+With every sign $+$ you get $39-6=33$.
+
+**(2)** The $1$ in place $(2,1)$ is below the diagonal, so the matrix isn't triangular, and $2\cdot4\cdot3\cdot1=24$ is not its determinant. The zeros fill the lower left $2\times2$ block: it is block upper triangular.
+$$\begin{vmatrix}2&3\\1&4\end{vmatrix}\cdot\begin{vmatrix}3&-1\\2&1\end{vmatrix}=(8-3)(3+2)=25$$
+
+**(3)** It is $\begin{vmatrix}A&B\\B&A\end{vmatrix}$ with $\mathord{A=\begin{pmatrix}1&2\\3&4\end{pmatrix}}$ and $\mathord{B=\begin{pmatrix}0&1\\1&1\end{pmatrix}}$, so its determinant is $|A+B|\,|A-B|$:
+$$\begin{vmatrix}1&3\\4&5\end{vmatrix}\cdot\begin{vmatrix}1&1\\2&3\end{vmatrix}=(5-12)(3-2)=-7$$
+Not $|A|^2-|B|^2=4-1=3$: blocks don't multiply like numbers.` },
+      { label: '[2]', pts: '', stem: R`A $6\times6$ matrix $A$ has $|A|=7$. Find the determinant of the matrix made from $A$ by`,
+        parts: [R`swapping rows 2 and 5;`, R`swapping rows 2 and 5, then columns 2 and 5;`, R`swapping rows 1 and 2, and rows 3 and 4;`, R`moving row 6 to the top, the other rows moving down one place.`],
+        answer: [R`(1) $-7$`, R`(2) $7$`, R`(3) $7$`, R`(4) $-7$`],
+        sol: R`
+**(1)** One swap of two rows changes the sign: $-7$.
+
+**(2)** The row swap changes the sign and the column swap changes it back: $7$.
+
+**(3)** Two swaps change the sign twice: $7$.
+
+**(4)** Row 6 reaches the top by swapping with rows 5, 4, 3, 2 and 1 in turn: five swaps, so $(-1)^5\cdot7=-7$.` },
     ] },
   ],
 };

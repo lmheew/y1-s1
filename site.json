@@ -62,6 +62,13 @@
     {
       "date": "2026-12-14",
       "subject": "math",
+      "link": "math/linear-algebra/#quizzes",
+      "title": "Linear Algebra: Quiz 15 and its follow-ups",
+      "text": "Quiz 15 (14 Dec, on Classes 44 and 45) is in the Linear Algebra page's Quizzes (password needed), with two open follow-ups: a 4 × 4 by cofactor expansion, a block triangular 5 × 5, a 4 × 4 by row operations, and a 6 × 6 that becomes (A B; B A) once two rows and the same two columns are switched, so its determinant is |A + B||A − B|. The Linear Algebra study app has it too, under Quizzes, with new quizzes like it, and its Mixed quiz now includes Cramer's rule."
+    },
+    {
+      "date": "2026-12-14",
+      "subject": "math",
       "title": "Linear Algebra in eight parts",
       "text": "The Linear Algebra page is rearranged into eight parts, in the order the Christmas exam asks them, each starting with the quizzes and past papers that test it: matrices and products, complex matrices (Hermitian, orthogonal, unitary), determinants with the block tricks from class, inverses (3 × 3 too), the Cayley–Hamilton theorem, linear transformations, simultaneous equations (before their classes) and LDU decomposition. 22 new practice problems; topics no test has asked are gone. Wide formulas now fit a phone.",
       "link": "math/linear-algebra/"
