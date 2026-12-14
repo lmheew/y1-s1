@@ -225,6 +225,7 @@ const LINEAR_ALGEBRA = {
     12: { days: 'Classes 37–39', title: 'Inverses, complex matrices and a linear map' },
     13: { days: 'Classes 40 & 41', title: 'Determinants and the Cayley–Hamilton theorem' },
     14: { days: 'Classes 42 & 43', title: 'Determinants' },
+    15: { days: 'Classes 44 & 45', title: 'Determinants: expansion, blocks and switching' },
   },
   // two groups: the exam before the winter break (this year's Linear Algebra midterm) and the finals
   pastText: [

@@ -1,7 +1,7 @@
 // Content for the Linear Algebra page (math/linear-algebra/, the Linear Algebra part of CLA1).
 // Since 14 Dec 2026 (at the user's request: "arranged in parts", "based on the past papers and quizzes", "the most
 // crucial to learn to master the test") the Summary is eight parts by topic, in the order the Christmas exam asks them,
-// not one unit per block of the schedule. A part's `tested` names the in-class quizzes (11–14) and the past papers (the
+// not one unit per block of the schedule. A part's `tested` names the in-class quizzes (11–15) and the past papers (the
 // Christmas exam AY2024, the Linear Algebra part of the AY2022 and AY2023 finals, and the AY2023 retake) that ask it;
 // its `intro` says how, in topics and counts only (never a paper's wording or numbers), and what to master. Topics no
 // quiz or paper asks were cut, with their practice (1.6, 1.7, 1.13, 1.14, 1.17, 1.26, 1.28, 1.29).
@@ -11,7 +11,7 @@
 // Practice: every problem has an explicit `id`, the key for its saved mark. A problem moved from another unit keeps its
 // old id (1.18 is in Part 4), and a unit's own new problems are numbered unit.n (5.1, 6.1 …; Part 3's go on from 2.8).
 // Append new problems and never renumber.
-// Sources: most slides weren't seen. Parts 1 and 5 follow the classes; Part 3 follows Quizzes 13 and 14, the textbook and
+// Sources: most slides weren't seen. Parts 1 and 5 follow the classes; Part 3 follows Quizzes 13–15, the textbook and
 // the class's determinant tricks with their class examples (as on the temporary determinants page, determinants-quiz/);
 // Parts 2, 4 and 6 follow the quizzes, the past papers and the textbook (Anton, Elementary Linear Algebra); Parts 7 and 8
 // were written before their classes (47–52, 15–24 Dec) from the past papers and the textbook. Match them to the slides.
@@ -109,9 +109,9 @@ and $U^*U=\frac{1}{2}\begin{pmatrix}2&0\\0&2\end{pmatrix}=I$.
 - A determinant of $\pm1$ doesn't make a matrix unitary: check $U^*U=I$. And $|kH|=k^n|H|$, not $k|H|$.`,
   },
   {
-    id: 'u2', days: 'Part 3', tested: 'Quizzes 13 & 14 · all 4 past papers', added: DEC14,
+    id: 'u2', days: 'Part 3', tested: 'Quizzes 13–15 · all 4 past papers', added: DEC14,
     title: 'Determinants',
-    intro: R`**On every test:** Quizzes 13 and 14 and all four past papers (every determinant of a set of matrices, one of them complex; $4\times4$, $6\times6$ and $n\times n$ determinants, some with a constant; a Vandermonde determinant), and Quiz 11 finds a volume. **Master:** look for a zero, a triangle or blocks first, then expand along the line with the most zeros, or row reduce. From Classes 41–46 (4–14 Dec), with the class's tricks: triangles, block triangles, the block trick and swaps.`,
+    intro: R`**On every test:** Quizzes 13, 14 and 15 and all four past papers (every determinant of a set of matrices, one of them complex; $4\times4$, $5\times5$, $6\times6$ and $n\times n$ determinants, some with a constant; a block triangle, and the block trick once two rows and the same two columns are switched; a Vandermonde determinant), and Quiz 11 finds a volume. **Master:** look for a zero, a triangle or blocks first, then expand along the line with the most zeros, or row reduce. From Classes 41–46 (4–14 Dec), with the class's tricks: triangles, block triangles, the block trick and swaps.`,
     ideas: R`
 - **The determinant** of a square matrix $A$, written $|A|$ or $\det A$, is one number; a matrix that isn't square has none. For a $2\times2$ matrix it is $ad-bc$. For a $3\times3$ matrix, expand along row 1 with the signs $+,-,+$, each entry times the $2\times2$ determinant left when its row and column are crossed out:
 $$\begin{aligned}|A|&=a_{11}\begin{vmatrix}a_{22}&a_{23}\\a_{32}&a_{33}\end{vmatrix}-a_{12}\begin{vmatrix}a_{21}&a_{23}\\a_{31}&a_{33}\end{vmatrix}\\&\quad+a_{13}\begin{vmatrix}a_{21}&a_{22}\\a_{31}&a_{32}\end{vmatrix}\end{aligned}$$

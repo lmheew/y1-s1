@@ -98,7 +98,7 @@ with sync_playwright() as p:
               and page.locator('.exam.soon').count() == 0)
         # Linear Algebra has notes since 24 Nov 2026 and keeps its past papers in two groups; the Calculus final has only past papers
         check(f'{label}: the Linear Algebra and Calculus final cards say what they hold', page.locator('#exam-linear-algebra .e-stats').inner_text().replace('\n', ' ')
-              == '8 parts · 53 practice problems · 4 quizzes · 1 past midterm · 3 past finals'
+              == '8 parts · 53 practice problems · 5 quizzes · 1 past midterm · 3 past finals'
               and 'Classes 35–59' in page.locator('#exam-linear-algebra .kicker').inner_text()
               and page.locator('#exam-calculus-final .e-stats').inner_text() == '3 past finals', page.locator('#exam-linear-algebra .e-stats').inner_text())
         check(f'{label}: exam picker has no sideways scroll', overflow(page) <= 0, overflow(page))
@@ -511,7 +511,7 @@ with sync_playwright() as p:
                       and order == ['su-u1', 'su-u5', 'su-u2', 'su-u6', 'su-u7', 'su-u8', 'su-u3', 'su-u9', 'su-habits']
                       and page.locator('#view-summary .tile.upcoming').count() == 0 and page.locator('#view-summary .unit').count() == 8
                       and page.locator('#view-summary .tile[data-target="su-u1"] .tile-k').inner_text() == 'Part 1'
-                      and page.locator('#view-summary .tile[data-target="su-u2"] .tile-q').inner_text() == 'Quizzes 13 & 14 · all 4 past papers'
+                      and page.locator('#view-summary .tile[data-target="su-u2"] .tile-q').inner_text() == 'Quizzes 13–15 · all 4 past papers'
                       and page.locator('#su-u1 .unit-head .kicker').inner_text().startswith('Part 1 · Quiz 11 · 3 past papers')
                       and 'Matrices and products' in page.locator('#su-u1 h2').inner_text() and 'On the tests:' in page.locator('#su-u1 .unit-note').inner_text()
                       and 'Hermitian' in page.locator('#su-u5 h2').inner_text(), order)

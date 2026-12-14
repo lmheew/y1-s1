@@ -281,6 +281,8 @@
   button:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visible, input:focus-visible, textarea:focus-visible {
     outline: 2px solid var(--accent); outline-offset: 2px; }
   .fade-in { animation: fade .3s var(--ease) both; }
+  .tex-wait { visibility: hidden; } /* a part of the page whose maths isn't typeset yet (typesetPage): hidden, so raw TeX never shows */
+  .sec-wait { content-visibility: auto; } /* a section waiting for its maths: skipped by layout and paint while off screen */
   @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
   /* A section reached by a deep link (#/m5/m5-rule-3) pulses its border once; it takes the focus without a ring */
@@ -572,6 +574,11 @@
   .bv-card > [data-card-title] { margin-bottom: .1rem; }
   @media (max-width: 639px) { .bv-box { padding: 1rem 1rem 1.25rem; } .bv-doc { zoom: 1.04; } }
   .cg-ghosts { position: absolute; inset: 0; z-index: 3; pointer-events: none; } /* copies of the cards, for the motion only */
+  /* A big box a glide has just brought into view: a soft ring in the accent that fades out over a second (still, and short, with
+     reduced motion). While a big view opens or closes, the browser's scroll anchoring is off, so every browser moves the same way */
+  .bv-box.la-ring { animation: la-ring 1s var(--ease) both; }
+  @keyframes la-ring { from { box-shadow: 0 0 0 3px var(--pulse), var(--card-shadow); } to { box-shadow: 0 0 0 3px transparent, var(--card-shadow); } }
+  html.no-anchor { overflow-anchor: none; }
   .cg-ghosts > * { position: absolute; margin: 0 !important; max-height: none; transform-origin: 0 0; }
 
   /* ---------- Question types: one box at a time, with the tab row above it ---------- */
@@ -622,6 +629,7 @@
     .btn-1, .btn-2, a.glass, button.glass, .mnode, .mnode-ic, .ov-world, .ov-world.is-anim, .ov-canvas.is-anim, .ov-wire, .ov-anchor, .ov-zbtn { transition: none; }
     .btn-1:hover, .btn-2:hover, a.glass:hover, a.glass:focus-visible, button.glass:hover, .mnode:hover, .mnode:focus-visible { transform: none; }
     .la-pulse { animation: none; border-color: var(--pulse); box-shadow: 0 0 0 1px var(--pulse); }
+    .bv-box.la-ring { animation: none; box-shadow: 0 0 0 2px var(--pulse), var(--card-shadow); }
     .ccard, .chiptab, .chiptab::before, .tab-nav, .bv-x, .cg-more::before { transition: none; }
     .ccard:hover { transform: none; }
     .tab-row { scroll-behavior: auto; }
@@ -3561,7 +3569,7 @@ LA.GEN['m5.vander'] = {
 
 /* 7. Cramer's rule */
 LA.GEN['m5.cramer'] = {
-  module: 'm5', label: "Cramer's rule",
+  quiz: true, module: 'm5', label: "Cramer's rule",
   make(R) {
     const n = R.pick([2, 3, 3]), A = X.randDetMatrix(R, n, R.pick([1, -1, 2, -2, 3, 4, -5]), 5);
     if (!A) return null;
@@ -3577,7 +3585,7 @@ LA.GEN['m5.cramer'] = {
     ];
     const answer = D(vars.map((v, k) => v + ' = ' + tex(xs[k])).join(',\\quad '));
     const check = X.check([['Ax = b', A.every((r, i) => r.reduce((s, a, j) => s.add(a.mul(xs[j])), F0).eq(b[i]))], ['Same as elimination', (() => { const s = LA.solve(A, b); return s.type === 'unique' && s.x.every((x, i) => x.eq(xs[i])); })()]]);
-    return { prompt, answer, steps, check };
+    return { prompt, answer, steps, check, keys: vars.map((v, k) => ({ label: M(v), type: 'num', value: xs[k] })) };
   }
 };
 
@@ -3753,7 +3761,11 @@ C.m5.core = [
   { title: 'Expand along the line with the most zeros',
     line: String.raw`Any row or column gives $|A|$; a line with one entry turns an $n\times n$ into one $(n-1)\times(n-1)$.`,
     formula: String.raw`|A| = \sum_{j} a_{ij}C_{ij},\qquad C_{ij} = (-1)^{i+j}M_{ij}`,
-    why: 'All 4 past papers have a 3×3 determinant to work out, and Quizzes 11 and 14 asked them (Quiz 14 also a 6×6 with lines of one entry).', to: 'type-1' },
+    why: 'All 4 past papers have a 3×3 determinant to work out; Quizzes 11, 14 and 15 asked them, Quiz 15 a 4×4 by cofactor expansion and Quiz 14 a 6×6 with lines of one entry.', to: 'type-1' },
+  { title: 'Block and patterned determinants',
+    line: String.raw`A zero block: multiply the diagonal blocks. $(A\ B;\ B\ A)$: switch rows, and the same columns, until it shows. Equal row sums: add every row into row 1 and take the sum out.`,
+    formula: String.raw`\begin{vmatrix} A & B\\ B & A\end{vmatrix} = |A+B|\,|A-B|,\qquad D_n = \bigl(a + (n-1)b\bigr)(a - b)^{n-1}`,
+    why: '3 of the 4 past papers: a block 6×6 equation in the AY2023 final and its retake, a patterned n×n on the AY2024 Christmas exam. Quiz 15 asked two: a block triangular 5×5, and a 6×6 that becomes (A B; B A) once two rows and the same two columns are switched.', to: 'type-5' },
   { title: 'Invertible exactly when |A| ≠ 0',
     line: String.raw`Find the values of a constant that make $|A| = 0$: there $A$ has no inverse. A zero line, two equal lines or proportional lines give $0$ at a glance.`,
     formula: String.raw`|A| \ne 0 \iff A^{-1}\ \text{exists}`,
@@ -3761,11 +3773,7 @@ C.m5.core = [
   { title: '4×4 (and larger) by row operations',
     line: String.raw`Clear each column below its pivot with row additions, then multiply the diagonal; every swap flips the sign.`,
     formula: String.raw`R_i \leftarrow R_i + cR_j\ \text{keeps } |A|,\qquad |A| = (-1)^{s}\,u_{11}u_{22}\cdots u_{nn}`,
-    why: 'The AY2024 Christmas exam and the AY2022 final each asked a 4×4 by hand; Quiz 14 asked a triangular 4×4 and one by row operations.', to: 'type-2' },
-  { title: 'Block and patterned determinants',
-    line: String.raw`A zero block: multiply the diagonal blocks. Equal row sums: add every row into row 1 and take the sum out.`,
-    formula: String.raw`\begin{vmatrix} A & B\\ B & A\end{vmatrix} = |A+B|\,|A-B|,\qquad D_n = \bigl(a + (n-1)b\bigr)(a - b)^{n-1}`,
-    why: '3 of the 4 past papers: a block 6×6 equation in the AY2023 final and its retake, a patterned n×n on the AY2024 Christmas exam.', to: 'type-5' },
+    why: 'The AY2024 Christmas exam and the AY2022 final each asked a 4×4 by hand; Quiz 14 asked a triangular 4×4 and one by row operations, and Quiz 15 another 4×4.', to: 'type-2' },
   { title: 'Products split, sums do not',
     line: String.raw`Replace each factor by its determinant; a scalar comes out once per row.`,
     formula: String.raw`|AB| = |A||B|,\quad |A^{T}| = |A|,\quad |A^{-1}| = \frac{1}{|A|},\quad |kA| = k^{n}|A|`,
@@ -5631,7 +5639,7 @@ Q.sheets = Q.sheets || []; // the real in-class sheets, one entry per quiz (la-q
 Q.kinds = {};
 /* The modules taught so far, for the Mixed quiz. Update after each class. */
 Q.covered = ['m1', 'm2', 'm3', 'm4', 'm5'];
-Q.coveredText = 'Modules 1–5, taught in Classes 35–43 (24 Nov – 8 Dec)';
+Q.coveredText = 'Modules 1–5, taught in Classes 35–46 (24 Nov – 14 Dec)';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const norm = (s) => String(s).replace(/(^|[^\\])\\[ ,;!]/g, '$1').replace(/\s+/g, '').replace(/\\(bigl|bigr|Bigl|Bigr|left|right)(?![a-z])/g, '').replace(/\^\{(\w)\}/g, '^$1');
@@ -6381,22 +6389,30 @@ const OPS_TEXT = {
   swap: (o) => 'swapping rows ' + o[1] + ' and ' + o[2] + ';',
   row: (o) => 'multiplying row ' + o[1] + ' by ' + M(String(o[2])) + ';',
   add: (o) => 'adding ' + M(String(o[3])) + ' times row ' + o[2] + ' to row ' + o[1] + ';',
-  all: (o) => 'multiplying every entry by ' + M(String(o[1])) + ', that is ' + M('|' + o[1] + 'A|') + '.'
+  all: (o) => 'multiplying every entry by ' + M(String(o[1])) + ', that is ' + M('|' + o[1] + 'A|') + '.',
+  swaprc: (o) => 'swapping rows ' + o[1] + ' and ' + o[2] + ', then columns ' + o[1] + ' and ' + o[2] + ';',
+  swap2: (o) => 'swapping rows ' + o[1] + ' and ' + o[2] + ', and rows ' + o[3] + ' and ' + o[4] + ';',
+  top: (o) => 'moving row ' + o[1] + ' to the top, the other rows moving down one place.'
 };
 Q.kinds['q.detops'] = {
   module: 'm5', label: 'What row operations do to |A|',
   make(R, like) {
     const n = like && like.n ? like.n : R.pick([3, 4]), types = like && like.ops ? like.ops : ['swap', 'row', 'add', 'all'];
     const two = () => { const i = R.int(1, n); let j = R.int(1, n - 1); if (j >= i) j++; return [i, j]; };
-    const ops = types.map((t) => (t === 'swap' ? ['swap', ...two().sort()] : t === 'row' ? ['row', R.int(1, n), R.pick([2, 3, -2, 5])] : t === 'add' ? ['add', ...two(), R.pick([2, 3, -1, 4])] : ['all', R.pick([2, 3, -2])]));
+    const four = () => { const q = R.shuffle([...Array(n).keys()].map((x) => x + 1)); return [...q.slice(0, 2).sort(), ...q.slice(2, 4).sort()]; };
+    const ops = types.map((t) => (t === 'swap' ? ['swap', ...two().sort()] : t === 'row' ? ['row', R.int(1, n), R.pick([2, 3, -2, 5])] : t === 'add' ? ['add', ...two(), R.pick([2, 3, -1, 4])]
+      : t === 'swaprc' ? ['swaprc', ...two().sort()] : t === 'swap2' && n >= 4 ? ['swap2', ...four()] : t === 'top' ? ['top', R.int(2, n)] : ['all', R.pick([2, 3, -2])]));
     return { d: R.pick([2, -2, 3, 4, 5, -5, 6, 7]), n, ops };
   },
   build(P) {
     const d = F(P.d), n = P.n;
-    const val = (o) => (o[0] === 'swap' ? d.neg() : o[0] === 'row' ? F(o[2]).mul(d) : o[0] === 'add' ? d : F(o[1]).pow(n).mul(d));
+    const val = (o) => (o[0] === 'swap' ? d.neg() : o[0] === 'row' ? F(o[2]).mul(d) : o[0] === 'add' || o[0] === 'swaprc' || o[0] === 'swap2' ? d : o[0] === 'top' ? ((o[1] - 1) % 2 ? d.neg() : d) : F(o[1]).pow(n).mul(d));
     const why = (o) => (o[0] === 'swap' ? 'A swap of two rows changes the sign: ' : o[0] === 'row' ? 'One row times ' + M(String(o[2])) + ' multiplies the determinant by ' + M(String(o[2])) + ': ' :
-      o[0] === 'add' ? 'Adding a multiple of one row to another changes nothing: ' : 'All ' + M(String(n)) + ' rows are multiplied by ' + M(String(o[1])) + ': ' + M('|' + o[1] + 'A| = ' + texP(F(o[1])) + '^{' + n + '}\\cdot ' + texP(d) + ' = ') + ' ');
-    const traps = (o) => { const t = [], v = val(o); if (o[0] === 'swap') trapN(t, d, v, 'A swap changes the sign.'); if (o[0] === 'all') trapN(t, F(o[1]).mul(d), v, 'Every one of the ' + n + ' rows is multiplied, so the factor comes out ' + n + ' times.'); if (o[0] === 'add') trapN(t, F(o[3]).mul(d), v, 'Adding a multiple of a row doesn’t change the determinant.'); return t; };
+      o[0] === 'add' ? 'Adding a multiple of one row to another changes nothing: ' : o[0] === 'swaprc' ? 'The row swap changes the sign and the same column swap changes it back: '
+      : o[0] === 'swap2' ? 'Two swaps change the sign twice: ' : o[0] === 'top' ? 'Row ' + o[1] + ' reaches the top by ' + (o[1] - 1) + ' swap' + (o[1] > 2 ? 's' : '') + ' with the row above it, so the sign changes ' + (o[1] - 1) + ' time' + (o[1] > 2 ? 's' : '') + ': '
+      : 'All ' + M(String(n)) + ' rows are multiplied by ' + M(String(o[1])) + ': ' + M('|' + o[1] + 'A| = ' + texP(F(o[1])) + '^{' + n + '}\\cdot ' + texP(d) + ' = ') + ' ');
+    const traps = (o) => { const t = [], v = val(o); if (o[0] === 'swap') trapN(t, d, v, 'A swap changes the sign.'); if (o[0] === 'all') trapN(t, F(o[1]).mul(d), v, 'Every one of the ' + n + ' rows is multiplied, so the factor comes out ' + n + ' times.'); if (o[0] === 'add') trapN(t, F(o[3]).mul(d), v, 'Adding a multiple of a row doesn’t change the determinant.');
+      if (o[0] === 'swaprc') trapN(t, d.neg(), v, 'The column swap changes the sign back.'); if (o[0] === 'swap2') trapN(t, d.neg(), v, 'Two swaps: the sign changes twice.'); if (o[0] === 'top') trapN(t, v.neg(), v, 'Count the swaps: row ' + o[1] + ' passes ' + (o[1] - 1) + ' rows on its way up.'); return t; };
     // check on random matrices with this determinant
     const R = LA.rng(P.d * 7 + n);
     let ok = true;
@@ -6407,6 +6423,11 @@ Q.kinds['q.detops'] = {
         if (o[0] === 'swap') { const x = B[o[1] - 1]; B[o[1] - 1] = B[o[2] - 1]; B[o[2] - 1] = x; }
         else if (o[0] === 'row') B[o[1] - 1] = B[o[1] - 1].map((x) => x.mul(F(o[2])));
         else if (o[0] === 'add') B[o[1] - 1] = B[o[1] - 1].map((x, j) => x.add(B[o[2] - 1][j].mul(F(o[3]))));
+        else if (o[0] === 'swaprc' || o[0] === 'swap2') {
+          const sw = (u, v) => { const x = B[u - 1]; B[u - 1] = B[v - 1]; B[v - 1] = x; };
+          sw(o[1], o[2]);
+          if (o[0] === 'swap2') sw(o[3], o[4]); else B.forEach((r) => { const x = r[o[1] - 1]; r[o[1] - 1] = r[o[2] - 1]; r[o[2] - 1] = x; });
+        } else if (o[0] === 'top') { const r = B.splice(o[1] - 1, 1)[0]; B.unshift(r); }
         const got = o[0] === 'all' ? det(scale(F(o[1]), A)) : det(B);
         ok = ok && got.eq(val(o));
       }
@@ -6450,6 +6471,33 @@ function peel(A) { // expand along rows or columns with one entry that isn't 0, 
   }
   return { out, rest: B, f };
 }
+// Block triangular: the cuts between blocks on the diagonal with only zeros above them (lower) or below them (upper)
+function blockParts(A) {
+  const n = A.length, cut = (k, lower) => { for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if ((lower ? i <= k && j > k : i > k && j <= k) && !A[i][j].isZero()) return false; return true; };
+  let best = null;
+  for (const lower of [true, false]) {
+    const cuts = []; for (let k = 0; k < n - 1; k++) if (cut(k, lower)) cuts.push(k);
+    if (cuts.length && (!best || cuts.length > best.cuts.length)) best = { lower, cuts };
+  }
+  if (!best) return null;
+  const blocks = []; let s0 = 0;
+  for (const k of best.cuts.concat(n - 1)) { blocks.push([s0, k + 1]); s0 = k + 1; }
+  return { lower: best.lower, blocks };
+}
+// (A B; B A) once the rows and the columns are put in the same new order: the order with the fewest swaps. The same order for
+// both, so each sign change of the rows is undone by the columns. { p: new place → old place, swaps, inv: p is its own inverse }
+function abbaOrder(A) {
+  const n = A.length; if (n % 2 || n < 4 || n > 6) return null;
+  const h = n / 2, fits = (p) => { for (let i = 0; i < h; i++) for (let j = 0; j < h; j++) if (!A[p[i]][p[j]].eq(A[p[i + h]][p[j + h]]) || !A[p[i]][p[j + h]].eq(A[p[i + h]][p[j]])) return false; return true; };
+  const all = [], walk = (pre, rest) => { if (!rest.length) { all.push(pre); return; } rest.forEach((x, k) => walk(pre.concat(x), rest.slice(0, k).concat(rest.slice(k + 1)))); };
+  walk([], [...Array(n).keys()]);
+  const cycles = (p) => { const seen = new Set(); let c = 0; for (let i = 0; i < n; i++) if (!seen.has(i)) { c++; for (let j = i; !seen.has(j); j = p[j]) seen.add(j); } return c; };
+  const ranked = all.map((p) => ({ p, k: n - cycles(p) })).sort((a, b) => a.k - b.k);
+  const hit = ranked.find((x) => fits(x.p));
+  if (!hit) return null;
+  const inv = hit.p.every((x, i) => hit.p[x] === i);
+  return { p: hit.p, inv, swaps: inv ? hit.p.map((x, i) => [i, x]).filter(([i, x]) => i < x) : hit.k ? [[-1, -1]] : [] };
+}
 const detWays = {
   tri(A) { const up = LA.isUpper(A), dg = A.map((r, i) => r[i]); return ['Every entry ' + (up ? 'below' : 'above') + ' the diagonal is ' + M('0') + ': the matrix is ' + (up ? 'upper' : 'lower') + ' triangular, so the determinant is the product of the diagonal entries, ' + M(prodTeX(dg) + ' = ' + tex(det(A))) + '.']; },
   zero(A) {
@@ -6472,13 +6520,32 @@ const detWays = {
     return ['Take the common factor out of each row: ' + fs.map((g, i) => (g > 1 ? M(String(g)) + ' from row ' + (i + 1) : '')).filter(Boolean).join(' and ') + '. Each comes out once:' + D(k + texDet(Bm)),
       'Expand along row 1: ' + M(e.l2 + ' = ' + tex(e.value)) + ', so the determinant is ' + M(k + '\\cdot ' + texP(e.value) + ' = ' + tex(det(A))) + '.'];
   },
+  block(A) {
+    const b = blockParts(A); if (!b || b.blocks.length < 2) return null;
+    const bl = b.blocks.map(([s0, e]) => A.slice(s0, e).map((r) => r.slice(s0, e))), show = (B) => (B.length === 1 ? texP(B[0][0]) : texDet(B));
+    return ['Everything ' + (b.lower ? 'above' : 'below') + ' the blocks on the diagonal is ' + M('0') + ': the matrix is block ' + (b.lower ? 'lower' : 'upper') + ' triangular. Its determinant is the product of the blocks’ determinants:' +
+      D(bl.map(show).join('\\cdot ') + ' = ' + bl.map((B) => texP(det(B))).join('\\cdot ') + ' = ' + tex(det(A)))];
+  },
+  abba(A) {
+    const o = abbaOrder(A); if (!o) return null;
+    const h = A.length / 2, P = o.p.map((i) => o.p.map((j) => A[i][j]));
+    const Ab = P.slice(0, h).map((r) => r.slice(0, h)), Bb = P.slice(0, h).map((r) => r.slice(h)), S = add(Ab, Bb), Df = sub(Ab, Bb), dS = det(S), dD = det(Df);
+    const first = !o.swaps.length ? 'The matrix already is'
+      : (o.inv ? 'Switch rows ' + o.swaps.map(([i, j]) => (i + 1) + ' and ' + (j + 1)).join(', rows ') + ', then the same columns'
+        : 'Put the rows in the order ' + o.p.map((i) => i + 1).join(', ') + ', and the columns in the same order') + '. Every sign change the rows make, the columns make again, so the determinant is unchanged, and the matrix becomes';
+    return [first + D(texDet(P) + ' = \\begin{vmatrix}A&B\\\\B&A\\end{vmatrix}') + 'with' + D('A = ' + texMat(Ab)) + D('B = ' + texMat(Bb)),
+      'Add the lower half of the rows to the upper half, then subtract the left half of the columns from the right half. Neither changes the determinant, and what is left is block triangular:' +
+        D('\\begin{vmatrix}A+B&A+B\\\\B&A\\end{vmatrix} = \\begin{vmatrix}A+B&O\\\\B&A-B\\end{vmatrix} = |A+B|\\,|A-B|'),
+      D('|A+B| = ' + texDet(S) + ' = ' + tex(dS)) + D('|A-B| = ' + texDet(Df) + ' = ' + tex(dD)),
+      'So the determinant is ' + M(texP(dS) + '\\cdot ' + texP(dD) + ' = ' + tex(dS.mul(dD))) + '.'];
+  },
   rows(A) {
     const red = LA.rowReduce(A, { mode: 'ref', unit: false }), swaps = red.ops.filter((o) => o.t === 'swap').length, U = red.R, d = det(A);
     return ['Adding a multiple of one row to another doesn’t change the determinant, and a swap changes its sign. Clear each column under its pivot:' + X.stepsHTML(red, null),
       'The matrix is now triangular: the product of the diagonal' + (swaps ? ', times ' + M('(-1)^{' + swaps + '}') + ' for the swap' + (swaps > 1 ? 's' : '') : '') + ', ' + M((swaps % 2 ? '-' : '') + prodTeX(U.map((r, i) => r[i])) + ' = ' + tex(d)) + '.'];
   }
 };
-const WAY = { exp: ['exp'], tri: ['tri'], rowops: ['rows'], swap: ['rows'], zero: ['zero'], sparse: ['peel', 'rows'], anti: ['peel', 'exp'], factor: ['factor'] };
+const WAY = { exp: ['exp'], tri: ['tri'], rowops: ['rows'], swap: ['rows'], zero: ['zero'], sparse: ['peel', 'rows'], anti: ['peel', 'exp'], factor: ['factor'], block: ['block', 'rows'], abba: ['abba', 'rows'] };
 const parseKind = (s) => { const m = /^([a-z]+)(\d)(c?)$/.exec(s); return { t: m[1], n: +m[2], cx: !!m[3] }; };
 function makeDet(R, s) {
   const { t, n, cx } = parseKind(s), small = (lo, hi) => F(R.int(lo, hi));
@@ -6518,10 +6585,36 @@ function makeDet(R, s) {
     const A = B.map((r, i) => r.map((x) => x.mul(F(fs[i]))));
     return det(A).isZero() || LA.maxAbs(A) > 15 ? null : A;
   }
+  if (t === 'block') { // block triangular, with blocks of 1 and 2 on the diagonal; never triangular, so the blocks are needed
+    const sizes = []; let left = n;
+    while (left > 0) { const b = left === 1 ? 1 : R.pick([2, 2, 1]); sizes.push(b); left -= b; }
+    if (sizes.length < 2 || !sizes.includes(2)) return null;
+    const lower = R.chance(0.6), A = Array.from({ length: n }, () => Array.from({ length: n }, () => F0));
+    let s0 = 0;
+    for (const b of sizes) {
+      for (let i = s0; i < s0 + b; i++) for (let j = 0; j < n; j++) {
+        if (j >= s0 && j < s0 + b) A[i][j] = b === 1 ? F(R.pick([2, -2, 3, -3, 4, -1, 5])) : small(-3, 7);
+        else if (lower ? j < s0 : j >= s0 + b) A[i][j] = small(-3, 9);
+      }
+      s0 += b;
+    }
+    const d = det(A);
+    return d.isZero() || Math.abs(d.toNumber()) > 400 || LA.isUpper(A) || LA.isLower(A) ? null : A;
+  }
+  if (t === 'abba') { // (A B; B A) with two rows, and the same two columns, of one half switched: the switch is needed to see the blocks
+    const h = n / 2, A0 = R.mat(h, h, -3, 4, 0.15), B0 = R.mat(h, h, -3, 4, 0.15);
+    const Mx = A0.map((r, i) => r.concat(B0[i])).concat(B0.map((r, i) => r.concat(A0[i])));
+    const half = R.chance(0.5) ? 0 : h, i = half + R.int(0, h - 1); let j = half + R.int(0, h - 2); if (j >= i) j++;
+    const p = [...Array(n).keys()]; p[i] = j; p[j] = i;
+    const A = p.map((r) => p.map((c) => Mx[r][c])), d = det(A);
+    if (d.isZero() || Math.abs(d.toNumber()) > 400 || det(add(A0, B0)).isZero() || det(sub(A0, B0)).isZero()) return null;
+    const o = abbaOrder(A);
+    return o && o.swaps.length ? A : null;
+  }
   return null;
 }
 Q.kinds['q.dets'] = {
-  module: 'm5', label: 'Determinants: expansion, triangles, row operations, zeros',
+  module: 'm5', label: 'Determinants: expansion, triangles, blocks, row operations, zeros',
   make(R, like) {
     const kinds = like && like.kinds ? like.kinds.slice() : R.shuffle(['exp3', 'tri4', 'rowops4', 'zero4c', 'sparse5', 'anti3', 'factor3', 'swap4']).slice(0, 4);
     const mats = [];
@@ -6538,19 +6631,33 @@ Q.kinds['q.dets'] = {
     });
     const traps = As.map((A, i) => {
       const { t } = parseKind(P.kinds[i]), tl = [], dg = A.map((r, k) => r[k]).reduce((s, x) => s.mul(x), F1);
-      if ((t === 'anti' || t === 'rowops' || t === 'sparse' || t === 'swap') && !vals[i].isZero()) trapN(tl, dg, vals[i], 'That is the product of the main diagonal, but this matrix isn’t triangular.');
+      if ((t === 'anti' || t === 'rowops' || t === 'sparse' || t === 'swap' || t === 'block' || t === 'abba') && !vals[i].isZero()) trapN(tl, dg, vals[i], 'That is the product of the main diagonal, but this matrix isn’t triangular.');
       if (t === 'swap' || t === 'anti') trapN(tl, vals[i].neg(), vals[i], 'Check the sign: ' + (t === 'swap' ? 'a row swap changes it.' : 'the cofactor’s sign is ' + M('(-1)^{i+j}') + '.'));
+      if (t === 'exp') { // every cofactor taken with the sign +
+        const b = X.bestLine(A); let plus = F0;
+        for (let k = 0; k < A.length; k++) { const [r, c] = b.line === 'row' ? [b.k, k] : [k, b.k]; if (!A[r][c].isZero()) plus = plus.add(A[r][c].mul(det(minor(A, r, c)))); }
+        trapN(tl, plus, vals[i], 'Check the checkerboard signs: place ' + M('(i,j)') + ' has the sign ' + M('(-1)^{i+j}') + '.');
+      }
+      if (t === 'abba') {
+        const o = abbaOrder(A);
+        if (o) { const h = A.length / 2, P = o.p.map((r) => o.p.map((c) => A[r][c])), a = det(P.slice(0, h).map((r) => r.slice(0, h))), b = det(P.slice(0, h).map((r) => r.slice(h)));
+          trapN(tl, a.mul(a).sub(b.mul(b)), vals[i], 'That is ' + M('|A|^2-|B|^2') + ', but blocks don’t multiply like numbers: the determinant is ' + M('|A+B|\\,|A-B|') + '.'); }
+        trapN(tl, vals[i].neg(), vals[i], 'Check the sign: a switch of two rows and the same switch of two columns cancel.');
+      }
       return tl;
     });
+    const one = As.length === 1, ASK = { exp: ' Expand along a row or column with zeros.', abba: ' Switch rows, and the same columns, until its blocks show.' };
     return {
-      prompt: '<p>Calculate the following determinants. Include the calculation process as necessary.</p>' + As.map((A, i) => '<p><strong>(' + (i + 1) + ')</strong></p>' + D(texDet(A))).join(''),
-      keys: vals.map((v, i) => ({ label: '(' + (i + 1) + ')', type: 'num', value: v, traps: traps[i] })),
-      answer: vals.map((v, i) => '<p>(' + (i + 1) + ') ' + M(tex(v)) + '</p>').join(''),
+      prompt: one ? '<p>Find the determinant.' + (ASK[parseKind(P.kinds[0]).t] || '') + '</p>' + D(texDet(As[0]))
+        : '<p>Calculate the following determinants. Include the calculation process as necessary.</p>' + As.map((A, i) => '<p><strong>(' + (i + 1) + ')</strong></p>' + D(texDet(A))).join(''),
+      keys: vals.map((v, i) => ({ label: one ? 'Determinant' : '(' + (i + 1) + ')', type: 'num', value: v, traps: traps[i] })),
+      answer: one ? '<p>' + M(tex(vals[0])) + '</p>' : vals.map((v, i) => '<p>(' + (i + 1) + ') ' + M(tex(v)) + '</p>').join(''),
       steps,
       check: X.check([['Each determinant: row reduction = cofactor expansion', As.every((A, i) => vals[i].eq(simp(detCofactor(A))))],
         ['Each kind is what it says (triangle, zero pair, a line with one entry)', As.every((A, i) => {
           const { t } = parseKind(P.kinds[i]);
-          return t === 'tri' ? LA.isUpper(A) || LA.isLower(A) : t === 'zero' ? !!propPair(A) && vals[i].isZero() : t === 'sparse' || t === 'anti' ? peel(A).out.length > 0 : true;
+          return t === 'tri' ? LA.isUpper(A) || LA.isLower(A) : t === 'zero' ? !!propPair(A) && vals[i].isZero() : t === 'sparse' || t === 'anti' ? peel(A).out.length > 0
+            : t === 'block' ? !!blockParts(A) && blockParts(A).blocks.length > 1 && !LA.isUpper(A) && !LA.isLower(A) : t === 'abba' ? !!abbaOrder(A) : true;
         })]])
     };
   }
@@ -6948,8 +7055,9 @@ Q.verifyReal = (q) => {
     out.push(['the stem shows A', stem.includes(norm(texMat(mat(q.params.A))))]);
   } else if (q.kind === 'q.detops') {
     out.push(['the stem gives |A| and the parts are the operations listed', stem.includes(norm('|A|=' + tex(F(q.params.d)))) && (q.parts || []).length === q.params.ops.length]);
-  } else if (q.kind === 'q.dets') {
-    out.push(['each part shows its determinant', q.params.mats.every((A, i) => norm((q.parts || [])[i] || '').includes(norm(texDet(mat(A)))))]);
+  } else if (q.kind === 'q.dets') { // in its part, or, a single determinant with no parts, in the stem
+    const where = (i) => ((q.parts || []).length ? q.parts[i] || '' : q.params.mats.length === 1 ? q.stem : '');
+    out.push(['each part shows its determinant', q.params.mats.every((A, i) => norm(where(i)).includes(norm(texDet(mat(A)))))]);
   } else if (q.kind === 'q.allprod') {
     out.push(['the stem shows the three matrices', q.params.mats.every((A) => stem.includes(norm(texMat(mat(A)))))]);
     const nulls = b.keys.filter((x) => x.value === null), words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
@@ -7367,9 +7475,105 @@ $$-\Bigl(-3\begin{vmatrix}1&2\\-3&4\end{vmatrix}\Bigr)=-(-3\cdot10)=30$$` },
   }
 });
 
+Q.sheets.push({
+  no: '15', title: 'QUIZ 15 (from L44-L45)', date: 'Mon 14 Dec', set: 'Class 46',
+  covers: 'Classes 44 and 45', coversWhen: '10 – 11 Dec', modules: ["m5"],
+  topics: "Four determinants: a 4 × 4 by cofactor expansion, a block triangular 5 × 5, a 4 × 4 worked out with row operations, and a 6 × 6 whose blocks show once two rows and the same two columns are switched.",
+  // The questions' kinds and shapes (no numbers), which "Like Quiz 15" draws from. The sheet itself, retyped with
+  // worked answers, is sealed in Q.box below and opens with the site's password.
+  shape: [
+    {label: '[1]',kind: 'q.dets',like: {kinds: ['exp4']}},
+    {label: '[2]',kind: 'q.dets',like: {kinds: ['block5','rowops4']}},
+    {label: '[3]',kind: 'q.dets',like: {kinds: ['abba6']}}
+  ],
+  // Follow-ups A and B are public on the study site too (src/math/linear-algebra/followups.mjs), so they stay open here.
+  followups: {
+    A: { focus: "Each question mirrors Quiz 15 with new numbers.", qs: [
+      { label: "[1]", kind: "q.dets",
+        params: {"kinds":["exp4"],"mats":[[[-2,-2,2,3],[3,2,2,-2],[0,-2,0,-2],[2,-2,3,1]]]},
+        stem: R`Calculate the following determinant by cofactor expansion.
+$$\begin{vmatrix}-2&-2&2&3\\3&2&2&-2\\0&-2&0&-2\\2&-2&3&1\end{vmatrix}$$`,
+        parts: [],
+        answer: [R`$-90$`],
+        sol: R`
+**(1)** Expand along row 3, $(0,-2,0,-2)$: only two terms are left, in places $(3,2)$ and $(3,4)$, both with sign $-$:
+$$\begin{aligned}&-(-2)\begin{vmatrix}-2&2&3\\3&2&-2\\2&3&1\end{vmatrix}\\&\quad-(-2)\begin{vmatrix}-2&-2&2\\3&2&2\\2&-2&3\end{vmatrix}\end{aligned}$$
+
+**(2)** The two minors, along row 1:
+$$\begin{aligned}&-2(2+6)-2(3+4)+3(9-4)=-15\\&-2(6+4)+2(9-4)+2(-6-4)=-30\end{aligned}$$
+
+**(3)** So the determinant is $2\cdot(-15)+2\cdot(-30)=-30-60=-90$.` },
+      { label: "[2]", kind: "q.dets",
+        params: {"kinds":["block5","rowops4"],"mats":[[[5,2,0,0,0],[3,1,0,0,0],[4,-2,2,0,0],[1,6,-3,3,1],[-2,5,7,4,2]],[[4,4,1,5],[1,-1,-1,3],[3,3,5,2],[3,5,-1,5]]]},
+        stem: R`Calculate the following determinants. Include the calculation process as necessary.`,
+        parts: [R`$\begin{vmatrix}5&2&0&0&0\\3&1&0&0&0\\4&-2&2&0&0\\1&6&-3&3&1\\-2&5&7&4&2\end{vmatrix}$`, R`$\begin{vmatrix}4&4&1&5\\1&-1&-1&3\\3&3&5&2\\3&5&-1&5\end{vmatrix}$`],
+        answer: [R`(1) $-4$`, R`(2) $-60$`],
+        sol: R`
+**(1)** Everything above the blocks on the diagonal is $0$: block lower triangular, with the blocks $\begin{pmatrix}5&2\\3&1\end{pmatrix}$, $(2)$ and $\begin{pmatrix}3&1\\4&2\end{pmatrix}$ on the diagonal:
+$$\begin{aligned}&\begin{vmatrix}5&2\\3&1\end{vmatrix}\cdot2\cdot\begin{vmatrix}3&1\\4&2\end{vmatrix}\\&=(5-6)\cdot2\cdot(6-4)=-4\end{aligned}$$
+
+**(2)** Row 2 starts with $1$: row 1 $-\,4\times$ row 2, row 3 $-\,3\times$ row 2, row 4 $-\,3\times$ row 2:
+$$\begin{vmatrix}0&8&5&-7\\1&-1&-1&3\\0&6&8&-7\\0&8&2&-4\end{vmatrix}$$
+
+**(3)** Column 1 has only the $1$ in place $(2,1)$, sign $-$. Along row 1 of the $3\times3$ that is left:
+$$\begin{aligned}&-\begin{vmatrix}8&5&-7\\6&8&-7\\8&2&-4\end{vmatrix}\\&=-\bigl(8(-32+14)-5(-24+56)-7(12-64)\bigr)\\&=-(-144-160+364)=-60\end{aligned}$$` },
+      { label: "[3]", kind: "q.dets",
+        params: {"kinds":["abba6"],"mats":[[[1,-2,1,-1,2,0],[2,3,0,3,0,1],[-1,1,2,1,-1,2],[2,-1,1,2,1,-1],[1,0,3,0,3,2],[0,2,-1,1,-2,1]]]},
+        stem: R`Calculate the following determinant. Switch rows and columns first.
+$$\begin{vmatrix}1&-2&1&-1&2&0\\2&3&0&3&0&1\\-1&1&2&1&-1&2\\2&-1&1&2&1&-1\\1&0&3&0&3&2\\0&2&-1&1&-2&1\end{vmatrix}$$`,
+        parts: [],
+        answer: [R`$-9$`],
+        sol: R`
+**(1)** Swap rows 1 and 3, then columns 1 and 3: the two sign changes cancel. The matrix becomes
+$$\begin{vmatrix}2&1&-1&1&-1&2\\0&3&2&3&0&1\\1&-2&1&-1&2&0\\1&-1&2&2&1&-1\\3&0&1&0&3&2\\-1&2&0&1&-2&1\end{vmatrix}=\begin{vmatrix}A&B\\B&A\end{vmatrix}$$
+with
+$$\begin{gathered}A=\begin{pmatrix}2&1&-1\\0&3&2\\1&-2&1\end{pmatrix}\\B=\begin{pmatrix}1&-1&2\\3&0&1\\-1&2&0\end{pmatrix}\end{gathered}$$
+
+**(2)** Add rows 4–6 to rows 1–3, then subtract columns 1–3 from columns 4–6: the determinant is $|A+B|\,|A-B|$.
+
+**(3)** $\mathord{A+B=\begin{pmatrix}3&0&1\\3&3&3\\0&0&1\end{pmatrix}}$: its row 3 has only the $1$ in place $(3,3)$, so $|A+B|=\begin{vmatrix}3&0\\3&3\end{vmatrix}=9$.
+
+**(4)** $\mathord{A-B=\begin{pmatrix}1&2&-3\\-3&3&1\\2&-4&1\end{pmatrix}}$: $|A-B|=1(3+4)-2(-3-2)-3(12-6)=7+10-18=-1$.
+
+**(5)** The determinant is $9\cdot(-1)=-9$.` }
+    ] },
+    B: { focus: "Targets the usual slips: the checkerboard sign along a column, a block triangular matrix taken as triangular, (A B; B A) taken as |A|² − |B|², and what switching rows and columns does to the sign.", qs: [
+      { label: "[1]", kind: "q.dets",
+        params: {"kinds":["exp4","block4","abba4"],"mats":[[[-2,3,-2,-2],[-2,0,-1,-1],[4,0,3,4],[1,3,3,-1]],[[2,3,1,4],[1,4,-2,5],[0,0,3,-1],[0,0,2,1]],[[1,2,0,1],[3,4,1,1],[0,1,1,2],[1,1,3,4]]]},
+        stem: R`Calculate the following determinants.`,
+        parts: [R`$\begin{vmatrix}-2&3&-2&-2\\-2&0&-1&-1\\4&0&3&4\\1&3&3&-1\end{vmatrix}$ (expand along column 2)`, R`$\begin{vmatrix}2&3&1&4\\1&4&-2&5\\0&0&3&-1\\0&0&2&1\end{vmatrix}$`, R`$\begin{vmatrix}1&2&0&1\\3&4&1&1\\0&1&1&2\\1&1&3&4\end{vmatrix}$`],
+        answer: [R`(1) $-45$`, R`(2) $25$`, R`(3) $-7$`],
+        sol: R`
+**(1)** Column 2 is $(3,0,0,3)$. The $3$ in place $(1,2)$ has sign $(-1)^{1+2}=-1$, and the $3$ in place $(4,2)$ has sign $(-1)^{4+2}=+1$:
+$$\begin{aligned}&-3\begin{vmatrix}-2&-1&-1\\4&3&4\\1&3&-1\end{vmatrix}+3\begin{vmatrix}-2&-2&-2\\-2&-1&-1\\4&3&4\end{vmatrix}\\&=-3\cdot13+3\cdot(-2)=-45\end{aligned}$$
+With every sign $+$ you get $39-6=33$.
+
+**(2)** The $1$ in place $(2,1)$ is below the diagonal, so the matrix isn't triangular, and $2\cdot4\cdot3\cdot1=24$ is not its determinant. The zeros fill the lower left $2\times2$ block: it is block upper triangular.
+$$\begin{vmatrix}2&3\\1&4\end{vmatrix}\cdot\begin{vmatrix}3&-1\\2&1\end{vmatrix}=(8-3)(3+2)=25$$
+
+**(3)** It is $\begin{vmatrix}A&B\\B&A\end{vmatrix}$ with $\mathord{A=\begin{pmatrix}1&2\\3&4\end{pmatrix}}$ and $\mathord{B=\begin{pmatrix}0&1\\1&1\end{pmatrix}}$, so its determinant is $|A+B|\,|A-B|$:
+$$\begin{vmatrix}1&3\\4&5\end{vmatrix}\cdot\begin{vmatrix}1&1\\2&3\end{vmatrix}=(5-12)(3-2)=-7$$
+Not $|A|^2-|B|^2=4-1=3$: blocks don't multiply like numbers.` },
+      { label: "[2]", kind: "q.detops",
+        params: {"d":7,"n":6,"ops":[["swap",2,5],["swaprc",2,5],["swap2",1,2,3,4],["top",6]]},
+        stem: R`A $6\times6$ matrix $A$ has $|A|=7$. Find the determinant of the matrix made from $A$ by`,
+        parts: [R`swapping rows 2 and 5;`, R`swapping rows 2 and 5, then columns 2 and 5;`, R`swapping rows 1 and 2, and rows 3 and 4;`, R`moving row 6 to the top, the other rows moving down one place.`],
+        answer: [R`(1) $-7$`, R`(2) $7$`, R`(3) $7$`, R`(4) $-7$`],
+        sol: R`
+**(1)** One swap of two rows changes the sign: $-7$.
+
+**(2)** The row swap changes the sign and the column swap changes it back: $7$.
+
+**(3)** Two swaps change the sign twice: $7$.
+
+**(4)** Row 6 reaches the top by swapping with rows 5, 4, 3, 2 and 1 in turn: five swaps, so $(-1)^5\cdot7=-7$.` }
+    ] }
+  }
+});
+
 /* The sealed sheets, written by linear-algebra-app/seal-quizzes.mjs (never by hand). */
 /* SEALED:BEGIN */
-Q.box = {"v":1,"kdf":"PBKDF2-SHA256","iter":600000,"salt":"TCbMpW7oKqaNkyepgdDnyQ==","iv":"5N5m3pS2IJuhBJOR","zip":"gzip","ct":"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"};
+Q.box = {"v":1,"kdf":"PBKDF2-SHA256","iter":600000,"salt":"TCbMpW7oKqaNkyepgdDnyQ==","iv":"bN89/go2RgwuYzts","zip":"gzip","ct":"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"};
 /* SEALED:END */
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -7731,16 +7935,142 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catc
 
 /* ---------- KaTeX ---------- */
 const MACROS = { '\\R': '\\mathbb{R}', '\\C': '\\mathbb{C}' };
-function typeset(el) {
-  if (!el || typeof window.renderMathInElement !== 'function') return;
-  window.renderMathInElement(el, {
-    delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
-    throwOnError: false, strict: 'ignore', macros: MACROS
+const AUTO = { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }], throwOnError: false, strict: 'ignore', macros: MACROS,
+  ignoredClasses: ['tex-later'] };
+// What a closed <details> holds is typeset when it opens (an answer, a solution's steps): until then nobody sees it
+function texLater(el) { el.querySelectorAll('details:not([open]) > :not(summary)').forEach((c) => c.classList.add('tex-later')); }
+function texNow(d) { // a <details> that opened: its maths now
+  const lz = d.querySelectorAll(':scope > .tex-later');
+  if (!lz.length || typeof window.renderMathInElement !== 'function') return;
+  lz.forEach((c) => { c.classList.remove('tex-later'); window.renderMathInElement(c, AUTO); glue(c); });
+}
+function texAllNow() { // every closed <details>' maths now (print, and checks)
+  const lz = Array.from(document.querySelectorAll('.tex-later'));
+  if (!lz.length || typeof window.renderMathInElement !== 'function') return;
+  lz.forEach((c) => c.classList.remove('tex-later'));
+  lz.forEach((c) => { if (!lz.some((o) => o !== c && o.contains(c))) { window.renderMathInElement(c, AUTO); glue(c); } });
+}
+function typeset(el) { // el: an element, or a list of them (typeset together, then fitted together: one layout for all)
+  const els = (Array.isArray(el) ? el : [el]).filter(Boolean);
+  if (!els.length || typeof window.renderMathInElement !== 'function') return;
+  els.forEach((e) => {
+    if (later.root) { if (e.contains(later.root)) typesetAll(); else if (later.root.contains(e)) typesetTo(e); }
+    texLater(e);
+    window.renderMathInElement(e, AUTO);
+    glue(e);
   });
-  glue(el);
-  refit(el);
+  refit(els);
   // KaTeX's fonts load on first use: measure again once they are in, or a formula that "fitted" in a fallback font may not
-  if (document.fonts && document.fonts.status === 'loading') document.fonts.ready.then(() => { if (el.isConnected) refit(el); });
+  if (document.fonts && document.fonts.status === 'loading') document.fonts.ready.then(() => { const on = els.filter((e) => e.isConnected); if (on.length) refit(on); });
+}
+
+/* ---------- A page typeset in steps. Laying out a module page's maths is most of what a page switch costs on a phone, so render() typesets
+   the page's first screen (its header and the sections that start within about one and a half screens) before the page shows, and the
+   rest afterwards, top down, in steps of about 8 ms between frames, starting once the page has faded in. A section waiting for its maths
+   is hidden (its parts with maths are .tex-wait, so raw TeX never shows) and skipped by the browser's layout and paint
+   (content-visibility: auto, at the height it has with raw TeX); it is shown, laid out and fitted (refit, fitGrids) in one go once all its
+   parts are typeset, so each section costs one layout. A section nearing the screen is typeset at once with everything above it (an
+   IntersectionObserver), and so is anything a deep link, a Core link, the section nav, a card opened, a question type shown or print needs
+   laid out (typesetTo, typesetAll). Once every section is done, #main gets data-ready="1" ---------- */
+const later = { units: [], tops: [], i: 0, timer: 0, io: null, root: null };
+const mathIn = (el) => { const m = el.textContent.match(/\$/g); return m ? m.length : 0; };
+// The parts to typeset one by one, in document order (an element with a few formulas, or a big one's children), each with the section
+// (a child of the page's root) it belongs to
+function partsOf(root) {
+  const units = [], tops = [];
+  Array.from(root.children).forEach((top) => {
+    const g = { el: top, n: 0, done: 0, settled: false, units: [] };
+    (function split(el) {
+      const n = mathIn(el);
+      if (!n) return;
+      if (n <= 48 || !el.children.length || Array.from(el.childNodes).some((c) => c.nodeType === 3 && c.nodeValue.includes('$'))) { const u = { el, top: tops.length }; units.push(u); g.units.push(el); g.n++; return; }
+      Array.from(el.children).forEach(split);
+    })(top);
+    if (g.n) tops.push(g);
+  });
+  return { units, tops };
+}
+// Sections whose parts are all typeset: shown, laid out again, then their wide formulas and their grids' cards fitted (reads before writes)
+function settleTops(gs) {
+  if (!gs.length) return;
+  gs.forEach((g) => {
+    g.settled = true;
+    g.el.classList.remove('sec-wait'); g.el.style.containIntrinsicSize = '';
+    if (later.io) later.io.unobserve(g.el);
+    g.units.forEach((p) => { glue(p); p.classList.remove('tex-wait'); });
+  });
+  const parts = gs.flatMap((g) => g.units);
+  refit(parts);
+  const grids = new Set();
+  parts.forEach((p) => { const c = p.closest('[data-cards]'); if (c) grids.add(c); p.querySelectorAll('[data-cards]').forEach((x) => grids.add(x)); });
+  if (grids.size) fitGrids(Array.from(grids));
+}
+function laterReset() { laterStop(); later.units = []; later.tops = []; later.i = 0; later.root = null; }
+function laterStop() {
+  clearTimeout(later.timer); later.timer = 0;
+  if (later.io) { later.io.disconnect(); later.io = null; }
+}
+const mainEl = () => document.getElementById('main');
+function laterDone() {
+  const root = later.root;
+  laterReset();
+  if (root && root.isConnected) {
+    mainEl().dataset.ready = '1';
+    if (document.fonts && document.fonts.status === 'loading') document.fonts.ready.then(() => { if (root.isConnected) { refit(root); fitCards(root); } });
+  }
+}
+// Typeset parts in order while go(part) says so (and the clock allows), then settle the sections that are complete: what typesetTo,
+// typesetAll and each step share
+function laterRun(go, budget) {
+  const t0 = performance.now(), ready = [];
+  let n = 0;
+  while (later.i < later.units.length) {
+    const u = later.units[later.i];
+    if (!go(u) || (budget && n && performance.now() - t0 > budget)) break;
+    later.i++; n++;
+    if (u.el.isConnected) { texLater(u.el); window.renderMathInElement(u.el, AUTO); }
+    const g = later.tops[u.top];
+    if (++g.done === g.n) ready.push(g);
+  }
+  settleTops(ready);
+  if (later.root && later.i >= later.units.length) laterDone();
+}
+function laterStep() {
+  later.timer = 0;
+  if (!later.root) return;
+  laterRun(() => true, 8);
+  if (later.root) later.timer = setTimeout(laterStep, 0);
+}
+// The section holding el (or the last one inside it), and every section above it: typeset, shown and laid out now
+function typesetTo(el) {
+  if (!later.root || !el) return;
+  let j = -1;
+  later.tops.forEach((g, k) => { if (g.el === el || g.el.contains(el) || el.contains(g.el) || (g.el.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) j = k; });
+  if (j >= 0) laterRun((u) => u.top <= j);
+}
+function typesetAll() { if (later.root) laterRun(() => true); texAllNow(); }
+// root: the page (#main, whose sections are its children, or a module page's) or a part of it whose children are its sections (an exam paper)
+function typesetPage(root, first) { // first: how far down (px) the sections typeset before it shows may start
+  laterReset();
+  if (typeof window.renderMathInElement !== 'function') { mainEl().dataset.ready = '1'; return; }
+  const { units, tops } = partsOf(root.querySelector(':scope > .mpage') || root);
+  Object.assign(later, { units, tops, i: 0, root });
+  mainEl().dataset.ready = '0';
+  units.forEach((u) => u.el.classList.add('tex-wait'));
+  // every section skipped by layout until it is typeset (at a guessed height: the sections above the one being read are always typeset)
+  tops.forEach((g) => { g.el.style.containIntrinsicSize = 'auto ' + Math.min(2400, 160 + 6 * mathIn(g.el) + Math.round(g.el.textContent.length / 3)) + 'px'; g.el.classList.add('sec-wait'); });
+  // the first screen (from the top of root, where the page or the glide to it starts): whole sections, each measured after the ones above
+  // it are typeset (their heights change)
+  const top0 = root.getBoundingClientRect().top;
+  for (let k = 0; later.root && k < tops.length && tops[k].el.getBoundingClientRect().top - top0 < first; k++) laterRun((u) => u.top <= k);
+  if (!later.root) return;
+  const rest = tops.filter((g) => !g.settled);
+  if (typeof IntersectionObserver === 'function') {
+    later.io = new IntersectionObserver((es) => { const near = es.filter((e) => e.isIntersecting).map((e) => e.target); if (near.length) typesetTo(near[near.length - 1]); },
+      { rootMargin: '50% 0px 50% 0px' });
+    rest.forEach((g) => later.io.observe(g.el));
+  }
+  later.timer = setTimeout(laterStep, reduced() ? 0 : 320); // after the page's fade
 }
 
 /* ---------- Punctuation right after inline maths stays on its line ("$0$," never leaves the comma at the start of the next line) ---------- */
@@ -7797,23 +8127,27 @@ function renderDisplay(span, tex) {
   const inner = scratch.querySelector('.katex-display');
   span.innerHTML = inner ? inner.innerHTML : scratch.innerHTML;
 }
-function refit(root) {
-  if (!root || !window.katex) return;
-  root.querySelectorAll('.katex-display').forEach((span) => {
+// Every formula is measured before any is changed, and changed before any is measured again: three layouts at most, however many formulas
+function refit(root) { // root: an element, or a list of them
+  const roots = (Array.isArray(root) ? root : [root]).filter(Boolean);
+  if (!roots.length || !window.katex) return;
+  const fits = (span) => span.scrollWidth <= span.clientWidth + 1;
+  let todo = [];
+  roots.flatMap((r) => Array.from(r.querySelectorAll('.katex-display'))).forEach((span) => {
     if (!span.getClientRects().length) return; // inside a closed <details>: fitted when it opens
     const ann = span.querySelector('annotation'), orig = span.dataset.orig || (ann && ann.textContent);
-    if (!orig) return;
-    if (span.dataset.orig) { renderDisplay(span, orig); delete span.dataset.orig; }
-    const fits = () => span.scrollWidth <= span.clientWidth + 1;
-    if (fits()) return;
-    for (const alt of [stackList(orig), stackRel(orig)]) {
-      if (!alt) continue;
-      renderDisplay(span, alt); span.dataset.orig = orig;
-      if (fits()) return;
-    }
+    if (orig) todo.push({ span, orig });
   });
+  todo.forEach((t) => { if (t.span.dataset.orig) { renderDisplay(t.span, t.orig); delete t.span.dataset.orig; } }); // back to one line first
+  todo = todo.filter((t) => !fits(t.span));
+  todo.forEach((t) => { t.alts = [stackList(t.orig), stackRel(t.orig)].filter(Boolean); });
+  todo = todo.filter((t) => t.alts.length);
+  while (todo.length) { // the next way of stacking each formula that still doesn't fit
+    todo.forEach((t) => { renderDisplay(t.span, t.alts.shift()); t.span.dataset.orig = t.orig; });
+    todo = todo.filter((t) => t.alts.length && !fits(t.span));
+  }
 }
-document.addEventListener('toggle', (e) => { if (e.target.open) refit(e.target); }, true);
+document.addEventListener('toggle', (e) => { if (e.target.open) { texNow(e.target); refit(e.target); } }, true);
 let lastW = window.innerWidth, rT = 0;
 window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { if (Math.abs(window.innerWidth - lastW) > 30) { lastW = window.innerWidth; refit(document.getElementById('main')); } }, 250); });
 
@@ -8109,6 +8443,7 @@ function swapIn(box, oldEl, newEl, apply) {
   if (reduced() || !box.animate) { apply(); return; }
   if (box._swap) { Object.assign(box._swap, { newEl, apply }); return; }
   const st = box._swap = { newEl, apply };
+  if (box._resized) box._resized(); // a change of height still under way ends where it was going
   box.getAnimations().forEach((a) => a.cancel());
   const h0 = box.getBoundingClientRect().height, o0 = +getComputedStyle(oldEl).opacity;
   const out = oldEl.animate([{ opacity: o0 }, { opacity: 0 }], { duration: 110, easing: 'ease-in', fill: 'forwards' });
@@ -8116,18 +8451,39 @@ function swapIn(box, oldEl, newEl, apply) {
     box._swap = null;
     st.apply(); out.cancel();
     const el = st.newEl(), h1 = box.getBoundingClientRect().height;
-    if (Math.abs(h1 - h0) > 1) {
-      box.style.overflow = 'hidden';
-      box.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: 300, easing: EASE }).finished.catch(() => {}).then(() => { if (!box._swap) box.style.overflow = ''; });
-    }
+    if (Math.abs(h1 - h0) > 1) resizeGlide(box, h0, h1, 300);
     el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
     const t = el.querySelector('[data-card-title], .type-h');
     if (t) t.animate([{ transform: 'translateY(8px)' }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2, .7, .2, 1)' });
   });
 }
+// A box whose content changed goes from height h0 to h1 with clip-path and transforms only, so no frame lays the page out again: the page
+// below glides, and the box's bottom edge (rounded like the card) is uncovered or covered as it goes. A taller box is laid out at once and
+// the page below glides down from where it was; a shorter one keeps its old height until the end (min-height), while the page below glides
+// up over the part that goes, and then both are let go in the same frame
+function resizeGlide(box, h0, h1, ms) {
+  const fs = followers(box, h0 - h1), card = box.matches('.glass') ? box : (box.querySelector('.is-cur') || box);
+  const r = getComputedStyle(card).borderBottomLeftRadius || '0px', opt = { duration: ms, easing: EASE };
+  const ins = (b) => 'inset(-40px -40px ' + b + 'px -40px round 0 0 ' + r + ' ' + r + ')';
+  if (h1 > h0) {
+    box.animate([{ clipPath: ins(h1 - h0) }, { clipPath: ins(0) }], opt);
+    glideFollowers(fs, h0 - h1, ms);
+    return;
+  }
+  box.style.minHeight = h0 + 'px';
+  const a = box.animate([{ clipPath: ins(0) }, { clipPath: ins(h0 - h1) }], { ...opt, fill: 'forwards' });
+  const gs = fs.map((f) => { f.style.willChange = 'transform'; return f.animate([{ transform: 'none' }, { transform: 'translateY(' + (h1 - h0) + 'px)' }], { ...opt, fill: 'forwards' }); });
+  const end = box._resized = () => {
+    if (box._resized !== end) return;
+    box._resized = null; box.style.minHeight = '';
+    a.cancel(); gs.forEach((g) => g.cancel()); fs.forEach((f) => { if (!f._glide) f.style.willChange = ''; });
+  };
+  a.finished.catch(() => {}).then(end);
+}
 function selectType(tv, i, anim) {
   const boxes = Array.from(tv.querySelectorAll('.type-box')), tabs = Array.from(tv.querySelectorAll('[data-ttab]'));
   if (i < 0 || i >= boxes.length) return false;
+  typesetTo(boxes[i]);
   const old = boxes.find((b) => b.classList.contains('is-cur'));
   tabs.forEach((t, k) => { t.setAttribute('aria-selected', String(k === i)); t.tabIndex = k === i ? 0 : -1; });
   tv.querySelector('.tview-prev').classList.toggle('is-edge', i === 0);
@@ -8140,6 +8496,7 @@ function selectType(tv, i, anim) {
 }
 const curType = (tv) => Array.from(tv.querySelectorAll('.type-box')).findIndex((b) => b.classList.contains('is-cur'));
 function showAllTypes(tv, all) { // Expand all: every box listed open; Collapse all: one box again
+  typesetTo(tv);
   tv.classList.toggle('is-all', all);
   tv.querySelectorAll('.type-box').forEach((b) => { if (all) { b.removeAttribute('role'); } else b.setAttribute('role', 'tabpanel'); });
   const btn = tv.closest('section').querySelector('[data-action="expand-all"]');
@@ -8165,11 +8522,13 @@ const big = { sec: null, cards: [], i: 0 };
 const cardsOf = (grid) => Array.from(grid.querySelectorAll(':scope > [data-card]'));
 const relTo = (el, base) => { const r = el.getBoundingClientRect(); return { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height }; };
 // Which cards the cap cuts off: only those get the fade and Show more. Measured again when a grid's width changes and once the fonts are in
-function fitCards(root) {
-  const grids = root.matches && root.matches('[data-cards]') ? [root] : Array.from(root.querySelectorAll('[data-cards]'));
-  grids.forEach((g) => { if (g.offsetParent) cardsOf(g).forEach((c) => c.classList.toggle('is-cut', c.scrollHeight > c.clientHeight + 1)); });
+function fitGrids(grids) { // every card measured first, then marked: one layout, however many cards
+  const cut = [];
+  grids.forEach((g) => { if (g.offsetParent && !g.closest('.tex-wait, .sec-wait')) cardsOf(g).forEach((c) => cut.push([c, c.scrollHeight > c.clientHeight + 1])); });
+  cut.forEach(([c, v]) => c.classList.toggle('is-cut', v));
 }
-const cardRO = typeof ResizeObserver === 'function' ? new ResizeObserver((es) => es.forEach((e) => fitCards(e.target))) : null;
+function fitCards(root) { fitGrids(root.matches && root.matches('[data-cards]') ? [root] : Array.from(root.querySelectorAll('[data-cards]'))); }
+const cardRO = typeof ResizeObserver === 'function' ? new ResizeObserver((es) => fitGrids(es.map((e) => e.target))) : null;
 function watchCards(main) {
   if (cardRO) { cardRO.disconnect(); main.querySelectorAll('[data-cards]').forEach((g) => cardRO.observe(g)); }
   fitCards(main);
@@ -8206,16 +8565,17 @@ function bigEl(sec, cards) { // built the first time a card of the section opens
   cards[0].closest('.cg-stage').append(bv);
   return bv;
 }
-function bigSelect(k, smooth) { // the tab of card k becomes the chosen one, in view; what it returns puts the card's content in the box
+function bigSelect(k, smooth, stripAfter) { // the tab of card k becomes the chosen one, in view; what it returns puts the card's content in the box
+  // (stripAfter: the tab row is scrolled to the tab after the content is in, sharing its layout, as when a card opens)
   const bv = big.sec.querySelector('.bigview'), tabs = Array.from(bv.querySelectorAll('[data-bvtab]')), box = bv.querySelector('.bv-box');
   big.i = k;
   tabs.forEach((t, j) => { t.setAttribute('aria-selected', String(j === k)); t.tabIndex = j === k ? 0 : -1; });
   bv.querySelector('.bv-prev').classList.toggle('is-edge', k === 0);
   bv.querySelector('.bv-next').classList.toggle('is-edge', k === big.cards.length - 1);
   box.setAttribute('aria-labelledby', tabs[k].id);
-  stripTo(bv.querySelector('.bv-tabs'), tabs[k], smooth);
+  if (!stripAfter) stripTo(bv.querySelector('.bv-tabs'), tabs[k], smooth);
   const card = big.cards[k];
-  return () => { const doc = box.querySelector('.bv-doc'); doc.replaceChildren(bigClone(card)); refit(doc); };
+  return () => { const doc = box.querySelector('.bv-doc'); doc.replaceChildren(bigClone(card)); refit(doc); if (stripAfter) stripTo(bv.querySelector('.bv-tabs'), tabs[k], smooth); };
 }
 // The section's top stays where it was on screen; if the tab row would then sit above the visible part (under the bars), it comes down below them.
 // These jumps are the page's, not the reader's: the title bar stays as it is (track.jumped)
@@ -8228,6 +8588,38 @@ function keepTop(sec, top0, bv) {
   }
   if (window.scrollY !== y0) track.jumped(window.scrollY);
 }
+// What comes after el on the page (its later siblings, and its ancestors' later siblings up to <body>): what a change of el's height moves
+// dy (read at el's new height): how far they start from there. Only those on screen at some point of the glide are kept: one off screen
+// all along just takes its new place, so fewer layers are made and painted
+function followers(el, dy = 0) {
+  const out = [], vh = window.innerHeight;
+  for (let p = el; p && p.parentElement && p !== document.body; p = p.parentElement) {
+    for (let s = p.nextElementSibling; s; s = s.nextElementSibling) {
+      if (s.tagName === 'SCRIPT' || s.tagName === 'STYLE') continue;
+      const cs = getComputedStyle(s);
+      if (cs.display === 'none' || cs.position === 'fixed' || cs.position === 'absolute') continue;
+      const r = s.getBoundingClientRect();
+      if (r.top + Math.min(0, dy) < vh && r.bottom + Math.max(0, dy) > 0) out.push(s);
+    }
+  }
+  return out;
+}
+// An element is already at its new height, dy shorter than it was: what follows it (fs, from followers() read before any change) glides
+// from where it was with transforms only, so no frame lays the page out again; each follower is its own layer (will-change) only while it moves
+function glideFollowers(fs, dy, ms) {
+  if (Math.abs(dy) < 0.5) return;
+  fs.forEach((f) => {
+    let from = dy;
+    if (f._glide) { from += new DOMMatrixReadOnly(getComputedStyle(f).transform).m42; f._glide.cancel(); } // still gliding: on from where it is
+    f.style.willChange = 'transform';
+    const a = f._glide = f.animate([{ transform: 'translateY(' + from + 'px)' }, { transform: 'none' }], { duration: ms, easing: EASE });
+    a.finished.catch(() => {}).then(() => { if (f._glide === a) { f._glide = null; f.style.willChange = ''; } });
+  });
+}
+// While an element grows from h0 to h1, what is below its old height stays hidden, as if it grew (clip-path, not height: no layout)
+function growClip(el, h0, h1, ms) {
+  if (h1 - h0 > 0.5) el.animate([{ clipPath: 'inset(0 0 ' + (h1 - h0) + 'px 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: ms, easing: EASE });
+}
 function ghostOf(el, r) { // a copy of a card or the box at r (in the stage), for the motion only
   const g = el.cloneNode(true);
   g.removeAttribute('id'); g.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'));
@@ -8237,56 +8629,74 @@ function ghostOf(el, r) { // a copy of a card or the box at r (in the stage), fo
 }
 function ghostLayer(stage) { const l = document.createElement('div'); l.className = 'cg-ghosts'; l.setAttribute('aria-hidden', 'true'); stage.append(l); return l; }
 function flipOpen(stage, bv, cards, k, first) {
-  const base = stage.getBoundingClientRect(), box = bv.querySelector('.bv-box'), B = relTo(box, base);
+  const base = stage.getBoundingClientRect(), box = bv.querySelector('.bv-box'), B = relTo(box, base), fs = followers(stage, first.h - base.height);
   const tabs = Array.from(bv.querySelectorAll('[data-bvtab]')).map((t) => relTo(t, base)), layer = ghostLayer(stage);
   const to = (r, t) => 'translate(' + (t.x - r.x) + 'px, ' + (t.y - r.y) + 'px) scale(' + t.w / r.w + ')';
+  const vh = window.innerHeight, seen = (r, top) => top + r.y < vh && top + r.y + r.h > 0; // a card off screen all along needs no copy
   first.rects.forEach((r, i) => { // the other cards shrink and move up into their tabs; the tapped one swells toward the box as it fades
+    if (i !== k && !seen(r, first.top) && !seen(tabs[i], base.top)) return;
     const g = ghostOf(cards[i], r); layer.append(g);
     g.animate(i === k ? [{ transform: 'none', opacity: 1 }, { opacity: 0, offset: 0.5 }, { transform: to(r, B), opacity: 0 }]
       : [{ transform: 'none', opacity: 1 }, { transform: to(r, tabs[i]), opacity: 0 }], { duration: MOVE, easing: EASE, fill: 'both' });
   });
   const r = first.rects[k]; // the box grows from the tapped card's place
   box.style.transformOrigin = '0 0';
-  box.animate([{ transform: to(B, r), opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: 'none', opacity: 1 }], { duration: MOVE, easing: EASE });
+  const grow = box.animate([{ transform: to(B, r), opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: 'none', opacity: 1 }], { duration: MOVE, easing: EASE });
   bv.querySelector('.tab-bar').animate([{ opacity: 0 }, { opacity: 1 }], { duration: MOVE * 0.8, delay: MOVE * 0.2, easing: 'ease-out', fill: 'backwards' });
-  stage.style.overflow = 'clip';
-  stage.animate([{ height: first.h + 'px' }, { height: base.height + 'px' }], { duration: MOVE, easing: EASE }).finished.catch(() => {}).then(() => {
-    layer.remove(); stage.style.overflow = ''; box.style.transformOrigin = '';
-  });
+  // the stage is at its new height at once: the page below glides from the old one, and a taller stage is uncovered as it goes. The
+  // copies flying to and from the tab row never stick out at the sides (overflow-x: clip), so the page never scrolls sideways
+  stage.style.overflowX = 'clip';
+  growClip(stage, first.h, base.height, MOVE);
+  glideFollowers(fs, first.h - base.height, MOVE);
+  grow.finished.catch(() => {}).then(() => { layer.remove(); box.style.transformOrigin = ''; stage.style.overflowX = ''; });
 }
 function flipClose(stage, cards, k, first) {
-  const base = stage.getBoundingClientRect(), C = cards.map((c) => relTo(c, base)), layer = ghostLayer(stage);
+  const base = stage.getBoundingClientRect(), C = cards.map((c) => relTo(c, base)), fs = followers(stage, first.h - base.height), layer = ghostLayer(stage);
   const from = (r, t) => 'translate(' + (t.x - r.x) + 'px, ' + (t.y - r.y) + 'px) scale(' + t.w / r.w + ')';
   const g = ghostOf(first.boxEl, first.box); layer.append(g); // the box shrinks back into its card's place as it fades
-  g.animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.2 }, { transform: from(first.box, C[k]), opacity: 0 }], { duration: MOVE, easing: EASE, fill: 'both' });
-  cards.forEach((c, i) => { // the other cards grow back out of their tabs
+  const shrink = g.animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.2 }, { transform: from(first.box, C[k]), opacity: 0 }], { duration: MOVE, easing: EASE, fill: 'both' });
+  const vh = window.innerHeight;
+  cards.forEach((c, i) => { // the other cards grow back out of their tabs (those on screen: one off screen all along just shows)
+    if (i !== k && !(base.top + C[i].y < vh && base.top + C[i].y + C[i].h > 0)) return;
     c.style.transformOrigin = '0 0';
     c.animate(i === k ? [{ opacity: 0 }, { opacity: 0, offset: 0.3 }, { opacity: 1 }] : [{ transform: from(C[i], first.tabs[i]), opacity: 0 }, { transform: 'none', opacity: 1 }],
       { duration: MOVE, easing: EASE });
   });
-  stage.style.overflow = 'clip';
-  stage.animate([{ height: first.h + 'px' }, { height: base.height + 'px' }], { duration: MOVE, easing: EASE }).finished.catch(() => {}).then(() => {
-    layer.remove(); stage.style.overflow = ''; cards.forEach((c) => { c.style.transformOrigin = ''; });
-  });
+  stage.style.overflowX = 'clip';
+  growClip(stage, first.h, base.height, MOVE);
+  glideFollowers(fs, first.h - base.height, MOVE);
+  shrink.finished.catch(() => {}).then(() => { layer.remove(); cards.forEach((c) => { c.style.transformOrigin = ''; }); stage.style.overflowX = ''; });
 }
-function bigOpen(card, o = {}) { // o.animate (default true), o.focus (default true: the box)
+function bigOpen(card, o = {}) { // o.animate (default true), o.focus (default true: the box), o.reveal (default true: glide to it if needed)
   const grid = card && card.closest('[data-cards]'), sec = grid && grid.closest('section');
   if (!sec) return;
+  typesetTo(grid);
   const cards = cardsOf(grid), k = cards.indexOf(card);
   if (big.sec === sec) { bigSwitch(k, o); return; }
-  if (big.sec) bigClose({ animate: false, focus: false });
-  const stage = grid.parentElement, anim = o.animate !== false && !reduced() && !!card.animate;
+  const anim = o.animate !== false && !reduced() && !!card.animate, from = big.sec;
+  noAnchor(anim ? MOVE : 0);
+  if (from) { // one section at a time: the one that is open closes, with its motion if any of it is on screen
+    const r = from.querySelector('.cg-stage').getBoundingClientRect(), seen = r.bottom > barsFloor() && r.top < window.innerHeight;
+    const above = !!(from.compareDocumentPosition(sec) & Node.DOCUMENT_POSITION_FOLLOWING), y0 = sec.getBoundingClientRect().top;
+    bigClose({ animate: anim && seen, focus: false, keep: false });
+    if (above && !seen) { // it closed off screen, above: what is on screen stays where it is
+      const dy = sec.getBoundingClientRect().top - y0;
+      if (Math.abs(dy) > 0.5) { window.scrollBy({ top: dy, behavior: 'instant' }); track.jumped(window.scrollY); }
+    }
+  }
+  const stage = grid.parentElement;
   const s0 = stage.getBoundingClientRect(), top0 = sec.getBoundingClientRect().top;
-  const first = anim ? { h: s0.height, rects: cards.map((c) => relTo(c, s0)) } : null;
+  const first = anim ? { h: s0.height, top: s0.top, rects: cards.map((c) => relTo(c, s0)) } : null;
   const bv = bigEl(sec, cards);
   big.sec = sec; big.cards = cards;
   sec.classList.add('is-big'); // shown first, so the chosen tab can be scrolled into view
-  bigSelect(k, false)();
+  bigSelect(k, false, true)();
   keepTop(sec, top0, bv);
   if (anim) flipOpen(stage, bv, cards, k, first);
   if (o.focus !== false) bv.querySelector('.bv-box').focus({ preventScroll: true });
+  if (from && o.reveal !== false) { if (anim) setTimeout(() => revealBig(sec), MOVE + 20); else revealBig(sec); }
 }
-function bigClose(o = {}) { // o.animate (default true), o.focus (default true: back to the card that was open)
+function bigClose(o = {}) { // o.animate (default true), o.focus (default true: back to the card that was open), o.keep (default true: the section stays put)
   const sec = big.sec; if (!sec) return;
   const bv = sec.querySelector('.bigview'), box = bv.querySelector('.bv-box'), stage = bv.parentElement, cards = big.cards, k = big.i, card = cards[k];
   const anim = o.animate !== false && !reduced() && !!card.animate;
@@ -8296,7 +8706,7 @@ function bigClose(o = {}) { // o.animate (default true), o.focus (default true: 
   sec.classList.remove('is-big');
   box.querySelector('.bv-doc').replaceChildren();
   fitCards(stage);
-  keepTop(sec, top0, null);
+  if (o.keep !== false) { noAnchor(anim ? MOVE : 0); keepTop(sec, top0, null); }
   if (anim) flipClose(stage, cards, k, first);
   if (o.focus !== false) (card.querySelector('.ccard-btn') || card).focus({ preventScroll: true }); // the section stays where it is, as when it opened
 }
@@ -8308,6 +8718,44 @@ function bigSwitch(k, o = {}) { // to card k of the open section; false at the e
   return true;
 }
 const drawerOpen = () => !sidebar.classList.contains('-translate-x-full') && !isDesktop();
+// The section nav's bottom: below it the page shows. keepTop and the glide put a tab row 8 px under it
+const barsFloor = () => { const nav = document.querySelector('.secnav'); return nav ? nav.getBoundingClientRect().bottom : 0; };
+// …and where it will be once the title bar has gone (away) or come back: the nav sticks at the top inset, or 3.5rem below it
+function barsFloorFor(away) {
+  const nav = document.querySelector('.secnav'); if (!nav) return 0;
+  const cap = document.querySelector('.sb-cap'), sat = cap ? cap.getBoundingClientRect().height : 0;
+  return sat + (isDesktop() || away ? 0 : 3.5 * parseFloat(getComputedStyle(document.documentElement).fontSize)) + nav.offsetHeight;
+}
+function whenStill(cb, max = 1600) { // once the page has stopped moving (a smooth glide's end), or after max ms
+  let last = NaN, same = 0; const t0 = performance.now();
+  const tick = () => { const y = window.scrollY; same = y === last ? same + 1 : 0; last = y; if (same >= 4 || performance.now() - t0 > max) cb(); else requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}
+function noAnchor(ms) { // the browser's scroll anchoring off for ms (and a little more): our own motions keep the page in place
+  document.documentElement.classList.add('no-anchor');
+  clearTimeout(noAnchor.t); noAnchor.t = setTimeout(() => document.documentElement.classList.remove('no-anchor'), ms + 80);
+}
+function ringBox(box) { // the accent ring: fades out over a second; with reduced motion still, for 1.2 s
+  box.classList.remove('la-ring'); void box.offsetWidth; box.classList.add('la-ring');
+  clearTimeout(box._ring);
+  box._ring = setTimeout(() => box.classList.remove('la-ring'), reduced() ? 1200 : 1100);
+}
+// A card opened in another section: once the motion is over, if its tab row or the top of its box is out of view, glide (jump, with
+// reduced motion) so the tab row sits just below the bars, then ring the box. It is the page's move: the tracker hears of it first, so
+// the title bar and back to top take the state the move ends in (a glide down sends the bar away) and don't react to its steps
+function revealBig(sec) {
+  if (big.sec !== sec) return;
+  const bv = sec.querySelector('.bigview'), box = bv.querySelector('.bv-box');
+  const t = bv.getBoundingClientRect().top, bt = box.getBoundingClientRect().top;
+  if (t >= barsFloor() - 1 && bt + 48 <= window.innerHeight) return; // in view: the page stays put
+  const still = reduced(), y0 = window.scrollY, max = document.documentElement.scrollHeight - window.innerHeight;
+  const down = t - barsFloor() - 8 > 0;
+  track.set(down && y0 + t > 80 && y0 + t - barsFloorFor(true) - 8 < max - 8); syncBars(); // at the page's end the bar comes back: it stays
+  const y = Math.max(0, Math.min(max, y0 + t - barsFloorFor(track.away) - 8));
+  if (Math.abs(y - y0) < 1) { ringBox(box); return; }
+  window.scrollTo({ top: y, behavior: still ? 'instant' : 'smooth' });
+  if (still) { track.jumped(window.scrollY); ringBox(box); } else whenStill(() => { if (big.sec === sec) ringBox(box); });
+}
 
 /* ---------- One scroll-direction tracker (LA.LAYOUT.tracker, as the study site's totop.js). After 24 px of scrolling down, past the first
    80 px, html.bar-away slides the title bar up (phones and tablets; the section nav moves up with it) and html.fab-away tucks the back-to-top
@@ -8345,10 +8793,12 @@ totop.addEventListener('click', () => {
 onTrack(); // where the page starts, so the first scroll has a direction
 // A glide made from code (a deep link, a section nav link): on phones and tablets the title bar goes before a glide downwards and comes back
 // before one upwards, so the glide works out its stop with the bars where they will be
+// A glide that ends at the page's end finds the title bar back there (the tracker brings it back at the end), so it keeps the bar, and its stop
+// leaves room for it: otherwise the bar came back over what the glide went to
 function barFor(el) {
   if (isDesktop()) return;
-  const y = window.scrollY + el.getBoundingClientRect().top;
-  track.set(y > window.scrollY + 1 && y > 80); syncBars();
+  const y = window.scrollY + el.getBoundingClientRect().top, end = document.documentElement.scrollHeight - window.innerHeight;
+  track.set(y > window.scrollY + 1 && y > 80 && y - barsFloorFor(true) - 16 < end - 8); syncBars();
 }
 const fullHead = '<div class="full-head" id="full"><h2>The full material</h2><p>The big idea, every rule, every question type, a worked example and practice.</p></div>';
 // The section nav marks the section on screen (aria-current) and keeps its link in view; clicks scroll without leaving the page
@@ -8391,6 +8841,7 @@ function initModule(main) {
     hold = k; mark(k); clearTimeout(holdT); clearTimeout(holdMax);
     holdT = setTimeout(release, 160); holdMax = setTimeout(release, 4000);
     if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+    typesetTo(el);
     barFor(el);
     el.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' });
     el.focus({ preventScroll: true });
@@ -8408,7 +8859,7 @@ function initModule(main) {
   };
 }
 
-LA.UI = { card, group, plural, pageHead, btnPrimary, btnGlass, svg, IC, typeset, esc, store, save, render, cardGrid, cardBtn, typeView, selectType, fitCards,
+LA.UI = { card, group, plural, pageHead, btnPrimary, btnGlass, svg, IC, typeset, typesetSteps: (el) => typesetPage(el, window.innerHeight), flush: typesetAll, esc, store, save, render, cardGrid, cardBtn, typeView, selectType, fitCards,
   big: { open: bigOpen, close: bigClose, show: bigSwitch, state: () => ({ sec: big.sec ? big.sec.id : null, i: big.i }) }, track };
 
 /* ---------- Practice problems ---------- */
@@ -8430,7 +8881,7 @@ function makeProblem(mid, only) {
   }
   return null;
 }
-function renderProblem(mid) {
+function renderProblem(mid, withPage) { // withPage: the page typesets it, in its turn
   const box = document.getElementById('prob-' + mid); if (!box) return;
   const p = current[mid];
   if (!p) { box.innerHTML = '<div class="rounded-xl warn p-4 text-sm">Could not make a problem just now. Press <strong>New problem</strong> again.</div>'; return; }
@@ -8439,12 +8890,12 @@ function renderProblem(mid) {
     '<details class="mt-2.5 rounded-xl tint overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-indigo-800 dark:text-indigo-300"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Answer</summary><div class="px-4 pb-4">' + p.answer + '</div></details>' +
     '<details class="mt-2 rounded-xl inset overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3"><ol class="steps">' + p.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' +
     '<p class="mt-2.5 text-xs text-zinc-600 dark:text-zinc-400 flex gap-1.5"><span class="text-emerald-700 dark:text-emerald-400 font-bold">✓</span><span>Self-checked from its own numbers: ' + p.check.notes.map(esc).join(' · ') + '.</span></p></div>';
-  typeset(box);
+  if (!withPage) { typesetTo(box); typeset(box); }
 }
-function newProblem(mid) {
+function newProblem(mid, withPage) {
   const only = store.ptype && store.ptype[mid] ? store.ptype[mid] : '';
   current[mid] = makeProblem(mid, gensOf(mid).includes(only) ? only : '');
-  renderProblem(mid);
+  renderProblem(mid, withPage);
 }
 
 function modulePage(id) {
@@ -8466,13 +8917,14 @@ function navButtons(m) {
 // A deep link lands on its card: a card of a grid opens in its section's big view, a question type is shown in its one-box view, any
 // <details> around a card opens; then it scrolls there and pulses once
 function goAnchor(el, inPage) { // inPage: a link on the same page, so the glide starts from where the reader is
+  typesetTo(el);
   let land = el, mark = el;
   if (el.matches('[data-card]') && el.closest('[data-cards]')) {
-    bigOpen(el, { animate: false, focus: false });
+    bigOpen(el, { animate: false, focus: false, reveal: false });
     land = el.closest('section').querySelector('.bigview'); mark = land.querySelector('.bv-box');
   } else {
-    if (el.tagName === 'DETAILS') el.open = true;
-    for (let p = el.parentElement; p; p = p.parentElement) if (p.tagName === 'DETAILS') p.open = true;
+    if (el.tagName === 'DETAILS') { el.open = true; texNow(el); }
+    for (let p = el.parentElement; p; p = p.parentElement) if (p.tagName === 'DETAILS') { p.open = true; texNow(p); }
     const tv = el.classList.contains('type-box') && el.closest('[data-tview]');
     if (tv && !tv.classList.contains('is-all')) selectType(tv, Array.from(tv.querySelectorAll('.type-box')).indexOf(el));
   }
@@ -8508,8 +8960,9 @@ function render() {
   main.classList.toggle('is-mod', r.page === 'module'); // a module page: wider from 1280 px, for its two columns
   main.innerHTML = html;
   document.title = title;
-  if (r.page === 'module' && C[r.id]) { if (!current[r.id]) newProblem(r.id); else renderProblem(r.id); }
-  typeset(main);
+  if (r.page === 'module' && C[r.id]) { if (!current[r.id]) newProblem(r.id, true); else renderProblem(r.id, true); }
+  if (r.page === 'module' || r.page === 'home') typesetPage(main, window.innerHeight * 1.5);
+  else { laterReset(); typeset(main); main.dataset.ready = '1'; }
   if (r.page === 'home' && LA.MAPUI) labCleanup = LA.MAPUI.init(main) || null;
   if (r.page === 'module' && C[r.id]) { labCleanup = initModule(main); watchCards(main); }
   if (r.page === 'lab' && labUI(r.id)) labCleanup = labUI(r.id).init(main) || null;
@@ -8624,6 +9077,7 @@ window.addEventListener('hashchange', render);
 let printDark = false;
 window.addEventListener('beforeprint', () => {
   printDark = document.documentElement.classList.contains('dark'); if (printDark) document.documentElement.classList.remove('dark');
+  typesetAll();
   document.documentElement.classList.add('is-print'); document.querySelectorAll('[data-tview]').forEach((tv) => refit(tv)); // every question type shows
 });
 window.addEventListener('afterprint', () => { if (printDark) document.documentElement.classList.add('dark'); printDark = false; document.documentElement.classList.remove('is-print'); });
@@ -8945,7 +9399,7 @@ UI.det = {
       if (!p.ok) { dBox.innerHTML = iBox.innerHTML = '<p class="text-sm">Fix the highlighted entr' + (p.errors.length > 1 ? 'ies' : 'y') + ' first.</p>'; return; }
       dBox.innerHTML = L.detReport(p.M, { method: S.method, line: S.line }).html;
       iBox.innerHTML = L.invReport(p.M).html;
-      U.typeset(dBox); U.typeset(iBox);
+      U.typeset([dBox, iBox]);
     };
     const runSoon = debounce(run, 300);
     const rebuild = () => { const tmp = document.createElement('div'); tmp.innerHTML = UI.det.html(); root.querySelector('#lab-dt').replaceWith(tmp.querySelector('#lab-dt')); U.typeset(root.querySelector('#lab-dt')); run(); };
@@ -9037,7 +9491,7 @@ const EXUI = LA.EXAMUI = {
   init(root) {
     let tick = 0;
     const paperEl = () => root.querySelector('#ex-paper');
-    const drawPaper = () => { paperEl().innerHTML = paperHTML(); U.typeset(paperEl()); };
+    const drawPaper = () => { paperEl().innerHTML = paperHTML(); U.typesetSteps(paperEl()); }; // a whole paper: its first screen at once, the rest in steps
     const drawSetup = () => { const b = root.querySelector('#ex-setup-body'); b.innerHTML = setupHTML(); U.typeset(b); };
     const finish = (timeUp) => {
       st.running = false; st.finished = true; st.timeUp = !!timeUp; clearInterval(tick); tick = 0;

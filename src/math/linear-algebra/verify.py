@@ -1340,6 +1340,81 @@ check("F14B [2]: a swap, a doubled row, an added multiple and 3A, on 50 random m
       and x['answer'] == [r'(1) $-5$', r'(2) $10$', r'(3) $5$', r'(4) $135$'])
 checked.add('F14B[2]')
 
+# Follow-up 15-A and 15-B (determinants: cofactor expansion, block triangular, row operations, (A B; B A) after a switch)
+def minor_of(A, i, j):
+    return [r[:j] + r[j + 1:] for k, r in enumerate(A) if k != i]
+x = fq('15', 0, '[1]')
+E = [[-2, -2, 2, 3], [3, 2, 2, -2], [0, -2, 0, -2], [2, -2, 3, 1]]
+m32, m34 = minor_of(E, 2, 1), minor_of(E, 2, 3)
+check("F15A [1]: the 4 x 4 is -90, by definition", vtex(E) in x['stem'] and cdet(E) == -90 and x['answer'] == [r'$-90$'])
+check("F15A [1]: along row 3, -(-2)|M32| - (-2)|M34| with the minors -15 and -30, as printed",
+      cdet(m32) == -15 and cdet(m34) == -30 and (-1) * -2 * cdet(m32) + (-1) * -2 * cdet(m34) == -90 and vtex(m32) in x['sol'] and vtex(m34) in x['sol']
+      and -2 * (2 + 6) - 2 * (3 + 4) + 3 * (9 - 4) == -15 and -2 * (6 + 4) + 2 * (9 - 4) + 2 * (-6 - 4) == -30
+      and r'-2(2+6)-2(3+4)+3(9-4)=-15' in x['sol'] and r'-2(6+4)+2(9-4)+2(-6-4)=-30' in x['sol'] and r'2\cdot(-15)+2\cdot(-30)=-30-60=-90' in x['sol'])
+checked.add('F15A[1]')
+x = fq('15', 0, '[2]')
+E2 = [[5, 2, 0, 0, 0], [3, 1, 0, 0, 0], [4, -2, 2, 0, 0], [1, 6, -3, 3, 1], [-2, 5, 7, 4, 2]]
+E3 = [[4, 4, 1, 5], [1, -1, -1, 3], [3, 3, 5, 2], [3, 5, -1, 5]]
+check("F15A [2](1): block lower triangular (2, 1, 2): zeros above the blocks, (5 - 6) * 2 * (6 - 4) = -4, by definition too",
+      vtex(E2) in x['parts'][0] and all(E2[i][j] == 0 for (a, b) in [(0, 2), (2, 3), (3, 5)] for i in range(a, b) for j in range(b, 5))
+      and cdet(E2) == -4 == (5 * 1 - 2 * 3) * 2 * (3 * 2 - 1 * 4) and r'(5-6)\cdot2\cdot(6-4)=-4' in x['sol'] and x['answer'][0] == r'(1) $-4$')
+R3 = [[a - 4 * b for a, b in zip(E3[0], E3[1])], E3[1], [a - 3 * b for a, b in zip(E3[2], E3[1])], [a - 3 * b for a, b in zip(E3[3], E3[1])]]
+m3 = [r[1:] for k, r in enumerate(R3) if k != 1]
+check("F15A [2](2): row 1 - 4 row 2, row 3 - 3 row 2, row 4 - 3 row 2 as printed; -|3 x 3| = -60, by definition too",
+      vtex(E3) in x['parts'][1] and R3 == [[0, 8, 5, -7], [1, -1, -1, 3], [0, 6, 8, -7], [0, 8, 2, -4]] and vtex(R3) in x['sol'] and vtex(m3) in x['sol']
+      and cdet(E3) == cdet(R3) == -60 == -cdet(m3) and 8 * (-32 + 14) - 5 * (-24 + 56) - 7 * (12 - 64) == 60 == -144 - 160 + 364
+      and 8 * (8 * -4 - (-7) * 2) == 8 * (-32 + 14) and 6 * -4 - (-7) * 8 == -24 + 56 and 6 * 2 - 8 * 8 == 12 - 64 and x['answer'][1] == r'(2) $-60$')
+checked.add('F15A[2]')
+x = fq('15', 0, '[3]')
+A3 = [[2, 1, -1], [0, 3, 2], [1, -2, 1]]; B3 = [[1, -1, 2], [3, 0, 1], [-1, 2, 0]]
+MM = [A3[i] + B3[i] for i in range(3)] + [B3[i] + A3[i] for i in range(3)]
+sw = [2, 1, 0, 3, 4, 5]
+S = [[MM[i][j] for j in sw] for i in sw]
+ApB = [[a + b for a, b in zip(r, q)] for r, q in zip(A3, B3)]; AmB = [[a - b for a, b in zip(r, q)] for r, q in zip(A3, B3)]
+check("F15A [3]: the printed 6 x 6 is (A B; B A) with rows 1, 3 and columns 1, 3 switched; -9 by definition",
+      vtex(S) in x['stem'] and vtex(MM) in x['sol'] and cdet(S) == cdet(MM) == -9 and tex(M(A3)) in x['sol'] and tex(M(B3)) in x['sol'] and x['answer'] == [r'$-9$'])
+check("F15A [3]: |A + B| = 9 and |A - B| = -1 as printed, and 9 * (-1) = -9",
+      tex(M(ApB)) in x['sol'] and tex(M(AmB)) in x['sol'] and cdet(ApB) == 9 == 3 * 3 - 0 * 3 and cdet(AmB) == -1 == 1 * (3 + 4) - 2 * (-3 - 2) - 3 * (12 - 6)
+      and r'1(3+4)-2(-3-2)-3(12-6)=7+10-18=-1' in x['sol'] and r'9\cdot(-1)=-9' in x['sol'])
+_r.seed(15)
+ok = True
+for _ in range(30):
+    a = [[_r.randint(-4, 4) for _ in range(3)] for _ in range(3)]; b = [[_r.randint(-4, 4) for _ in range(3)] for _ in range(3)]
+    big = [a[i] + b[i] for i in range(3)] + [b[i] + a[i] for i in range(3)]
+    ok = ok and cdet(big) == cdet([[u + v for u, v in zip(r, q)] for r, q in zip(a, b)]) * cdet([[u - v for u, v in zip(r, q)] for r, q in zip(a, b)])
+check("F15A [3]: |(A B; B A)| = |A + B| |A - B| on 30 random pairs of 3 x 3 matrices", ok)
+checked.add('F15A[3]')
+x = fq('15', 1, '[1]')
+D = [[[-2, 3, -2, -2], [-2, 0, -1, -1], [4, 0, 3, 4], [1, 3, 3, -1]], [[2, 3, 1, 4], [1, 4, -2, 5], [0, 0, 3, -1], [0, 0, 2, 1]], [[1, 2, 0, 1], [3, 4, 1, 1], [0, 1, 1, 2], [1, 1, 3, 4]]]
+want = [-45, 25, -7]
+for k in range(3):
+    check(f"F15B [1]({k + 1}): the determinant is {want[k]}, by definition", vtex(D[k]) in x['parts'][k] and cdet(D[k]) == want[k] and x['answer'][k] == f'({k + 1}) ${want[k]}$')
+m12, m42 = minor_of(D[0], 0, 1), minor_of(D[0], 3, 1)
+check("F15B [1](1): along column 2, -3 * 13 + 3 * (-2) = -45; with every sign + it would be 33",
+      cdet(m12) == 13 and cdet(m42) == -2 and vtex(m12) in x['sol'] and vtex(m42) in x['sol'] and -3 * 13 + 3 * -2 == -45 and 3 * 13 + 3 * -2 == 33 == 39 - 6
+      and r'-3\cdot13+3\cdot(-2)=-45' in x['sol'] and r'$39-6=33$' in x['sol'])
+check("F15B [1](2): block upper triangular: (8 - 3)(3 + 2) = 25, while the main diagonal gives 24", all(D[1][i][j] == 0 for i in (2, 3) for j in (0, 1))
+      and (2 * 4 - 3 * 1) * (3 * 1 - (-1) * 2) == 25 and 2 * 4 * 3 * 1 == 24 and D[1][1][0] != 0 and r'(8-3)(3+2)=25' in x['sol'])
+Aa, Bb = [[1, 2], [3, 4]], [[0, 1], [1, 1]]
+check("F15B [1](3): (A B; B A) with A = (1 2; 3 4) and B = (0 1; 1 1): (5 - 12)(3 - 2) = -7, while |A|^2 - |B|^2 = 3",
+      D[2] == [Aa[i] + Bb[i] for i in range(2)] + [Bb[i] + Aa[i] for i in range(2)] and tex(M(Aa)) in x['sol'] and tex(M(Bb)) in x['sol']
+      and (1 * 5 - 3 * 4) * (1 * 3 - 1 * 2) == -7 and cdet(Aa) ** 2 - cdet(Bb) ** 2 == 3 and r'(5-12)(3-2)=-7' in x['sol'] and r'4-1=3' in x['sol'])
+checked.add('F15B[1]')
+x = fq('15', 1, '[2]')
+_r.seed(151)
+ok = True
+for _ in range(20):
+    A = [[_r.randint(-3, 3) for _ in range(6)] for _ in range(6)]
+    d = cdet(A)
+    s1 = [A[i] for i in (0, 4, 2, 3, 1, 5)]
+    s2 = [[r[j] for j in (0, 4, 2, 3, 1, 5)] for r in s1]
+    s3 = [A[i] for i in (1, 0, 3, 2, 4, 5)]
+    s4 = [A[5]] + A[:5]
+    ok = ok and cdet(s1) == -d and cdet(s2) == d and cdet(s3) == d and cdet(s4) == -d
+check("F15B [2]: a row swap, a row and the same column swap, two row swaps and the last row moved to the top, on 20 random 6 x 6 matrices; with |A| = 7: -7, 7, 7, -7", ok
+      and x['answer'] == [r'(1) $-7$', r'(2) $7$', r'(3) $7$', r'(4) $-7$'] and r'(-1)^5\cdot7=-7' in x['sol'])
+checked.add('F15B[2]')
+
 # ================= THE PARTS (14 Dec 2026): the Summary's new examples and the new practice problems =================
 def atex(A, k):
     """an augmented matrix as the page writes it: k columns, a bar, then the rest"""
