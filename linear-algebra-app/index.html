@@ -283,6 +283,10 @@
   .fade-in { animation: fade .3s var(--ease) both; }
   .tex-wait { visibility: hidden; } /* a part of the page whose maths isn't typeset yet (typesetPage): hidden, so raw TeX never shows */
   .sec-wait { content-visibility: auto; } /* a section waiting for its maths: skipped by layout and paint while off screen */
+  /* A page change fades (go(): a view transition). The old page and the new one cross-fade (the browser's own fade, which keeps what is
+     the same in both still: the bars, the sidebar), while the new page's sections fade in and rise as they always did: the content fades
+     out and the new one fades in */
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .32s; }
   @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
   /* A section reached by a deep link (#/m5/m5-rule-3) pulses its border once; it takes the focus without a ring */
@@ -629,6 +633,7 @@
     .btn-1, .btn-2, a.glass, button.glass, .mnode, .mnode-ic, .ov-world, .ov-world.is-anim, .ov-canvas.is-anim, .ov-wire, .ov-anchor, .ov-zbtn { transition: none; }
     .btn-1:hover, .btn-2:hover, a.glass:hover, a.glass:focus-visible, button.glass:hover, .mnode:hover, .mnode:focus-visible { transform: none; }
     .la-pulse { animation: none; border-color: var(--pulse); box-shadow: 0 0 0 1px var(--pulse); }
+    ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
     .bv-box.la-ring { animation: none; box-shadow: 0 0 0 2px var(--pulse), var(--card-shadow); }
     .ccard, .chiptab, .chiptab::before, .tab-nav, .bv-x, .cg-more::before { transition: none; }
     .ccard:hover { transform: none; }
@@ -8958,6 +8963,7 @@ function render() {
   } else html = pageHead('Not found', 'No such page', 'That address doesn’t match a page of this app.') + '<p class="mt-4"><a class="' + btnPrimary + '" href="#/">Go to the overview</a></p>';
   main.classList.toggle('is-wide', r.page === 'home'); // the map uses the whole width
   main.classList.toggle('is-mod', r.page === 'module'); // a module page: wider from 1280 px, for its two columns
+  main.dataset.route = location.hash; // the page drawn (a page change fades in after the address changes)
   main.innerHTML = html;
   document.title = title;
   if (r.page === 'module' && C[r.id]) { if (!current[r.id]) newProblem(r.id, true); else renderProblem(r.id, true); }
@@ -9072,7 +9078,20 @@ document.addEventListener('change', (e) => {
   store.ptype = store.ptype || {}; store.ptype[mid] = el.value; save();
   newProblem(mid);
 });
-window.addEventListener('hashchange', render);
+// A page change fades: the browser keeps a picture of the old page, builds the new one behind it, and cross-fades the two on the compositor
+// (a view transition), so nothing waits for the fade. html.vt marks the fade while it runs. Not with reduced motion, nor in a browser
+// without view transitions (Safari before 18): the new page's sections still fade in there, as before
+let vtRuns = 0;
+function go() {
+  if (typeof document.startViewTransition !== 'function' || reduced() || document.visibilityState === 'hidden') { render(); return; }
+  vtRuns++; rootEl.classList.add('vt');
+  // the bars end any slide first (a tap right after a scroll), so the picture of the old page never holds a bar half way
+  document.querySelectorAll('#topbar, .secnav').forEach((el) => el.getAnimations().forEach((a) => a.finish()));
+  const t = document.startViewTransition(render);
+  t.ready.catch(() => {}); // a page change during the fade skips it (the new page is drawn all the same): not an error
+  t.finished.catch(() => {}).then(() => { if (--vtRuns === 0) rootEl.classList.remove('vt'); });
+}
+window.addEventListener('hashchange', go);
 // Printing: dark ink on white in either theme. The print styles set the light tokens; this also takes off the dark: utilities while printing
 let printDark = false;
 window.addEventListener('beforeprint', () => {
