@@ -18,6 +18,9 @@
     var ios = window.navigator.standalone === true, app = ios || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
     if (app) document.documentElement.classList.add('is-app');
     if (ios) document.documentElement.classList.add('is-ios');
+    // a module page's colours (html[data-mod]) from the first paint, so a visit that starts on one never glides into them
+    var mod = /^#\/?(m[1-9])(?:\/|$)/.exec(location.hash || '');
+    if (mod) document.documentElement.setAttribute('data-mod', mod[1]);
   })();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
@@ -140,6 +143,55 @@
     --btn1-bg: #FAFAFA; --btn1-fg: #09090B; --btn1-hover: #FFFFFF;
     --btn2-bg: rgba(255, 255, 255, .03); --btn2-fg: #A1A1AA; --btn2-hover-fg: #F4F4F5; --btn2-line: rgba(255, 255, 255, .1); --btn2-line-hover: rgba(255, 255, 255, .24);
   }
+  /* ---------- Module colours. A module page (html[data-mod="m5"], set by render, and before the first paint from the address) has its own
+     accent (--ac) on its number badges, the open tab of its tab rows and its section icons (--ac-soft and --ac-line are its fill and edge
+     there), a faint tint of it in the page (--page) and a soft glow behind its title (#mod-glow, --glow). The bars, the cards, links and
+     everything else keep their colours. Other pages keep the neutral look: these values give the section icons exactly the look they had.
+     Light inks are Tailwind's 700 shades (amber, orange and cyan a little darker), dark inks the 300 shades: 4.6:1 or more against every
+     background they meet. A change of module glides (html.mod-glide, below) ---------- */
+  @property --ac { syntax: '<color>'; inherits: true; initial-value: #18181B; }
+  @property --ac-soft { syntax: '<color>'; inherits: true; initial-value: transparent; }
+  @property --ac-line { syntax: '<color>'; inherits: true; initial-value: transparent; }
+  html { --ac: var(--fg-strong); --ac-soft: var(--inset-bg); --ac-line: var(--line); --on-ac: #FFFFFF; --page: var(--bg); --glow: transparent; }
+  html.dark { --on-ac: #0B0B12; }
+  html[data-mod] { --ac-soft: rgb(var(--ac-rgb) / .08); --ac-line: rgb(var(--ac-rgb) / .3); --glow: rgb(var(--glow-rgb) / .1); }
+  html[data-mod="m1"] { --ac: #4338CA; --ac-rgb: 67 56 202; --page: #F8F9FD; --glow-rgb: 99 102 241; }   /* indigo */
+  html[data-mod="m2"] { --ac: #0F766E; --ac-rgb: 15 118 110; --page: #F5FAF9; --glow-rgb: 20 184 166; }  /* teal */
+  html[data-mod="m3"] { --ac: #AE4D00; --ac-rgb: 174 77 0; --page: #FCF8F5; --glow-rgb: 245 158 11; }    /* amber */
+  html[data-mod="m4"] { --ac: #BE123C; --ac-rgb: 190 18 60; --page: #FDF8F8; --glow-rgb: 244 63 94; }    /* rose */
+  html[data-mod="m5"] { --ac: #6D28D9; --ac-rgb: 109 40 217; --page: #F9F8FD; --glow-rgb: 139 92 246; }  /* violet */
+  html[data-mod="m6"] { --ac: #0369A1; --ac-rgb: 3 105 161; --page: #F5FAFD; --glow-rgb: 14 165 233; }   /* sky */
+  html[data-mod="m7"] { --ac: #BC3B00; --ac-rgb: 188 59 0; --page: #FDF8F6; --glow-rgb: 249 115 22; }    /* orange */
+  html[data-mod="m8"] { --ac: #A21CAF; --ac-rgb: 162 28 175; --page: #FBF8FB; --glow-rgb: 217 70 239; }  /* fuchsia */
+  html[data-mod="m9"] { --ac: #06718D; --ac-rgb: 6 113 141; --page: #F5FAFC; --glow-rgb: 6 182 212; }    /* cyan */
+  @media screen { /* print keeps the light inks, dark mode or not */
+    html.dark[data-mod] { --ac-soft: rgb(var(--ac-rgb) / .12); --ac-line: rgb(var(--ac-rgb) / .35); --glow: rgb(var(--glow-rgb) / .14); }
+    html.dark[data-mod="m1"] { --ac: #A5B4FC; --ac-rgb: 165 180 252; --page: #0A0B10; }
+    html.dark[data-mod="m2"] { --ac: #5EEAD4; --ac-rgb: 94 234 212; --page: #060D0B; }
+    html.dark[data-mod="m3"] { --ac: #FCD34D; --ac-rgb: 252 211 77; --page: #0E0A07; }
+    html.dark[data-mod="m4"] { --ac: #FDA4AF; --ac-rgb: 253 164 175; --page: #0F0909; }
+    html.dark[data-mod="m5"] { --ac: #C4B5FD; --ac-rgb: 196 181 253; --page: #0B0A0F; }
+    html.dark[data-mod="m6"] { --ac: #7DD3FC; --ac-rgb: 125 211 252; --page: #070C0F; }
+    html.dark[data-mod="m7"] { --ac: #FDBA74; --ac-rgb: 253 186 116; --page: #0F0A07; }
+    html.dark[data-mod="m8"] { --ac: #F0ABFC; --ac-rgb: 240 171 252; --page: #0D0A0E; }
+    html.dark[data-mod="m9"] { --ac: #67E8F9; --ac-rgb: 103 232 249; --page: #060C0E; }
+  }
+  /* The glow: a static gradient behind the module's title, from the top of the page to transparent before the section nav (--glow-h is
+     shorter than every module's header: check-page measures it). Behind everything, above the page's own colour; transparent elsewhere */
+  .pagewrap { position: relative; }
+  #mod-glow { position: absolute; z-index: -1; left: 0; right: 0; top: 0; height: 8rem; pointer-events: none; color: var(--glow);
+    background: radial-gradient(ellipse 85% 100% at 24% 0%, currentColor, color-mix(in srgb, currentColor 45%, transparent) 45%, transparent); }
+  @media (min-width: 640px) { #mod-glow { height: 8.5rem; } }
+  @media (min-width: 1024px) { #mod-glow { left: 18rem; height: 9rem; } } /* the content beside the sidebar */
+  /* A change of module glides: the page's tint and the glow over 0.6 s (transitions on two lasting elements), and the accents of the new
+     page from the old colours (--ac-from …, set by render) to the new ones (an animation on the few elements that carry them, never on the
+     whole page). A bit slower than the page's 0.32 s fade, so the content changes first and the colour settles just after. Theme switches
+     don't glide: only a change of module sets html.mod-glide, until the glide ends */
+  html.mod-glide body { transition: background-color .6s cubic-bezier(.45, 0, .25, 1); }
+  html.mod-glide #mod-glow { transition: color .6s cubic-bezier(.45, 0, .25, 1); }
+  html.mod-glide :is(.icon-chip, .core-n, .num-chip, .chiptab[aria-selected="true"]) { animation: ac-in .6s cubic-bezier(.45, 0, .25, 1); }
+  html.mod-glide .chiptab::before { transition: none; } /* the open tab's pill follows its tab's glide, not a transition of its own */
+  @keyframes ac-in { from { --ac: var(--ac-from); --ac-soft: var(--ac-soft-from); --ac-line: var(--ac-line-from); } }
   html { -webkit-text-size-adjust: 100%; }
   html.is-app { --sat: env(safe-area-inset-top, 0px); }
   html.is-app.is-ios { --sat: max(env(safe-area-inset-top, 0px), 24px); } /* iPadOS may report an inset of 0 under its 24 px status bar */
@@ -157,7 +209,7 @@
      about 56 px under its 24 px one): a solid cap in the bars' colour fills the inset, so the page never shows between the status
      bar and the bars. Above the bars, below the drawer and its scrim; no height in a browser */
   .sb-cap { position: fixed; top: 0; left: 0; right: 0; height: var(--sat); z-index: 35; background: rgb(var(--bar-rgb)); }
-  body { background: var(--bg); color: var(--fg); overflow-x: hidden; }
+  body { background: var(--page); color: var(--fg); overflow-x: hidden; } /* the page's colour: a module's faint tint, or --bg */
 
   /* Two inks: running text in --fg, headings, bold text and maths in --fg-strong.
      A box with its own text colour (amber notes, rose mistakes, indigo labels, buttons) passes that colour on instead. */
@@ -175,7 +227,7 @@
   .btn-2[aria-pressed="true"] { color: var(--fg-strong); border-color: var(--accent-line); }
   .btn-1:active, .btn-2:active { transform: none; }
   .btn-1:disabled, .btn-2:disabled { opacity: .55; cursor: not-allowed; transform: none; }
-  .icon-chip { background: var(--inset-bg); border: 1px solid var(--line); color: var(--fg-strong); }
+  .icon-chip { background: var(--ac-soft); border: 1px solid var(--ac-line); color: var(--ac); } /* a section's icon: neutral, or the module's accent */
   .logo-chip { background: var(--btn1-bg); color: var(--btn1-fg); }
 
   /* Surfaces: cards, bars, boxes inside cards, answer callouts, notes.
@@ -186,6 +238,9 @@
   a.glass:hover, a.glass:focus-visible, button.glass:hover { transform: translateY(-1px); box-shadow: var(--card-shadow-hover); }
   .glass-bar { background: var(--bar); border-color: var(--line); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); }
   #sidebar.glass-bar { background: var(--sidebar-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  /* The title bar is solid, like the section nav below it: a module page's glow and tint never show through it (a frosted bar took
+     their colour as they scrolled under it), and nothing is blurred on phones */
+  #topbar.glass-bar { background: rgb(var(--bar-rgb)); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .inset { background: var(--inset-bg); border: 1px solid var(--line); }
   .tint { background: var(--answer-bg); border: 1px solid var(--answer-line); box-shadow: var(--answer-glow); }
   .warn { background: var(--warn-bg); border: 1px solid var(--warn-line); }
@@ -459,8 +514,8 @@
   .core-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
   .core-list > li.core-item { margin: 0; padding: .875rem; }
   .core-item { min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .75rem; border-radius: 1rem; }
-  .core-n, .num-chip { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; flex: none; border-radius: .5rem; border: 1px solid var(--line-strong);
-    font-size: 12px; font-weight: 700; color: var(--fg-strong); font-variant-numeric: tabular-nums; }
+  .core-n, .num-chip { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; flex: none; border-radius: .5rem; border: 1px solid var(--ac-line);
+    background: var(--ac-soft); font-size: 12px; font-weight: 700; color: var(--ac); font-variant-numeric: tabular-nums; } /* number badges: the module's accent */
   .core-t, .sc-t { margin: .1rem 0 0; font-size: 15.5px; font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; }
   .sc-t { display: flex; align-items: center; gap: .5rem; margin: 0; }
   .core-l { margin: .25rem 0 0; }
@@ -547,11 +602,11 @@
     font-size: 13px; font-weight: 500; line-height: 1.2; color: var(--fg); white-space: nowrap; border-radius: 99px; transition: color .3s var(--ease); }
   .chiptab::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 99px; border: 1px solid var(--line); background: var(--btn2-bg); transition: background-color .3s var(--ease), border-color .3s var(--ease); }
   .chiptab:hover { color: var(--fg-strong); }
-  .chiptab[aria-selected="true"] { color: var(--accent-ink); }
-  .chiptab[aria-selected="true"]::before { background: var(--accent-soft); border-color: var(--accent-line); }
+  .chiptab[aria-selected="true"] { color: var(--ac); } /* the open tab: the module's accent (chip tabs are only on module pages) */
+  .chiptab[aria-selected="true"]::before { background: var(--ac-soft); border-color: var(--ac-line); }
   .chiptab-n { flex: none; display: grid; place-items: center; min-width: 1.375rem; height: 1.375rem; padding: 0 .3rem; border-radius: 99px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
     background: var(--inset-bg); color: var(--fg-strong); }
-  .chiptab[aria-selected="true"] .chiptab-n { background: var(--accent); color: var(--on-accent); }
+  .chiptab[aria-selected="true"] .chiptab-n { background: var(--ac); color: var(--on-ac); }
   .chiptab-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .chiptab-t .katex { font-size: 1em; }
   .chiptab:focus-visible { outline-offset: 1px; }
@@ -640,10 +695,13 @@
     .tab-row { scroll-behavior: auto; }
     #topbar, .secnav, #qz-bar, #ex-bar { transition: none; }
     .totop, .totop.show, html.fab-away .totop.show:not(:focus-visible) { transition: none; transform: none; }
+    html.mod-glide body, html.mod-glide #mod-glow { transition: none; } /* a change of module switches the colours at once */
+    html.mod-glide :is(.icon-chip, .core-n, .num-chip, .chiptab[aria-selected="true"]) { animation: none; }
   }
   /* Print: dark ink on white, in either theme; no shadows, no nav, the whole intro */
   @media print {
-    #sidebar, #topbar, #scrim, .no-print, .ov-zoom, .ov-top, .mmore, .sb-edge, .sb-cap { display: none !important; }
+    #sidebar, #topbar, #scrim, .no-print, .ov-zoom, .ov-top, .mmore, .sb-edge, .sb-cap, #mod-glow { display: none !important; }
+    html[data-mod] { --page: #FFFFFF; } /* no tint on paper; the accents print in their light inks */
     .lg\:pl-72 { padding-left: 0 !important; }
     :root, html.dark { color-scheme: light; --bg: #FFFFFF; --fg: #3F3F46; --fg-strong: #18181B; --fg-faint: #52525B; --line: rgba(0, 0, 0, .14); --line-strong: rgba(0, 0, 0, .24);
       --card: #FFFFFF; --card-line: rgba(0, 0, 0, .18); --well: #FFFFFF; --answer-well: #FFFFFF; --inset-bg: #FFFFFF; --answer-bg: #FFFFFF; --sub-bg: #FFFFFF; --node: #FFFFFF;
@@ -679,7 +737,8 @@
 <!-- Sidebar (fixed on desktop, a drawer on phones) -->
 <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-72 max-w-[86vw] -translate-x-full lg:translate-x-0 border-r glass-bar flex flex-col" aria-label="Contents"></aside>
 
-<div class="lg:pl-72 min-w-0">
+<div class="pagewrap lg:pl-72 min-w-0">
+  <div id="mod-glow" aria-hidden="true"></div>
   <main id="main" class="max-w-4xl mx-auto px-4 sm:px-6 pt-4 pb-10 lg:pt-6 min-w-0" tabindex="-1"></main>
   <footer class="max-w-4xl mx-auto px-4 sm:px-6 pb-8 text-xs text-zinc-600 dark:text-zinc-400">
     Unofficial study notes for CLA1 (Linear Algebra). Follows the terminology of Anton, <em>Elementary Linear Algebra</em>, in the course's exam notation. Every answer is exact: fractions and surds, never decimals.
@@ -8946,10 +9005,30 @@ function goAnchor(el, inPage) { // inPage: a link on the same page, so the glide
 }
 let labCleanup = null;
 const labUI = (id) => (LA.LABUI && LA.LABUI[id]) || null;
+// A module page's colours: html[data-mod] gives the page its accent, its tint and its glow (the CSS has them); other pages are neutral.
+// A change of module glides: html.mod-glide turns on the page's transitions and the accents' animation, which starts from the colours
+// read here before the change (--ac-from …), until the page's transition ends. Not on the first page of a visit, nor with reduced motion
+let glideTimer = 0, drawn = false;
+function endGlide() { clearTimeout(glideTimer); rootEl.classList.remove('mod-glide'); }
+function setMod(mod) {
+  if (mod === (rootEl.getAttribute('data-mod') || '')) return;
+  if (drawn && !reduced() && document.visibilityState !== 'hidden') {
+    // every read before any write: a write to <html> between two reads would have the old page's styles worked out again (0.4 s on a phone)
+    const cs = getComputedStyle(rootEl), from = ['--ac', '--ac-soft', '--ac-line'].map((p) => cs.getPropertyValue(p).trim());
+    ['--ac-from', '--ac-soft-from', '--ac-line-from'].forEach((p, i) => rootEl.style.setProperty(p, from[i]));
+    rootEl.classList.add('mod-glide');
+    clearTimeout(glideTimer); glideTimer = setTimeout(endGlide, 2000); // in case the transition never ends (a tab hidden meanwhile)
+  }
+  if (mod) rootEl.setAttribute('data-mod', mod); else rootEl.removeAttribute('data-mod');
+}
+document.body.addEventListener('transitionend', (e) => { // the page's colour arrived, and no newer glide runs
+  if (e.target === document.body && e.propertyName === 'background-color' && !document.body.getAnimations().length) endGlide();
+});
 function render() {
   if (labCleanup) { try { labCleanup(); } catch (e) { /* the lab is gone anyway */ } labCleanup = null; }
   big.sec = null; big.cards = []; // a new page: no big view open
   const r = LA.ROUTE.parse(location.hash), main = $('#main');
+  setMod(r.page === 'module' ? r.id : '');
   let html, title = 'CLA1 Linear Algebra · Study app';
   if (r.page === 'home') html = homePage();
   else if (r.page === 'module') { const m = MODS.find((x) => x.id === r.id); html = modulePage(r.id); title = m.n + '. ' + m.title + ' · CLA1 Linear Algebra'; }
@@ -8979,6 +9058,7 @@ function render() {
   const target = r.page === 'module' && r.anchor ? document.getElementById(r.anchor) : null;
   if (target && main.contains(target)) goAnchor(target);
   else { window.scrollTo(0, 0); main.focus({ preventScroll: true }); }
+  drawn = true;
 }
 
 /* ---------- Events ---------- */
