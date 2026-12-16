@@ -868,6 +868,140 @@ def('c-44', 360, 205, 'Block of mass M on a rough horizontal table, tied by a st
   def('f20-engine', 290, 214, 'A heat engine: heat Q_H flows from a hot reservoir at T_H into the engine, which does work W and gives heat Q_L to a cold reservoir at T_L', '', s);
 }
 
+// ===== the final: shared shapes for standing waves =====
+// a wall at x from y1 to y2, hatched on the side `dir` (-1 left, +1 right)
+const wallAt = (x, y1, y2, dir = -1) => {
+  let s = line(x, y1, x, y2);
+  for (let yy = y1 + 4; yy <= y2 - 6; yy += 9) s += line(x, yy, x + dir * 8, yy + 7, 'thin soft');
+  return s;
+};
+// A string clamped at both ends in its n-th harmonic: the two extreme shapes (solid and dashed), the nodes as dots,
+// optionally a down arrow over each node and labels; the length L (or `dimLabel`) is marked below.
+function stringMode(n, { w = 300, arrows = false, dimLabel = '{L}', labels = true, amp = 26 } = {}) {
+  const x0 = 34, x1 = w - 34, y = arrows ? 92 : 62, Lp = x1 - x0;
+  const env = (sgn) => { const pts = []; for (let i = 0; i <= 160; i++) { const u = i / 160; pts.push([x0 + u * Lp, y - sgn * amp * Math.sin(n * Math.PI * u)]); } return pts; };
+  let s = poly(env(1), 'vel') + poly(env(-1), 'vel dash');
+  for (const [xx, dir] of [[x0, -1], [x1, 1]]) s += wallAt(xx, y - 34, y + 34, dir);
+  for (let i = 0; i <= n; i++) s += circ(x0 + (i * Lp) / n, y, 3.4, 'pt');
+  if (arrows) for (let i = 0; i <= n; i++) { const xx = x0 + (i * Lp) / n; s += arrow(xx, y - 66, xx, y - 10, 'acc') + T(xx, y - 72, 'node', { c: 'ts' }); }
+  else if (labels) {
+    s += T(x0 + Lp / (2 * n), y - amp - 8, 'antinode', { c: 'ts' });
+    if (n > 1) s += T(x0 + Lp / n, y + amp + 4, 'node', { c: 'ts' });
+  }
+  s += dim(x0, y + 50, x1, y + 50, dimLabel, { dy: 16 });
+  return s;
+}
+// A tube of length L in its n-th harmonic, open at both ends or closed at the left end (a thick wall): the air's
+// displacement amplitude along the tube (solid and dashed: the two extremes), with N at the nodes and A at the antinodes.
+function tubeMode(n, closed, { w = 300 } = {}) {
+  const x0 = 58, x1 = w - 46, y = 58, H = 32, A = 26, Lp = x1 - x0;
+  const f = (u) => (closed ? Math.sin((n * Math.PI * u) / 2) : Math.cos(n * Math.PI * u));
+  let s = line(x0, y - H, x1, y - H) + line(x0, y + H, x1, y + H);
+  if (closed) s += line(x0, y - H - 5, x0, y + H + 5, 'given');
+  const env = (sgn) => { const pts = []; for (let i = 0; i <= 160; i++) { const u = i / 160; pts.push([x0 + u * Lp, y - sgn * A * f(u)]); } return pts; };
+  s += poly(env(1), 'vel') + poly(env(-1), 'vel dash');
+  // nodes and antinodes of the displacement
+  const marks = [];
+  const k = closed ? n / 2 : n; // f(u) = cos(kπu) or sin(kπu)
+  for (let j = 0; j <= 2 * k + 1e-9; j++) {
+    const u = j / (2 * k);
+    if (u > 1 + 1e-9) break;
+    const isNode = closed ? j % 2 === 0 : j % 2 === 1;
+    marks.push([u, isNode]);
+  }
+  for (const [u, isNode] of marks) s += T(x0 + u * Lp, y + H + 17, isNode ? 'N' : 'A', { c: 'ts tb' });
+  s += T(x0 - 6, y + 5, closed ? 'closed' : 'open', { anchor: 'end', c: 'ts' }) + T(x1 + 6, y + 5, 'open', { anchor: 'start', c: 'ts' });
+  s += dim(x0, y + H + 32, x1, y + H + 32, '{L}', { dy: 16 });
+  return s;
+}
+
+// ===== Exercise Day 4 (the final; locked: these drawings only travel in physics/final/locked.json) =====
+{ // 1.2: a block on a spring, the x axis's origin at the spring's free end when it is relaxed
+  const y = 100, w0 = 28, e0 = 156;
+  let s = ground(w0, 300, y) + wallAt(w0, y - 70, y);
+  s += spring(w0, e0, y - 20, { coils: 7, amp: 9 }) + box(e0 + 22, y - 20, 44, 40, '{m}');
+  s += T((w0 + e0) / 2, y - 40, '{k}', { c: 'ts' });
+  s += arrow(48, y + 28, 292, y + 28, 'ink', { head: 8, wide: 3.8 }) + T(298, y + 33, '{x}', { anchor: 'start' });
+  s += line(e0, y - 52, e0, y + 34, 'thin dot') + T(e0, y + 50, '0', { c: 'ts' });
+  def('d4-12', 320, 160, 'A block of mass m on the floor, joined to a wall by a spring of spring constant k; the x axis runs along the spring, with x = 0 at the free end of the relaxed spring', 'Figure 1-2', s);
+}
+{ // 1.3: two equal masses between two walls, joined by springs k1, k2, k1
+  const y = 70, fl = 92, W1 = 26, W2 = 374, m1 = 144, m2 = 256, hw = 22;
+  let s = ground(W1, W2, fl) + wallAt(W1, y - 40, fl, -1) + wallAt(W2, y - 40, fl, 1);
+  s += spring(W1, m1 - hw, y, { coils: 6, amp: 8 }) + spring(m1 + hw, m2 - hw, y, { coils: 5, amp: 8 }) + spring(m2 + hw, W2, y, { coils: 6, amp: 8 });
+  s += box(m1, y + 1, 2 * hw, 42, '{m}') + box(m2, y + 1, 2 * hw, 42, '{m}');
+  s += T((W1 + m1 - hw) / 2, y - 18, '{k_1}', { c: 'ts' }) + T(200, y - 18, '{k_2}', { c: 'ts' }) + T((m2 + hw + W2) / 2, y - 18, '{k_1}', { c: 'ts' });
+  for (const [xm, lab] of [[m1, '{x_1}'], [m2, '{x_2}']]) {
+    s += line(xm, fl + 4, xm, fl + 36, 'thin dot') + arrow(xm, fl + 28, xm + 44, fl + 28, 'vel') + T(xm + 50, fl + 33, lab, { anchor: 'start', c: 'vel-t' });
+  }
+  s += T(200, fl + 56, '{x_1}, {x_2}: displacements from equilibrium', { c: 'ts' });
+  def('d4-13', 400, 160, 'Two blocks of mass m between two walls: wall, spring k1, block 1, spring k2, block 2, spring k1, wall; x1 and x2 are the displacements of the blocks from their equilibrium positions', 'Figure 1-3', s);
+}
+// answers
+def('d4-011', 300, 140, 'Answer: a string fixed at both ends in its third harmonic: three loops between the two ends, with nodes at the ends and at one third and two thirds of L', 'Third harmonic: three loops, λ = 2L/3', stringMode(3));
+def('d4-014', 300, 140, 'Answer: an open tube in its first harmonic: displacement antinodes at both open ends and one node in the middle', 'Open tube, first harmonic: L = λ/2', tubeMode(1, false));
+def('d4-015', 300, 140, 'Answer: an open tube in its third harmonic: antinodes at both ends, three nodes and two more antinodes between', 'Open tube, third harmonic: L = 3λ/2', tubeMode(3, false));
+def('d4-016', 300, 140, 'Answer: a tube closed at the left end in its first harmonic: a displacement node at the closed end and an antinode at the open end', 'Closed tube, first harmonic: L = λ/4', tubeMode(1, true));
+def('d4-017', 300, 140, 'Answer: a tube closed at the left end in its third harmonic: nodes at the closed end and two thirds of the way along, antinodes at one third and at the open end', 'Closed tube, third harmonic: L = 3λ/4', tubeMode(3, true));
+{ // 1.2 (2-3-3): the amplitude of the undamped driven block against ω2/ω0
+  const pts1 = [], pts2 = [];
+  for (let i = 0; i <= 200; i++) { const r = (0.93 * i) / 200; pts1.push([r, 1 / (1 - r * r)]); }
+  for (let i = 0; i <= 200; i++) { const r = 1.07 + (1.13 * i) / 200; pts2.push([r, 1 / (r * r - 1)]); }
+  const g = plot({ w: 320, h: 230, xr: [0, 2.6], yr: [0, 7.5], xt: 0.5, yt: 1, xlab: '{ω_2}/{ω_0}', ylab: '|{X}| / ({F_0}/{k})', ynums: true,
+    lines: [{ pts: pts1, c: 'ans' }, { pts: pts2, c: 'ans' }, { pts: [[1, 0], [1, 7.4]], c: 'dash soft' }],
+    dots: [[0, 1]], notes: [{ x: 0.55, y: 5.6, s: 'in phase', dx: 0 }, { x: 1.75, y: 3.2, s: 'opposite phase' }, { x: 1, y: 7.4, s: 'resonance', dx: 6, dy: 0, anchor: 'start' }], L: 40, R: 46 });
+  def('d4-1233', 320, 230, 'Answer: the amplitude |X| in units of F0/k against ω2/ω0: it starts at 1, rises without limit as ω2/ω0 approaches 1 (resonance), and beyond 1 falls toward zero; below 1 the block moves in phase with the force, above 1 in opposite phase', 'The amplitude against ω₂/ω₀ (no damping)', g.s);
+}
+{ // 2.4 (c): the standing wave y'' = 2 y_m sin kx cos ωt at several times
+  const curve = (c) => { const pts = []; for (let i = 0; i <= 240; i++) { const x = (2 * i) / 240; pts.push([x, 2 * c * Math.sin(2 * Math.PI * x)]); } return pts; };
+  const g = plot({ w: 330, h: 230, xr: [0, 2.35], yr: [-2.9, 2.6], xt: 0.5, yt: 1, xlab: '{x}', ylab: '{y″}/{y_m}', xnums: false,
+    lines: [{ pts: curve(1), c: 'ans' }, { pts: curve(-1), c: 'ans dash' }, { pts: curve(0.5), c: 'thin soft' }, { pts: curve(-0.5), c: 'thin soft' }],
+    dots: [[0, 0], [0.5, 0], [1, 0], [1.5, 0], [2, 0]],
+    notes: [['{λ}/2', 0.5], ['{λ}', 1], ['3{λ}/2', 1.5], ['2{λ}', 2]].map(([t, x]) => ({ x, y: -2.6, s: t, dy: 4 })), L: 42, R: 36 });
+  def('d4-24c', 330, 220, 'Answer: the resultant wave against x at several times: sine shapes of amplitude 2 ym sin kx that never move along x; the nodes at x = 0, λ/2, λ, 3λ/2 and 2λ stay still, and the points halfway between swing between +2ym and −2ym', 'The standing wave y″ at several times (solid: cos ωt = 1, dashed: cos ωt = −1)', g.s);
+}
+def('d4-25a', 300, 140, 'Answer: a string between two clamps in its fundamental mode: one loop, nodes at the two clamps and an antinode in the middle; L is half a wavelength', 'Fundamental: one loop, L = λ/2', stringMode(1, { dimLabel: '{L} = {λ}/2' }));
+def('d4-25b', 300, 170, 'Answer: the string in its third harmonic, three loops, with a down arrow over each of its four nodes: the two clamps and the points at one third and two thirds of L', 'Third harmonic, with an arrow (↓) over each node', stringMode(3, { arrows: true, dimLabel: '{L} = 3{λ}/2' }));
+
+// ===== the final: Practice Sets A and B (public) =====
+{ // A4: a wall, a spring, block 1, a spring, block 2 with a free side
+  const y = 70, fl = 92, W1 = 26, m1 = 150, m2 = 284, hw = 22;
+  let s = ground(W1, 360, fl) + wallAt(W1, y - 40, fl, -1);
+  s += spring(W1, m1 - hw, y, { coils: 6, amp: 8 }) + spring(m1 + hw, m2 - hw, y, { coils: 6, amp: 8 });
+  s += box(m1, y + 1, 2 * hw, 42, '{m}') + box(m2, y + 1, 2 * hw, 42, '{m}');
+  s += T((W1 + m1 - hw) / 2, y - 18, '{k}', { c: 'ts' }) + T((m1 + m2) / 2, y - 18, '{k}', { c: 'ts' });
+  s += T(m1, y - 30, '1', { c: 'ts tb' }) + T(m2, y - 30, '2', { c: 'ts tb' }) + T(m2 + hw + 8, y + 5, 'free', { anchor: 'start', c: 'ts' });
+  for (const [xm, lab] of [[m1, '{x_1}'], [m2, '{x_2}']]) s += line(xm, fl + 4, xm, fl + 36, 'thin dot') + arrow(xm, fl + 28, xm + 44, fl + 28, 'vel') + T(xm + 50, fl + 33, lab, { anchor: 'start', c: 'vel-t' });
+  def('fa-4', 380, 140, 'A wall, a spring of constant k, block 1 of mass m, a second spring k, and block 2 of mass m whose other side is free, on a frictionless floor; x1 and x2 are their displacements from equilibrium', 'Figure A4', s);
+}
+{ // A7 (answer): the standing wave 0.040 sin(4πx) cos(80πt) at t = 0 and t = 1/240 s
+  const curve = (a) => { const pts = []; for (let i = 0; i <= 200; i++) { const x = (0.5 * i) / 200; pts.push([x, a * Math.sin(4 * Math.PI * x)]); } return pts; };
+  const g = plot({ w: 320, h: 210, xr: [0, 0.56], yr: [-5, 5], xt: 0.125, yt: 2, xlab: '{x} [m]', ylab: '{y} [cm]', xnums: false,
+    lines: [{ pts: curve(4), c: 'ans' }, { pts: curve(2), c: 'ans dash' }], dots: [[0, 0], [0.25, 0], [0.5, 0]],
+    notes: [{ x: 0.25, y: -4.6, s: '0.25' }, { x: 0.5, y: -4.6, s: '0.50' }], L: 40, R: 40 });
+  def('fa-7', 320, 210, 'Answer: the string from x = 0 to 0.50 m: at t = 0 a sine of amplitude 4.0 cm with nodes at 0, 0.25 and 0.50 m (solid); at t = 1/240 s the same shape at half the height, 2.0 cm (dashed)', 'Answer to 7-5: the string at t = 0 (solid) and t = 1/240 s (dashed)', g.s);
+}
+def('fa-8', 300, 140, 'Answer: the string of length 0.60 m in its third harmonic: three loops, nodes at 0, 0.20, 0.40 and 0.60 m', 'Answer to 8-3: nodes every 0.20 m', stringMode(3, { dimLabel: '0.60 m', labels: false }));
+{ // B1: a block hanging from a vertical spring, pulled down from equilibrium
+  const x = 120, top = 24;
+  let s = ground(70, 170, top, { up: true }) + vspring(x, top, 112, { coils: 6, amp: 10 }) + box(x, 132, 46, 40, '{m}');
+  s += line(x - 60, 132, x + 70, 132, 'thin dash') + T(x + 74, 136, 'equilibrium', { anchor: 'start', c: 'ts' });
+  s += box(x, 182, 46, 40, '', 0, 'body ghost') + T(x + 74, 186, 'released, 0.050 m lower', { anchor: 'start', c: 'ts' });
+  s += arrow(x - 46, 132, x - 46, 206, 'ink', { head: 8, wide: 3.8 }) + T(x - 52, 206, '{y}', { anchor: 'end' });
+  s += T(x + 18, 70, '{k}', { anchor: 'start', c: 'ts' });
+  def('fb-1', 320, 220, 'A block of mass m hanging from a vertical spring of constant k fixed to a ceiling; y is measured downward from the equilibrium position, and the block is released 0.050 m below it', 'Figure B1', s);
+}
+{ // B4: a wall, k, block, k_c, block, k, wall
+  const y = 70, fl = 92, W1 = 26, W2 = 374, m1 = 144, m2 = 256, hw = 22;
+  let s = ground(W1, W2, fl) + wallAt(W1, y - 40, fl, -1) + wallAt(W2, y - 40, fl, 1);
+  s += spring(W1, m1 - hw, y, { coils: 6, amp: 8 }) + spring(m1 + hw, m2 - hw, y, { coils: 4, amp: 6 }) + spring(m2 + hw, W2, y, { coils: 6, amp: 8 });
+  s += box(m1, y + 1, 2 * hw, 42, '{m}') + box(m2, y + 1, 2 * hw, 42, '{m}');
+  s += T((W1 + m1 - hw) / 2, y - 18, '{k}', { c: 'ts' }) + T(200, y - 18, '{k_c}', { c: 'ts' }) + T((m2 + hw + W2) / 2, y - 18, '{k}', { c: 'ts' });
+  s += T(m1, fl + 22, 'block 1', { c: 'ts' }) + T(m2, fl + 22, 'block 2', { c: 'ts' });
+  def('fb-4', 400, 124, 'Two blocks of mass m between two walls: wall, spring k, block 1, a weaker coupling spring k_c, block 2, spring k, wall', 'Figure B4', s);
+}
+def('fb-7', 300, 140, 'Answer: the string of length 1.5 m in its fourth harmonic: four loops, five nodes counting the ends, at 0, 0.375, 0.75, 1.125 and 1.5 m', 'Answer to 7-3: four loops, five nodes', stringMode(4, { dimLabel: '1.5 m', labels: false }));
+
 export const FIGS = F;
 export const figHTML = (id) => {
   const f = F[id];

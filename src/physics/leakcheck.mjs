@@ -1,5 +1,6 @@
 // Safety net for the public site, like src/math/leakcheck.mjs: fails if a formula, sentence, figure or problem id that
-// exists only in the private exercise-day sheets or past midterms appears on a public Physics page (physics/index.html and the exam
+// exists only in the private exercise-day sheets (exercises.mjs for the midterm, exercises-<page>.mjs for the other
+// pages) or past midterms appears on a public Physics page (physics/index.html and the exam
 // pages, physics/<exam>/index.html, with their lazy tabs and search index). Wording the public sources (practice sets,
 // summary, formulas) share on purpose is not counted. Needs the private sources: run `node src/physics/build.mjs open` first.
 //   node src/physics/leakcheck.mjs
@@ -12,7 +13,13 @@ const SRC = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(SRC, '..', '..');
 const file = path.join(SRC, 'private', 'exercises.mjs');
 if (!fs.existsSync(file)) { console.error('error: src/physics/private/exercises.mjs is missing; run `node src/physics/build.mjs open` first.'); process.exit(1); }
-const { exercises } = await import(pathToFileURL(file).href);
+const { exercises: midEx } = await import(pathToFileURL(file).href);
+// every other page's exercise days: private/exercises-<page>.mjs
+const more = [];
+for (const f of fs.readdirSync(path.join(SRC, 'private')).filter((n) => /^exercises-[\w-]+\.mjs$/.test(n)).sort()) {
+  more.push(...(await import(pathToFileURL(path.join(SRC, 'private', f)).href)).exercises);
+}
+const exercises = [...midEx, ...more];
 const pastFile = path.join(SRC, 'private', 'past.mjs');
 const past = fs.existsSync(pastFile) ? (await import(pathToFileURL(pastFile).href)).past : [];
 const PHYS = path.join(ROOT, 'physics');
@@ -28,9 +35,10 @@ for (const f of [path.join('physics', 'index.html'), ...exams]) {
   index += (page.match(/<script type="application\/json" id="search-index">([\s\S]*?)<\/script>/) || [, '[]'])[1];
 }
 // the public sources: a textbook formula they print on purpose (v²/r, f_k = μ_k mg, a phase of π/2) is not a leak; the
-// final page's Summary, Formulas and chapters count too (since 14 Nov), but no page's Practice or mocks
+// final page's Summary, Formulas and chapters count too (since 14 Nov), and its practice sets (since 16 Dec, like the
+// midterm's), but no page's Practice or mocks
 const shared = [...['quizzes.mjs', 'summary.mjs', 'formulas.mjs', 'content.mjs', 'build.mjs'].map((f) => path.join(SRC, f)),
-  ...['summary.mjs', 'formulas.mjs', 'content.mjs'].map((f) => path.join(SRC, 'final', f))].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+  ...['quizzes.mjs', 'summary.mjs', 'formulas.mjs', 'content.mjs'].map((f) => path.join(SRC, 'final', f))].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 let leaks = 0, checked = 0;
 const probs = [...exercises.flatMap((x) => x.problems), ...past.flatMap((p) => p.qs)];

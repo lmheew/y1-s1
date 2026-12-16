@@ -60,6 +60,13 @@
   ],
   "news": [
     {
+      "date": "2026-12-16",
+      "subject": "physics",
+      "title": "Physics final: Exercise Day 4 and two practice sets",
+      "text": "Physics final: Quizzes has Exercise Day 4 (Lecture 47, 15 Dec), retyped with step-by-step worked answers and opened with the in-class password: the fundamentals of SHM, waves and tubes, the damped and driven block on a spring, coupled oscillators, interference and standing waves, beats and the pressure amplitude of sound. Two open practice sets follow it in the same format, with a warm-up and ten problems each: Set A practises the same skills with new set-ups, and Set B goes after the common slips.",
+      "link": "physics/final/#quizzes"
+    },
+    {
       "date": "2026-12-14",
       "subject": "math",
       "link": "math/linear-algebra/#quizzes",

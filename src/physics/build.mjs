@@ -2,15 +2,15 @@
 // math is pre-rendered with KaTeX (vendored), so the build needs no network and no npm install.
 //
 //   node src/physics/build.mjs site     writes physics/index.html (the exam picker), each exam page (PAGES: the
-//                                       midterm and the final), physics/assets/, and physics/midterm/locked.json when
-//                                       SITE_PASSWORD is set
+//                                       midterm and the final), physics/assets/, and each page's locked.json
+//                                       (physics/<page>/locked.json) when SITE_PASSWORD is set
 //   node src/physics/build.mjs open     decrypts src/physics/private.sealed.json into src/physics/private/
 //   node src/physics/build.mjs seal     encrypts src/physics/private/ into src/physics/private.sealed.json
 //   node src/physics/build.mjs rekey    re-encrypts with NEW_SITE_PASSWORD; run it right after Math's `rekey`
 //
 // The exercise sheets from class are private, like Math's in-class quizzes: their source (src/physics/private/,
-// git-ignored) is in the repository only encrypted, and the site gets them as physics/midterm/locked.json, opened in
-// the browser with the password. Physics uses Math's password and Math's salt, so the key a device remembers for one
+// git-ignored) is in the repository only encrypted, and the site gets each page's sheets as physics/<page>/locked.json
+// (the midterm's exercise days and past midterms; the final's exercise days), opened in the browser with the password. Physics uses Math's password and Math's salt, so the key a device remembers for one
 // subject opens the other too. Without SITE_PASSWORD the build keeps the current locked.json as it is.
 //
 // The pages run on the shared page script and style (src/math/page.js and page.css, with the calculator and the
@@ -34,13 +34,13 @@ import * as FIN from './final/content.mjs';
 import * as FIN_SUMMARY from './final/summary.mjs';
 import * as FIN_FORMULAS from './final/formulas.mjs';
 import * as FIN_PRACTICE from './final/practice.mjs';
+import * as FIN_QUIZZES from './final/quizzes.mjs';
 
 const SRC = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(SRC, '..', '..');
 const PHYS = path.join(ROOT, 'physics');
-const PAGE_DIR = path.join(PHYS, 'midterm');
 const ASSETS = path.join(PHYS, 'assets');
-const LOCKED = path.join(PAGE_DIR, 'locked.json');
+const lockedOf = (P) => path.join(PHYS, P.dir, 'locked.json'); // a page's locked sheets
 const SEALED = path.join(SRC, 'private.sealed.json');
 const PRIVATE = path.join(SRC, 'private');
 const MATH_LOCKED = path.join(ROOT, 'math', 'derivatives', 'locked.json'); // the salt both subjects use
@@ -52,12 +52,14 @@ const SITE = JSON.parse(fs.readFileSync(path.join(ROOT, 'site.json'), 'utf8'));
 // ---------- the exam pages ----------
 // Each page has its own chapters, Summary, Formulas and Practice, its band texts and its settings for page.js (`conf`,
 // see the top of src/math/page.js: `store` keeps its practice marks and open tab, `seen` its key in study-seen).
-// The midterm also has the quiz sheets (practice sets, and the exercise days and past midterms, locked) and the mocks;
-// the final has none yet, so its Quizzes and Exams say what is coming (`soon`).
+// Both have the quiz sheets: the practice sets (`sets`) and the exercise days from class, locked (`exFile`, the private
+// module that holds them). The midterm also has the mocks and the past midterms (`pastFile`, locked); the final has no
+// mocks yet, so its Exams say what is coming (`soon`).
 const MIDTERM = {
   id: 'midterm', dir: 'midterm', exam: 'Physics midterm', span: 'Chapters 1–8', spanHTML: '<span class="nw">Chapters 1–8</span>',
   chapters, summary, habits, SUMMARY_ADDED, fgroups, constants, trig, FORMULAS_ADDED, practice, TIERS, PRACTICE_ADDED, sets, mocks, MOCKS_ADDED,
   added: [...sets.map((s) => s.added), SUMMARY_ADDED, FORMULAS_ADDED, PRACTICE_ADDED, MOCKS_ADDED],
+  exFile: 'exercises.mjs', pastFile: 'past.mjs',
   conf: { name: 'Physics midterm', store: 'ep1-midterm-review', seen: 'physics', home: 'summary', scores: 'ep1-mock-scores',
     suggest: ['projectile', 'friction', 'cross product', 'work', 'potential energy', 'mock'], tryWords: '"friction" or "vector"' },
   brand: 'Midterm · Chapters 1–8', brandLabel: 'EP1 Review, Physics midterm, go to Summary', title: 'EP1 Midterm Review',
@@ -75,25 +77,29 @@ const FINAL = {
   id: 'final', dir: 'final', exam: 'Physics final', span: 'Chapters 15–20', spanHTML: '<span class="nw">Chapters 15–20</span>',
   chapters: FIN.chapters, summary: FIN_SUMMARY.summary, habits: FIN_SUMMARY.habits, SUMMARY_ADDED: FIN_SUMMARY.SUMMARY_ADDED,
   fgroups: FIN_FORMULAS.fgroups, constants: FIN_FORMULAS.constants, trig: FIN_FORMULAS.trig, FORMULAS_ADDED: FIN_FORMULAS.FORMULAS_ADDED,
-  practice: FIN_PRACTICE.practice, TIERS: FIN_PRACTICE.TIERS, PRACTICE_ADDED: FIN_PRACTICE.PRACTICE_ADDED, sets: [], mocks: [], MOCKS_ADDED: '',
-  added: [FIN_SUMMARY.SUMMARY_ADDED, FIN_FORMULAS.FORMULAS_ADDED, FIN_PRACTICE.PRACTICE_ADDED],
+  practice: FIN_PRACTICE.practice, TIERS: FIN_PRACTICE.TIERS, PRACTICE_ADDED: FIN_PRACTICE.PRACTICE_ADDED, sets: FIN_QUIZZES.sets, mocks: [], MOCKS_ADDED: '',
+  added: [...FIN_QUIZZES.sets.map((s) => s.added), FIN_SUMMARY.SUMMARY_ADDED, FIN_FORMULAS.FORMULAS_ADDED, FIN_PRACTICE.PRACTICE_ADDED],
+  exFile: 'exercises-final.mjs', mockTitle: 'Mock finals',
   conf: { name: 'Physics final', store: 'ep1-final-review', seen: 'physics-final', home: 'summary', scores: 'ep1-final-mock-scores',
     suggest: ['simple harmonic motion', 'standing wave', 'Doppler', 'decibel', 'first law', 'entropy'], tryWords: '"pendulum" or "entropy"' },
   brand: 'Final · Chapters 15–20', brandLabel: 'EP1 Review, Physics final, go to Summary', title: 'EP1 Final Review',
-  description: 'Review for the Engineering Physics 1 final (Chapters 15–20): a summary of every module with worked examples and the date of its class, practice problems in three tiers and the formulas.',
+  description: 'Review for the Engineering Physics 1 final (Chapters 15–20): a summary of every module with worked examples and the date of its class, practice problems in three tiers, the formulas, and the exercise-day sheets and practice sets with worked answers.',
   og: {
     title: 'EP1 Review · Physics final (Chapters 15–20)',
-    description: 'Unofficial review notes for the Engineering Physics 1 final: module summaries with worked examples, practice problems and formulas.',
+    description: 'Unofficial review notes for the Engineering Physics 1 final: module summaries with worked examples, practice problems, formulas and quiz sheets.',
     image: 'og-physics-final.png',
-    alt: 'EP1 Review, Engineering Physics 1 final, Chapters 15 to 20: summary, practice and formulas',
+    alt: 'EP1 Review, Engineering Physics 1 final, Chapters 15 to 20: summary, practice, formulas and quizzes',
   },
   summaryLede: 'Every module of <span class="nw">Chapters 15–20</span> in a few short points, each with a worked example that opens one step at a time and the date of its class, and the common mistakes of each chapter. The modules the class schedule leaves out are marked.',
   practiceLede: (n) => `${n} problems, chapter by chapter, in three tiers: Foundation, Application and Advanced, the Advanced ones closest to an exam. Try each on paper, open the worked answer, then mark how it went.`,
   nightLede: 'One page for the night before the final: the exam-day habits, then each chapter’s core formulas (★★★) and common mistakes, and the values to know without a calculator. Read it once more, or print it.',
-  quizzesLede: 'The exercise-day sheets from class, retyped with worked answers, once they are handed out.',
   examsLede: 'Upcoming exams with a countdown, and the night-before sheet. Mock finals follow once the exam’s format is known.',
   soon: {
-    quizzes: `The class schedule has exercise days on ${FIN.EX_DAYS.map(([, d]) => new Date(d + 'T12:00:00+09:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Tokyo' })).join(' and ')}. Their sheets come here after class.`,
+    // the exercise days on the schedule whose sheets aren't here yet (see buildSite: the sheets list their lectures)
+    exercises: (have) => {
+      const next = FIN.EX_DAYS.filter(([n]) => !have.some((x) => x.sub.startsWith(`Lecture ${n} `)));
+      return next.length ? `The class schedule has ${next.length === 1 ? 'one more exercise day' : 'more exercise days'}: ${next.map(([n, d]) => `Class ${n}, ${new Date(d + 'T12:00:00+09:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Tokyo' })}`).join(' and ')}. ${next.length === 1 ? 'Its sheet comes' : 'Their sheets come'} here after class.` : '';
+    },
     mocks: 'Mock finals come here once the exam’s format is known.',
   },
 };
@@ -299,8 +305,8 @@ const lockPanel = (x, seg, visible) => `
     ${unlockForm(x.id, 'The exercise sheets from class are locked, with the same password as Math’s in-class sheets. The practice sets are open to everyone.')}
   </article>`;
 
-// ---------- the midterm page ----------
-// exercises: the exercise days (src/physics/private/exercises.mjs), or null when they aren't available, in which case
+// ---------- an exam page ----------
+// exercises: the page's exercise days (src/physics/private/<P.exFile>), or null when they aren't available, in which case
 // exList (from locked.json) says what to draw password panels for; past and pastLocked the same for the past midterms
 // (src/physics/private/past.mjs). locked: true for the site.
 function render(P, { exercises = null, past = null, locked = false, exList = [], pastLocked = [] } = {}) {
@@ -454,16 +460,14 @@ ${practiceHTML}
   const soonBox = (text) => `<p class="soon-box">${UI_ICONS.calendar}<span>${esc(text)}</span></p>`;
   const segBtns = (items, mark) => items.map((x, i) => `<button type="button" class="seg-btn" role="tab" data-seg="${i}" aria-controls="${x.id}" aria-selected="${i === 0}">${esc(x.seg)}${mark}</button>`).join('');
   const setSheets = sets.map((sh, i) => sheetHTML(sh, String(i), i === 0, INDEX, 'practice set new problems')).join('');
-  const quizzesHTML = P.soon ? `
-<section class="qgroup" id="qg-soon">
-  <header class="qg-head"><p class="kicker">From class, retyped with worked answers</p><h2>Exercise days</h2></header>
-  ${soonBox(P.soon.quizzes)}
-</section>` : `
+  const nextEx = P.soon && P.soon.exercises ? P.soon.exercises(list) : '';
+  const quizzesHTML = `
 <nav class="qjump" aria-label="Jump to a group"><button type="button" class="chip" data-goto="quizzes" data-target="ex">Exercise days</button><button type="button" class="chip" data-goto="quizzes" data-target="sets">Practice sets</button></nav>
 <section class="qgroup mockgroup" id="ex">
   <header class="qg-head"><p class="kicker">From class, retyped with worked answers</p><h2>Exercise days</h2></header>
   <div class="seg" role="tablist" aria-label="Exercise days">${segBtns(list, lockMark)}</div>
-  ${exSheets}
+  ${exSheets}${nextEx ? `
+  ${soonBox(nextEx)}` : ''}
 </section>
 <section class="qgroup mockgroup" id="sets">
   <header class="qg-head"><p class="kicker">The same format, new problems</p><h2>Practice sets</h2></header>
@@ -508,7 +512,7 @@ ${locked && list.length ? '<div class="reset-row lockrow" id="lockrow" hidden><b
       ${nightLink('The core formulas, the common mistakes and the exam-day habits on one page')}
     </section>
     <section class="qgroup mockgroup" id="mocks">
-      <header class="qg-head"><p class="kicker">Practice under exam conditions</p><h2>${P.soon ? 'Mock finals' : 'Mock midterms'}</h2></header>
+      <header class="qg-head"><p class="kicker">Practice under exam conditions</p><h2>${P.mockTitle || 'Mock midterms'}</h2></header>
       ${mocksInner}
     </section>${pastHTML}`;
 
@@ -583,7 +587,7 @@ ${SB_FOOT}
   </section>
 
   <section id="view-quizzes" class="view" role="tabpanel" aria-labelledby="tab-quizzes" hidden>
-    ${band('Quizzes', '小テスト', P.quizzesLede || `The ${word(nEx)} exercise-day sheets from class${locked && nEx ? ' <span class="nw">(password needed)</span>' : ''} and ${word(nSets)} practice sets in the same format, each with worked answers that open one step at a time. Start the timer and work on paper, without notes or a calculator.`)}
+    ${band('Quizzes', '小テスト', P.quizzesLede || `${nEx === 1 ? 'The exercise-day sheet' : `The ${word(nEx)} exercise-day sheets`} from class${locked && nEx ? ' <span class="nw">(password needed)</span>' : ''} and ${word(nSets)} practice sets in the same format, each with worked answers that open one step at a time. Start the timer and work on paper, without notes or a calculator.`)}
     ${lazyBox('quizzes')}
   </section>
 
@@ -647,7 +651,7 @@ async function keyring(pw, { checkPhysics = true } = {}) {
   if (!ref) fail(`${rel(MATH_LOCKED)} is missing: Physics takes its salt from Math's locked file.`);
   const ring = { salt: unb64(ref.salt), iter: ref.iter, saltB64: ref.salt };
   ring.key = await deriveKey(pw, ring.salt, ring.iter);
-  for (const f of checkPhysics ? [MATH_LOCKED, LOCKED, SEALED] : [MATH_LOCKED]) {
+  for (const f of checkPhysics ? [MATH_LOCKED, ...PAGES.map(lockedOf), SEALED] : [MATH_LOCKED]) {
     const box = readJSON(f);
     if (!box) continue;
     const key = box.salt === ref.salt && box.iter === ref.iter ? ring.key : await deriveKey(pw, unb64(box.salt), box.iter);
@@ -695,38 +699,38 @@ async function buildSite(pw = PASSWORD) {
   const ring = pw ? await keyring(pw) : null;
   if (ring) await syncSeal(ring, pw);
   else if (readPrivateDir()) console.warn('note: src/physics/private/ exists but SITE_PASSWORD is not set, so the locked exercise sheets were not rebuilt.');
-  const exercises = ring ? await loadPrivate(pw, 'exercises.mjs', 'exercises') : null;
-  if (ring && !exercises) fail('the exercise sheets are missing: src/physics/private/exercises.mjs (or the sealed copy).');
-  const past = ring ? await loadPrivate(pw, 'past.mjs', 'past') : null;
-  let box = readJSON(LOCKED);
-  const r = render(MIDTERM, { exercises, past, locked: true, exList: box ? box.ex : [], pastLocked: (box && box.past) || [] });
-  if (exercises) {
-    const payload = { sheets: r.sheets, index: r.PRIV };
-    let same = false;
-    if (sameSalt(box, ring)) {
-      try {
-        same = JSON.stringify(await openBox(ring.key, box)) === JSON.stringify(payload) && JSON.stringify(box.ex) === JSON.stringify(r.exList)
-          && JSON.stringify(box.past || []) === JSON.stringify(r.pastList);
-      } catch { same = false; }
-    }
-    if (!same) {
-      // `ex` and `past` (titles and sizes) stay readable, so a build without the password can still draw the panels
-      box = await sealBox(ring, payload, { ex: r.exList, ...(r.pastList.length ? { past: r.pastList } : {}) });
-      fs.mkdirSync(PAGE_DIR, { recursive: true });
-      fs.writeFileSync(LOCKED, JSON.stringify(box) + '\n');
-      console.log('wrote', rel(LOCKED), (fs.statSync(LOCKED).size / 1024).toFixed(0) + ' KB · private search entries:', r.PRIV.length);
-    }
-  }
-  if (r.hasLocks && !box) fail(`exercise sheets are listed but ${rel(LOCKED)} is missing; build with SITE_PASSWORD.`);
-  const lockedSrc = r.hasLocks ? 'locked.json?v=' + hash(fs.readFileSync(LOCKED)) : '';
   const a = writeAssets();
-  const pages = { midterm: r };
-  writePage(MIDTERM, a, r, lockedSrc);
-  console.log('   · exercise days:', r.nEx, '· past midterms:', r.nPast, r.hasLocks ? '(locked)' : '', '· practice sets:', r.nSets);
-  for (const P of PAGES.filter((Q) => Q !== MIDTERM)) {
-    const rp = render(P);
-    pages[P.id] = rp;
-    writePage(P, a, rp, '');
+  const pages = {};
+  // each page with locked sheets (`exFile`, and the midterm's `pastFile`) gets its own physics/<page>/locked.json;
+  // `ex` and `past` (titles and sizes) stay readable in it, so a build without the password can still draw the panels
+  for (const P of PAGES) {
+    const LOCKED = lockedOf(P);
+    let box = readJSON(LOCKED);
+    const exercises = ring && P.exFile ? await loadPrivate(pw, P.exFile, 'exercises') : null;
+    if (ring && P.exFile && !exercises) fail(`the exercise sheets are missing: src/physics/private/${P.exFile} (or the sealed copy).`);
+    const past = ring && P.pastFile ? await loadPrivate(pw, P.pastFile, 'past') : null;
+    const r = render(P, { exercises, past, locked: true, exList: box ? box.ex : [], pastLocked: (box && box.past) || [] });
+    if (exercises) {
+      const payload = { sheets: r.sheets, index: r.PRIV };
+      let same = false;
+      if (sameSalt(box, ring)) {
+        try {
+          same = JSON.stringify(await openBox(ring.key, box)) === JSON.stringify(payload) && JSON.stringify(box.ex) === JSON.stringify(r.exList)
+            && JSON.stringify(box.past || []) === JSON.stringify(r.pastList);
+        } catch { same = false; }
+      }
+      if (!same) {
+        box = await sealBox(ring, payload, { ex: r.exList, ...(r.pastList.length ? { past: r.pastList } : {}) });
+        fs.mkdirSync(path.dirname(LOCKED), { recursive: true });
+        fs.writeFileSync(LOCKED, JSON.stringify(box) + '\n');
+        console.log('wrote', rel(LOCKED), (fs.statSync(LOCKED).size / 1024).toFixed(0) + ' KB · private search entries:', r.PRIV.length);
+      }
+    }
+    if (r.hasLocks && !box) fail(`exercise sheets are listed but ${rel(LOCKED)} is missing; build with SITE_PASSWORD.`);
+    const lockedSrc = r.hasLocks ? 'locked.json?v=' + hash(fs.readFileSync(LOCKED)) : '';
+    pages[P.id] = r;
+    writePage(P, a, r, lockedSrc);
+    console.log(`   · ${P.id}: exercise days:`, r.nEx, '· past midterms:', r.nPast, r.hasLocks ? '(locked)' : '', '· practice sets:', r.nSets);
   }
   const picker = pickerHTML(a, pages);
   writeIfChanged(path.join(PHYS, 'index.html'), picker);
@@ -817,7 +821,7 @@ ${SB_EDGE}
   <div class="appbar-actions">${subjectSwitch('math', '../math/')}</div>
 </div></header>
 <main>
-  ${band('Exams', '試験', 'One page of notes for each exam: a summary of every module with worked examples, practice problems in three tiers and the formulas. The midterm page also has quiz sheets with worked answers and mock midterms.')}
+  ${band('Exams', '試験', 'One page of notes for each exam: a summary of every module with worked examples, practice problems in three tiers, the formulas, and the exercise-day sheets and practice sets with worked answers. The midterm page also has mock and past midterms.')}
   <div class="wrap content">
     <nav class="exams" aria-label="Exams">
     ${cards}
@@ -858,12 +862,12 @@ async function rekey() {
   if (!normalize(next)) fail('set NEW_SITE_PASSWORD as well.');
   if (!normalize(PASSWORD)) fail('set SITE_PASSWORD (the old password) as well.');
   const ring = await keyring(next, { checkPhysics: false });
-  for (const f of [LOCKED, SEALED]) {
+  for (const f of [...PAGES.map(lockedOf), SEALED]) {
     const box = readJSON(f);
     if (!box) continue;
     let data;
     try { data = await openBox(await deriveKey(PASSWORD, unb64(box.salt), box.iter), box); } catch { fail(`the old password does not open ${rel(f)}.`); }
-    const extra = f === LOCKED ? { ex: box.ex, ...(box.past ? { past: box.past } : {}) } : {};
+    const extra = f !== SEALED ? { ex: box.ex, ...(box.past ? { past: box.past } : {}) } : {};
     fs.writeFileSync(f, JSON.stringify(await sealBox(ring, data, extra)) + '\n');
   }
   console.log('re-encrypted the Physics files with the new password.');

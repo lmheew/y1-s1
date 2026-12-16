@@ -156,7 +156,7 @@ CARDS = {
         pills='<span class="pill on">Calculus &amp; Linear Algebra 1</span><span class="pill soon">Engineering Physics 1</span>'),
     'og-physics.png': dict(
         phys=True, title='EP1 Review', kicker='Engineering Physics 1',
-        lede='Review notes for each exam: summaries, practice problems, formulas and mock midterms.',
+        lede='Review notes for each exam: summaries, practice problems, formulas, quizzes and mock midterms.',
         pills='<span class="pill on">Midterm · Chapters 1–8</span><span class="pill on">Final · Chapters 15–20</span>'),
     'og-physics-midterm.png': dict(
         phys=True, title='EP1 Review', kicker='Physics midterm · Chapters 1–8',
@@ -165,9 +165,9 @@ CARDS = {
               '<span class="pill">Quizzes</span><span class="pill">Exams</span>'),
     'og-physics-final.png': dict(
         phys=True, graph='wave', title='EP1 Review', kicker='Physics final · Chapters 15–20',
-        lede='Oscillations, waves and sound, heat, gases and entropy: summaries, practice problems and formulas.',
+        lede='Oscillations, waves and sound, heat, gases and entropy: summaries, practice problems, formulas and quizzes.',
         pills='<span class="pill on">Summary</span><span class="pill">Practice</span><span class="pill">Formulas</span>'
-              '<span class="pill later">Quizzes · later</span><span class="pill later">Exams · later</span>'),
+              '<span class="pill">Quizzes</span><span class="pill later">Exams · later</span>'),
 }
 
 

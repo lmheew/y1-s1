@@ -612,13 +612,53 @@ with sync_playwright() as p:
               and sorted(page.locator('.smod.unlisted').evaluate_all('els => els.map(e => e.id)')) == ['su-c15-m153', 'su-c18-m186'])
         check(f'{label}: Physics final Summary has no sideways scroll', overflow(page) <= 0, overflow(page))
         shot(page, f'{label}-physics-final-summary')
-        for tab, sel in (('practice', '#view-practice .prob'), ('formulas', '#view-formulas .frow'), ('quizzes', '#view-quizzes .soon-box'), ('exams', '#view-exams .soon-box')):
+        for tab, sel in (('practice', '#view-practice .prob'), ('formulas', '#view-formulas .frow'), ('quizzes', '#view-quizzes .sheet'), ('exams', '#view-exams .soon-box')):
             page.click(f'#tab-{tab}')
             page.wait_for_selector(sel)
             check(f'{label}: Physics final {tab} builds, with no sideways scroll', overflow(page) <= 0, overflow(page))
         check(f'{label}: Physics final has 82 practice problems and 178 formulas',
               page.locator('#view-practice .prob').count() == 82 and page.locator('#view-formulas .frow').count() == 178)
         shot(page, f'{label}-physics-final-exams')
+        # its Quizzes (since 16 Dec 2026): Exercise Day 4 (Lecture 47), locked, and Practice Sets A and B, each a warm-up
+        # and ten problems; a note says when the next exercise day is; Exams still says the mocks are to come
+        page.click('#tab-quizzes')
+        page.wait_for_selector('#view-quizzes #ex4')
+        check(f'{label}: Physics final Quizzes has Exercise Day 4, locked, and Practice Sets A and B',
+              [x.inner_text() for x in page.locator('#ex .seg-btn').all()] == ['Day 4'] and page.locator('#ex4.lock form.unlock').count() == 1
+              and [x.inner_text() for x in page.locator('#sets .seg-btn').all()] == ['Set A', 'Set B']
+              and page.locator('#fa .prq').count() == 11 and page.locator('#fb .prq').count() == 11 and page.locator('#ex .prq').count() == 0,
+              ([x.inner_text() for x in page.locator('#ex .seg-btn').all()], page.locator('#fa .prq').count(), page.locator('#fb .prq').count()))
+        check(f'{label}: Physics final Quizzes names the next exercise day', page.locator('#view-quizzes .soon-box').count() == 1
+              and 'Class 60' in page.locator('#view-quizzes .soon-box').inner_text())
+        q = page.locator('#fa-p7')
+        q.scroll_into_view_if_needed()
+        q.locator('details.sol > summary').click()
+        q.locator('.step-all').click()
+        check(f'{label}: a final practice-set answer opens with its steps and figure', q.locator('.steps svg.pfig').count() == 1 and q.locator('.answer li').count() == 5)
+        check(f'{label}: Physics final Quizzes has no sideways scroll', overflow(page) <= 0, overflow(page))
+        check(f'{label}: Physics final search finds the practice sets, and nothing of the locked sheet',
+              any(t.startswith('Practice Set') for t in search(page, 'coupled'))
+              and not any(t.startswith('Exercise Day') for t in search(page, 'natural frequency')))
+        shot(page, f'{label}-physics-final-quizzes')
+        if PASSWORD:
+            form = page.locator('#ex4 form.unlock')
+            form.locator('input[name="password"]').fill(PASSWORD)
+            form.locator('.u-go').click()
+            page.wait_for_selector('body.unlocked', timeout=20000)
+            check(f'{label}: the in-class password opens Exercise Day 4 on the final page, with its 14 problems and figures',
+                  page.locator('#ex .sheet.lock').count() == 0 and page.locator('#ex4 .prq').count() == 14
+                  and page.locator('#ex4-p1-3 .pfig-cap').first.text_content().strip() == 'Figure 1-3'
+                  and page.locator('#ex4-p1-2 .pn').nth(6).text_content().strip() == '2-3-3')
+            q = page.locator('#ex4-p2-6')
+            q.scroll_into_view_if_needed()
+            q.locator('details.sol > summary').click()
+            q.locator('.step-all').click()
+            check(f'{label}: an Exercise Day 4 answer opens step by step', q.locator('.steps p').count() >= 4)
+            check(f'{label}: unlocked Physics final has no sideways scroll', overflow(page) <= 0, overflow(page))
+            check(f'{label}: Physics final search finds Exercise Day 4 after unlocking', any(t.startswith('Exercise Day 4') for t in search(page, 'natural frequency')))
+            shot(page, f'{label}-physics-final-unlocked')
+            # forget the key again, so the midterm's checks below start locked
+            page.evaluate("localStorage.removeItem('cla1-unlock-key'); sessionStorage.removeItem('cla1-unlock-key')")
         page.goto(BASE + '/physics/')
         page.wait_for_selector('.exams')
         check(f'{label}: Physics picker switches to Math, and Math to Physics', page.locator('a.subj-btn[href="../math/"]').count() == 1)
