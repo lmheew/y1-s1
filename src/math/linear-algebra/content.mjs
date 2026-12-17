@@ -109,9 +109,9 @@ and $U^*U=\frac{1}{2}\begin{pmatrix}2&0\\0&2\end{pmatrix}=I$.
 - A determinant of $\pm1$ doesn't make a matrix unitary: check $U^*U=I$. And $|kH|=k^n|H|$, not $k|H|$.`,
   },
   {
-    id: 'u2', days: 'Part 3', tested: 'Quizzes 13–15 · all 4 past papers', added: DEC14,
+    id: 'u2', days: 'Part 3', tested: 'Quizzes 13–16 · all 4 past papers', added: DEC14,
     title: 'Determinants',
-    intro: R`**On every test:** Quizzes 13, 14 and 15 and all four past papers (every determinant of a set of matrices, one of them complex; $4\times4$, $5\times5$, $6\times6$ and $n\times n$ determinants, some with a constant; a block triangle, and the block trick once two rows and the same two columns are switched; a Vandermonde determinant), and Quiz 11 finds a volume. **Master:** look for a zero, a triangle or blocks first, then expand along the line with the most zeros, or row reduce. From Classes 41–46 (4–14 Dec), with the class's tricks: triangles, block triangles, the block trick and swaps.`,
+    intro: R`**On every test:** Quizzes 13, 14, 15 and 16 and all four past papers (every determinant of a set of matrices, one of them complex; $|kA|$, $|AB|$, $|A^{-1}|$ and $|A^T|$ from $|A|$ and $|B|$ alone; $4\times4$, $5\times5$, $6\times6$ and $n\times n$ determinants, some with a constant or a letter; a block triangle, and the block trick once two rows and the same two columns are switched; a Vandermonde determinant), and Quiz 11 finds a volume. **Master:** look for a zero, a triangle or blocks first, then expand along the line with the most zeros, or row reduce. From Classes 41–46 (4–14 Dec), with the class's tricks: triangles, block triangles, the block trick and swaps.`,
     ideas: R`
 - **The determinant** of a square matrix $A$, written $|A|$ or $\det A$, is one number; a matrix that isn't square has none. For a $2\times2$ matrix it is $ad-bc$. For a $3\times3$ matrix, expand along row 1 with the signs $+,-,+$, each entry times the $2\times2$ determinant left when its row and column are crossed out:
 $$\begin{aligned}|A|&=a_{11}\begin{vmatrix}a_{22}&a_{23}\\a_{32}&a_{33}\end{vmatrix}-a_{12}\begin{vmatrix}a_{21}&a_{23}\\a_{31}&a_{33}\end{vmatrix}\\&\quad+a_{13}\begin{vmatrix}a_{21}&a_{22}\\a_{31}&a_{32}\end{vmatrix}\end{aligned}$$
@@ -137,7 +137,7 @@ Add the lower block row to the upper one, then subtract the left block column fr
 $$\begin{aligned}&\begin{vmatrix}2&3&-1&6\\3&5&2&-1\\-1&2&5&3\\6&-1&3&2\end{vmatrix}\\&=\begin{vmatrix}2&3&6&-1\\3&5&-1&2\\6&-1&2&3\\-1&2&3&5\end{vmatrix}\\&=\begin{vmatrix}8&2\\2&7\end{vmatrix}\begin{vmatrix}-4&4\\4&3\end{vmatrix}\\&=52\cdot(-28)=-1456\end{aligned}$$
 - **Patterns in an $n\times n$:** when each row repeats the row above it and then changes, subtract each row from the one below it, starting at the bottom, and a triangle appears. For the entries $\min(i,j)$:
 $$\begin{aligned}&\begin{vmatrix}1&1&1&1\\1&2&2&2\\1&2&3&3\\1&2&3&4\end{vmatrix}\\&=\begin{vmatrix}1&1&1&1\\0&1&1&1\\0&0&1&1\\0&0&0&1\end{vmatrix}=1\end{aligned}$$
-In the same way, the entries $s_{\min(i,j)}$ give $s_1(s_2-s_1)(s_3-s_2)\cdots(s_n-s_{n-1})$.
+In the same way, the entries $s_{\min(i,j)}$ give $s_1(s_2-s_1)(s_3-s_2)\cdots(s_n-s_{n-1})$. When the rows differ only on the diagonal, subtract one row from all the others, after switching two columns if that is what leaves a triangle (each switch changes the sign); Quiz 16 asked for that.
 - **A determinant with a constant:** keep the letter through the row operations, take out a common factor of a row when one appears, and factor the result. The values that make it $0$ are the ones with no inverse (Part 4) and no unique roots (Part 7).
 - **Vandermonde determinants** (on a final): the rows $1,x,x^2,\dots$ give the product of the differences,
 $$\begin{vmatrix}1&a&a^2\\1&b&b^2\\1&c&c^2\end{vmatrix}=(b-a)(c-a)(c-b)$$
@@ -257,16 +257,16 @@ $R_\theta$ is orthogonal, and its inverse is the turn back, $R_{-\theta}=R_\thet
 - Check the matrix at the end: $A\mathrm P=\mathrm P'$ and $A\mathrm Q=\mathrm Q'$.`,
   },
   {
-    id: 'u3', days: 'Part 7', tested: 'all 4 past papers', added: DEC14,
+    id: 'u3', days: 'Part 7', tested: 'Quiz 16 · all 4 past papers', added: DEC14,
     title: 'Simultaneous linear equations',
-    intro: R`**On all four past papers:** four equations in four unknowns whose roots need a parameter (the Christmas exam AY2024), and in every final a system with a constant $a$: its matrix form, when the roots are unique or indeterminate (with a row echelon form), and the rank. **Master:** row reduce $(A\mid\mathbf b)$, read the answer off the row echelon form, and split a constant into cases. Written before its classes (47–52, 15–24 Dec), from the past papers and the textbook (Anton, Elementary Linear Algebra, 1.1 and 1.2); matched to the slides after class.`,
+    intro: R`**On every test:** Quiz 16 and all four past papers (three equations in three unknowns by the sweeping-out method, with a parameter if the roots are indeterminate (Quiz 16); four equations in four unknowns whose roots need a parameter (the Christmas exam AY2024); and in every final a system with a constant $a$: its matrix form, when the roots are unique or indeterminate (with a row echelon form), and the rank). **Master:** row reduce $(A\mid\mathbf b)$, read the answer off the row echelon form, and split a constant into cases. Written before its classes (47–52, 15–24 Dec), from the past papers and the textbook (Anton, Elementary Linear Algebra, 1.1 and 1.2); Quiz 16 shows that Class 47 calls Gauss–Jordan elimination the sweeping-out method. Match the rest to the slides when they arrive.`,
     ideas: R`
 - **Matrix form:** $m$ equations in $n$ unknowns are $A\mathbf x=\mathbf b$, with the $m\times n$ **coefficient matrix** $A$, the unknowns as a column $\mathbf x$ and the constants as a column $\mathbf b$. The **augmented matrix** $(A\mid\mathbf b)$ holds all of it. For example,
 $$\begin{cases}x+y+z=2\\x+2y+3z=5\\2x+3y+4z=7\end{cases}$$
 has the augmented matrix
 $$\left(\begin{array}{ccc|c}1&1&1&2\\1&2&3&5\\2&3&4&7\end{array}\right)$$
 - **Row operations** change the equations but not their roots: swap two rows, multiply a row by a number that isn't $0$, add a multiple of one row to another.
-- **Gaussian elimination:** use the first row's leading entry (the **pivot**) to clear the column below it, then move one row down and one column right, and repeat. The result is a **row echelon form**: any zero rows at the bottom, and each row's leading entry to the right of the one above, with zeros below it. Then solve from the bottom up (back substitution). Going on until every leading entry is $1$, with zeros above and below it, gives the **reduced row echelon form**, from which the roots can be read directly.
+- **Gaussian elimination:** use the first row's leading entry (the **pivot**) to clear the column below it, then move one row down and one column right, and repeat. The result is a **row echelon form**: any zero rows at the bottom, and each row's leading entry to the right of the one above, with zeros below it. Then solve from the bottom up (back substitution). Going on until every leading entry is $1$, with zeros above and below it, gives the **reduced row echelon form**, from which the roots can be read directly; this is Gauss–Jordan elimination, which the class calls the **sweeping-out method**.
 - **The example:** row 2 $-$ row 1, row 3 $-\,2\times$ row 1, then row 3 $-$ row 2:
 $$\left(\begin{array}{ccc|c}1&1&1&2\\0&1&2&3\\0&0&0&0\end{array}\right)$$
 Column 3 has no leading entry, so $z$ is free: $z=t$. Then $y=3-2t$ and $x=2-y-z=-1+t$, for any number $t$:

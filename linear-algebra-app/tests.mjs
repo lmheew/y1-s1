@@ -750,10 +750,23 @@ test('Quizzes: Mixed uses only the modules taught so far; Common mistakes mixes 
   ok(pool.length >= 12 && pool.every((x) => seenMixed.has(x)), 'every Mixed source is used: missing ' + pool.filter((x) => !seenMixed.has(x)));
   ok(Object.keys(QZ.kinds).filter((k) => QZ.kinds[k].mistake).every((k) => seenMk.has(k)), 'every slip is used');
   ok(['mk.order', 'mk.transpose', 'mk.defined', 'mk.cofactor', 'mk.scalar'].every((k) => QZ.kinds[k] && QZ.kinds[k].mistake === 'main'), 'the five slips asked for');
-  // Cramer's rule is on Quiz 16 (15 Dec): Mixed draws it, with an answer box per unknown that marks the right roots right
+  // Cramer's rule (asked for before Quiz 16): Mixed draws it, with an answer box per unknown that marks the right roots right
   ok(pool.includes('m5.cramer') && seenMixed.has('m5.cramer'), "Mixed draws Cramer's rule");
   const cr = [...Array(150).keys()].map((s) => QZ.make('mixed', s + 1)).flatMap((z) => z.questions).filter((q) => q.src === 'm5.cramer');
   ok(cr.length > 0 && cr.every((q) => q.keys.length >= 2 && q.keys.every((k) => k.type === 'num' && QZ.mark(k, QZ.solved(k)).ok)), "Cramer's answer boxes: one per unknown, the roots marked right");
+});
+
+test('Quizzes: Quiz 16\'s kinds: Mixed reaches Module 6 (the sweeping-out method); a general formula is ticked by hand; a √ answer is typed as a surd', () => {
+  ok(QZ.covered.includes('m6') && (QZ.mixedPool().m6 || []).some((x) => x.kind === 'q.sweep'), 'Mixed draws the sweeping-out method for Module 6');
+  const sw = [...Array(150).keys()].map((s) => QZ.make('mixed', s + 1)).flatMap((z) => z.questions).filter((q) => q.src === 'q.sweep');
+  ok(sw.length > 0 && sw.every((q) => q.keys.every((k) => QZ.mark(k, QZ.solved(k)).ok)), 'its answer boxes mark the right roots right');
+  const pat = QZ.kinds['q.npattern'].build({ s: 2, n: null, x: null });
+  ok(pat.keys.length === 1 && pat.keys[0].type === 'self' && /\(x-3\)\(x-4\)\\cdots\(x-n-1\)/.test(pat.keys[0].shown) && pat.check.ok, 'the formula for column j holding j + 2: (x-3)(x-4)…(x-n-1), ticked by hand');
+  const num = QZ.kinds['q.npattern'].build({ s: 1, n: 5, x: 0 });
+  ok(num.keys[0].value.eq(LA.F(120)) && QZ.mark(num.keys[0], '-120').msg.includes('changes the sign'), 'n = 5, x = 0 gives 120, and -120 is named as the sign of the switch');
+  const al = QZ.kinds['q.detalg'].build({ n: 3, dA: 2, dB: -5, exprs: [{ c: [1, 3], fs: [['A', 1, 'T'], ['B', 1, 'inv']] }, { c: [3, 1], fs: [['A', 1, '']] }] });
+  ok(QZ.mark(al.keys[0], '-6√3/5').ok && QZ.mark(al.keys[0], '-6sqrt(3)/5').ok && !QZ.mark(al.keys[0], '-6/5').ok, '|√3 AᵀB⁻¹| = -6√3/5 typed with √ or sqrt');
+  ok(QZ.mark(al.keys[1], '6').msg.includes('each of the 3 rows'), '|3A| typed as 3|A| is named');
 });
 
 /* ---------- The Overview (la-overview): routes and deep links, the study map, plain text, the search ---------- */
