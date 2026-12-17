@@ -6,6 +6,7 @@ const NOV29 = '2026-11-29';
 const DEC8 = '2026-12-08';
 const DEC10 = '2026-12-10';
 const DEC14 = '2026-12-14';
+const DEC17 = '2026-12-17';
 
 export const followups = {
   '11': [
@@ -387,6 +388,90 @@ Not $|A|^2-|B|^2=4-1=3$: blocks don't multiply like numbers.` },
 **(3)** Two swaps change the sign twice: $7$.
 
 **(4)** Row 6 reaches the top by swapping with rows 5, 4, 3, 2 and 1 in turn: five swaps, so $(-1)^5\cdot7=-7$.` },
+    ] },
+  ],
+  '16': [
+    { added: DEC17, focus: 'Each question mirrors Quiz 16 with new numbers.', qs: [
+      { label: '[1]', pts: '', stem: R`$A$ and $B$ are $3\times3$ matrices with $|A|=2$ and $|B|=-5$. Calculate the following determinants.`,
+        parts: [R`$|3A|$`, R`$|-A^2B|$`, R`$|\sqrt{3}A^TB^{-1}|$`],
+        answer: [R`(1) $54$`, R`(2) $20$`, R`(3) $-\frac{6\sqrt{3}}{5}$`],
+        sol: R`
+**(1)** A factor $3$ comes out of each of the $3$ rows:
+$$|3A|=3^3|A|=27\cdot2=54$$
+
+**(2)** The $-1$ comes out of each of the $3$ rows, and the determinant of a product is the product of the determinants:
+$$\begin{aligned}|-A^2B|&=(-1)^3\,|A|^2\,|B|\\&=-1\cdot4\cdot(-5)=20\end{aligned}$$
+
+**(3)** $\sqrt{3}$ comes out of each row, $|A^T|=|A|$ and $|B^{-1}|=\frac{1}{|B|}$:
+$$\begin{aligned}|\sqrt{3}A^TB^{-1}|&=(\sqrt{3})^3\,|A|\,\frac{1}{|B|}\\&=3\sqrt{3}\cdot2\cdot\left(-\frac{1}{5}\right)=-\frac{6\sqrt{3}}{5}\end{aligned}$$` },
+      { label: '[2]', pts: '', stem: R`An $n$th-order determinant is given by
+$$|A|=\begin{vmatrix}x&3&4&\cdots&n&1\\2&x&4&\cdots&n&1\\2&3&x&\cdots&n&1\\\vdots&\vdots&\vdots&\ddots&\vdots&\vdots\\2&3&4&\cdots&x&1\\2&3&4&\cdots&n&1\end{vmatrix}$$
+Switch its 1st and $n$th columns, then subtract row 1 from every other row, and give a formula for $|A|$.`,
+        parts: [],
+        answer: [R`$|A|=(x-2)(x-3)\cdots(x-n)$`],
+        sol: R`
+**(1)** After the switch, $|A|$ is $-1$ times
+$$\begin{vmatrix}1&3&4&\cdots&n&x\\1&x&4&\cdots&n&2\\1&3&x&\cdots&n&2\\\vdots&\vdots&\vdots&\ddots&\vdots&\vdots\\1&3&4&\cdots&x&2\\1&3&4&\cdots&n&2\end{vmatrix}$$
+
+**(2)** Subtracting row 1 from the others doesn't change the determinant. Row $k$ (for $k=2,\dots,n-1$) keeps $x-(k+1)$ in column $k$ and $2-x$ in column $n$, and the last row keeps only $2-x$:
+$$\begin{vmatrix}1&3&4&\cdots&n&x\\0&x-3&0&\cdots&0&2-x\\0&0&x-4&\cdots&0&2-x\\\vdots&\vdots&\vdots&\ddots&\vdots&\vdots\\0&0&0&\cdots&x-n&2-x\\0&0&0&\cdots&0&2-x\end{vmatrix}$$
+
+**(3)** It is upper triangular. With the $-1$ of the switch:
+$$\begin{aligned}|A|&=-(x-3)(x-4)\cdots(x-n)(2-x)\\&=(x-2)(x-3)\cdots(x-n)\end{aligned}$$
+For $n=2$ it is $x-2$, and for $n=3$ it is $(x-2)(x-3)$.` },
+      { label: '[3]', pts: '', stem: R`Use the sweeping-out method to solve the system below; if its roots are indeterminate, give them with a parameter.
+$$\begin{cases}2x+y-z=-1\\x-y+2z=-1\\-x+3y+z=8\end{cases}$$`,
+        parts: [],
+        answer: [R`$x=-1$, $y=2$, $z=1$ (one set of roots)`],
+        sol: R`
+**(1)** The augmented matrix, with rows 1 and 2 switched so that the first pivot is $1$:
+$$\left(\begin{array}{ccc|c}1&-1&2&-1\\2&1&-1&-1\\-1&3&1&8\end{array}\right)$$
+
+**(2)** $R_2-2R_1$ and $R_3+R_1$:
+$$\left(\begin{array}{ccc|c}1&-1&2&-1\\0&3&-5&1\\0&2&3&7\end{array}\right)$$
+
+**(3)** $R_2-R_3$ gives a pivot $1$ without fractions; then $R_1+R_2$ and $R_3-2R_2$:
+$$\left(\begin{array}{ccc|c}1&0&-6&-7\\0&1&-8&-6\\0&0&19&19\end{array}\right)$$
+
+**(4)** Divide row 3 by $19$, then $R_1+6R_3$ and $R_2+8R_3$:
+$$\left(\begin{array}{ccc|c}1&0&0&-1\\0&1&0&2\\0&0&1&1\end{array}\right)$$
+
+**(5)** Both ranks are $3$: one set of roots, $x=-1$, $y=2$, $z=1$. Check: $-2+2-1=-1$, $-1-2+2=-1$ and $1+6+1=8$.` },
+    ] },
+    { added: DEC17, focus: 'Targets the usual slips: |kA| taken as k|A| instead of kⁿ|A|, the determinant of an inverse taken as −|A| instead of 1/|A|, a transpose given a minus sign, the sign of a column switch, and systems whose roots are indeterminate or don’t exist.', qs: [
+      { label: '[1]', pts: '', stem: R`$A$ and $B$ are $3\times3$ matrices with $|A|=4$ and $|B|=-2$. Calculate the following determinants.`,
+        parts: [R`$|-2A|$`, R`$|A^{-1}B|$`, R`$|B^TB|$`, R`$|A+A|$`],
+        answer: [R`(1) $-32$`, R`(2) $-\frac{1}{2}$`, R`(3) $4$`, R`(4) $32$`],
+        sol: R`
+**(1)** $-2$ comes out of each of the $3$ rows: $(-2)^3\cdot4=-32$, not $-2\cdot4=-8$.
+
+**(2)** $|A^{-1}|=\frac{1}{|A|}=\frac{1}{4}$, so $|A^{-1}B|=\frac{1}{4}\cdot(-2)=-\frac{1}{2}$. The determinant of an inverse is the reciprocal, not the negative: not $-4\cdot(-2)=8$.
+
+**(3)** $|B^T|=|B|$, so $|B^TB|=(-2)^2=4$. A transpose doesn't change the sign.
+
+**(4)** $A+A=2A$, so $|A+A|=2^3\cdot4=32$, not $|A|+|A|=8$.` },
+      { label: '[2]', pts: '', stem: R`Calculate the determinant below by switching columns 1 and 5, then subtracting row 1 from every other row.
+$$\begin{vmatrix}0&3&4&5&1\\2&0&4&5&1\\2&3&0&5&1\\2&3&4&0&1\\2&3&4&5&1\end{vmatrix}$$`,
+        parts: [],
+        answer: [R`$120$`],
+        sol: R`
+**(1)** Switching columns 1 and 5 changes the sign; subtracting row 1 from the others changes nothing:
+$$-\begin{vmatrix}1&3&4&5&0\\0&-3&0&0&2\\0&0&-4&0&2\\0&0&0&-5&2\\0&0&0&0&2\end{vmatrix}$$
+
+**(2)** It is upper triangular, with $1\cdot(-3)\cdot(-4)\cdot(-5)\cdot2=-120$ on its diagonal, so the determinant is $-(-120)=120$. Forgetting the sign of the switch gives $-120$.
+
+**(3)** It is 16-A's $[2]$ with $n=5$ and $x=0$: $(0-2)(0-3)(0-4)(0-5)=120$.` },
+      { label: '[3]', pts: '', stem: R`Solve each system by the sweeping-out method, with a parameter if its roots are indeterminate.`,
+        parts: [R`$\begin{cases}x+2y-z=1\\2x+5y+z=5\\x+3y+2z=4\end{cases}$`, R`$\begin{cases}x+2y-z=1\\2x+5y+z=5\\x+3y+2z=5\end{cases}$`],
+        answer: [R`(1) $x=-5+7t$, $y=3-3t$, $z=t$ ($t$ any number)`, R`(2) no roots`],
+        sol: R`
+**(1)** $R_2-2R_1$ and $R_3-R_1$, then $R_3-R_2$:
+$$\left(\begin{array}{ccc|c}1&2&-1&1\\0&1&3&3\\0&0&0&0\end{array}\right)$$
+Both ranks are $2$, fewer than the $3$ unknowns, so the roots are indeterminate. $R_1-2R_2$ gives the row $(1,0,-7\mid-5)$. With $z=t$: $y=3-3t$ and $x=-5+7t$, one set of roots for every number $t$.
+
+**(2)** The same steps leave the last row $(0,0,0\mid1)$, which says $0=1$:
+$$\left(\begin{array}{ccc|c}1&2&-1&1\\0&1&3&3\\0&0&0&1\end{array}\right)$$
+$\operatorname{rank}A=2<\operatorname{rank}(A\mid\mathbf b)=3$: there are no roots.` },
     ] },
   ],
 };

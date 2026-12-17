@@ -1756,6 +1756,105 @@ check("P9.2: L, D = diag(2,-1,3), U = L^T; L^-1 with 7 in the corner; A^-1 = (1/
       and tex(rowop(rowop(A92, 1, 0, 3), 2, 0, -1)) in p['sol'] and tex(mul(D, U)) in p['sol'])
 checked.add('9.2')
 
+# ================= FOLLOW-UP 16-A AND 16-B (17 Dec 2026): determinants of products and powers, a patterned n x n, the sweeping-out method =================
+class QS:  # a + b*sqrt(k), exact
+    def __init__(self, k, a, b=0): self.k, self.a, self.b = k, Fr(a), Fr(b)
+    def _w(self, o): return o if isinstance(o, QS) else QS(self.k, o)
+    def __add__(self, o): o = self._w(o); return QS(self.k, self.a + o.a, self.b + o.b)
+    __radd__ = __add__
+    def __mul__(self, o): o = self._w(o); return QS(self.k, self.a * o.a + self.k * self.b * o.b, self.a * o.b + self.b * o.a)
+    __rmul__ = __mul__
+    def __neg__(self): return QS(self.k, -self.a, -self.b)
+    def __sub__(self, o): return self + (-self._w(o))
+    __rsub__ = lambda self, o: self._w(o) - self
+    def __eq__(self, o): o = self._w(o); return self.a == o.a and self.b == o.b
+    __hash__ = None
+def pdet_(A):  # from the definition, for any numbers that add and multiply
+    tot = 0
+    for p in itertools.permutations(range(len(A))):
+        sgn = 1
+        for i in range(len(p)):
+            for j in range(i + 1, len(p)):
+                if p[i] > p[j]:
+                    sgn = -sgn
+        term = sgn
+        for i in range(len(p)):
+            term = term * A[i][p[i]]
+        tot = tot + term
+    return tot
+x = fq('16', 0, '[1]')
+A = mul(M([[1, 0, 0], [2, 1, 0], [-1, 3, 1]]), M([[2, 1, -1], [0, 1, 2], [0, 0, 1]]))
+B = mul(M([[1, 0, 0], [-2, 1, 0], [1, 1, 1]]), M([[-5, 2, 1], [0, 1, 3], [0, 0, 1]]))
+check("F16A [1]: test matrices, 3 x 3 with |A| = 2 and |B| = -5, not triangular", det_leibniz(A) == 2 and det_leibniz(B) == -5 and A[0][2] != 0 and A[2][0] != 0)
+check("F16A [1](1): |3A| = 3^3 * 2 = 54, from the matrix", det_leibniz(scale(3, A)) == 54 and x['answer'][0] == r'(1) $54$' and r'|3A|=3^3|A|=27\cdot2=54' in x['sol'])
+check("F16A [1](2): |-A^2 B| = (-1)^3 * 4 * (-5) = 20, from the matrices", det_leibniz(scale(-1, mul(mul(A, A), B))) == 20 and x['answer'][1] == r'(2) $20$'
+      and r'-1\cdot4\cdot(-5)=20' in x['sol'])
+P = mul(T(A), inv(B))
+check("F16A [1](3): |sqrt3 A^T B^-1| = -6 sqrt3 / 5, from the matrix with every entry times sqrt 3, exactly", pdet_([[QS(3, 0, v) for v in r] for r in P]) == QS(3, 0, Fr(-6, 5))
+      and det_leibniz(P) == Fr(-2, 5) and x['answer'][2] == r'(3) $-\frac{6\sqrt{3}}{5}$' and r'3\sqrt{3}\cdot2\cdot\left(-\frac{1}{5}\right)=-\frac{6\sqrt{3}}{5}' in x['sol'])
+checked.add('F16A[1]')
+x = fq('16', 0, '[2]')
+def f16(n, v):  # (i, j) is v on the diagonal, else j + 1, for j < n; the last column 1s; the last row 2, 3, ..., n, 1
+    return [[(v if i == j else Fr(j + 2)) if j < n - 1 else Fr(1) for j in range(n)] for i in range(n - 1)] + [[Fr(j + 2) for j in range(n - 1)] + [Fr(1)]]
+xs = [Fr(v) for v in (-4, -1, 0, 1, 3, 6)] + [Fr(1, 3), Fr(-5, 2)]
+ok = all(det_leibniz(f16(n, v)) == math.prod((v - k for k in range(2, n + 1)), start=Fr(1)) for n in range(2, 8) for v in xs)
+steps = True
+for n in range(3, 8):
+    for v in xs:
+        Sw = [[r[n - 1]] + r[1:n - 1] + [r[0]] for r in f16(n, v)]
+        Rd = [Sw[0]] + [[a - b for a, b in zip(r, Sw[0])] for r in Sw[1:]]
+        steps = steps and det_leibniz(Sw) == -det_leibniz(f16(n, v)) and det_leibniz(Rd) == det_leibniz(Sw) and all(Rd[i][j] == 0 for i in range(n) for j in range(i)) \
+            and [Rd[k][k] for k in range(n)] == [1] + [v - (k + 2) for k in range(1, n - 1)] + [2 - v]  # 0-based k: row k + 1 keeps x - (k + 2)
+check("F16A [2]: |A| = (x-2)(x-3)...(x-n) from the definition, n = 2..7 at eight x; the switch and row steps leave 1, x-3, ..., x-n, 2-x on the diagonal", ok and steps
+      and x['answer'] == [r'$|A|=(x-2)(x-3)\cdots(x-n)$'])
+check("F16A [2]: the printed matrices and the formula", r'\begin{vmatrix}x&3&4&\cdots&n&1\\2&x&4&\cdots&n&1\\2&3&x&\cdots&n&1\\\vdots&\vdots&\vdots&\ddots&\vdots&\vdots\\2&3&4&\cdots&x&1\\2&3&4&\cdots&n&1\end{vmatrix}' in x['stem']
+      and r'\begin{vmatrix}1&3&4&\cdots&n&x\\1&x&4&\cdots&n&2\\1&3&x&\cdots&n&2\\\vdots&\vdots&\vdots&\ddots&\vdots&\vdots\\1&3&4&\cdots&x&2\\1&3&4&\cdots&n&2\end{vmatrix}' in x['sol']
+      and r'\begin{vmatrix}1&3&4&\cdots&n&x\\0&x-3&0&\cdots&0&2-x\\0&0&x-4&\cdots&0&2-x\\\vdots&\vdots&\vdots&\ddots&\vdots&\vdots\\0&0&0&\cdots&x-n&2-x\\0&0&0&\cdots&0&2-x\end{vmatrix}' in x['sol']
+      and r'|A|&=-(x-3)(x-4)\cdots(x-n)(2-x)\\&=(x-2)(x-3)\cdots(x-n)' in x['sol'])
+checked.add('F16A[2]')
+x = fq('16', 0, '[3]')
+rop = lambda G, i, j, c: [[a + c * b for a, b in zip(r, G[j])] if k == i else list(r) for k, r in enumerate(G)]
+rsc = lambda G, i, c: [[c * a for a in r] if k == i else list(r) for k, r in enumerate(G)]
+S0 = M([[2, 1, -1, -1], [1, -1, 2, -1], [-1, 3, 1, 8]])
+G1 = [S0[1], S0[0], S0[2]]
+G2 = rop(rop(G1, 1, 0, -2), 2, 0, 1)
+G3 = rop(rop(rop(G2, 1, 2, -1), 0, 1, 1), 2, 1, -2)
+G4 = rop(rop(rsc(G3, 2, Fr(1, 19)), 0, 2, 6), 1, 2, 8)
+check("F16A [3]: each printed step is the row operations it names, ending at (I | (-1, 2, 1))", G4 == M([[1, 0, 0, -1], [0, 1, 0, 2], [0, 0, 1, 1]])
+      and all(atex(G, 3) in x['sol'] for G in (G1, G2, G3, G4)) and r'\begin{cases}2x+y-z=-1\\x-y+2z=-1\\-x+3y+z=8\end{cases}' in x['stem'])
+check("F16A [3]: one set of roots, (-1, 2, 1): both ranks 3", solve_sys([r[:3] for r in S0], [r[3] for r in S0]) == ([Fr(-1), Fr(2), Fr(1)], [])
+      and rank([r[:3] for r in S0]) == 3 and x['answer'] == [r'$x=-1$, $y=2$, $z=1$ (one set of roots)'] and r'$-2+2-1=-1$, $-1-2+2=-1$ and $1+6+1=8$' in x['sol'])
+checked.add('F16A[3]')
+x = fq('16', 1, '[1]')
+A = mul(M([[1, 0, 0], [3, 1, 0], [-2, 1, 1]]), M([[4, -1, 2], [0, 1, 1], [0, 0, 1]]))
+B = mul(M([[1, 0, 0], [1, 1, 0], [2, -3, 1]]), M([[-2, 1, 3], [0, 1, -1], [0, 0, 1]]))
+check("F16B [1]: test matrices, 3 x 3 with |A| = 4 and |B| = -2", det_leibniz(A) == 4 and det_leibniz(B) == -2)
+check("F16B [1]: |-2A| = -32, |A^-1 B| = -1/2, |B^T B| = 4, |A + A| = 32, from the matrices; the slips -8, 8 and 8 are not",
+      [det_leibniz(scale(-2, A)), det_leibniz(mul(inv(A), B)), det_leibniz(mul(T(B), B)), det_leibniz(add(A, A))] == [-32, Fr(-1, 2), 4, 32]
+      and -2 * 4 == -8 and -4 * -2 == 8 and 4 + 4 == 8 and x['answer'] == [r'(1) $-32$', r'(2) $-\frac{1}{2}$', r'(3) $4$', r'(4) $32$']
+      and r'$(-2)^3\cdot4=-32$, not $-2\cdot4=-8$' in x['sol'] and r'not $-4\cdot(-2)=8$' in x['sol'] and r'not $|A|+|A|=8$' in x['sol'])
+checked.add('F16B[1]')
+x = fq('16', 1, '[2]')
+E5 = f16(5, Fr(0))
+Sw = [[r[4]] + r[1:4] + [r[0]] for r in E5]
+Rd = [Sw[0]] + [[a - b for a, b in zip(r, Sw[0])] for r in Sw[1:]]
+check("F16B [2]: the 5 x 5 is 16-A's [2] with n = 5 and x = 0, its determinant 120 by definition; the switch and row steps print as shown",
+      vtex(E5) in x['stem'] and det_leibniz(E5) == 120 == (0 - 2) * (0 - 3) * (0 - 4) * (0 - 5) and '-' + vtex(Rd) in x['sol'] and det_leibniz(Rd) == -120
+      and math.prod(Rd[k][k] for k in range(5)) == -120 and x['answer'] == [r'$120$'] and r'$-(-120)=120$' in x['sol'])
+checked.add('F16B[2]')
+x = fq('16', 1, '[3]')
+Cf = M([[1, 2, -1], [2, 5, 1], [1, 3, 2]])
+E1 = rop(rop(rop([r + [b] for r, b in zip(Cf, (1, 5, 4))], 1, 0, -2), 2, 0, -1), 2, 1, -1)
+E2 = rop(rop(rop([r + [b] for r, b in zip(Cf, (1, 5, 5))], 1, 0, -2), 2, 0, -1), 2, 1, -1)
+r1 = solve_sys(Cf, [Fr(1), Fr(5), Fr(4)])
+check("F16B [3](1): ranks 2 and 2; x = -5 + 7t, y = 3 - 3t, z = t solves it for every t, and these are all the roots",
+      E1 == M([[1, 2, -1, 1], [0, 1, 3, 3], [0, 0, 0, 0]]) and atex(E1, 3) in x['sol'] and rank(Cf) == 2 and r1 is not None
+      and r1[0] == [-5, 3, 0] and r1[1] == [[7, -3, 1]] and all(Av(Cf, [Fr(-5 + 7 * t), Fr(3 - 3 * t), Fr(t)]) == [1, 5, 4] for t in range(-3, 4))
+      and x['answer'][0] == r'(1) $x=-5+7t$, $y=3-3t$, $z=t$ ($t$ any number)' and r'$(1,0,-7\mid-5)$' in x['sol'])
+check("F16B [3](2): the last row (0 0 0 | 1): rank 2 < 3, no roots", E2 == M([[1, 2, -1, 1], [0, 1, 3, 3], [0, 0, 0, 1]]) and atex(E2, 3) in x['sol']
+      and solve_sys(Cf, [Fr(1), Fr(5), Fr(5)]) is None and rank([r + [b] for r, b in zip(Cf, (1, 5, 5))]) == 3 and x['answer'][1] == r'(2) no roots')
+checked.add('F16B[3]')
+
 # ================= every problem, follow-up question and formula row has a check, every problem its tags =================
 missing = [pid for pid in PROBS if pid not in checked]
 check("every practice problem has a check", not missing, missing)

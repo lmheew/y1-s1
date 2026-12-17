@@ -60,6 +60,13 @@
   ],
   "news": [
     {
+      "date": "2026-12-17",
+      "subject": "math",
+      "link": "math/linear-algebra/#quizzes",
+      "title": "Linear Algebra: Quiz 16 and its follow-ups",
+      "text": "Quiz 16 (17 Dec, on Classes 46 and 47) is in the Linear Algebra page's Quizzes (password needed), with two open follow-ups: determinants of products, powers, inverses and transposes from |A| and |B| alone, an n × n determinant made triangular by switching two columns and subtracting a row from the others, and three equations solved by the sweeping-out method, the class's name for Gauss–Jordan elimination, with a parameter when the roots are indeterminate. The Linear Algebra study app has it too, under Quizzes, with new quizzes like it, and its Mixed quiz now includes Module 6, simultaneous equations."
+    },
+    {
       "date": "2026-12-16",
       "subject": "physics",
       "title": "Physics final: Exercise Day 4 and two practice sets",

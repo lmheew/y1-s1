@@ -226,6 +226,7 @@ const LINEAR_ALGEBRA = {
     13: { days: 'Classes 40 & 41', title: 'Determinants and the Cayley–Hamilton theorem' },
     14: { days: 'Classes 42 & 43', title: 'Determinants' },
     15: { days: 'Classes 44 & 45', title: 'Determinants: expansion, blocks and switching' },
+    16: { days: 'Classes 46 & 47', title: 'Determinant rules, an n × n pattern and the sweeping-out method' },
   },
   // two groups: the exam before the winter break (this year's Linear Algebra midterm) and the finals
   pastText: [

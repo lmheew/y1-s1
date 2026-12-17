@@ -3829,19 +3829,19 @@ C.m5.core = [
   { title: 'Block and patterned determinants',
     line: String.raw`A zero block: multiply the diagonal blocks. $(A\ B;\ B\ A)$: switch rows, and the same columns, until it shows. Equal row sums: add every row into row 1 and take the sum out.`,
     formula: String.raw`\begin{vmatrix} A & B\\ B & A\end{vmatrix} = |A+B|\,|A-B|,\qquad D_n = \bigl(a + (n-1)b\bigr)(a - b)^{n-1}`,
-    why: '3 of the 4 past papers: a block 6×6 equation in the AY2023 final and its retake, a patterned n×n on the AY2024 Christmas exam. Quiz 15 asked two: a block triangular 5×5, and a 6×6 that becomes (A B; B A) once two rows and the same two columns are switched.', to: 'type-5' },
+    why: '3 of the 4 past papers: a block 6×6 equation in the AY2023 final and its retake, a patterned n×n on the AY2024 Christmas exam. Quiz 15 asked two: a block triangular 5×5, and a 6×6 that becomes (A B; B A) once two rows and the same two columns are switched; Quiz 16 an n×n made triangular by switching two columns and subtracting one row from the others.', to: 'type-5' },
   { title: 'Invertible exactly when |A| ≠ 0',
     line: String.raw`Find the values of a constant that make $|A| = 0$: there $A$ has no inverse. A zero line, two equal lines or proportional lines give $0$ at a glance.`,
     formula: String.raw`|A| \ne 0 \iff A^{-1}\ \text{exists}`,
     why: '3 of the 4 past papers ask for the values of a constant that make |A| zero; Quiz 14 had a complex 4×4 that is 0 at a glance.', to: 'rule-4' },
-  { title: '4×4 (and larger) by row operations',
-    line: String.raw`Clear each column below its pivot with row additions, then multiply the diagonal; every swap flips the sign.`,
-    formula: String.raw`R_i \leftarrow R_i + cR_j\ \text{keeps } |A|,\qquad |A| = (-1)^{s}\,u_{11}u_{22}\cdots u_{nn}`,
-    why: 'The AY2024 Christmas exam and the AY2022 final each asked a 4×4 by hand; Quiz 14 asked a triangular 4×4 and one by row operations, and Quiz 15 another 4×4.', to: 'type-2' },
   { title: 'Products split, sums do not',
     line: String.raw`Replace each factor by its determinant; a scalar comes out once per row.`,
     formula: String.raw`|AB| = |A||B|,\quad |A^{T}| = |A|,\quad |A^{-1}| = \frac{1}{|A|},\quad |kA| = k^{n}|A|`,
-    why: 'Quiz 13 asked |B| from |AB|; the AY2023 final and its retake have true-or-false items on rules such as |kA| = kⁿ|A|.', to: 'type-3' }
+    why: 'Quiz 13 asked |B| from |AB|, and Quiz 16 three determinants of products, powers, inverses and transposes from |A| and |B| alone; the AY2023 final and its retake have true-or-false items on rules such as |kA| = kⁿ|A|.', to: 'type-3' },
+  { title: '4×4 (and larger) by row operations',
+    line: String.raw`Clear each column below its pivot with row additions, then multiply the diagonal; every swap flips the sign.`,
+    formula: String.raw`R_i \leftarrow R_i + cR_j\ \text{keeps } |A|,\qquad |A| = (-1)^{s}\,u_{11}u_{22}\cdots u_{nn}`,
+    why: 'The AY2024 Christmas exam and the AY2022 final each asked a 4×4 by hand; Quiz 14 asked a triangular 4×4 and one by row operations, and Quiz 15 another 4×4.', to: 'type-2' }
 ];
 C.m5.shortcuts = [
   { title: 'Sarrus for a 3×3',
@@ -4287,7 +4287,7 @@ LA.WORKED.m6 = {
 /* ---------- Content ---------- */
 const C = LA.CONTENT;
 C.m6 = {};
-C.m6.intro = String.raw`Solving systems by elimination. The exams say <strong>roots</strong> for the solutions (Anton: solutions), <strong>indeterminate</strong> for infinitely many (Anton: infinitely many solutions) and <strong>no roots</strong> for an inconsistent system. Rank decides which happens.`;
+C.m6.intro = String.raw`Solving systems by elimination; the class calls Gauss–Jordan elimination the <strong>sweeping-out method</strong>. The exams say <strong>roots</strong> for the solutions (Anton: solutions), <strong>indeterminate</strong> for infinitely many (Anton: infinitely many solutions) and <strong>no roots</strong> for an inconsistent system. Rank decides which happens.`;
 C.m6.bigIdea = String.raw`
 <p>A system of linear equations is stored as its <strong>augmented matrix</strong> $[A\,|\,\mathbf b]$. Three row operations — swap two rows, multiply a row by a non-zero number, add a multiple of one row to another — never change the roots (Anton: solutions), so we use them to reach a staircase shape (echelon form) where the roots can be read off.</p>
 <p>Only three things can happen, and the <strong>rank</strong> (the number of pivots) tells which:</p>
@@ -4375,9 +4375,9 @@ C.m6.types = [
       formula: String.raw`\begin{aligned} r < r' &\Rightarrow \text{no roots}\\ r = r' = n &\Rightarrow \text{unique}\\ r = r' < n &\Rightarrow n - r\ \text{parameters}\end{aligned}`,
       why: '3 of the 4 past papers ask for the matrix form Ax = b and for the ranks of A and (A | b).', to: 'rule-3' },
     { title: 'Elimination on the whole augmented matrix',
-      line: String.raw`Row operations on $[A\,|\,\mathbf b]$, right-hand side included: down to an echelon form, then back up (or back-substitute).`,
+      line: String.raw`Row operations on $[A\,|\,\mathbf b]$, right-hand side included: down to an echelon form, then back up (the sweeping-out method), or back-substitute.`,
       formula: String.raw`[\,A\,|\,\mathbf b\,] \longrightarrow \text{REF} \longrightarrow \text{RREF}`,
-      why: 'Every system in the 4 past papers is solved this way, with the echelon form shown.', to: 'type-1' }
+      why: 'Every system in the 4 past papers is solved this way, with the echelon form shown; Quiz 16 asked for it by name, the sweeping-out method.', to: 'type-1' }
   ];
   LA.CONTENT.m6.shortcuts = [
     { title: 'Count the parameters first',
@@ -5702,8 +5702,8 @@ const Q = LA.QUIZ = LA.QUIZ || {};
 Q.sheets = Q.sheets || []; // the real in-class sheets, one entry per quiz (la-quiz-data pushes them; their questions arrive sealed)
 Q.kinds = {};
 /* The modules taught so far, for the Mixed quiz. Update after each class. */
-Q.covered = ['m1', 'm2', 'm3', 'm4', 'm5'];
-Q.coveredText = 'Modules 1–5, taught in Classes 35–46 (24 Nov – 14 Dec)';
+Q.covered = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'];
+Q.coveredText = 'Modules 1–6, taught in Classes 35–47 (24 Nov – 15 Dec)';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const norm = (s) => String(s).replace(/(^|[^\\])\\[ ,;!]/g, '$1').replace(/\s+/g, '').replace(/\\(bigl|bigr|Bigl|Bigr|left|right)(?![a-z])/g, '').replace(/\^\{(\w)\}/g, '^$1');
@@ -6727,6 +6727,210 @@ Q.kinds['q.dets'] = {
   }
 };
 
+/* Quiz 16 [1]: determinants from |A| and |B| alone: scalars, products, powers, transposes and inverses of n×n matrices.
+   An expression is { c: [a, r], fs: [[name, power, op], …] } for a√r times the factors (op '', 'T' or 'inv'), or
+   { sum: name } for name + name. */
+const sc16 = ([a, r]) => (a === 1 ? '' : a === -1 ? '-' : String(a)) + (r === 1 ? '' : '\\sqrt{' + r + '}');
+const fac16 = ([X, p, op]) => X + (p > 1 ? '^{' + p + '}' : '') + (op === 'T' ? '^{T}' : op === 'inv' ? '^{-1}' : '');
+const expr16 = (e) => '|' + (e.sum ? e.sum + '+' + e.sum : sc16(e.c) + e.fs.map(fac16).join('')) + '|';
+function powSurd(a, r, n) { // (a√r)^n: a fraction, or a surd when n is odd and r isn't 1
+  const an = F(a).pow(n), half = F(r).pow(Math.floor(n / 2));
+  return r === 1 ? an : n % 2 === 0 ? an.mul(half) : new Sq(F0, an.mul(half), r);
+}
+function value16(e, n, d) {
+  if (e.sum) return F(2).pow(n).mul(d[e.sum]);
+  let v = powSurd(e.c[0], e.c[1], n);
+  for (const [X, p, op] of e.fs) { const dx = d[X].pow(p); v = simp(op === 'inv' ? v.div(dx) : v.mul(dx)); }
+  return simp(v);
+}
+const kindOf16 = (e) => (e.sum ? { sum: true } : { c: e.c[1] !== 1 ? 'root' : e.c[0] === -1 ? 'neg' : e.c[0] === 1 ? 'none' : 'int', f: e.fs.map(([, p, op]) => (p > 1 ? 'pow' : op || 'one')) });
+Q.kinds['q.detalg'] = {
+  module: 'm5', label: 'Determinants from |A| and |B|',
+  make(R, like) {
+    const n = R.pick([3, 4]), dA = R.pick([-3, -2, 2, 3, 4, 5, -5]), dB = R.pick([-4, -3, -2, 2, 3, 5]);
+    const shapes = like && like.exprs ? like.exprs : R.shuffle([{ c: 'int', f: ['one'] }, { c: 'neg', f: ['one', 'pow'] }, { c: 'root', f: ['inv', 'T'] }, { sum: true }]).slice(0, 3);
+    const exprs = shapes.map((s) => {
+      if (s.sum) return { sum: R.pick(['A', 'B']) };
+      const first = R.pick(['A', 'B']), names = [first, first === 'A' ? 'B' : 'A'];
+      const c = s.c === 'int' ? [R.pick([2, 3, -2, -3]), 1] : s.c === 'neg' ? [-1, 1] : s.c === 'none' ? [1, 1] : [1, R.pick([2, 3, 5])];
+      return { c, fs: s.f.map((f, i) => [names[i % 2], f === 'pow' ? R.pick([2, 3]) : 1, f === 'inv' ? 'inv' : f === 'T' ? 'T' : '']) };
+    });
+    return { n, dA, dB, exprs };
+  },
+  build(P) {
+    const n = P.n, d = { A: F(P.dA), B: F(P.dB) }, nn = n + '\\times' + n;
+    const vals = P.exprs.map((e) => value16(e, n, d));
+    const keys = P.exprs.map((e, i) => {
+      const traps = [], v = vals[i], push = (w, msg) => { if (!same(w, v) && !traps.some((t) => same(t.value, w))) traps.push({ value: w, msg }); };
+      if (e.sum) push(d[e.sum].mul(F(2)), 'That is ' + M('|' + e.sum + '|+|' + e.sum + '|') + ': ' + M(e.sum + '+' + e.sum + '=2' + e.sum) + ', and the ' + M('2') + ' comes out of each of the ' + n + ' rows.');
+      else {
+        if (!(e.c[0] === 1 && e.c[1] === 1)) { // the scalar taken out once instead of n times
+          const once = e.c[1] === 1 ? F(e.c[0]) : new Sq(F0, F(e.c[0]), e.c[1]), rest = simp(e.fs.reduce((x, [X, p, op]) => (op === 'inv' ? x.div(d[X].pow(p)) : x.mul(d[X].pow(p))), F1));
+          push(simp(once.mul(rest)), 'The scalar comes out of each of the ' + n + ' rows: ' + M('|cA| = c^{' + n + '}|A|') + ', not ' + M('c|A|') + '.');
+        }
+        if (e.fs.some(([, , op]) => op === 'inv')) push(simp(e.fs.reduce((x, [X, p, op]) => x.mul(op === 'inv' ? d[X].pow(p).neg() : d[X].pow(p)), powSurd(e.c[0], e.c[1], n))),
+          M('|A^{-1}| = \\frac{1}{|A|}') + ': the determinant of an inverse is the reciprocal, not the negative.');
+      }
+      return { label: '(' + (i + 1) + ') ' + M(expr16(e)), type: 'num', value: vals[i], traps };
+    });
+    const step = (e, i) => {
+      if (e.sum) return M(e.sum + '+' + e.sum + '=2' + e.sum) + ', and the ' + M('2') + ' comes out of each of the ' + M(String(n)) + ' rows:' + D(expr16(e) + '=2^{' + n + '}|' + e.sum + '|=' + tex(F(2).pow(n)) + '\\cdot ' + texP(d[e.sum]) + '=' + tex(vals[i]));
+      const sTeX = e.c[1] === 1 ? texP(F(e.c[0])) : (e.c[0] === 1 ? '' : e.c[0]) + '\\sqrt{' + e.c[1] + '}';
+      const parts = (e.c[0] === 1 && e.c[1] === 1 ? [] : ['(' + sTeX + ')^{' + n + '}']).concat(e.fs.map(([X, p, op]) => (op === 'inv' ? '\\frac{1}{|' + X + '|' + (p > 1 ? '^{' + p + '}' : '') + '}' : '|' + X + '|' + (p > 1 ? '^{' + p + '}' : ''))));
+      const nums = (e.c[0] === 1 && e.c[1] === 1 ? [] : [tex(powSurd(e.c[0], e.c[1], n))]).concat(e.fs.map(([X, p, op]) => (op === 'inv' ? texP(d[X].pow(p).inv()) : texP(d[X].pow(p)))));
+      const why = [e.c[0] === 1 && e.c[1] === 1 ? '' : 'the scalar comes out of each of the ' + M(String(n)) + ' rows', e.fs.length > 1 ? 'the determinant of a product is the product of the determinants' : '',
+        e.fs.some(([, p]) => p > 1) ? M('|X^{k}|=|X|^{k}') : '', e.fs.some(([, , o]) => o === 'T') ? M('|X^{T}|=|X|') : '', e.fs.some(([, , o]) => o === 'inv') ? M('|X^{-1}|=\\frac{1}{|X|}') : ''].filter(Boolean);
+      return (why.length ? why.join('; ').replace(/^./, (c) => c.toUpperCase()) + ':' : '') + D(expr16(e) + '=' + parts.join('\\,') + '=' + nums.join('\\cdot ') + '=' + tex(vals[i]));
+    };
+    // the self-check: concrete n×n matrices with these determinants (triangular, with entries off the diagonal), the matrix itself for every whole scalar
+    const A = LA.eye(n), B = LA.eye(n); A[0][0] = d.A; B[n - 1][n - 1] = d.B;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { if (j > i) A[i][j] = F(i + j - 1); if (j < i) B[i][j] = F(j - i + 2); }
+    const ok = P.exprs.every((e, i) => {
+      if (e.sum) return det(add(A, A)).eq(vals[i]);
+      let Mx = LA.eye(n); for (const [X, p, op] of e.fs) { let Y = X === 'A' ? A : B; for (let k = 1; k < p; k++) Y = mul(Y, X === 'A' ? A : B); Mx = mul(Mx, op === 'inv' ? inv(Y) : op === 'T' ? T(Y) : Y); }
+      if (e.c[1] === 1) return det(scale(F(e.c[0]), Mx)).eq(vals[i]);
+      const s = powSurd(e.c[0], e.c[1], n), w = simp(s instanceof Sq ? s.mul(det(Mx)) : s.mul(det(Mx))); // (a√r)^n by its square: a^{2n} r^n
+      const sq = s instanceof Sq ? s.mul(s) : s.mul(s);
+      return same(w, vals[i]) && same(simp(sq), F(e.c[0]).pow(2 * n).mul(F(e.c[1]).pow(n))) && (s instanceof Sq ? s.sign() : s.sign()) === (e.c[0] > 0 || n % 2 === 0 ? 1 : -1);
+    });
+    return {
+      prompt: '<p>' + M('A') + ' and ' + M('B') + ' are ' + M(nn) + ' matrices, where ' + M('|A|=' + tex(d.A)) + ' and ' + M('|B|=' + tex(d.B)) + '. Calculate the following determinants.</p>' +
+        P.exprs.map((e, i) => part(i + 1, M(expr16(e)))).join(''),
+      keys,
+      answer: P.exprs.map((e, i) => '<p>(' + (i + 1) + ') ' + M(expr16(e) + '=' + tex(vals[i])) + '</p>').join(''),
+      steps: P.exprs.map((e, i) => '<strong>(' + (i + 1) + ')</strong> ' + step(e, i)),
+      check: X.check([['A and B have the determinants given', det(A).eq(d.A) && det(B).eq(d.B)], ['each value from the matrices themselves', ok]])
+    };
+  }
+};
+
+/* Quiz 16 [2]: an n-th order determinant whose rows differ only on the diagonal: switch columns 1 and n, subtract row 1 from
+   the others, and a triangle is left. Column j holds j + s (j = 1, …, n−1), the last column 1s, the diagonal x. With n and x
+   given (`n`, `x`), its value; else the general formula, ticked by hand. */
+function npat16(n, s, x) { // the matrix for a given n and x
+  return Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (j === n - 1 ? F1 : i === j && i < n - 1 ? F(x) : F(j + 1 + s))));
+}
+const nterm16 = (s, k) => (k === 0 ? 'n' : k > 0 ? 'n+' + k : 'n-' + -k); // n + k
+function npatTeX(s) { // the general form, as the sheets write it
+  const a = (j) => String(j + s), last = nterm16(s, s - 1);
+  const rows = [['x', a(2), a(3), '\\cdots', last, '1'], [a(1), 'x', a(3), '\\cdots', last, '1'], [a(1), a(2), 'x', '\\cdots', last, '1'],
+    ['\\vdots', '\\vdots', '\\vdots', '\\ddots', '\\vdots', '\\vdots'], [a(1), a(2), a(3), '\\cdots', 'x', '1'], [a(1), a(2), a(3), '\\cdots', last, '1']];
+  return '\\begin{vmatrix}' + rows.map((r) => r.join('&')).join('\\\\') + '\\end{vmatrix}';
+}
+const last16 = (s) => 'x-n' + (s > 1 ? '-' + (s - 1) : s < 1 ? '+' + (1 - s) : ''); // x - (n - 1 + s)
+const nformula16 = (s) => '(x-' + (1 + s) + ')(x-' + (2 + s) + ')\\cdots(' + last16(s) + ')';
+Q.kinds['q.npattern'] = {
+  module: 'm5', label: 'An n×n determinant made triangular',
+  make(R, like) {
+    const s = R.pick([1, 2, 3]), general = like ? like.general : R.chance(0.6);
+    if (general) return { s, n: null, x: null };
+    const n = R.pick([4, 5]); let x; do { x = R.int(-2, 6); } while (x >= 1 + s && x <= n - 1 + s);
+    return { s, n, x };
+  },
+  build(P) {
+    const s = P.s, general = P.n == null;
+    // the self-check: the formula against the determinant itself, n = 2..6 at several x, and the steps on the matrix
+    let ok = true;
+    for (let n = 2; n <= 6; n++) for (const x of [-2, 0, 1, 3, 7]) {
+      const A = npat16(n, s, x), want = Array.from({ length: n - 1 }, (_, k) => F(x - (k + 1 + s))).reduce((p, v) => p.mul(v), F1);
+      const Sw = A.map((r) => [r[n - 1]].concat(r.slice(1, n - 1), [r[0]])), Rd = [Sw[0]].concat(Sw.slice(1).map((r) => r.map((v, j) => v.sub(Sw[0][j]))));
+      ok = ok && det(A).eq(want) && det(Sw).eq(want.neg()) && det(Rd).eq(det(Sw)) && LA.isUpper(Rd);
+    }
+    if (general) {
+      const f = nformula16(s);
+      return {
+        prompt: '<p>An ' + M('n') + 'th-order determinant is given by</p>' + D('|A|=' + npatTeX(s)) + '<p>Switch its 1st and ' + M('n') + 'th columns, then subtract row 1 from every other row, and give a formula for ' + M('|A|') + '.</p>',
+        keys: [{ label: M('|A|'), type: 'self', shown: '|A|=' + f }],
+        answer: '<p>' + M('|A|=' + f) + '</p>',
+        steps: [
+          'Switching columns 1 and ' + M('n') + ' changes the sign. Row 1 becomes ' + M('(1,' + (2 + s) + ',\\dots,x)') + ', and every other row starts with ' + M('1') + ' and ends with ' + M(String(1 + s)) + '.',
+          'Subtract row 1 from every other row (that changes nothing): row ' + M('k') + ' keeps ' + M('x-(k+' + s + ')') + ' in column ' + M('k') + ' and ' + M((1 + s) + '-x') + ' in the last column, and the last row only ' + M((1 + s) + '-x') + '. Everything below the diagonal is ' + M('0') + '.',
+          'The product of the diagonal, with the sign of the switch:' + D('|A|=-(x-' + (2 + s) + ')\\cdots(' + last16(s) + ')(' + (1 + s) + '-x)=' + f) + 'For ' + M('n=2') + ' it is ' + M('x-' + (1 + s)) + '.'
+        ],
+        check: X.check([['the formula against the determinant itself (n = 2 to 6, five values of x), and the switch and the row steps', ok]])
+      };
+    }
+    const A = npat16(P.n, s, P.x), v = det(A), n = P.n;
+    const Sw = A.map((r) => [r[n - 1]].concat(r.slice(1, n - 1), [r[0]])), Rd = [Sw[0]].concat(Sw.slice(1).map((r) => r.map((q, j) => q.sub(Sw[0][j]))));
+    return {
+      prompt: '<p>Calculate the determinant below by switching columns 1 and ' + n + ', then subtracting row 1 from every other row.</p>' + D(texDet(A)),
+      keys: [{ label: M('|A|'), type: 'num', value: v, traps: v.isZero() ? [] : [{ value: v.neg(), msg: 'Switching two columns changes the sign of the determinant.' }] }],
+      answer: '<p>' + M(tex(v)) + '</p>',
+      steps: [
+        'Switching columns 1 and ' + n + ' changes the sign; subtracting row 1 from the others changes nothing:' + D('-' + texDet(Rd)),
+        'It is upper triangular: the product of its diagonal is ' + M(prodTeX(Rd.map((r, i) => r[i])) + '=' + tex(det(Rd))) + ', so the determinant is ' + M(tex(v)) + '.'
+      ],
+      check: X.check([['the steps leave an upper triangle with the same determinant, up to the sign of the switch', ok && LA.isUpper(Rd) && det(Rd).eq(v.neg())]])
+    };
+  }
+};
+
+/* Quiz 16 [3]: simultaneous equations by the sweeping-out method (Gauss–Jordan elimination). `sys` lists one or more
+   systems { A, b }; each part has boxes for x, y, z when its roots are unique, else a choice (and the roots with a parameter, ticked by hand). */
+const VARS16 = ['x', 'y', 'z', 'w'];
+const casesTeX = (A, b, vars) => '\\begin{cases}' + A.map((r, i) => texLin(r.map((a, j) => [a, vars[j]])) + '=' + tex(b[i])).join('\\\\') + '\\end{cases}';
+Q.casesTeX = casesTeX;
+const WHICH = ['One set of roots', 'Indeterminate', 'No roots'];
+Q.kinds['q.sweep'] = {
+  module: 'm6', label: 'Simultaneous equations by the sweeping-out method',
+  make(R, like) {
+    const types = like && like.types ? like.types : [R.pick(['unique', 'unique', 'indeterminate', 'none'])];
+    const sys = [];
+    for (const t of types) {
+      let s = null;
+      for (let k = 0; k < 60 && !s; k++) {
+        if (t === 'unique') {
+          const A = X.randDetMatrix(R, 3, R.pick([1, -1, 2, -2, 3, -3, 5]), 5); if (!A) continue;
+          const x0 = [R.int(-4, 4), R.int(-4, 4), R.int(-4, 4)].map((v) => F(v)), b = X.apply(A, x0);
+          if (b.some((v) => Math.abs(v.toNumber()) > 20)) continue;
+          s = { A: ints(A), b: b.map((v) => Number(v.toString())) };
+        } else {
+          const r = X.fromRREF(R, 3, 3, 2, t === 'indeterminate');
+          if (r) s = { A: ints(r.A), b: r.b.map((v) => Number(v.toString())) };
+        }
+        if (s && LA.solve(mat(s.A), s.b.map((v) => F(v))).type !== t) s = null;
+      }
+      if (!s) return null;
+      sys.push(s);
+    }
+    return { sys };
+  },
+  build(P) {
+    const one = P.sys.length === 1, keys = [], ans = [], steps = [];
+    let ok = true;
+    P.sys.forEach((s, i) => {
+      const A = mat(s.A), b = s.b.map((v) => F(v)), n = A[0].length, vars = VARS16.slice(0, n), sol = LA.solve(A, b), lab = one ? '' : '(' + (i + 1) + ') ';
+      const red = LA.rowReduce(A.map((r, k) => r.concat([b[k]])));
+      if (sol.type === 'unique') {
+        keys.push({ label: lab + 'the roots', type: 'nums', names: vars, value: sol.x });
+        ans.push('<p>' + lab + M(vars.map((v, k) => v + '=' + tex(sol.x[k])).join(',\\ ')) + '</p>');
+        ok = ok && X.apply(A, sol.x).every((v, k) => v.eq(b[k]));
+      } else {
+        keys.push({ label: lab + 'the roots are', type: 'choice', options: WHICH.slice(), value: sol.type === 'none' ? 2 : 1,
+          why: sol.type === 'none' ? 'A row reads ' + M('0=c') + ' with ' + M('c\\ne0') + ': there are no roots.' : 'Both ranks are ' + sol.rankA + ', fewer than the ' + n + ' unknowns: the roots are indeterminate.' });
+        if (sol.type === 'none') { ans.push('<p>' + lab + 'no roots</p>'); ok = ok && sol.rankA < sol.rankAb; }
+        else {
+          const pr = X.paramRoots(sol, vars);
+          keys.push({ label: lab + 'with a parameter', type: 'self' });
+          ans.push('<p>' + lab + M(pr.lines.join(',\\ ')) + ' (' + M(pr.ps.join(', ')) + ' any number' + (pr.ps.length > 1 ? 's' : '') + ')</p>');
+          ok = ok && X.apply(A, sol.x).every((v, k) => v.eq(b[k])) && sol.basis.every((v) => X.apply(A, v).every((y) => y.isZero()));
+        }
+      }
+      steps.push((one ? '' : '<strong>' + lab + '</strong>') + 'The augmented matrix, reduced by the sweeping-out method (a pivot ' + M('1') + ' in each column, zeros below it and then above it):' +
+        D(texMat(A.map((r, k) => r.concat([b[k]])), { aug: n })) + X.stepsHTML(red, n) +
+        (sol.type === 'unique' ? 'Both ranks are ' + M(String(n)) + ', the number of unknowns: one set of roots, ' + M(vars.map((v, k) => v + '=' + tex(sol.x[k])).join(',\\ ')) + '.'
+          : sol.type === 'none' ? M('\\operatorname{rank}A=' + sol.rankA + '<\\operatorname{rank}(A\\mid\\mathbf b)=' + sol.rankAb) + ': no roots.'
+          : 'Both ranks are ' + M(String(sol.rankA)) + ', fewer than the ' + M(String(n)) + ' unknowns: the roots are indeterminate, with ' + M(String(n - sol.rankA)) + ' parameter' + (n - sol.rankA > 1 ? 's' : '') + ': ' + M(X.paramRoots(sol, vars).lines.join(',\\ ')) + '.'));
+    });
+    return {
+      prompt: (one ? '<p>Solve the following simultaneous equations by the sweeping-out method. If the roots are indeterminate, write them with a parameter.</p>' + D(casesTeX(P.sys[0].A.map((r) => r.map((v) => F(v))), P.sys[0].b.map((v) => F(v)), VARS16))
+        : '<p>Solve each system by the sweeping-out method, with a parameter if its roots are indeterminate.</p>' + P.sys.map((s, i) => part(i + 1, M(casesTeX(s.A.map((r) => r.map((v) => F(v))), s.b.map((v) => F(v)), VARS16)))).join('')),
+      keys, answer: ans.join(''), steps,
+      check: X.check([['the roots solve every equation (and none exist where none are given)', ok]])
+    };
+  }
+};
+
 /* ===================================================================
    Common mistakes: each kind is built around one usual slip. A typed
    answer equal to the slip gets a note that names it.
@@ -6972,7 +7176,10 @@ Q.shapeOf = (kind, p) => (kind === 'q.lincomb'
   : kind === 'q.cayley' ? { parts: p.parts.slice(), deg: p.p.length - 1 }
   : kind === 'q.dets' ? { kinds: p.kinds.slice() }
   : kind === 'q.detops' ? { n: p.n, ops: p.ops.map((o) => o[0]) }
-  : kind === 'q.detrules' ? { parts: p.parts.slice() } : {});
+  : kind === 'q.detrules' ? { parts: p.parts.slice() }
+  : kind === 'q.detalg' ? { exprs: p.exprs.map(kindOf16) }
+  : kind === 'q.npattern' ? { general: p.n == null }
+  : kind === 'q.sweep' ? { types: p.sys.map((x) => LA.solve(mat(x.A), x.b.map((v) => F(v))).type) } : {});
 
 /* ===================================================================
    The sealed sheets (Q.box, written by seal-quizzes.mjs): AES-GCM over gzip'd JSON, the key from PBKDF2-SHA256
@@ -7122,6 +7329,16 @@ Q.verifyReal = (q) => {
   } else if (q.kind === 'q.dets') { // in its part, or, a single determinant with no parts, in the stem
     const where = (i) => ((q.parts || []).length ? q.parts[i] || '' : q.params.mats.length === 1 ? q.stem : '');
     out.push(['each part shows its determinant', q.params.mats.every((A, i) => norm(where(i)).includes(norm(texDet(mat(A)))))]);
+  } else if (q.kind === 'q.detalg') {
+    const ps = q.parts || [];
+    out.push(['the stem gives |A| and |B|, and the parts are the expressions listed', stem.includes(norm('|A|=' + tex(F(q.params.dA)))) && stem.includes(norm('|B|=' + tex(F(q.params.dB))))
+      && stem.includes(norm(q.params.n + '\\times' + q.params.n)) && ps.length === q.params.exprs.length && q.params.exprs.every((e, i) => norm(ps[i]).includes(norm(expr16(e))))]);
+  } else if (q.kind === 'q.npattern') {
+    const p = q.params;
+    out.push(['the stem shows the determinant', stem.includes(norm(p.n == null ? npatTeX(p.s) : texDet(npat16(p.n, p.s, p.x))))]);
+  } else if (q.kind === 'q.sweep') {
+    const where = (i) => (q.params.sys.length === 1 ? q.stem : (q.parts || [])[i] || '');
+    out.push(['each system is in its part', q.params.sys.every((x, i) => norm(where(i)).includes(norm(casesTeX(x.A.map((r) => r.map((v) => F(v))), x.b.map((v) => F(v)), VARS16))))]);
   } else if (q.kind === 'q.allprod') {
     out.push(['the stem shows the three matrices', q.params.mats.every((A) => stem.includes(norm(texMat(mat(A)))))]);
     const nulls = b.keys.filter((x) => x.value === null), words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
@@ -7635,9 +7852,119 @@ Not $|A|^2-|B|^2=4-1=3$: blocks don't multiply like numbers.` },
   }
 });
 
+Q.sheets.push({
+  no: '16', title: 'QUIZ 16 (from L46-L47)', date: 'Thu 17 Dec', set: 'Class 48',
+  covers: 'Classes 46 and 47', coversWhen: '14 – 15 Dec', modules: ["m5","m6"],
+  topics: "Determinants of products, powers, inverses and transposes from |A| and |B| alone; an nth-order determinant made triangular by a column switch and row subtractions; and three equations in three unknowns by the sweeping-out method.",
+  // The questions' kinds and shapes (no numbers), which "Like Quiz 16" draws from. The sheet itself, retyped with
+  // worked answers, is sealed in Q.box below and opens with the site's password.
+  shape: [
+    {label: '[1]',kind: 'q.detalg',like: {exprs: [{c: 'int',f: ['one']},{c: 'neg',f: ['one','pow']},{c: 'root',f: ['inv','T']}]}},
+    {label: '[2]',kind: 'q.npattern',like: {general: true}},
+    {label: '[3]',kind: 'q.sweep',like: {types: ['unique']}}
+  ],
+  // Follow-ups A and B are public on the study site too (src/math/linear-algebra/followups.mjs), so they stay open here.
+  followups: {
+    A: { focus: "Each question mirrors Quiz 16 with new numbers.", qs: [
+      { label: "[1]", kind: "q.detalg",
+        params: {"n":3,"dA":2,"dB":-5,"exprs":[{"c":[3,1],"fs":[["A",1,""]]},{"c":[-1,1],"fs":[["A",2,""],["B",1,""]]},{"c":[1,3],"fs":[["A",1,"T"],["B",1,"inv"]]}]},
+        stem: R`$A$ and $B$ are $3\times3$ matrices with $|A|=2$ and $|B|=-5$. Calculate the following determinants.`,
+        parts: [R`$|3A|$`, R`$|-A^2B|$`, R`$|\sqrt{3}A^TB^{-1}|$`],
+        answer: [R`(1) $54$`, R`(2) $20$`, R`(3) $-\frac{6\sqrt{3}}{5}$`],
+        sol: R`
+**(1)** A factor $3$ comes out of each of the $3$ rows:
+$$|3A|=3^3|A|=27\cdot2=54$$
+
+**(2)** The $-1$ comes out of each of the $3$ rows, and the determinant of a product is the product of the determinants:
+$$\begin{aligned}|-A^2B|&=(-1)^3\,|A|^2\,|B|\\&=-1\cdot4\cdot(-5)=20\end{aligned}$$
+
+**(3)** $\sqrt{3}$ comes out of each row, $|A^T|=|A|$ and $|B^{-1}|=\frac{1}{|B|}$:
+$$\begin{aligned}|\sqrt{3}A^TB^{-1}|&=(\sqrt{3})^3\,|A|\,\frac{1}{|B|}\\&=3\sqrt{3}\cdot2\cdot\left(-\frac{1}{5}\right)=-\frac{6\sqrt{3}}{5}\end{aligned}$$` },
+      { label: "[2]", kind: "q.npattern",
+        params: {"s":1,"n":null,"x":null},
+        stem: R`An $n$th-order determinant is given by
+$$|A|=\begin{vmatrix}x&3&4&\cdots&n&1\\2&x&4&\cdots&n&1\\2&3&x&\cdots&n&1\\\vdots&\vdots&\vdots&\ddots&\vdots&\vdots\\2&3&4&\cdots&x&1\\2&3&4&\cdots&n&1\end{vmatrix}$$
+Switch its 1st and $n$th columns, then subtract row 1 from every other row, and give a formula for $|A|$.`,
+        parts: [],
+        answer: [R`$|A|=(x-2)(x-3)\cdots(x-n)$`],
+        sol: R`
+**(1)** After the switch, $|A|$ is $-1$ times
+$$\begin{vmatrix}1&3&4&\cdots&n&x\\1&x&4&\cdots&n&2\\1&3&x&\cdots&n&2\\\vdots&\vdots&\vdots&\ddots&\vdots&\vdots\\1&3&4&\cdots&x&2\\1&3&4&\cdots&n&2\end{vmatrix}$$
+
+**(2)** Subtracting row 1 from the others doesn't change the determinant. Row $k$ (for $k=2,\dots,n-1$) keeps $x-(k+1)$ in column $k$ and $2-x$ in column $n$, and the last row keeps only $2-x$:
+$$\begin{vmatrix}1&3&4&\cdots&n&x\\0&x-3&0&\cdots&0&2-x\\0&0&x-4&\cdots&0&2-x\\\vdots&\vdots&\vdots&\ddots&\vdots&\vdots\\0&0&0&\cdots&x-n&2-x\\0&0&0&\cdots&0&2-x\end{vmatrix}$$
+
+**(3)** It is upper triangular. With the $-1$ of the switch:
+$$\begin{aligned}|A|&=-(x-3)(x-4)\cdots(x-n)(2-x)\\&=(x-2)(x-3)\cdots(x-n)\end{aligned}$$
+For $n=2$ it is $x-2$, and for $n=3$ it is $(x-2)(x-3)$.` },
+      { label: "[3]", kind: "q.sweep",
+        params: {"sys":[{"A":[[2,1,-1],[1,-1,2],[-1,3,1]],"b":[-1,-1,8]}]},
+        stem: R`Use the sweeping-out method to solve the system below; if its roots are indeterminate, give them with a parameter.
+$$\begin{cases}2x+y-z=-1\\x-y+2z=-1\\-x+3y+z=8\end{cases}$$`,
+        parts: [],
+        answer: [R`$x=-1$, $y=2$, $z=1$ (one set of roots)`],
+        sol: R`
+**(1)** The augmented matrix, with rows 1 and 2 switched so that the first pivot is $1$:
+$$\left(\begin{array}{ccc|c}1&-1&2&-1\\2&1&-1&-1\\-1&3&1&8\end{array}\right)$$
+
+**(2)** $R_2-2R_1$ and $R_3+R_1$:
+$$\left(\begin{array}{ccc|c}1&-1&2&-1\\0&3&-5&1\\0&2&3&7\end{array}\right)$$
+
+**(3)** $R_2-R_3$ gives a pivot $1$ without fractions; then $R_1+R_2$ and $R_3-2R_2$:
+$$\left(\begin{array}{ccc|c}1&0&-6&-7\\0&1&-8&-6\\0&0&19&19\end{array}\right)$$
+
+**(4)** Divide row 3 by $19$, then $R_1+6R_3$ and $R_2+8R_3$:
+$$\left(\begin{array}{ccc|c}1&0&0&-1\\0&1&0&2\\0&0&1&1\end{array}\right)$$
+
+**(5)** Both ranks are $3$: one set of roots, $x=-1$, $y=2$, $z=1$. Check: $-2+2-1=-1$, $-1-2+2=-1$ and $1+6+1=8$.` }
+    ] },
+    B: { focus: "Targets the usual slips: |kA| taken as k|A| instead of kⁿ|A|, the determinant of an inverse taken as −|A| instead of 1/|A|, a transpose given a minus sign, the sign of a column switch, and systems whose roots are indeterminate or don’t exist.", qs: [
+      { label: "[1]", kind: "q.detalg",
+        params: {"n":3,"dA":4,"dB":-2,"exprs":[{"c":[-2,1],"fs":[["A",1,""]]},{"c":[1,1],"fs":[["A",1,"inv"],["B",1,""]]},{"c":[1,1],"fs":[["B",1,"T"],["B",1,""]]},{"sum":"A"}]},
+        stem: R`$A$ and $B$ are $3\times3$ matrices with $|A|=4$ and $|B|=-2$. Calculate the following determinants.`,
+        parts: [R`$|-2A|$`, R`$|A^{-1}B|$`, R`$|B^TB|$`, R`$|A+A|$`],
+        answer: [R`(1) $-32$`, R`(2) $-\frac{1}{2}$`, R`(3) $4$`, R`(4) $32$`],
+        sol: R`
+**(1)** $-2$ comes out of each of the $3$ rows: $(-2)^3\cdot4=-32$, not $-2\cdot4=-8$.
+
+**(2)** $|A^{-1}|=\frac{1}{|A|}=\frac{1}{4}$, so $|A^{-1}B|=\frac{1}{4}\cdot(-2)=-\frac{1}{2}$. The determinant of an inverse is the reciprocal, not the negative: not $-4\cdot(-2)=8$.
+
+**(3)** $|B^T|=|B|$, so $|B^TB|=(-2)^2=4$. A transpose doesn't change the sign.
+
+**(4)** $A+A=2A$, so $|A+A|=2^3\cdot4=32$, not $|A|+|A|=8$.` },
+      { label: "[2]", kind: "q.npattern",
+        params: {"s":1,"n":5,"x":0},
+        stem: R`Calculate the determinant below by switching columns 1 and 5, then subtracting row 1 from every other row.
+$$\begin{vmatrix}0&3&4&5&1\\2&0&4&5&1\\2&3&0&5&1\\2&3&4&0&1\\2&3&4&5&1\end{vmatrix}$$`,
+        parts: [],
+        answer: [R`$120$`],
+        sol: R`
+**(1)** Switching columns 1 and 5 changes the sign; subtracting row 1 from the others changes nothing:
+$$-\begin{vmatrix}1&3&4&5&0\\0&-3&0&0&2\\0&0&-4&0&2\\0&0&0&-5&2\\0&0&0&0&2\end{vmatrix}$$
+
+**(2)** It is upper triangular, with $1\cdot(-3)\cdot(-4)\cdot(-5)\cdot2=-120$ on its diagonal, so the determinant is $-(-120)=120$. Forgetting the sign of the switch gives $-120$.
+
+**(3)** It is 16-A's $[2]$ with $n=5$ and $x=0$: $(0-2)(0-3)(0-4)(0-5)=120$.` },
+      { label: "[3]", kind: "q.sweep",
+        params: {"sys":[{"A":[[1,2,-1],[2,5,1],[1,3,2]],"b":[1,5,4]},{"A":[[1,2,-1],[2,5,1],[1,3,2]],"b":[1,5,5]}]},
+        stem: R`Solve each system by the sweeping-out method, with a parameter if its roots are indeterminate.`,
+        parts: [R`$\begin{cases}x+2y-z=1\\2x+5y+z=5\\x+3y+2z=4\end{cases}$`, R`$\begin{cases}x+2y-z=1\\2x+5y+z=5\\x+3y+2z=5\end{cases}$`],
+        answer: [R`(1) $x=-5+7t$, $y=3-3t$, $z=t$ ($t$ any number)`, R`(2) no roots`],
+        sol: R`
+**(1)** $R_2-2R_1$ and $R_3-R_1$, then $R_3-R_2$:
+$$\left(\begin{array}{ccc|c}1&2&-1&1\\0&1&3&3\\0&0&0&0\end{array}\right)$$
+Both ranks are $2$, fewer than the $3$ unknowns, so the roots are indeterminate. $R_1-2R_2$ gives the row $(1,0,-7\mid-5)$. With $z=t$: $y=3-3t$ and $x=-5+7t$, one set of roots for every number $t$.
+
+**(2)** The same steps leave the last row $(0,0,0\mid1)$, which says $0=1$:
+$$\left(\begin{array}{ccc|c}1&2&-1&1\\0&1&3&3\\0&0&0&1\end{array}\right)$$
+$\operatorname{rank}A=2<\operatorname{rank}(A\mid\mathbf b)=3$: there are no roots.` }
+    ] }
+  }
+});
+
 /* The sealed sheets, written by linear-algebra-app/seal-quizzes.mjs (never by hand). */
 /* SEALED:BEGIN */
-Q.box = {"v":1,"kdf":"PBKDF2-SHA256","iter":600000,"salt":"TCbMpW7oKqaNkyepgdDnyQ==","iv":"bN89/go2RgwuYzts","zip":"gzip","ct":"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"};
+Q.box = {"v":1,"kdf":"PBKDF2-SHA256","iter":600000,"salt":"TCbMpW7oKqaNkyepgdDnyQ==","iv":"TzKrAVasOzImJ/pT","zip":"gzip","ct":"uyhuo2rfORGf9u+qIMzHYAUEJChNaOGcRNBxSJ1vX9g71SOXYeyXLvgOwUsnwnKmmf9D0s2PGuEI+E7ORqMiZx9MACrmn1ARAFn27yZaGHbkorJBedxPJ3NzupzEatHHiWBdcCnkZCB5L1ig7FnEtMo+s9b7XdrSOuQNmE5pfn+MjJoBcwqog28DKqycgHwCdMNTdlzFxqT2p7XBD78SzaxYS02A2+1c1SHGLNiHTAQEOj5lj9LLJlrxgMfAb8QZ4q7NGYgugBp9ZvCEJIr+Q/hzJLK7bK+RJaepr+jV6ObF5YGI9PyHi8zDl9NBSp1BRZ70dwz+CysOUk8G7XN1jlUSegV0u1qhQmgwOKFhXMajfZ1kqORi/WXjYIvw0t2t1oXjrlqA27bCNtaeuZthc6mBdu03h7UTFSaDuhD8Gcfg4Kg1O8BZ47dYLWN7CpYoFZ96HoclTvRhFEJ4CEQLMEoP6UTsvE5Rgc/P5AS4TIK6v4dY4zoRdPBJHzIttammrtCn9GJuVNE4vHf9lk+MTuDT8m6SjoeJwgmBVGw0JF9OGpXuVfSb2mke5SASvgaISg4EEftKpqASkRuJlxXULi2PEf/5U4uUeg4sWj8Mwar1gYg6BFHcBe+PR2fx/t7u+4fL2qhhhusrIQzKbvbNxry0FWsH1i2sFeowLjC6goHWA8Wr31jm/aVIoAskuSEZmhaGNk/3eFdSTGtLEYwIF6P9ws3jLg55kIp7pVsVQENwdQROuNpnz9miRynj8rNauNwm2Zjcs5T9VrXdfzE/DcgpwwxHz87ZNWK+7iSfP5/TGvyB+kQd3T/60Wqrb3DKdOj9Zbj48oe5gRhbhEl/q5MKmDDGekUjitxK0uqIa66BGOgG68cBmLTA/zYyuzBL4hjQwom58q1+FoHu2p8X3vR3AQYjJn/E2Ig8eZYWcsDrxn8y5NRrvuecT/nzcvnw/SdMlE9VwWQgmdoPq8w6xWOx1YEBCkpH8V03CKRj7G8C/2wgbdtaD70lrn+97HbXnKuBLGGK5+utlbYZHGn+zYcPLRAD1wtjJm24cDuf5UUQxf88XZGzec5/EhVBxXxdmI0Uc+7UwalsrwtoV3zKDspAlFb6tQOJuE4XOjGyS57RvvMgKLnJIK5iG+AJODQ7b+1bO5z4fxqXDNxSStzG7/nOfIEAHGK22CLnxpSka2hrqB6UVwNEnqNm8EY+b0q83xeaQT3VXMkh3JClnM9VHHps8MOTtIRApFXFR8WIFT5X84aruvPPM5jc8IoZcyVzdH8iDiWzVLIAb1BRxO1GBWcndFpOnnExiPpKAHJoko030y16DlPSBJSUUYED4g/RZyQqM9oadn6WT8gdUZPCYyA8JYcOelBOax0JaPUIFt4DoMMjc486MLFe3V87lw4M15A6TIfuMjg/Bppf9HDA56AAcKjyWpuHnP8qrSgaMld83sJUfMzqJgB13sgL4AsDzYEqQ1OYPLYsWi+fJFFJoTXP66DjN7lXCsCNNKVC/V2ny+ooOl425LrJnEhUcrHBiTETasFjRQCGz7XMnNYt5fbsMYeyTFQ36nDm2ZQvSEsW7x6f0DE75PmvCsph43pW/g8UEfFggUln4QHPixLjLOEXIgiZ8IZcanKQ/kjnmRYsnEwZL41133Rm01FpFGEaiJFQZdfPVvc+VszMFWLDMf5c/Z7ZT8XX/QPZYGYnqTKJ2W1vJrl7KqKbp72v0Y+wfQkfaMLkRjZx9u2qsrj6zPCV51hVpgVrh+7Ox4P4jMSiVOFxm1V11g6fpJxH4Unj8Z/up3I2DrOl0qhBfIBrhDp8u5DBG+gfchmKbGcrChuV6N4yKKPrJ01eb2AijSCmzHs/A05e1XUtQ+TLhfTuFC1Pk5WgDtT8ExT+HcgqC50Lky/oJQ4jgHr66OP70rIuhX97ya9fQyfSun7twk3h7JJFzGXRRZQEeB3wxq5+mJd/88UdMLVx1yHXBHbMtsvJ8E1kvugC2hnvLt1lR6XSl0fqCQGvCggCn7fx/DdL9gz8IV/E01pPOR+x4xiywjG1bvuVmn1GuWK9codYCrt74m3Fw2xY6C8KfES8n8tLjj9OOdQ8qrUEECor7iZsxHdSOnHKvh/uNkmlHskhjyjhMeQcAPN68X/z7ZaPXbT7k5uf+bk4Oku8ZLdH1FA6iGCMHMv/kNyDgJ2NY7ODzsCnjHgyawsoug7eWhRLVp4UAKJttMJno7oSzTTPHFLNTMJNGlcI2vGfHxUqXmHwFKXLmZZxMwKTcxnpJR4nAVEjFF9K/QOniGHeKA1/NyhtFDNebALkUjlEL/EwXTnqMNVKgzPewywKbljwTBimF+AeakAEOJKFr9pillzYJ7YzoDLYCl2mPJdZ6/8HIjZRFY242FZ6AVPoSLRtaZasKF4oucrrV7uxo57/OiknYPodHjeaCYcnE68OGo4QSDq9A9B8zmUWlsq56cThDAtjjKAqF5szArA3TL9qbOivV1YkHbLADUteUO5VmU9BiHm0f6+5gnOzDXcFgSW6ApZ+R+sObsCThFq+VixL92AXUWqg7VCWaD8Io+L9qiLIGnzRd0bvBdeQFhvdpO3MXkNhJF5m4/0klBGhntAtlELKTSaaDp6mjzJwNL/XBey+J6zvVNDoFu7TOoBnLyk1HXBUSyFO7p0ZXBVKO8TG4NwgeEhil/NZTM/AmYCKDTWSNdSOiegOdDMERC4efxilSSBV4v+I24z4tRH+Va8iIZhSDFhUW8qGAq6trI01LouwfGCTZckXAcCyICxyq8IZ4HvG6RIbDhhYj2oUHtrvyk84wRucDk3kjizATytj6WQSF545d+BCMTCBLuoE/TBDePtonk2dX2DeOhFmT7Ou+9IOQkAIN9crqGHcNmLHTOuF+jIDXy34PNpUkdXHzgtKozuZuYSpfN+bykYrp4qwC012cArgXVy3VMvZ9DYkMRDUHgZRFkIamLOdDdLp3sz5GisBhBcTexudjw1YUC+kcfgYgOqYHJdi8k1kdgzLXlkYkPfd+90jPPGqpLFVYSbTiY8OFCoe4iR+5tVsGV/3tlfNjmLavpV/VDlEVnb39uQBALbuBhj5Nm4wFE5Y62GsfW1DKRCLD3m1spON//10EZxEAIbTIg5I4z29R4eqIfF1ezJUVsXLjXTSi+SOkdpPboPeoBd1rKXljp6T6ei9PoEwXN63dwbie7ET16uKgMmkuRNJRgTNDU+2o9zGdXo6g3WwywpyZj6FolqbvOiahfpIDxf4r7cmCMzxJHsNYA1hMI9dcAKkcQMAm1Pfr/OsvJU30b8GOBebp0NQGASkDs1y1+lUuf32i3nUNE0u9ncHaQ3RfHWwHDvMUMo4OJjHB/TJyxfKkA19U0OpaJIO272lTHdl1P7AID2TOonYPIj2oNabf3DvI8zYqJmUyt4bFiERVpVZSbzSFj8LwPQ+nRT5TiMUjqoTxf4iELrJG+i9U1QyBOhUdkxldekBepaI2GeRd7KsXBWlX5bd8jJGf1QSWK2u5va5zJashFvAhEF+f4LM6mIhtRld4BgAdtnOE7iKLImDDPkoqWsG/Cs8hrdONPwJR5Hb4Dw+zP6u1tqDXAEBjxX7xrwbUiKwhTdJ2HVneHChizOKRbK/kZZGzInCOTDPbPVQgnmk2D5E+7dmlZfW6EGgZagfKysMa8a7MJwXThOAUPR3EPQZyPbzhiedT4JnhAkXDVLPBghjYEl1vOxYcY0KsP9SIhfFLvJMX808WY7NH0JWyd9QUJQ8RX2ibsSUh+QKYPHRKrgEK3x5Pz6g5JIh728AHVT7SENf5Qw61W/LKJovhYyeFxe4c1xo57yKLJ5Ib5d4ou6tvm0c48OsHv0Acg8zPs5dKSnhmgLyVefiOdzgGgeDHBXY+q17/OxwpQbwNt33CpZI4P9s2SF25MrgEqqAc4SmgKEOLIaQ2uJffuDORCfwEjmb6oaMLpMXiDu0p7chCpYkX5hp6HcbpmNd3A79pkScD/9KbZJYH3PhQ6aUETD1LD4pQB2N+yIKcU3aZdkgbvz99VgPuBvOh+sVoXRK3+oT/OJjTxiNr7pb+UfSabcabunLzuliRPl3MD7TW/SCFl4guxDRPe6RPsy/1TtHAQBJUwGSh0rRqFD3/H7HhRKjMjYEGebRJdKO+gqIBvBziYFsphfqXnC5FPIJkgtmq7UgpfJ43cuHCbCPfjua0uPr6p+PQN2pnmifaSvfOUEbfR/iZfDQl5ptln/PQLesT0S9jpFcIsV9Al306YokEBnMPV6CH2EJ9mrDuWGEwlvp/Mde5bxkACPQyXNas2EGU0Ndp34jb+Cy3OAA8BILr367OoG/yPsPKEAR7NobiySQTjgNvZMVDOiCzhYDMukorYmxupczabWbh0oUoSfQrLrQ3rCnx0x9kI1b2N/0T5MfsA7EG0JdG94GZRtpMSe7aZp8n6iMif8dRt2g9efFhT7EBkR3QzcBSYNrgD/vUwjjkjrMP0u/KPgR2KEfB4uss+Cx1rE0xNuEh+XULK+pyAQ3vhF33n8gBZpie08kBVIyoZFTz688hmcln9Ut+3eaTn7qIN5cxzFiXHdWo4KNQGxJjednKrtTphpzxGZ88RBnFfpPVBrwA6LhLk68cRmOzaoMt4AKhIn3InXnM8H5gwlL3F7ElsK1AxRHK0EWBbsAj/+0SKev3fz/vD9FwfPDoD0LQft3IkZsby5HIOuAM5ML9GDy3ZJqUmCsDy8VuBwKP58dfhZav61oNodtXlfYz04mskCabBuo32wzp89yZcdS1ZykX/uyViUHM/81uHXpYzEnFmoWKkCdEtZpFxMfefd+lWA7eJfZ0iTf92ZY312xlzzZ+6zpo7fTpmaJfMvOUwXDfEGFwQgH1ZjQ5fjkNQMbwQ1YFA6YdW9YgncDBpBE8hlNvAUAU0gdj1JIg8MTzXmop5qKFU7qO+DHh7YxcFiFWkbszv78o/4teewpUm6/UGncO98TIB4DtFULvtf1+zvInV718QOoGCYQZuPYN6IThdXJl7s9P7QHtnDOsy3LTXiiYk2G9fEdv184JX1pFYyUhY5taHo8NLZFVech9+Qol43VM3wFS5Mun9OmgfPGD3lqsU8WdZFn1FAV2BlY8SX2iz0BUyRQ3RHzCInf4jU3dE3hL15ZQMziiHalwrnVzyNG81IviFDwqaz3NIs1bRoL9uEMdw6nGsuxU7ZpsN1n/udsIi9WiEW+GFcoj4QUYcfKIVB7H1fIKSTsZY7Yoa7At6WmAyT30QYCM+D3NiPbg+exVwGskCla7wqIdUbwWFrnfQth8Fi1hj1011nFxA9QkOR8as3+JSjiSjqCk9qmsUVC8Z58JT0Exx3L7yElOBEs78dAbuynzxkoK9yH9Htw7rWT9BtxCbf93FqrpKmr8ysNJclSoXLkMyqOcjZ9nYhA/8kRsUQKQvlCGXRnfx/6VAVvlKbhJ5nB5k1dZMLYqM+OW0NgaSqbdGIL/Z+hzILl6PA6qwmYajkQ9mTTbzlLxpbxNw/iuIcinGxmATNTSwK4ezZaxx0v1pC6MHClkQUe3r4p9cCYbnc9/rNiSlcmA4+GyYUr4hhN1UVI7biz8o/70OeOkI9HGPHA+oT0xRSbVMQbsO9FzJIe4xQ81Qv7yxMPZ6lb/L3kPT4jj92ZCXBWf+13P3XeCYTMNy54PG1s3Gl+BC15q15TTn89rzRag5eBA3ywC3ZD8uZDm+PsBHjuvRz/cXCUeP2MntvPX6Vl5xjDiUeFLyqYF88jqIWXsXeLrZDMd+TO58AvFPiSkCRkXkhy8hdlIXAjMUgh7aaEfxjyQR3x8TGJdjfKiGGkIZNyzG0V4czjyybwk/2ZeNgLqDxc6PLrn+5tAhyjyVt/TfpKh0y3JpNr5w1qA+L7CIhR6NZvn5Dtz7hfG2uSpx+5V85wxldbt2mEqH3newgGJdoqY0hP/7LHiEBeGdQ2s4XA4ca2Zgu8w0T7ZLZeUBFsY7q5JiPJkv4FVXlQqE/xZLxR8nes9iPEtYgu8PKGQ4/DMjpsZwsfhPvMk5nokLHJR5PvEs4J9KsnziRyDh9K7BzGGBjyjiAyG64s8pWEjijYXGr8oDAuRMdMbiJqAhQbrY58iFm7aDtCmYjE6gw22XHBJj9exsiR+q3YPmzG2MevenJ4SPA0jx2fB446hKZDU92C2e9V9dnyuCGpyxoBoIgb7zdAdV/8dUTRZdTMNZbw93Tlv+bN0CRiun8IbWcU2Olp1Jr3jg4SBtfMiiNg6RWais060XXe/Wq4IiqzoaX9I6vXMm0t7YyRU4rDONdv090PJgoMjVlogHsVXoKdsmy12XCH+KNy9vBlAgBKu/sCo5xmfA/ttUFzhgzPKliHv74fqUJMaKzkmLHV0UGVdC6CpV+Mr8a8WTkCWTblUo29kPrt3N4oX8GTQl0m9pcrKx4c07vGcEufhyY2SflMAA+GWtA1KGc6AZis5BpoSX9jhnNep5027VjOuN8s0lOKIawHttNzrYgKSBm9+CRzKABvBnZAClsLoxFblJGA4AaypGUJIVvuG9HZnh0+ZO++SidkrEFHXdyBFqyum9uexNbCroXuwn2qsmn9rhPyKIhcKozsLv2S1ieSb9t/GTgXdIVpc9+Hn7hri9BJ62fDnBKa+AEU+bzvWCDeJGOK9xamyiULxbB613eTGMtxlAay9nM4xcN4QANaK07OHezQCy8WUWHQ375Ol/LjsBlL/mx4tW+MZzRidmlgsrFyekggc71mYZ93PCmXxoK6YtcP+kc2OgH0T7U7beAtHYVGGWrAAo0klO41pJkAf/JBCZ3ZPllkhVCA7NoD6rnHghRq9y4my10tI5mPpLIBZBr6znWUttxjrD+0UR+8NiolxDvHCApjQCdz2kA9gkoW4jxBkeGYcwPImd2URzsX6tn+udTPFBZbHMp6sbl+mIy11431OQGnJ7pQ6h3kVJlZ64nfakCXiysWrHgrOjWYSI4Ih8qVh9v3sZRclzG318mNpnpgJ/ylI78NErzhZbQobNjJINaiE0ipxwGfV3WhtYn570m/ynE0WI/EMfu1CFBA9AHhJfJXnKlDdBs2di8wOCuYRM6ZtufgwB0+lsDOn5/krERQolzIMhzx/h/QVXQg+PNppVqyj7ny7Tn+0KPjWulGhQROAwjqQ6c8Ah+6WyxZYlkHaanjXFc89UBPBgf/JD7p2gOfn0WZq9LBT7eIiYxd6emBBCKQKgm5JXEwFjdHcl1+AsHNiooO01zPUY/TWRdEOoca/UapmvWiIK5Nlf0giFSyUqhFnuW/7zLWcRzqgHFsI7yBu2wrt6sKyQDLr0ziHdi9JSBGqlclX/UYAWPfD+vVi3dngxaWtT6FD+v1F9Hd7E6dbISA3vAEJqxIM4mTHCjA75JY3MiAENhLW6/QkWf8NlkGqvYJsnuO+t0rnRduHjElWprKcbikaOkL96T1Fu7cIv0yDrX08jedBTeqeJlQk/2DlDJ1/o0ZDyDLHKWXY7M3/qJTkVxz7C+S3fykGrA/ItUTWPJlbWax+G6d1eItipgbR/gaKZmTZla74bzXThN7NbW1cXBKPuaVYoMIxg4gChPfu8rTGY1PmP6eUBeimMTxYo3uLOUitLViIQ/EyvJfiKd390t9gjwVnESQYjeiBK0VEyhAU0qF8KHjGsQU0Y+0IegJ+kmqXHnp4w6sRRsEWe2sEbkExlCnU2eZVj5RrT5zpR3VGIotmRP99Ep7VM/xUzC3+qPpDr1EtsAbUik7b+GuPLvhPyuIx2VR/BM4lycMHa+qvhJvwIaBI7IHp/5CzPKygIhvxcEYhNgUlG0xIwf9J8QB7KUP5MRZEcdyuTJ3WKYr5fHpxmAmehEcOJadzLt8PFepatLItCGn29leFEePT2fD2Fw6cYSDfB8RGQuV3Po6DRXUwKrZ5EenrZJJ1ufle2iiSlwlxr58ewrIgrSAxNioyWer3zDUmB7r6Iu94a9o7Bk+jKDQoOrZEaGi2JX0nJ3Yo+IdnEbRUqgGLr2WOIlkbZBzQZhZBVt20+mMd4LQ+qPiIbS424o+fqpUjBlfB7ElvA0L2YQaiEVt0xoqOZkdXa+tM7Z6egaChSfe+/njtWlpVCPXUrwuPlWrVNaTBTXzwpxkIvCLBdRGS7QZLFOMKD7e6fVknKXGi6ceKEpaAnRNQVrHS9xrlUleZBeEdu9St3SWbhtYOxiWg8nnf5fjcbHjj+GoRbohEJSYDh0cmnBOBpvDmwjZ29CIrxMmbbQ9CdvGnZxwW4FejDq4fdh4yiUX14LMEIOOVioZi/t7HUjtMqbcdSAeshv5BtpD3DsSG+oEsZ1Q4PqlDv6suM1WxlUZ5E+uT16sjlrEDwXXcFaVY420gLCC3sHUyZRsKMXphc8Nun3JNxLYr7p/6dTmzMAS2cdeUq09U7egvizkO7pOHgeSM+9eDGVgK1ASrXiHHzyNJW3YtPZ24e1l6KQKbOtTpeBUujYkEI/JE4Ew6CpaMoqJgZmzykd/b1nTj4TH5why5pvDzNHtUN8BELptR+DzKM/G68w8bqCRgDqiXJrn+ZXlBrsmhiOHiO3Mnf6NYMxJQiyCI69CWNFztzD7HwkMiMsuubODeMgONKGjxEkKQ0jar9j8XdFquXmoB52aYbTngctrKxBlFYKjHcCOmgC9TfdYlBmlTtJ8yiXay3PVdBGbf18svIzuf0FfulE9YZUy3OZfrDNJpl2zAb+/HluacOt8YfUJmHweZnpXo+QBGkfXCVjR95sAGwFUDz5wRTufTH7Fl+hsmgtaN3xUHG31iWRrkitJa9tWh3tI60oZs/5bQR8ZcVfFNKr9fRdmKsCAPhBajKDyIGaFhowdz5KFv7nKug7O2Rx1QbJ3D9zC8fmVXgaIMtE6Tj+yK71k3Ifh+BzuPWubjHC74Mj0KvPgKBKkZ0YQOmF1+aLtPtu8RDobJOGRQ1yd++UZxagB4zC2KRGbv7r5SAn2wBDnLpZDBRMlpqSACgkgm14Wwh0CIknbk6USilCDhwiSMkExA1BpRFixMOknx3BojXtYCU2Fh8s0Uo1TSh4T7F4+Br3EMkDJMr8By97pdtckad9DHMM59GLCjrzR4VvrfQvfgzktZeD5dBZD3myb39nQlYYAlGxecK/HAfUew0pg026Ys7yMC2/1Qegnfe26hBI8o272RBe84eFL/r1+zSQBuKYTcuip5iZo4sGSdDy8XLyms43adGc4sn14utaE3YZPBXdPPKRxJNH+6sn9wQkYYTIPYiV7Eu+a7IGuizq1Nl7CHh0dLLntWOndsuuWbq0WHchvaHZP5nLjeoqHCUpRBNCPNaceiTEfSKKaFaRW37b0FfbHN4pAJS53Q931oIGuonHH4rR9Tm/XilKeEt+Ck/zFpDYoOF81yFqzcwbk6kDHClPS8aAYcVtfjZJP7xV0V6y9v5NXMNFzFoqdtppqsaMoaA9MXA8ea/a5LUpt3VtpMsaQDmD6amuEYRVKlYzFVGeniFYt7Ex17i0LcMgKVLZBNui74YjAe0pPlXUFBwtWHCySB+eBoAFD2U91WyxcfuuFdRuBCICSyyDL/nd0LMkYRBImIxGoLCpvGzpNPKWQqNJKb/CGVcD7cU/5IBOcJ43urPYhFmyoCvZcbhDfOrPtNYuUjUM4LYwXy5MA0vuisI+Iaa3x6ewyhMiiQHU1Z51AL4UdREzRHcSxFK/rBK+PbUynWX/4r9t63fxU8czm9Fh8Bt4HWmn/H08pEmfxiVk346dVDplmoljc8FfZrCHQI1MwYIiuqzrVttj5q/tKJqQBLWLnJwLMN33xINrc5DPagvbSTD9Fyx3QuS3WrJ3Q9VR3f7owwZ7U8qV5NsdXbWST0+PBR3QKo/t/hJ7RLNr/+fQjD18WeEszYd0SKeLqwzvJx0yE9bA6zRXiAGAk8Pi6YjWSwNb74pmqjPb1tcbo0ESaWWY1bfhBvND0Y6qGmWGFLF3d8tlqMvGYpOAAsSlKayjTsMgbKtKO+S0p4ldJg2ZFiCIl/1xDtfc3DdzwZPFpknI/jma1y6MusikkR5fpQcQL9uzYkop/6xhhphbrPFcmULebXfSlpZplAlDNAIelXLsC+PKlXIITaIYSXTF+SSrL8zkbTZgUaSmU4AlWNeIG7P/ZRUvNVhA6D3+hd3JOc+3+3g6wJRL2m8O+32UG3UGeCyZ9zj6LDjROyl4ZZ5kfuuStJCrAeAXxSFkMprG44VLhtRmHMobRwbvGuo3nYq/xH7xi0hBGRT2QX9KRMYr1YhjB4hz1Y9VGzSWMz4juLw5HzHzWR61DOWzXQXey3NIi0M7eX1TyYrBd3vJinBT4Ac6JG919sbuo7TEyrLHBGE8YQzGj0TzwPtTG+z8mfwcYnBfr1GyXzkpHxMFFA4rNMQfa2yTbaZVyokfcHALKl1ca"};
 /* SEALED:END */
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
