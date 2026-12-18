@@ -18,9 +18,6 @@
     var ios = window.navigator.standalone === true, app = ios || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
     if (app) document.documentElement.classList.add('is-app');
     if (ios) document.documentElement.classList.add('is-ios');
-    // a module page's colours (html[data-mod]) from the first paint, so a visit that starts on one never glides into them
-    var mod = /^#\/?(m[1-9])(?:\/|$)/.exec(location.hash || '');
-    if (mod) document.documentElement.setAttribute('data-mod', mod[1]);
   })();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
@@ -143,55 +140,28 @@
     --btn1-bg: #FAFAFA; --btn1-fg: #09090B; --btn1-hover: #FFFFFF;
     --btn2-bg: rgba(255, 255, 255, .03); --btn2-fg: #A1A1AA; --btn2-hover-fg: #F4F4F5; --btn2-line: rgba(255, 255, 255, .1); --btn2-line-hover: rgba(255, 255, 255, .24);
   }
-  /* ---------- Module colours. A module page (html[data-mod="m5"], set by render, and before the first paint from the address) has its own
-     accent (--ac) on its number badges, the open tab of its tab rows and its section icons (--ac-soft and --ac-line are its fill and edge
-     there), a faint tint of it in the page (--page) and a soft glow behind its title (#mod-glow, --glow). The bars, the cards, links and
-     everything else keep their colours. Other pages keep the neutral look: these values give the section icons exactly the look they had.
-     Light inks are Tailwind's 700 shades (amber, orange and cyan a little darker), dark inks the 300 shades: 4.6:1 or more against every
-     background they meet. A change of module glides (html.mod-glide, below) ---------- */
+  /* ---------- One colour on every page (18 Dec 2026, at the user's request: "make every page the same color as this", Module 1's page).
+     Every page has Module 1's indigo: the accent (--ac) on the number badges, the open tab of its tab rows and its section icons (--ac-soft
+     and --ac-line are its fill and edge there), a faint tint of it in the page (--page) and a soft glow behind the title (#mod-glow, --glow).
+     The bars, the cards, links and everything else keep their colours. The light ink is Tailwind's indigo 700, the dark one its 300: 4.6:1
+     or more against every background they meet. Until 18 Dec each module had a colour of its own and a change of module glided ---------- */
   @property --ac { syntax: '<color>'; inherits: true; initial-value: #18181B; }
   @property --ac-soft { syntax: '<color>'; inherits: true; initial-value: transparent; }
   @property --ac-line { syntax: '<color>'; inherits: true; initial-value: transparent; }
-  html { --ac: var(--fg-strong); --ac-soft: var(--inset-bg); --ac-line: var(--line); --on-ac: #FFFFFF; --page: var(--bg); --glow: transparent; }
+  html { --ac: #4338CA; --ac-rgb: 67 56 202; --glow-rgb: 99 102 241; --ac-soft: rgb(var(--ac-rgb) / .08); --ac-line: rgb(var(--ac-rgb) / .3);
+    --on-ac: #FFFFFF; --page: #F8F9FD; --glow: rgb(var(--glow-rgb) / .1); }
   html.dark { --on-ac: #0B0B12; }
-  html[data-mod] { --ac-soft: rgb(var(--ac-rgb) / .08); --ac-line: rgb(var(--ac-rgb) / .3); --glow: rgb(var(--glow-rgb) / .1); }
-  html[data-mod="m1"] { --ac: #4338CA; --ac-rgb: 67 56 202; --page: #F8F9FD; --glow-rgb: 99 102 241; }   /* indigo */
-  html[data-mod="m2"] { --ac: #0F766E; --ac-rgb: 15 118 110; --page: #F5FAF9; --glow-rgb: 20 184 166; }  /* teal */
-  html[data-mod="m3"] { --ac: #AE4D00; --ac-rgb: 174 77 0; --page: #FCF8F5; --glow-rgb: 245 158 11; }    /* amber */
-  html[data-mod="m4"] { --ac: #BE123C; --ac-rgb: 190 18 60; --page: #FDF8F8; --glow-rgb: 244 63 94; }    /* rose */
-  html[data-mod="m5"] { --ac: #6D28D9; --ac-rgb: 109 40 217; --page: #F9F8FD; --glow-rgb: 139 92 246; }  /* violet */
-  html[data-mod="m6"] { --ac: #0369A1; --ac-rgb: 3 105 161; --page: #F5FAFD; --glow-rgb: 14 165 233; }   /* sky */
-  html[data-mod="m7"] { --ac: #BC3B00; --ac-rgb: 188 59 0; --page: #FDF8F6; --glow-rgb: 249 115 22; }    /* orange */
-  html[data-mod="m8"] { --ac: #A21CAF; --ac-rgb: 162 28 175; --page: #FBF8FB; --glow-rgb: 217 70 239; }  /* fuchsia */
-  html[data-mod="m9"] { --ac: #06718D; --ac-rgb: 6 113 141; --page: #F5FAFC; --glow-rgb: 6 182 212; }    /* cyan */
-  @media screen { /* print keeps the light inks, dark mode or not */
-    html.dark[data-mod] { --ac-soft: rgb(var(--ac-rgb) / .12); --ac-line: rgb(var(--ac-rgb) / .35); --glow: rgb(var(--glow-rgb) / .14); }
-    html.dark[data-mod="m1"] { --ac: #A5B4FC; --ac-rgb: 165 180 252; --page: #0A0B10; }
-    html.dark[data-mod="m2"] { --ac: #5EEAD4; --ac-rgb: 94 234 212; --page: #060D0B; }
-    html.dark[data-mod="m3"] { --ac: #FCD34D; --ac-rgb: 252 211 77; --page: #0E0A07; }
-    html.dark[data-mod="m4"] { --ac: #FDA4AF; --ac-rgb: 253 164 175; --page: #0F0909; }
-    html.dark[data-mod="m5"] { --ac: #C4B5FD; --ac-rgb: 196 181 253; --page: #0B0A0F; }
-    html.dark[data-mod="m6"] { --ac: #7DD3FC; --ac-rgb: 125 211 252; --page: #070C0F; }
-    html.dark[data-mod="m7"] { --ac: #FDBA74; --ac-rgb: 253 186 116; --page: #0F0A07; }
-    html.dark[data-mod="m8"] { --ac: #F0ABFC; --ac-rgb: 240 171 252; --page: #0D0A0E; }
-    html.dark[data-mod="m9"] { --ac: #67E8F9; --ac-rgb: 103 232 249; --page: #060C0E; }
+  @media screen { /* print keeps the light ink, dark mode or not */
+    html.dark { --ac: #A5B4FC; --ac-rgb: 165 180 252; --ac-soft: rgb(var(--ac-rgb) / .12); --ac-line: rgb(var(--ac-rgb) / .35); --page: #0A0B10;
+      --glow: rgb(var(--glow-rgb) / .14); }
   }
-  /* The glow: a static gradient behind the module's title, from the top of the page to transparent before the section nav (--glow-h is
-     shorter than every module's header: check-page measures it). Behind everything, above the page's own colour; transparent elsewhere */
+  /* The glow: a static gradient behind the page's title, from the top of the page to transparent before what follows the title (shorter
+     than every module's header: check-page measures it, and on the other pages too). Behind everything, above the page's own colour */
   .pagewrap { position: relative; }
   #mod-glow { position: absolute; z-index: -1; left: 0; right: 0; top: 0; height: 8rem; pointer-events: none; color: var(--glow);
     background: radial-gradient(ellipse 85% 100% at 24% 0%, currentColor, color-mix(in srgb, currentColor 45%, transparent) 45%, transparent); }
   @media (min-width: 640px) { #mod-glow { height: 8.5rem; } }
   @media (min-width: 1024px) { #mod-glow { left: 18rem; height: 9rem; } } /* the content beside the sidebar */
-  /* A change of module glides: the page's tint and the glow over 0.6 s (transitions on two lasting elements), and the accents of the new
-     page from the old colours (--ac-from …, set by render) to the new ones (an animation on the few elements that carry them, never on the
-     whole page). A bit slower than the page's 0.32 s fade, so the content changes first and the colour settles just after. Theme switches
-     don't glide: only a change of module sets html.mod-glide, until the glide ends */
-  html.mod-glide body { transition: background-color .6s cubic-bezier(.45, 0, .25, 1); }
-  html.mod-glide #mod-glow { transition: color .6s cubic-bezier(.45, 0, .25, 1); }
-  html.mod-glide :is(.icon-chip, .core-n, .num-chip, .chiptab[aria-selected="true"]) { animation: ac-in .6s cubic-bezier(.45, 0, .25, 1); }
-  html.mod-glide .chiptab::before { transition: none; } /* the open tab's pill follows its tab's glide, not a transition of its own */
-  @keyframes ac-in { from { --ac: var(--ac-from); --ac-soft: var(--ac-soft-from); --ac-line: var(--ac-line-from); } }
   html { -webkit-text-size-adjust: 100%; }
   html.is-app { --sat: env(safe-area-inset-top, 0px); }
   html.is-app.is-ios { --sat: max(env(safe-area-inset-top, 0px), 24px); } /* iPadOS may report an inset of 0 under its 24 px status bar */
@@ -402,7 +372,7 @@
   .mnode.is-hit { border-color: var(--accent-line); }
   .mnode.is-dim { opacity: .32; }
   .ov-wire { fill: none; stroke: var(--wire); stroke-width: 1; transition: stroke .3s var(--ease), opacity .3s var(--ease); }
-  .ov-anchor { fill: var(--bg); stroke: var(--wire); stroke-width: 1; transition: stroke .3s var(--ease); }
+  .ov-anchor { fill: var(--page); stroke: var(--wire); stroke-width: 1; transition: stroke .3s var(--ease); }
   .ov-wire.is-hot { stroke: var(--wire-hot); }
   .ov-anchor.is-hot { stroke: var(--wire-hot); fill: var(--accent); }
   .ov-wires.is-search .ov-wire, .ov-wires.is-search .ov-anchor { opacity: .35; }
@@ -417,7 +387,7 @@
   /* From 768 px: a canvas with a dot grid; the nodes and the wires share one transformed layer */
   @media (min-width: 768px) {
     .ov-canvas { height: clamp(31rem, calc(100svh - 10.5rem - var(--sat)), 56rem); overflow: hidden; border: 1px solid var(--line); border-radius: 1rem; cursor: grab; touch-action: pan-y;
-      background-color: var(--bg); background-image: radial-gradient(circle, var(--dot) 1px, transparent 1.3px);
+      background-color: var(--page); background-image: radial-gradient(circle, var(--dot) 1px, transparent 1.3px);
       background-size: var(--grid, 20px) var(--grid, 20px); background-position: var(--gx, 0px) var(--gy, 0px); }
     .ov-canvas.is-panning { cursor: grabbing; }
     .ov-top { position: absolute; top: 1rem; left: 1rem; right: 1rem; }
@@ -695,13 +665,11 @@
     .tab-row { scroll-behavior: auto; }
     #topbar, .secnav, #qz-bar, #ex-bar { transition: none; }
     .totop, .totop.show, html.fab-away .totop.show:not(:focus-visible) { transition: none; transform: none; }
-    html.mod-glide body, html.mod-glide #mod-glow { transition: none; } /* a change of module switches the colours at once */
-    html.mod-glide :is(.icon-chip, .core-n, .num-chip, .chiptab[aria-selected="true"]) { animation: none; }
   }
   /* Print: dark ink on white, in either theme; no shadows, no nav, the whole intro */
   @media print {
     #sidebar, #topbar, #scrim, .no-print, .ov-zoom, .ov-top, .mmore, .sb-edge, .sb-cap, #mod-glow { display: none !important; }
-    html[data-mod] { --page: #FFFFFF; } /* no tint on paper; the accents print in their light inks */
+    html { --page: #FFFFFF; } /* no tint on paper; the accents print in their light ink */
     .lg\:pl-72 { padding-left: 0 !important; }
     :root, html.dark { color-scheme: light; --bg: #FFFFFF; --fg: #3F3F46; --fg-strong: #18181B; --fg-faint: #52525B; --line: rgba(0, 0, 0, .14); --line-strong: rgba(0, 0, 0, .24);
       --card: #FFFFFF; --card-line: rgba(0, 0, 0, .18); --well: #FFFFFF; --answer-well: #FFFFFF; --inset-bg: #FFFFFF; --answer-bg: #FFFFFF; --sub-bg: #FFFFFF; --node: #FFFFFF;
@@ -1920,7 +1888,9 @@ C.m1.rules = [
   ['Symmetric matrices and the trace', String.raw`<p><strong>Symmetric</strong>: $A^{T} = A$ (so $A$ is square and $a_{ij} = a_{ji}$). For any $A$, the matrices $AA^{T}$, $A^{T}A$ and (square $A$) $A + A^{T}$ are symmetric: $(AA^{T})^{T} = (A^{T})^{T}A^{T} = AA^{T}$.</p>$$\operatorname{tr}A = a_{11}+a_{22}+\dots+a_{nn},\qquad \operatorname{tr}(AB) = \operatorname{tr}(BA)$$`],
   ['Dot product and length', String.raw`$$\mathbf u\cdot\mathbf v = u_1v_1+u_2v_2+u_3v_3 = \mathbf u^{T}\mathbf v,\qquad \|\mathbf u\| = \sqrt{\mathbf u\cdot\mathbf u}$$$$\mathbf u\cdot\mathbf v = \|\mathbf u\|\,\|\mathbf v\|\cos\theta,\qquad \mathbf u\perp\mathbf v \iff \mathbf u\cdot\mathbf v = 0$$`],
   [String.raw`Cross product (vectors in $\mathbb R^{3}$)`, String.raw`$$\mathbf u\times\mathbf v = \begin{vmatrix}\mathbf i&\mathbf j&\mathbf k\\ u_1&u_2&u_3\\ v_1&v_2&v_3\end{vmatrix} = \begin{pmatrix} u_2v_3-u_3v_2\\ u_3v_1-u_1v_3\\ u_1v_2-u_2v_1\end{pmatrix}$$<p>It is orthogonal to $\mathbf u$ and $\mathbf v$; $\ \mathbf v\times\mathbf u = -\,\mathbf u\times\mathbf v$; $\ \|\mathbf u\times\mathbf v\| = \|\mathbf u\|\,\|\mathbf v\|\sin\theta$ is the area of the parallelogram; $\ \mathbf u\times\mathbf v = \mathbf 0 \iff$ parallel.</p>`],
-  ['Scalar triple product and volume', String.raw`$$\mathbf u\cdot(\mathbf v\times\mathbf w) = \begin{vmatrix}u_1&u_2&u_3\\ v_1&v_2&v_3\\ w_1&w_2&w_3\end{vmatrix}$$<p>Volume of the parallelepiped $=$ the absolute value of this determinant; tetrahedron $= \tfrac16$ of it; it is $0$ exactly when the vectors are coplanar. Cyclic shifts keep the value: $\mathbf u\cdot(\mathbf v\times\mathbf w) = \mathbf v\cdot(\mathbf w\times\mathbf u) = (\mathbf u\times\mathbf v)\cdot\mathbf w$.</p>`]
+  ['Scalar triple product and volume', String.raw`$$\mathbf u\cdot(\mathbf v\times\mathbf w) = \begin{vmatrix}u_1&u_2&u_3\\ v_1&v_2&v_3\\ w_1&w_2&w_3\end{vmatrix}$$<p>Volume of the parallelepiped $=$ the absolute value of this determinant; tetrahedron $= \tfrac16$ of it; it is $0$ exactly when the vectors are coplanar. Cyclic shifts keep the value: $\mathbf u\cdot(\mathbf v\times\mathbf w) = \mathbf v\cdot(\mathbf w\times\mathbf u) = (\mathbf u\times\mathbf v)\cdot\mathbf w$.</p>`],
+  ['Inner and outer products', String.raw`<p>For columns $\mathbf u, \mathbf v$ with $n$ entries, $\mathbf u^{T}\mathbf v = u_1v_1+\dots+u_nv_n$ is a number (a row times a column), while $\mathbf u\mathbf v^{T}$ is the $n\times n$ matrix with $u_iv_j$ in row $i$ and column $j$ (a column times a row: the <strong>outer product</strong>). $\operatorname{tr}(\mathbf u\mathbf v^{T}) = \mathbf u^{T}\mathbf v$.</p>`],
+  ['Alternating (skew-symmetric) matrices', String.raw`<p>$A^{T} = -A$: $a_{ji} = -a_{ij}$, so every diagonal entry is $0$. Every square matrix is a symmetric matrix plus an alternating one:</p>$$A = \tfrac{1}{2}(A + A^{T}) + \tfrac{1}{2}(A - A^{T})$$`],
 ];
 
 C.m1.types = [
@@ -2418,7 +2388,8 @@ C.m2.rules = [
   ['Hermitian matrices', String.raw`<p>$A^{*} = A$, i.e. $a_{ji} = \overline{a_{ij}}$: the diagonal is real and mirror entries have the same real part and opposite imaginary parts. A real Hermitian matrix is symmetric. <strong>Skew-Hermitian</strong>: $A^{*} = -A$ (purely imaginary diagonal).</p><p>The determinant of a Hermitian matrix is real: $|A| = |A^{*}| = \overline{|A|}$.</p>`],
   ['Unitary matrices', String.raw`$$U^{*}U = I \iff U^{-1} = U^{*} \iff \text{the columns are orthonormal}$$<p>Columns: $\mathbf c_i^{*}\mathbf c_i = 1$ and $\mathbf c_i^{*}\mathbf c_j = 0$ for $i\ne j$. Unitary matrices keep lengths ($\|U\mathbf x\| = \|\mathbf x\|$), products and inverses of unitary matrices are unitary, and the determinant has modulus $1$.</p>`],
   ['Orthogonal matrices', String.raw`<p>A <em>real</em> matrix with $A^{T}A = I$, i.e. $A^{-1} = A^{T}$; its columns are orthonormal and $|A| = \pm 1$. A real unitary matrix is orthogonal. Rotations ($|A| = 1$) and reflections ($|A| = -1$) of the plane are the examples to know.</p>`],
-  ['Determinants with conjugates', String.raw`$$|\bar A| = \overline{|A|},\qquad |A^{T}| = |A|,\qquad |A^{*}| = \overline{|A|}$$$$|cA| = c^{n}|A|\ \ (\text{any complex } c),\qquad |A^{*}A| = \overline{|A|}\,|A| = \bigl||A|\bigr|^{2} \ge 0$$`]
+  ['Determinants with conjugates', String.raw`$$|\bar A| = \overline{|A|},\qquad |A^{T}| = |A|,\qquad |A^{*}| = \overline{|A|}$$$$|cA| = c^{n}|A|\ \ (\text{any complex } c),\qquad |A^{*}A| = \overline{|A|}\,|A| = \bigl||A|\bigr|^{2} \ge 0$$`],
+  ['Two “adjoints”', String.raw`<p>The class's word list calls $A^{*}$ the <strong>adjoint matrix</strong>; the textbook calls $\operatorname{adj}A$ (Module 3, the transposed matrix of cofactors) the “adjoint of $A$”. They are different matrices: go by the definition a question gives.</p>`],
 ];
 C.m2.types = [
   { name: 'Conjugates, A* and products',
@@ -2804,7 +2775,11 @@ C.m3.rules = [
   ['Rules', String.raw`$$(A^{-1})^{-1} = A,\qquad (AB)^{-1} = B^{-1}A^{-1},\qquad (A^{T})^{-1} = (A^{-1})^{T}$$$$(kA)^{-1} = \tfrac1k A^{-1},\qquad (A^{n})^{-1} = (A^{-1})^{n},\qquad |A^{-1}| = \frac{1}{|A|}$$<p>No rule for sums: $(A+B)^{-1} \ne A^{-1} + B^{-1}$ in general.</p>`],
   ['Solving with the inverse', String.raw`$$AX = B \Rightarrow X = A^{-1}B,\qquad XA = B \Rightarrow X = BA^{-1},\qquad A\mathbf x = \mathbf b \Rightarrow \mathbf x = A^{-1}\mathbf b$$<p>When $A$ is invertible, $A\mathbf x = \mathbf b$ has exactly one root (solution).</p>`],
   ['Special matrices', String.raw`<p>Diagonal: invert each diagonal entry. Triangular: the inverse is triangular of the same kind. Orthogonal: $A^{-1} = A^{T}$. Unitary: $A^{-1} = A^{*}$.</p>`],
-  ['Inverse from a polynomial', String.raw`<p>If $A^{2} + pA + qI = O$ with $q \ne 0$, then $A(A + pI) = -qI$, so</p>$$A^{-1} = -\frac{1}{q}\,(A + pI).$$<p>Every $2\times2$ satisfies $A^{2} - (\operatorname{tr}A)A + |A|I = O$ (Cayley–Hamilton). If $N^{3} = O$, then $(I - N)^{-1} = I + N + N^{2}$.</p>`]
+  ['Inverse from a polynomial', String.raw`<p>If $A^{2} + pA + qI = O$ with $q \ne 0$, then $A(A + pI) = -qI$, so</p>$$A^{-1} = -\frac{1}{q}\,(A + pI).$$<p>Every $2\times2$ satisfies $A^{2} - (\operatorname{tr}A)A + |A|I = O$ (Cayley–Hamilton). If $N^{3} = O$, then $(I - N)^{-1} = I + N + N^{2}$.</p>`],
+  ['Elementary matrices', String.raw`<p>One row operation done to $I$ gives an elementary matrix $E$, and $EA$ is $A$ with that operation done: a swap (a <strong>permutation matrix</strong>, $|E| = -1$), a row times $k \ne 0$ ($|E| = k$), or a row plus $c$ times another (an <strong>elimination matrix</strong>, $|E| = 1$). Each is invertible; its inverse undoes the operation.</p>$$E_k\cdots E_2E_1A = I\ \Longrightarrow\ A^{-1} = E_k\cdots E_2E_1$$`],
+  ['Inverse by column operations', String.raw`$$\begin{pmatrix}A\\ I\end{pmatrix}\ \xrightarrow{\ \text{column operations}\ }\ \begin{pmatrix}I\\ A^{-1}\end{pmatrix}$$<p>$AE$ does a column operation on $A$. Use rows only or columns only in one calculation, never both.</p>`],
+  ['Cofactor matrix and adjugate', String.raw`<p>The class's <strong>cofactor matrix</strong> $\tilde A = (C_{ij})$ holds the cofactors as they stand; its transpose is the adjugate, $\operatorname{adj}A = \tilde A^{T}$. For a $2\times2$: $\tilde A = \begin{pmatrix}d & -c\\ -b & a\end{pmatrix}$ and $\operatorname{adj}A = \begin{pmatrix}d & -b\\ -c & a\end{pmatrix}$. An invertible matrix is also called <strong>regular</strong> or nonsingular.</p>`],
+  [String.raw`When $A^{2} = O$`, String.raw`<p>By the Cayley–Hamilton theorem a $2\times2$ matrix has $A^{2} = O$ exactly when $a + d = 0$ and $ad - bc = 0$. So a matrix that isn't $O$ can square to $O$:</p>$$\begin{pmatrix}3 & 9\\ -1 & -3\end{pmatrix}^{2} = O$$`],
 ];
 C.m3.types = [
   { name: 'Inverse of a 2×2',
@@ -3247,7 +3222,8 @@ C.m4.rules = [
   ['Rotation', String.raw`$$R_{\theta} = \begin{pmatrix}\cos\theta & -\sin\theta\\ \sin\theta & \cos\theta\end{pmatrix},\qquad R_{\alpha}R_{\beta} = R_{\alpha+\beta},\qquad R_{\theta}^{-1} = R_{-\theta} = R_{\theta}^{T}$$`],
   ['Reflections', String.raw`<p class="mb-0">In the line $y = mx$, and in the line through $O$ at angle $\theta$:</p>$$\frac{1}{1+m^{2}}\begin{pmatrix}1-m^{2} & 2m\\ 2m & m^{2}-1\end{pmatrix},\qquad \begin{pmatrix}\cos2\theta & \sin2\theta\\ \sin2\theta & -\cos2\theta\end{pmatrix}$$<p>Special cases: $x$-axis $\begin{pmatrix}1&0\\0&-1\end{pmatrix}$, $y$-axis $\begin{pmatrix}-1&0\\0&1\end{pmatrix}$, $y = x$ $\begin{pmatrix}0&1\\1&0\end{pmatrix}$. Always $A^{2} = I$, $|A| = -1$.</p>`],
   ['Projections', String.raw`<p class="mb-0">Onto the line $y = mx$, and onto the line through $O$ at angle $\theta$:</p>$$\frac{1}{1+m^{2}}\begin{pmatrix}1 & m\\ m & m^{2}\end{pmatrix},\qquad \begin{pmatrix}\cos^{2}\theta & \sin\theta\cos\theta\\ \sin\theta\cos\theta & \sin^{2}\theta\end{pmatrix}$$<p>Always $P^{2} = P$ and $|P| = 0$ (no inverse).</p>`],
-  ['Orthogonal maps; areas', String.raw`$$A^{T}A = I\ \Longrightarrow\ \|A\mathbf x\| = \|\mathbf x\|,\quad A\mathbf x\cdot A\mathbf y = \mathbf x\cdot\mathbf y,\quad |A| = \pm 1$$<p>In the plane $|A| = 1$ is a rotation and $|A| = -1$ a reflection. Any linear map of the plane multiplies areas (of $\mathbb R^{3}$: volumes) by the absolute value of $|A|$.</p>`]
+  ['Orthogonal maps; areas', String.raw`$$A^{T}A = I\ \Longrightarrow\ \|A\mathbf x\| = \|\mathbf x\|,\quad A\mathbf x\cdot A\mathbf y = \mathbf x\cdot\mathbf y,\quad |A| = \pm 1$$<p>In the plane $|A| = 1$ is a rotation and $|A| = -1$ a reflection. Any linear map of the plane multiplies areas (of $\mathbb R^{3}$: volumes) by the absolute value of $|A|$.</p>`],
+  ['Rotation with scaling', String.raw`$$\begin{pmatrix}a & -b\\ b & a\end{pmatrix} = rR_{\theta},\qquad r = \sqrt{a^{2}+b^{2}}$$<p>with $\cos\theta = \frac{a}{r}$ and $\sin\theta = \frac{b}{r}$: multiplying by $a + bi = r(\cos\theta + i\sin\theta)$ turns a point through $\theta$ and stretches it by $r$. Two turns add, $R_{\alpha}R_{\beta} = R_{\alpha+\beta}$ (the addition theorem), so $(rR_{\theta})^{n} = r^{n}R_{n\theta}$.</p>`],
 ];
 C.m4.types = [
   { name: 'Linear or not?',
@@ -3729,7 +3705,8 @@ C.m5.rules = [
   ['Block determinants', String.raw`$$\begin{vmatrix} A & O\\ C & D\end{vmatrix} = \begin{vmatrix} A & B\\ O & D\end{vmatrix} = |A|\,|D|,\qquad \begin{vmatrix} A & B\\ B & A\end{vmatrix} = |A+B|\,|A-B|$$<p>for square blocks of the same size.</p>`],
   ['Vandermonde', String.raw`$$\begin{vmatrix} 1 & a & a^{2}\\ 1 & b & b^{2}\\ 1 & c & c^{2}\end{vmatrix} = (b-a)(c-a)(c-b),\qquad \text{in general } \prod_{i\lt j}(x_j - x_i)$$`],
   ["Cramer's rule", String.raw`$$x_k = \frac{|A_k|}{|A|}\qquad (|A| \ne 0)$$<p>$A_k$ is $A$ with column $k$ replaced by $\mathbf b$. Good for $2\times2$, $3\times3$, or a single unknown.</p>`],
-  ['Area and volume', String.raw`<p>Parallelogram on $\mathbf u, \mathbf v\in\mathbb R^{2}$: area $=$ the absolute value of $\begin{vmatrix}u_1&u_2\\v_1&v_2\end{vmatrix}$; a triangle is half. In $\mathbb R^{3}$ the same with $3\times3$ gives the volume of a parallelepiped. A linear map multiplies areas (volumes) by the absolute value of its determinant.</p>`]
+  ['Area and volume', String.raw`<p>Parallelogram on $\mathbf u, \mathbf v\in\mathbb R^{2}$: area $=$ the absolute value of $\begin{vmatrix}u_1&u_2\\v_1&v_2\end{vmatrix}$; a triangle is half. In $\mathbb R^{3}$ the same with $3\times3$ gives the volume of a parallelepiped. A linear map multiplies areas (volumes) by the absolute value of its determinant.</p>`],
+  ['The definition (the “big formula”)', String.raw`$$|A| = \sum_{\sigma}\operatorname{sgn}(\sigma)\,a_{1\sigma(1)}a_{2\sigma(2)}\cdots a_{n\sigma(n)}$$<p>One term for each permutation $\sigma$ of $1,\dots,n$: $n!$ terms ($24$ for a $4\times4$), each with one entry from every row and every column. $\operatorname{sgn}(\sigma) = +1$ when the column numbers $(\sigma(1),\dots,\sigma(n))$ have an even number of pairs out of order, $-1$ when odd: $a_{12}a_{23}a_{31}$ has $(2,3,1)$, two inversions, so $+$.</p>`],
 ];
 C.m5.types = [
   { name: '2×2 and 3×3: expand where the zeros are',
@@ -4304,7 +4281,8 @@ C.m6.rules = [
   ['Square systems', String.raw`$$|A| \ne 0 \iff \operatorname{rank}A = n \iff \text{a unique root for every } \mathbf b \iff \mathbf x = A^{-1}\mathbf b$$<p>If $|A| = 0$ the system has no roots or is indeterminate, depending on $\mathbf b$: elimination decides.</p>`],
   ['Roots with parameters', String.raw`<p>Unknowns in pivot columns are solved for; the others are free and become parameters $s, t, \dots$:</p>$$\mathbf x = \mathbf x_p + t_1\mathbf v_1 + \dots + t_{n-r}\mathbf v_{n-r},\qquad A\mathbf x_p = \mathbf b,\quad A\mathbf v_i = \mathbf 0$$<p>(a particular root plus the general root of the homogeneous system).</p>`],
   ['Homogeneous systems', String.raw`<p>$A\mathbf x = \mathbf 0$ always has the trivial root $\mathbf x = \mathbf 0$. Non-trivial roots exist exactly when $\operatorname{rank}A < n$; for a square $A$ that means $|A| = 0$. More unknowns than equations always gives non-trivial roots.</p>`],
-  ['Systems with a constant', String.raw`<ol><li>Find $|A|$ as an expression in the constant and factor it.</li><li>Where $|A| \ne 0$: unique (Cramer or elimination gives the roots as formulas).</li><li>At each value with $|A| = 0$: substitute it and eliminate; compare $\operatorname{rank}A$ with $\operatorname{rank}(A\,|\,\mathbf b)$.</li></ol>`]
+  ['Systems with a constant', String.raw`<ol><li>Find $|A|$ as an expression in the constant and factor it.</li><li>Where $|A| \ne 0$: unique (Cramer or elimination gives the roots as formulas).</li><li>At each value with $|A| = 0$: substitute it and eliminate; compare $\operatorname{rank}A$ with $\operatorname{rank}(A\,|\,\mathbf b)$.</li></ol>`],
+  ['The class’s words', String.raw`<p>The roots are <strong>unique</strong>, <strong>indeterminate</strong> (infinitely many) or <strong>incompatible</strong> (none). The number of parameters, $n - \operatorname{rank}A$, is the <strong>degree of freedom</strong>. Gauss–Jordan elimination is the <strong>sweeping-out method</strong>.</p>`],
 ];
 C.m6.types = [
   { name: 'Unique roots by elimination',
@@ -7205,13 +7183,133 @@ Q.openWith = async (key) => {
   return data;
 };
 
+/* ---------- Kinds for the Christmas exam template (18 Dec 2026): the topics of the class posts ---------- */
+const trM = (A) => A.reduce((s, r, i) => s.add(r[i]), F0);
+const colTeX = (w) => '(' + w.map(tex).join(',') + ')^{T}';
+Q.kinds['q.trace'] = {
+  module: 'm1', label: 'The trace, and inner and outer products',
+  make(R) {
+    const sm = () => mat([[R.int(-3, 4), R.int(-3, 4)], [R.int(-3, 4), R.int(-3, 4)]]);
+    let A = sm(), B = sm();
+    for (let t = 0; t < 40 && (eqM(mul(A, B), mul(B, A)) || trM(mul(A, B)).eq(trM(A).mul(trM(B)))); t++) { A = sm(); B = sm(); }
+    return { A: ints(A), B: ints(B), u: [R.int(-3, 3), R.int(-3, 3), R.int(1, 3)], v: [R.int(-3, 3), R.int(1, 3), R.int(-3, 3)] };
+  },
+  build(P) {
+    const A = mat(P.A), B = mat(P.B), AB = mul(A, B), BA = mul(B, A), t = trM(AB);
+    const u = P.u.map((x) => F(x)), v = P.v.map((x) => F(x)), ip = u.reduce((s, x, i) => s.add(x.mul(v[i])), F0), O = u.map((x) => v.map((y) => x.mul(y)));
+    const tk = []; trapN(tk, trM(A).mul(trM(B)), t, 'That is ' + M('\\operatorname{tr}A\\cdot\\operatorname{tr}B') + ': the trace of a product is not the product of the traces.');
+    return {
+      prompt: '<p>Let ' + M('A = ' + texMat(A)) + ', ' + M('B = ' + texMat(B)) + ', ' + M('\\mathbf u = ' + colTeX(u)) + ' and ' + M('\\mathbf v = ' + colTeX(v)) + '.</p>' +
+        part(1, 'Calculate ' + M('\\operatorname{tr}(AB)') + '.') + part(2, 'Calculate ' + M('\\mathbf u^{T}\\mathbf v') + '.') + part(3, 'Calculate ' + M('\\mathbf u\\mathbf v^{T}') + '.'),
+      keys: [{ label: '(1) ' + M('\\operatorname{tr}(AB)'), type: 'num', value: t, traps: tk }, { label: '(2) ' + M('\\mathbf u^{T}\\mathbf v'), type: 'num', value: ip },
+        { label: '(3) ' + M('\\mathbf u\\mathbf v^{T}'), type: 'mat', value: O, fixed: true }],
+      answer: '<p>(1) ' + M('\\operatorname{tr}(AB) = ' + tex(t)) + '</p><p>(2) ' + M('\\mathbf u^{T}\\mathbf v = ' + tex(ip)) + '</p><p>(3) ' + M('\\mathbf u\\mathbf v^{T} = ' + texMat(O)) + '</p>',
+      steps: [
+        M('AB = ' + texMat(AB)) + ', so ' + M('\\operatorname{tr}(AB) = ' + pm(AB[0][0], AB[1][1]) + ' = ' + tex(t)) + ': the same as ' + M('\\operatorname{tr}(BA)') + ', though ' + M('BA = ' + texMat(BA)) + '.',
+        M('\\mathbf u^{T}\\mathbf v') + ' is a row times a column, a number: ' + M(tex(ip)) + '.',
+        M('\\mathbf u\\mathbf v^{T}') + ' is a column times a row, the ' + M('3\\times3') + ' matrix with ' + M('u_iv_j') + ' in row ' + M('i') + ' and column ' + M('j') + '. Its trace is ' + M(tex(ip)) + ', the inner product.'
+      ],
+      check: X.check([['tr(AB) = tr(BA)', t.eq(trM(BA))], ['the outer product entry by entry, its trace the inner product', O.every((r, i) => r.every((x, j) => x.eq(u[i].mul(v[j])))) && trM(O).eq(ip)]])
+    };
+  }
+};
+Q.kinds['q.sqzero'] = {
+  module: 'm3', label: 'A matrix whose square is O',
+  make(R) {
+    const a = R.pick([1, -1, 2, -2, 3, -3, 4, -4]), divs = [];
+    for (let d = 1; d <= a * a; d++) if ((a * a) % d === 0 && d <= 9) divs.push(d, -d);
+    return { a, b: R.pick(divs) };
+  },
+  build(P) {
+    const a = F(P.a), b = F(P.b), y = a.neg(), x = a.mul(a).neg().div(b), A = [[a, b], [x, y]], A2 = mul(A, A);
+    const shown = '\\begin{pmatrix}' + tex(a) + '&' + tex(b) + '\\\\x&y\\end{pmatrix}';
+    return {
+      prompt: '<p>Find ' + M('x') + ' and ' + M('y') + ' with ' + M('A^{2} = O') + ' for ' + M('A = ' + shown) + '.</p>',
+      keys: [{ label: M('x,\\ y'), type: 'nums', names: ['x', 'y'], value: [x, y] }],
+      answer: '<p>' + M('x = ' + tex(x)) + ', ' + M('y = ' + tex(y)) + '</p>',
+      steps: [
+        'By the Cayley–Hamilton theorem ' + M('A^{2} = (a+d)A - (ad-bc)I') + ', so ' + M('A^{2} = O') + ' exactly when the sum of the diagonal and the determinant are both ' + M('0') + '.',
+        'The diagonal: ' + M(tex(a) + ' + y = 0') + ', so ' + M('y = ' + tex(y)) + '. The determinant: ' + M(tex(a) + 'y - ' + texP(b) + 'x = 0') + ', so ' + M('x = ' + tex(x)) + '.',
+        'Check: ' + M(texMat(A) + '^{2} = ' + texMat(A2)) + '.'
+      ],
+      check: X.check([['A² = O', A2.every((r) => r.every((e) => e.isZero()))], ['A is not O', !b.isZero()]])
+    };
+  }
+};
+Q.kinds['q.altpart'] = {
+  module: 'm1', label: 'Symmetric part plus alternating part',
+  make(R) {
+    const rnd = () => mat([0, 1, 2].map(() => [0, 1, 2].map(() => R.int(-4, 5))));
+    let A = rnd();
+    for (let t = 0; t < 20 && eqM(A, T(A)); t++) A = rnd();
+    return { A: ints(A) };
+  },
+  build(P) {
+    const A = mat(P.A), At = T(A), S = scale(F(1, 2), add(A, At)), K = scale(F(1, 2), sub(A, At));
+    return {
+      prompt: '<p>Write ' + M('A = ' + texMat(A)) + ' as ' + M('S + K') + ', with ' + M('S') + ' symmetric and ' + M('K') + ' alternating (' + M('K^{T} = -K') + ').</p>',
+      keys: [{ label: M('S'), type: 'mat', value: S, fixed: true }, { label: M('K'), type: 'mat', value: K, fixed: true }],
+      answer: '<p>' + M('S = ' + texMat(S)) + ', ' + M('K = ' + texMat(K)) + '</p>',
+      steps: [
+        M('A^{T} = ' + texMat(At)) + '.',
+        M('S = \\tfrac{1}{2}(A + A^{T}) = ' + texMat(S)) + ' is symmetric, and ' + M('K = \\tfrac{1}{2}(A - A^{T}) = ' + texMat(K)) + ' is alternating: ' + M('0') + ' on its diagonal and ' + M('k_{ji} = -k_{ij}') + '.',
+        'Check: ' + M('S + K = A') + '.'
+      ],
+      check: X.check([['S symmetric, K alternating', eqM(S, T(S)) && eqM(K, scale(F(-1), T(K)))], ['S + K = A', eqM(add(S, K), A)]])
+    };
+  }
+};
+const invCount = (p) => { let c = 0; for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) if (p[i] > p[j]) c++; return c; };
+const cycCount = (p) => { const seen = new Set(); let c = 0; for (let i = 0; i < p.length; i++) if (!seen.has(i)) { c++; for (let j = i; !seen.has(j); j = p[j] - 1) seen.add(j); } return c; };
+Q.kinds['q.permsign'] = {
+  module: 'm5', label: 'The definition: its terms and their signs',
+  make(R) { return { n: R.pick([4, 5, 6]), p: R.shuffle([1, 2, 3, 4]) }; },
+  build(P) {
+    const fact = [1, 1, 2, 6, 24, 120, 720][P.n], k = invCount(P.p), even = k % 2 === 0;
+    const term = P.p.map((c, i) => 'a_{' + (i + 1) + c + '}').join('');
+    const pairs = []; for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) if (P.p[i] > P.p[j]) pairs.push(M(P.p[i] + '>' + P.p[j]));
+    return {
+      prompt: part(1, 'How many terms does the definition of a ' + M(P.n + '\\times' + P.n) + ' determinant have?') + part(2, 'Which sign does the term ' + M(term) + ' of a ' + M('4\\times4') + ' determinant carry?'),
+      keys: [{ label: '(1)', type: 'num', value: F(fact) }, { label: '(2)', type: 'choice', options: ['+', '−'], value: even ? 0 : 1, why: 'Count the pairs of column numbers out of order: ' + k + ', ' + (even ? 'even' : 'odd') + '.' }],
+      answer: '<p>(1) ' + M(P.n + '! = ' + fact) + '</p><p>(2) ' + (even ? M('+') + ' (an even permutation)' : M('-') + ' (an odd permutation)') + '</p>',
+      steps: [
+        'One term for each permutation of the ' + M(String(P.n)) + ' column numbers: ' + M(P.n + '! = ' + fact) + '.',
+        'With the rows in order the column numbers are ' + M('(' + P.p.join(',') + ')') + '. The pairs out of order: ' + (pairs.length ? pairs.join(', ') : 'none') + '; ' + M(String(k)) + ', ' + (even ? 'even, so the sign is ' + M('+') : 'odd, so the sign is ' + M('-')) + '.'
+      ],
+      check: X.check([['n! terms', fact === Array.from({ length: P.n }, (_, i) => i + 1).reduce((s, x) => s * x, 1)], ['the sign from the cycles agrees', ((4 - cycCount(P.p)) % 2 === 0) === even]])
+    };
+  }
+};
+Q.kinds['q.homog'] = {
+  module: 'm6', label: 'A homogeneous system with a constant',
+  make(R) { return { a: R.pick([2, 3, 4, -1, -2]) }; },
+  build(P) {
+    const a = P.a, ks = [1, a].sort((x, y) => x - y), Ak = (k) => mat([[1, 1, 1], [1, a, k], [1, a * a, k * k]]);
+    const y = (c) => (c < 0 ? '-' : '+') + (Math.abs(c) === 1 ? '' : Math.abs(c)) + 'y';
+    const cases = '\\begin{cases}x+y+z=0\\\\x' + y(a) + '+kz=0\\\\x' + y(a * a) + '+k^{2}z=0\\end{cases}';
+    const dk = (k) => F((a - 1) * (k - 1) * (k - a));
+    return {
+      prompt: '<p>For which two values ' + M('k_1 < k_2') + ' of ' + M('k') + ' does the system below have roots other than ' + M('\\mathbf 0') + '?</p>' + D(cases),
+      keys: [{ label: M('k_1,\\ k_2'), type: 'nums', names: ['k_1', 'k_2'], value: ks.map((k) => F(k)) }],
+      answer: '<p>' + M('k_1 = ' + ks[0]) + ', ' + M('k_2 = ' + ks[1]) + '</p>',
+      steps: [
+        'A homogeneous system has roots other than ' + M('\\mathbf 0') + ' exactly when ' + M('|A| = 0') + '.',
+        M('A') + ' is the transpose of a Vandermonde matrix with the numbers ' + M('1') + ', ' + M(String(a)) + ' and ' + M('k') + ', so ' + M('|A| = ' + texP(F(a - 1)) + '(k-1)(k' + (a < 0 ? '+' + (-a) : '-' + a) + ')') + '.',
+        'It is ' + M('0') + ' for ' + M('k = 1') + ' and ' + M('k = ' + a) + ': ' + M('k_1 = ' + ks[0]) + ', ' + M('k_2 = ' + ks[1]) + '.'
+      ],
+      check: X.check([['|A| is the product of the differences', [-3, -1, 0, 2, 5, 7].every((k) => det(Ak(k)).eq(dk(k)))], ['zero exactly at the two values', ks.every((k) => det(Ak(k)).isZero()) && !det(Ak(ks[1] + 1)).isZero()]])
+    };
+  }
+};
+
 /* ===================================================================
    Templates and quizzes
    =================================================================== */
 Q.sheet = (no) => Q.sheets.find((s) => s.no === String(no)) || null;
 Q.templates = () => Q.sheets.map((s) => ({ id: 'like:' + s.no, label: 'Like Quiz ' + s.no, sub: s.shape.length + (s.shape.length === 1 ? ' question' : ' questions') + ' of the kinds Quiz ' + s.no + ' asked (' + s.covers + '), with new numbers' }))
   .concat([{ id: 'mixed', label: 'Mixed', sub: 'Three questions from ' + Q.coveredText },
-    { id: 'mistakes', label: 'Common mistakes', sub: 'Five questions built around the usual slips: AB and BA, the order in (AB)ᵀ, undefined products, cofactor signs, |2A| and more' }]);
+    { id: 'mistakes', label: 'Common mistakes', sub: 'Five questions built around the usual slips: AB and BA, the order in (AB)ᵀ, undefined products, cofactor signs, |2A| and more' },
+    { id: 'xmas', label: 'Christmas exam', sub: 'Ten questions for 60 minutes, as on 25 Dec: the kinds Quizzes 11–16 asked, Cramer’s rule, and two topics of the class posts (the trace and vector products, A² = O, alternating matrices, the definition by permutations, a homogeneous system)' }]);
 const MODNO = (id) => 'Module ' + String(id).replace(/^m/, '');
 function draw(R, sp) {
   for (let t = 0; t < 80; t++) {
@@ -7264,6 +7362,13 @@ Q.make = function (tpl, seed) {
     const main = R.shuffle(ids.filter((k) => Q.kinds[k].mistake === 'main')).slice(0, 3), extra = R.shuffle(ids.filter((k) => Q.kinds[k].mistake === 'extra')).slice(0, 2);
     specs = R.shuffle(main.concat(extra)).map((kind) => ({ kind }));
     title = 'Common mistakes'; sub = 'Each question is built around a usual slip';
+  } else if (tpl === 'xmas') { // one question of each kind the real quizzes asked (a choice where a quiz asked two), Cramer's rule, two new topics
+    const sh = (no, i) => { const s = Q.sheet(no), q = s && s.shape[i]; return q ? { kind: q.kind, like: q.like } : null; };
+    const one = (list) => { const ok = list.filter(Boolean); return ok.length ? R.pick(ok) : null; };
+    specs = [one([sh(11, 0), sh(11, 2)]), sh(12, 0), one([sh(12, 1), sh(12, 2)]), sh(13, 1), one([sh(14, 0), sh(15, 0), sh(15, 1), sh(15, 2)]),
+      one([sh(16, 0), sh(16, 1)]), sh(16, 2), { gen: 'm5.cramer' }].concat(R.shuffle(['q.trace', 'q.sqzero', 'q.altpart', 'q.permsign', 'q.homog']).slice(0, 2).map((kind) => ({ kind })));
+    if (specs.some((x) => !x)) return null;
+    title = 'Christmas exam'; sub = 'The kinds of question Quizzes 11–16 asked, Cramer’s rule and the class posts’ topics: 60 minutes, as on 25 Dec';
   } else return null;
   const questions = [];
   for (const sp of specs) { const q = draw(R, sp); if (!q) return null; questions.push(q); }
@@ -8024,7 +8129,7 @@ function mapNodes() {
   const out = [];
   for (const m of C.modules) out.push({ id: m.id, kind: 'module', n: m.n, title: m.title, sub: 'Module ' + m.n + (m.block === 'tools' ? ' · ' + C.blocks.tools.name : ''), href: '#/' + m.id });
   for (const l of C.labs) out.push({ id: 'lab-' + l.id, kind: 'lab', title: l.title, sub: 'Interactive lab', href: '#/lab/' + l.id, text: l.desc });
-  out.push({ id: 'xmas', kind: 'exam', title: 'Christmas exam (midterm)', sub: '25 Dec · covers Blocks 1–3 (Modules 1–6)', href: '#/exam/xmas' });
+  out.push({ id: 'xmas', kind: 'exam', title: 'Christmas exam (midterm)', sub: '25 Dec · 60 min · Classes 35–52 (Modules 1–6)', href: '#/exam/xmas' });
   out.push({ id: 'final', kind: 'exam', title: 'Final exam', sub: 'After the wrap-up class · covers everything', href: '#/exam/final' });
   out.push({ id: 'quizzes', kind: 'tool', title: 'Quizzes', sub: 'In-class sheets and tests', href: '#/quizzes' });
   out.push({ id: 'practice', kind: 'tool', title: 'Exam-style practice', sub: 'Whole papers, with a timer', href: '#/exam' });
@@ -9332,30 +9437,10 @@ function goAnchor(el, inPage) { // inPage: a link on the same page, so the glide
 }
 let labCleanup = null;
 const labUI = (id) => (LA.LABUI && LA.LABUI[id]) || null;
-// A module page's colours: html[data-mod] gives the page its accent, its tint and its glow (the CSS has them); other pages are neutral.
-// A change of module glides: html.mod-glide turns on the page's transitions and the accents' animation, which starts from the colours
-// read here before the change (--ac-from …), until the page's transition ends. Not on the first page of a visit, nor with reduced motion
-let glideTimer = 0, drawn = false;
-function endGlide() { clearTimeout(glideTimer); rootEl.classList.remove('mod-glide'); }
-function setMod(mod) {
-  if (mod === (rootEl.getAttribute('data-mod') || '')) return;
-  if (drawn && !reduced() && document.visibilityState !== 'hidden') {
-    // every read before any write: a write to <html> between two reads would have the old page's styles worked out again (0.4 s on a phone)
-    const cs = getComputedStyle(rootEl), from = ['--ac', '--ac-soft', '--ac-line'].map((p) => cs.getPropertyValue(p).trim());
-    ['--ac-from', '--ac-soft-from', '--ac-line-from'].forEach((p, i) => rootEl.style.setProperty(p, from[i]));
-    rootEl.classList.add('mod-glide');
-    clearTimeout(glideTimer); glideTimer = setTimeout(endGlide, 2000); // in case the transition never ends (a tab hidden meanwhile)
-  }
-  if (mod) rootEl.setAttribute('data-mod', mod); else rootEl.removeAttribute('data-mod');
-}
-document.body.addEventListener('transitionend', (e) => { // the page's colour arrived, and no newer glide runs
-  if (e.target === document.body && e.propertyName === 'background-color' && !document.body.getAnimations().length) endGlide();
-});
 function render() {
   if (labCleanup) { try { labCleanup(); } catch (e) { /* the lab is gone anyway */ } labCleanup = null; }
   big.sec = null; big.cards = []; // a new page: no big view open
   const r = LA.ROUTE.parse(location.hash), main = $('#main');
-  setMod(r.page === 'module' ? r.id : '');
   let html, title = 'CLA1 Linear Algebra · Study app';
   if (r.page === 'home') html = homePage();
   else if (r.page === 'module') { const m = MODS.find((x) => x.id === r.id); html = modulePage(r.id); title = m.n + '. ' + m.title + ' · CLA1 Linear Algebra'; }
@@ -9385,7 +9470,6 @@ function render() {
   const target = r.page === 'module' && r.anchor ? document.getElementById(r.anchor) : null;
   if (target && main.contains(target)) goAnchor(target);
   else { window.scrollTo(0, 0); main.focus({ preventScroll: true }); }
-  drawn = true;
 }
 
 /* ---------- Events ---------- */
@@ -9897,7 +9981,7 @@ function setupHTML() {
   const modeBtn = (k, t, sub) => '<button type="button" data-ex="mode" data-m="' + k + '" aria-pressed="' + (st.mode === k) + '" class="opt glass"><span class="block font-semibold">' + t + '</span><span class="block text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">' + sub + '</span></button>';
   const cnt = [4, 6, 99].map((v) => '<option value="' + v + '"' + (st.count === v ? ' selected' : '') + '>' + (v === 99 ? 'All ' + pool.length : v) + '</option>').join('');
   const tim = [[0, 'Off'], [60, '60 minutes'], [90, '90 minutes']].map(([v, t]) => '<option value="' + v + '"' + (st.timer === v ? ' selected' : '') + '>' + t + '</option>').join('');
-  return '<div class="grid sm:grid-cols-2 gap-2.5">' + modeBtn('xmas', 'Christmas exam', 'Modules 1–6 only (25 Dec)') + modeBtn('final', 'Final', 'Everything: also LDU, the Application starters and MATLAB') + '</div>' +
+  return '<div class="grid sm:grid-cols-2 gap-2.5">' + modeBtn('xmas', 'Christmas exam', 'Modules 1–6: Classes 35–52 (25 Dec, 60 min)') + modeBtn('final', 'Final', 'Everything: also LDU, the Application starters and MATLAB') + '</div>' +
     '<div class="flex flex-wrap items-end gap-3 mt-3"><label class="text-sm"><span class="block mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Questions</span><select data-ex="count" class="' + sel + '">' + cnt + '</select></label>' +
     '<label class="text-sm"><span class="block mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Timer</span><select data-ex="timer" class="' + sel + '">' + tim + '</select></label>' +
     '<button type="button" data-ex="new" class="' + U.btnPrimary + '">' + U.svg('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>', 'w-4 h-4') + 'New paper</button></div>' +
@@ -10288,7 +10372,7 @@ LA.QUIZUI = {
     const onClick = (e) => {
       const b = e.target.closest('[data-qz]'); if (!b || b.tagName === 'SELECT') return;
       const a = b.dataset.qz, i = +b.dataset.q, j = +b.dataset.k;
-      if (a === 'tpl') { st.tpl = b.dataset.v; savePrefs(); drawSetup(); root.querySelector('[data-qz="tpl"][data-v="' + st.tpl + '"]').focus({ preventScroll: true }); }
+      if (a === 'tpl') { st.tpl = b.dataset.v; if (st.tpl === 'xmas') st.timer = 60; savePrefs(); drawSetup(); root.querySelector('[data-qz="tpl"][data-v="' + st.tpl + '"]').focus({ preventScroll: true }); }
       else if (a === 'mode') { st.mode = b.dataset.v; savePrefs(); drawSetup(); root.querySelector('[data-qz="mode"][data-v="' + st.mode + '"]').focus({ preventScroll: true }); }
       else if (a === 'new' || a === 'again') {
         const tpl = a === 'again' ? (st.quiz.real ? 'like:' + st.quiz.tpl.split(':')[1] : st.quiz.tpl) : st.tpl;
@@ -10455,7 +10539,7 @@ function html(after) {
   return '<header class="ov-head fade-in flex flex-wrap items-end justify-between gap-x-8 gap-y-2">' +
       '<div class="min-w-0"><p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-indigo-700 dark:text-indigo-400">CLA1 · Calculus &amp; Linear Algebra 1 — the Linear Algebra half</p>' +
       '<h1 class="mt-1.5 text-[1.6rem] sm:text-[1.75rem] font-semibold tracking-[-0.03em] leading-tight">Linear Algebra study app</h1></div>' +
-      '<p class="m-0 grow basis-80 max-w-[30rem] text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-400">Rules, the standard question types with their methods and tricks, full worked examples, and endless practice with exact answers that work out by hand. Built for paper exams: no calculator, no decimals.</p>' +
+      '<p class="m-0 grow basis-80 max-w-[30rem] text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-400">Rules, the standard question types with their methods and tricks, full worked examples, and endless practice with exact answers that work out by hand. Built for paper exams: exact fractions and roots, no decimals.</p>' +
     '</header>' +
     '<section class="ov-canvas" id="ov-canvas" aria-label="Study map: the modules in syllabus order, the labs, the practice and the exams">' + searchHTML() + worldHTML(MAP.layout()) + ZOOM + '</section>' +
     '<div class="ov-after">' + after + '</div>';
