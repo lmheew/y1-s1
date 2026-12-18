@@ -98,7 +98,7 @@ with sync_playwright() as p:
               and page.locator('.exam.soon').count() == 0)
         # Linear Algebra has notes since 24 Nov 2026 and keeps its past papers in two groups; the Calculus final has only past papers
         check(f'{label}: the Linear Algebra and Calculus final cards say what they hold', page.locator('#exam-linear-algebra .e-stats').inner_text().replace('\n', ' ')
-              == '8 parts · 68 practice problems · 6 quizzes · 2 mocks · 1 past midterm · 3 past finals'
+              == '8 parts · 68 practice problems · 6 quizzes · 4 mocks · 2 past midterms · 3 past finals'
               and 'Classes 35–59' in page.locator('#exam-linear-algebra .kicker').inner_text()
               and page.locator('#exam-calculus-final .e-stats').inner_text() == '3 past finals', page.locator('#exam-linear-algebra .e-stats').inner_text())
         check(f'{label}: exam picker has no sideways scroll', overflow(page) <= 0, overflow(page))
@@ -489,8 +489,8 @@ with sync_playwright() as p:
         # final holds only past exams so far: it opens on Exams and its other tabs say what is coming. Linear Algebra has
         # notes since its first class (24 Nov 2026), in eight parts by topic since 14 Dec 2026: it opens on Summary, each
         # part with the quizzes and past papers that test it. The one password opens the papers of both ----
-        for slug, brand, groups, papers in (('linear-algebra', 'Linear Algebra', {'past': ['AY2024'], 'past-finals': ['AY2022', 'AY2023', 'Remedial']},
-                                             {'p2024': 4, 'p2022': 3, 'p2023': 4, 'p2023r': 4}),
+        for slug, brand, groups, papers in (('linear-algebra', 'Linear Algebra', {'past': ['AY2025', 'AY2024'], 'past-finals': ['AY2022', 'AY2023', 'Remedial']},
+                                             {'p2025': 4, 'p2024': 4, 'p2022': 3, 'p2023': 4, 'p2023r': 4}),
                                             ('calculus-final', 'Calculus final', {'past': ['AY2022', 'AY2023', 'AY2025']}, {'p2022': 4, 'p2023': 4, 'p2025': 6})):
             notes = slug == 'linear-algebra'
             ctx = browser.new_context(viewport=vp)
@@ -511,8 +511,8 @@ with sync_playwright() as p:
                       and order == ['su-u1', 'su-u5', 'su-u2', 'su-u6', 'su-u7', 'su-u8', 'su-u3', 'su-u9', 'su-habits']
                       and page.locator('#view-summary .tile.upcoming').count() == 0 and page.locator('#view-summary .unit').count() == 8
                       and page.locator('#view-summary .tile[data-target="su-u1"] .tile-k').inner_text() == 'Part 1'
-                      and page.locator('#view-summary .tile[data-target="su-u2"] .tile-q').inner_text() == 'Quizzes 13–16 · all 4 past papers'
-                      and page.locator('#su-u1 .unit-head .kicker').inner_text().startswith('Part 1 · Quiz 11 · 3 past papers')
+                      and page.locator('#view-summary .tile[data-target="su-u2"] .tile-q').inner_text() == 'Quizzes 13–16 · all 5 past papers'
+                      and page.locator('#su-u1 .unit-head .kicker').inner_text().startswith('Part 1 · Quiz 11 · 4 past papers')
                       and 'Matrices and products' in page.locator('#su-u1 h2').inner_text() and 'On the tests:' in page.locator('#su-u1 .unit-note').inner_text()
                       and 'Hermitian' in page.locator('#su-u5 h2').inner_text(), order)
                 check(f'{label}: {brand} Summary has no sideways scroll', overflow(page) <= 0, overflow(page))
@@ -550,13 +550,16 @@ with sync_playwright() as p:
             if not notes:
                 check(f'{label}: {brand} opens on Exams', page.locator('#view-exams').is_visible() and page.locator('.brand small').inner_text() == brand)
             segs = {g: [b.inner_text().strip() for b in page.locator(f'#{g} .seg-btn').all()] for g in groups}
-            # Linear Algebra has two mock Christmas exams (18 Dec 2026), six questions each, whose sheets keep the calculator on
-            # (data-calc: one is provided at that exam); the Calculus final has no mocks section
+            # Linear Algebra has four mock Christmas exams (18 Dec 2026): two laid out like the last two Christmas exams (four
+            # problems each), then two in the quizzes' style (six questions each); their sheets keep the calculator on (data-calc:
+            # one is provided at that exam). The Calculus final has no mocks section
             mock_segs = [b.inner_text().strip() for b in page.locator('#mocks .seg-btn').all()]
-            check(f'{label}: {brand} Exams has its past papers in their groups, locked, and ' + ('two mock Christmas exams that keep the calculator on' if notes else 'no mocks'),
+            check(f'{label}: {brand} Exams has its past papers in their groups, locked, and ' + ('four mock Christmas exams that keep the calculator on' if notes else 'no mocks'),
                   segs == groups and page.locator('#view-exams .sheet.lock').count() == len(papers)
-                  and page.locator('#view-exams .rq').count() == (12 if notes else 0) and page.locator('#mocks .soon-box').count() == 0
-                  and mock_segs == (['Mock 1', 'Mock 2'] if notes else []) and page.locator('#mocks .sheet.mock[data-calc]').count() == (2 if notes else 0)
+                  and page.locator('#view-exams .rq').count() == (20 if notes else 0) and page.locator('#mocks .soon-box').count() == 0
+                  and mock_segs == (['Mock 1', 'Mock 2', 'Mock 3', 'Mock 4'] if notes else []) and page.locator('#mocks .sheet.mock[data-calc]').count() == (4 if notes else 0)
+                  and (not notes or all(page.locator(f'#{m} .sheet-title').inner_text().startswith(t) for m, t in (('lx3', 'Mock Christmas Exam 1'), ('lx4', 'Mock Christmas Exam 2'),
+                                                                                                                  ('lx1', 'Mock Christmas Exam 3 (quiz style)'), ('lx2', 'Mock Christmas Exam 4 (quiz style)'))))
                   and (not notes or page.locator('#mocks h2').inner_text() == 'Mock Christmas exams')
                   and page.locator('#view-exams .night-link').count() == (1 if notes else 0), (segs, mock_segs))
             check(f'{label}: {brand} Exams lists the five Math exams', page.locator('#view-exams .up-item').count() == 5)

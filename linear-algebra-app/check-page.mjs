@@ -292,14 +292,19 @@ try {
     const { ctx, page } = await newPage(browser, vp);
     if (page.clock) await page.clock.install();
     await page.goto(BASE + '#/exam'); await settle(page);
-    // a whole Christmas paper, no timer: answers open at once
+    // a whole Christmas paper, no timer: answers open at once. It is always the four problems of the last two Christmas
+    // exams, [1]–[4], so the Christmas mode has no Questions menu
     await page.click('[data-ex="mode"][data-m="xmas"]');
-    await page.selectOption('[data-ex="count"]', '99'); await page.selectOption('[data-ex="timer"]', '0');
+    if (await page.$('[data-ex="count"]')) bad(tag + ' the Christmas mode should have no Questions menu');
+    await page.selectOption('[data-ex="timer"]', '0');
     await page.click('[data-ex="new"]'); await page.waitForTimeout(500);
     const n1 = await page.$$eval('#ex-paper section', (s) => s.length);
-    if (n1 !== 7) bad(tag + ' Christmas paper should have 7 questions, has ' + n1);
+    if (n1 !== 4) bad(tag + ' Christmas paper should have 4 problems, has ' + n1);
     const titles = await page.$$eval('#ex-paper section h2', (h) => h.map((x) => x.textContent).join(' | '));
     if (/LDU|least-squares|MATLAB|Eigenvalues/.test(titles)) bad(tag + ' Christmas paper has a final-only question: ' + titles);
+    if (!/^\[1\] Four matrices[^|]*\| \[2\] A linear map[^|]*\| \[3\] Four equations[^|]*\| \[4\] A 4×4 determinant/.test(titles)) bad(tag + ' Christmas paper: ' + titles);
+    const pts = await page.$$eval('#ex-paper section h2 + span', (s) => s.map((x) => x.textContent).join(' '));
+    if (pts !== '37 pt 24 pt 20 pt 19 pt') bad(tag + ' Christmas paper points: ' + pts);
     await page.click('#exq-0 details summary'); await page.waitForTimeout(150);
     if (!(await page.$eval('#exq-0 details', (d) => d.open))) bad(tag + ' without a timer the answer should open');
     await audit(page, tag + ' Christmas paper');
@@ -1951,9 +1956,10 @@ try {
     const SEEDED = () => { let x = 1; Math.random = () => ((x = (x * 16807) % 2147483647) / 2147483647); };
     const MAIN = { 1440: { m1: 10775, m3: 9256, m5: 11581, m6: 8764, quizzes: 1859, exam: 1079 }, 390: { m1: 16045, m3: 12129, m5: 16028, m6: 12386, quizzes: 2624, exam: 1688 } };
     const BUDGET = { // measured 11 Dec 2026 (m1 7656 / 13237 px …), plus 4%; Module 3 at 390 px and the Quizzes page measured again on
-      // 18 Dec 2026, after the class posts' rules (10469 px) and the Christmas exam template (1686 / 2457 px), plus 4%
+      // 18 Dec 2026, after the class posts' rules (10469 px) and the Christmas exam template (1686 / 2457 px), plus 4%; the Quizzes page
+      // again that evening at 390 px, with the review template beside the new Christmas exam (2563 px), plus 4%
       1440: { m1: 8000, m2: 6250, m3: 6750, m4: 6300, m5: 8300, m6: 6750, m7: 6150, m8: 3900, m9: 5600, quizzes: 1760, exam: 950 },
-      390: { m1: 13800, m2: 10350, m3: 10890, m4: 10600, m5: 13600, m6: 10600, m7: 9500, m8: 6150, m9: 8050, quizzes: 2560, exam: 1500 }
+      390: { m1: 13800, m2: 10350, m3: 10890, m4: 10600, m5: 13600, m6: 10600, m7: 9500, m8: 6150, m9: 8050, quizzes: 2670, exam: 1500 }
     };
     const seen = {};
     for (const [w, h] of [[1440, 900], [390, 844]]) {
@@ -2043,7 +2049,7 @@ try {
       const bar = await page.$eval('#qz-bar', (e) => e.textContent);
       if (!/1 question · \d+ answers/.test(bar) || /1 questions/.test(bar)) bad('the quiz bar says: ' + bar);
       await page.goto(BASE + '#/exam'); await settle(page);
-      await page.selectOption('[data-ex="count"]', '4'); await page.selectOption('[data-ex="timer"]', '0'); await page.click('[data-ex="new"]'); await page.waitForTimeout(300);
+      await page.selectOption('[data-ex="timer"]', '0'); await page.click('[data-ex="new"]'); await page.waitForTimeout(300); // the Christmas paper: four problems
       const eb = await page.evaluate(() => [document.getElementById('ex-bar').textContent, document.getElementById('ex-score').textContent]);
       if (!/4 questions · 100 pt/.test(eb[0]) || !/0 of 4 questions marked/.test(eb[1])) bad('the exam bar and score say: ' + eb.join(' / '));
       await ctx.close();

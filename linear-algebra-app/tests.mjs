@@ -514,9 +514,13 @@ test('Labs: determinant and inverse reports', () => {
 });
 
 /* ---------- Exam papers ---------- */
-test('Exam: Christmas mode only uses Modules 1–6; Final uses everything', () => {
+test('Exam: the Christmas paper is the four problems of the last two Christmas exams; Final uses everything', () => {
   const EX = LA.EXAM, xm = EX.pool('xmas'), fi = EX.pool('final');
-  ok(xm.length === 7 && xm.every((t) => t.modules.every((m) => m <= 6)), 'christmas pool: ' + xm.map((t) => t.id));
+  ok(xm.map((t) => t.id).join() === 'products,lintrans,system4,det4n' && xm.every((t) => t.modules.every((m) => m <= 6)), 'christmas pool: ' + xm.map((t) => t.id));
+  for (const count of [4, 6, 99]) {
+    const P = EX.paper('xmas', count, 4242 + count);
+    ok(P.questions.map((x) => x.label + ':' + x.pts).join(' ') === '[1]:37 [2]:24 [3]:20 [4]:19', 'the Christmas paper, whatever the count: ' + P.questions.map((x) => x.label + ':' + x.pts).join(' '));
+  }
   ok(fi.length === EX.types.length && ['ldu', 'eig', 'lsq', 'matlab'].every((id) => fi.some((t) => t.id === id)), 'final pool');
   ok(['products', 'lintrans', 'system4', 'det4n', 'ak', 'hermtf', 'block', 'ldu'].every((id) => EX.types.some((t) => t.id === id)), 'the eight exam types of the spec');
 });
@@ -627,6 +631,13 @@ test('Quizzes: reading typed numbers', () => {
   ok(['√29', 'sqrt(29)', 'sqrt29', ' √ 29 ', '√116/2'].every((t) => v(t).eq(S29)), 'roots, simplified');
   ok(v('2√3').eq(new LA.Sq(F0, F(2), 3n)) && v('-3√5/2').eq(new LA.Sq(F0, F(-3, 2), 5n)) && v('√4').eq(F(2)) && v('√(1/1)') === undefined, 'coefficients and perfect squares');
   ok(v('2-3i').eq(LA.Cx.parse('2-3i')) && v('-i').eq(LA.Cx.parse('-i')) && v('3i').eq(LA.Cx.parse('3i')) && v('5+0i').eq(F(5)), 'complex numbers');
+  // a rotated point: a + b√d, as a sum or over one denominator (the Christmas exam's rotation, 18 Dec 2026)
+  const S7 = new LA.Sq(F(7, 2), F(-7, 2), 3n), S1 = new LA.Sq(F(1, 2), F(-1, 2), 3n);
+  ok(['7/2-7√3/2', '(7-7√3)/2', '-7√3/2+7/2', '7/2 - 7 sqrt(3)/2', '7/2-7sqrt3/2'].every((t) => v(t) && v(t).eq(S7)), 'a + b√d');
+  ok(['1/2-√3/2', '-√3/2+1/2', '1/2-sqrt(3)/2', '(1-√3)/2'].every((t) => v(t) && v(t).eq(S1)) && v('3+√12').eq(new LA.Sq(F(3), F(2), 3n)) && v('√3-√3+2').eq(F(2)), 'a + b√d, more forms');
+  for (const bad of ['1/2-√3-√2', '(1+√2)/0', '√3+', '1+-√2', '(√2', '2+√2/0']) ok(QZ.parseNum(bad).bad, 'should not read "' + bad + '"');
+  const rot = { type: 'vec', value: [S7, new LA.Sq(F(7, 2), F(7, 2), 3n)] };
+  ok(QZ.mark(rot, QZ.solved(rot)).ok && QZ.mark(rot, ['(7-7√3)/2', '7/2+7√3/2']).ok && !QZ.mark(rot, ['7/2+7√3/2', '(7-7√3)/2']).ok, 'a rotated point, typed both ways');
 });
 test('Quizzes: marking answer boxes, slips and hints', () => {
   const n = { type: 'num', value: F(4), traps: [{ value: F(-4), msg: 'TRAP' }] };

@@ -1,22 +1,199 @@
-// The Exams tab of the Linear Algebra page: two mock Christmas exams (ids lx1 and lx2, added 18 Dec 2026 at the user's
-// request: "a christmas exam based on previous questions in quizzes and the newly updated content"). The real exam is
-// the midterm of 25 Dec (Class 53): 60 minutes, closed book, on Classes 35–52 (matrices, determinants, simultaneous
-// linear equations), with a calculator provided, as the class post announced. Each mock has six questions in the
-// in-class quizzes' style ([1], [2] …, parts (1), (2) …) on the kinds of question Quizzes 11–16 ask (sizes, products and
-// the transpose; a Hermitian conjugate and a Hermitian or orthogonal matrix with unknowns; a 2 × 2 inverse and the
-// Cayley–Hamilton theorem; determinants of every kind; a linear map from points; the sweeping-out method), and on the
-// topics of the class posts added on 18 Dec (the trace, products of vectors, A² = O, alternating matrices, the
-// definition by permutations, Sarrus' rule, elementary matrices, Cramer's rule, homogeneous systems, rotation with
-// scaling). 100 points each, estimated as the AY2024 Christmas exam gives no split. No matrix of an in-class sheet or a
-// past paper is reused (leakcheck.mjs); every answer is checked in verify.py (the MOCK CHRISTMAS EXAMS part).
-// `calc` keeps the site's calculator on while their timer runs, since one is provided at the exam.
+// The Exams tab of the Linear Algebra page: four mock Christmas exams. The real exam is the midterm of 25 Dec (Class 53):
+// 60 minutes, closed book, on Classes 35–52 (matrices, determinants, simultaneous linear equations), with a calculator
+// provided, as the class post announced.
+// - Mocks 1 and 2 (lx3 and lx4, added 18 Dec 2026 at the user's request, from last year's paper: "update the exam generator
+//   with this format") are laid out like the last two Christmas exams, AY2024 and AY2025: [1] four matrices of different
+//   sizes (true or false on the complex 2×2: regular, Hermitian, unitary; every product of two different ones that is
+//   defined; the Hermitian conjugates; every determinant; every inverse), [2] a linear map from two points (an area or a
+//   parallelogram's fourth vertex, its matrix, a point found backwards, a rotation), [3] four equations in four unknowns
+//   with parameters, [4] a 4×4 determinant and a patterned one. Points as estimated for those papers (they give none).
+// - Mocks 3 and 4 (lx1 and lx2, added earlier that day: "a christmas exam based on previous questions in quizzes and the
+//   newly updated content") have six questions in the in-class quizzes' style on the kinds of question Quizzes 11–16 ask
+//   and the topics of the class posts. Their ids stay, so ticks saved for them still show.
+// No matrix of an in-class sheet or a past paper is reused (leakcheck.mjs); every answer is checked in verify.py (the
+// MOCK CHRISTMAS EXAMS part). `calc` keeps the site's calculator on while their timer runs, since one is provided at the exam.
 const R = String.raw;
 const DEC18 = '2026-12-18';
-const FOCUS = 'A practice Christmas exam in the in-class quizzes’ style: 60 minutes, closed book, on Classes 35–52 (matrices, determinants, simultaneous linear equations), like the real one on 25 Dec, where a calculator is provided (so the site’s calculator stays on during this timer). Work on paper, keep the answers exact, and when the time is up open each answer and tick the parts you got right.';
+const FOCUS_AY = 'A practice Christmas exam laid out like the last two (the AY2024 and AY2025 papers): four problems in 60 minutes, closed book, on Classes 35–52 (matrices, determinants, simultaneous linear equations), like the real one on 25 Dec, where a calculator is provided (so the site’s calculator stays on during this timer). Work on paper, keep the answers exact, and when the time is up open each answer and tick the parts you got right.';
+const FOCUS = 'A practice exam in the in-class quizzes’ style, six questions instead of the real paper’s four: 60 minutes, closed book, on Classes 35–52 (matrices, determinants, simultaneous linear equations), like the real one on 25 Dec, where a calculator is provided (so the site’s calculator stays on during this timer). Work on paper, keep the answers exact, and when the time is up open each answer and tick the parts you got right.';
 
 export const mocks = [
   {
-    id: 'lx1', title: 'Mock Christmas Exam 1', minutes: 60, added: DEC18, focus: FOCUS, calc: true,
+    id: 'lx3', title: 'Mock Christmas Exam 1', minutes: 60, added: DEC18, focus: FOCUS_AY, calc: true,
+    qs: [
+      {
+        label: '[1]', topic: 'True or false, products, conjugates, determinants and inverses',
+        stem: R`Four matrices are given:
+$$\begin{gathered}A=\begin{pmatrix}1&-2&3\\0&2&-1\end{pmatrix}\\B=\begin{pmatrix}2&1+i\\1-i&-1\end{pmatrix}\\C=\begin{pmatrix}2&-1&1\\-1&0&-1\\1&-1&1\end{pmatrix}\\D=\begin{pmatrix}2&-1&0&3\\1&4&-2&1\\-3&2&5&0\\3&12&-6&3\end{pmatrix}\end{gathered}$$`,
+        labels: ['1a', '1b', '1c', '2', '3', '4', '5'],
+        parts: [R`True or false: $B$ is regular.`, R`True or false: $B$ is Hermitian.`, R`True or false: $B$ is unitary.`,
+          R`Find every product $XY$ of two different matrices from $A$, $B$, $C$ and $D$ that is defined. Squares such as $B^2$ are not needed.`,
+          R`Write down the Hermitian conjugates $A^*$, $B^*$, $C^*$ and $D^*$.`,
+          R`Find every determinant of the four matrices that is defined, with your working.`,
+          R`Find every inverse of the four matrices that exists, with your working.`],
+        pts: [2, 2, 2, 8, 6, 8, 9],
+        answer: [R`(1a) True`, R`(1b) True`, R`(1c) False`,
+          R`(2) Only $BA$ and $AC$ are defined: $\mathord{BA=\begin{pmatrix}2&-2+2i&5-i\\1-i&-4+2i&4-3i\end{pmatrix}}$ and $\mathord{AC=\begin{pmatrix}7&-4&6\\-3&1&-3\end{pmatrix}}$`,
+          R`(3) $\mathord{A^*=\begin{pmatrix}1&0\\-2&2\\3&-1\end{pmatrix}}$, $B^*=B$, $C^*=C$ and $\mathord{D^*=\begin{pmatrix}2&1&-3&3\\-1&4&2&12\\0&-2&5&-6\\3&1&0&3\end{pmatrix}}$`,
+          R`(4) $|B|=-4$, $|C|=-1$ and $|D|=0$ ($A$ is not square)`,
+          R`(5) $\mathord{B^{-1}=\frac{1}{4}\begin{pmatrix}1&1+i\\1-i&-2\end{pmatrix}}$ and $\mathord{C^{-1}=\begin{pmatrix}1&0&-1\\0&-1&-1\\-1&-1&1\end{pmatrix}}$; $D$ has no inverse ($|D|=0$) and $A$ is not square`],
+        sol: R`**(1a)** $|B|=2\cdot(-1)-(1+i)(1-i)=-2-2=-4$, not $0$: $B$ has an inverse, so it is regular. True.
+
+**(1b)** To get $B^*$, transpose $B$ and take the conjugate of each entry. The $1+i$ and $1-i$ trade places, and conjugating turns each back into what stood there; the real diagonal is unchanged. So $B^*=B$: Hermitian. True.
+
+**(1c)** Unitary means $B^*B=I$. Here $\mathord{B^*B=B^2=\begin{pmatrix}6&1+i\\1-i&3\end{pmatrix}}\ne I$. False.
+
+**(2) Sizes.** $A$ is $2\times3$, $B$ is $2\times2$, $C$ is $3\times3$ and $D$ is $4\times4$. $XY$ needs the columns of $X$ to equal the rows of $Y$, so only $BA$ ($2\times2$ times $2\times3$) and $AC$ ($2\times3$ times $3\times3$) work; $D$ multiplies none of the others, and $AB$, $CA$ fail too.
+
+**(2) Products.** Row times column, with $i^2=-1$ in $BA$. Its first row is $(2,\ -4+2(1+i),\ 6-(1+i))=(2,\ -2+2i,\ 5-i)$, and the first row of $AC$ is $(2+2+3,\ -1+0-3,\ 1+2+3)=(7,-4,6)$.
+
+**(3)** Each conjugate is the transpose with every entry conjugated. $B$ is Hermitian, so $B^*=B$. $A$, $C$ and $D$ are real, so theirs are plain transposes, and $C$ is symmetric, so $C^*=C$ too.
+
+**(4)** Only square matrices have determinants; $|B|=-4$ from (1a). For $C$, expand along the second row, which has a $0$: $-(-1)\begin{vmatrix}-1&1\\-1&1\end{vmatrix}-(-1)\begin{vmatrix}2&-1\\1&-1\end{vmatrix}=0+(-1)=-1$. In $D$ the fourth row, $(3,12,-6,3)$, is $3$ times the second, $(1,4,-2,1)$, so $|D|=0$.
+
+**(5) B.** $\mathord{B^{-1}=\frac{1}{|B|}\begin{pmatrix}-1&-(1+i)\\-(1-i)&2\end{pmatrix}}$: exchange the two diagonal entries, change the signs of the other two, and divide by $|B|=-4$.
+
+**(5) C.** The cofactors of $C$, row by row, are $-1,\ 0,\ 1$; $0,\ 1,\ 1$; $1,\ 1,\ -1$. Transposed, they give the adjugate (here the same matrix, since $C$ is symmetric), and dividing it by $|C|=-1$ gives $C^{-1}$. Check: $CC^{-1}=I$. With $|D|=0$, $D$ has no inverse.`,
+      },
+      {
+        label: '[2]', topic: 'A linear map and a rotation',
+        stem: R`A linear transformation $f$ of the $xy$-plane moves the points $P(1,2)$ and $Q(3,1)$ to $P'(-3,0)$ and $Q'(1,5)$. $O$ is the origin.`,
+        parts: [R`Find the area of the triangle $OPQ$.`, R`Find the matrix $A$ that represents $f$.`, R`Find the point $S$ that $f$ moves to $S'(4,5)$.`,
+          R`Rotate $S'(4,5)$ about the origin through $45$ degrees counter-clockwise. Find the point $S''$ it lands on.`],
+        pts: [5, 7, 6, 6],
+        answer: [R`(1) $\frac{5}{2}$`, R`(2) $\mathord{A=\begin{pmatrix}1&-2\\2&-1\end{pmatrix}}$`, R`(3) $S(2,-1)$`, R`(4) $S''\left(-\frac{\sqrt2}{2},\ \frac{9\sqrt2}{2}\right)$`],
+        sol: R`**(1)** $OPQ$ is half of the parallelogram spanned by the position vectors of $P$ and $Q$, whose area is the absolute value of their $2\times2$ determinant: $\frac{1}{2}\left|1\cdot1-3\cdot2\right|=\frac{5}{2}$.
+
+**(2)** Put $P$ and $Q$ as the columns of $M$ and their images, in the same order, as the columns of $M'$. Then $AM=M'$, so $A=M'M^{-1}$. $\mathord{M=\begin{pmatrix}1&3\\2&1\end{pmatrix}}$ has $|M|=-5$ and $\mathord{M^{-1}=\frac{1}{5}\begin{pmatrix}-1&3\\2&-1\end{pmatrix}}$, so
+$$\begin{aligned}A&=\frac{1}{5}\begin{pmatrix}-3&1\\0&5\end{pmatrix}\begin{pmatrix}-1&3\\2&-1\end{pmatrix}\\&=\frac{1}{5}\begin{pmatrix}5&-10\\10&-5\end{pmatrix}\end{aligned}$$
+
+**(3)** $|A|=-1+4=3$, so $\mathord{A^{-1}=\frac{1}{3}\begin{pmatrix}-1&2\\-2&1\end{pmatrix}}$ and $\mathord{S=A^{-1}\begin{pmatrix}4\\5\end{pmatrix}=\begin{pmatrix}2\\-1\end{pmatrix}}$. Check: $\mathord{A\begin{pmatrix}2\\-1\end{pmatrix}=\begin{pmatrix}4\\5\end{pmatrix}}$.
+
+**(4)** Turning through $45^\circ$ counter-clockwise multiplies by $\mathord{\begin{pmatrix}\cos45^\circ&-\sin45^\circ\\\sin45^\circ&\cos45^\circ\end{pmatrix}=\frac{\sqrt2}{2}\begin{pmatrix}1&-1\\1&1\end{pmatrix}}$. Applied to $(4,5)$: $x=\frac{\sqrt2}{2}(4-5)=-\frac{\sqrt2}{2}$ and $y=\frac{\sqrt2}{2}(4+5)=\frac{9\sqrt2}{2}$. Check: a rotation keeps length, $x^2+y^2=\frac{1}{2}+\frac{81}{2}=41=4^2+5^2$.`,
+      },
+      {
+        label: '[3]', topic: 'Simultaneous equations',
+        stem: R`Solve the system below. If the roots are indeterminate, give them with parameters.`,
+        labels: [''],
+        parts: [R`$\begin{cases}x_1+x_2=-6\\2x_1-2x_3+4x_4=-4\\x_1-x_2-2x_3+4x_4=2\\-2x_1-x_2+x_3-2x_4=8\end{cases}$`],
+        pts: [20],
+        answer: [R`The roots are indeterminate (two parameters): $x_1=-2+s-2t$, $x_2=-4-s+2t$, $x_3=s$, $x_4=t$`],
+        sol: R`**First column.** In the augmented matrix, clear the first column with $R_2-2R_1$, $R_3-R_1$ and $R_4+2R_1$. The new rows are $(0,-2,-2,4\mid8)$, $(0,-2,-2,4\mid8)$ and $(0,1,1,-2\mid-4)$.
+
+**Second column.** All three are multiples of $(0,1,1,-2\mid-4)$; keeping that one, the other two become zero. So both the coefficient matrix and the augmented matrix have rank $2$: there are roots, and $4-2=2$ unknowns are free, so two parameters.
+
+**Reduced form.** $R_1-(0,1,1,-2\mid-4)$ gives $(1,0,-1,2\mid-2)$. So $x_1-x_3+2x_4=-2$ and $x_2+x_3-2x_4=-4$.
+
+**Parameters.** Let $x_3=s$ and $x_4=t$: then $x_1=-2+s-2t$ and $x_2=-4-s+2t$. Check them in all four equations.`,
+      },
+      {
+        label: '[4]', topic: 'Determinants',
+        stem: R`Calculate the two determinants, with your working.`,
+        parts: [R`$\begin{vmatrix}-3&-2&4&1\\0&2&-1&0\\2&-3&-2&0\\-1&3&-2&-3\end{vmatrix}$`,
+          R`$\begin{vmatrix}1&2&0&0&0&2\\2&1&2&0&0&0\\0&2&1&2&0&0\\0&0&2&1&2&0\\0&0&0&2&1&2\\2&0&0&0&2&1\end{vmatrix}$`],
+        pts: [10, 9],
+        answer: [R`(1) $-36$`, R`(2) $-135$`],
+        sol: R`**(1)** The fourth column has two zeros, so expand along it: only its $1$ (row 1) and $-3$ (row 4) count. The determinant is $1\cdot(-1)^{1+4}\begin{vmatrix}0&2&-1\\2&-3&-2\\-1&3&-2\end{vmatrix}+(-3)\cdot(-1)^{4+4}\begin{vmatrix}-3&-2&4\\0&2&-1\\2&-3&-2\end{vmatrix}$.
+
+**(1) continued.** Both $3\times3$ determinants are $9$, so it is $-9-27=-36$.
+
+**(2) Blocks.** Every row has $1$ on the diagonal and $2$ on both sides of it, wrapping round from the last column to the first. In $3\times3$ blocks it reads $\begin{pmatrix}X&Y\\Y&X\end{pmatrix}$, with $\mathord{X=\begin{pmatrix}1&2&0\\2&1&2\\0&2&1\end{pmatrix}}$ and $\mathord{Y=\begin{pmatrix}0&0&2\\0&0&0\\2&0&0\end{pmatrix}}$.
+
+**(2) Factor.** Adding columns 4–6 to columns 1–3 and then subtracting rows 1–3 from rows 4–6 changes nothing, and leaves a block triangle: $\begin{vmatrix}X&Y\\Y&X\end{vmatrix}=\begin{vmatrix}X+Y&Y\\O&X-Y\end{vmatrix}=|X+Y|\,|X-Y|$.
+
+**(2) Two $3\times3$ determinants.** $|X+Y|=\begin{vmatrix}1&2&2\\2&1&2\\2&2&1\end{vmatrix}=5$ and $|X-Y|=\begin{vmatrix}1&2&-2\\2&1&2\\-2&2&1\end{vmatrix}=-27$, so the $6\times6$ determinant is $5\cdot(-27)=-135$.`,
+      },
+    ],
+  },
+  {
+    id: 'lx4', title: 'Mock Christmas Exam 2', minutes: 60, added: DEC18, focus: FOCUS_AY, calc: true,
+    qs: [
+      {
+        label: '[1]', topic: 'True or false, products, conjugates, determinants and inverses',
+        stem: R`Four matrices are given:
+$$\begin{gathered}A=\begin{pmatrix}-1&-1&-3\\0&1&1\\2&-2&0\end{pmatrix}\\B=\begin{pmatrix}1&2-i&-1&3\\0&4&0&-2\\-2&1&2&3+i\\3&-1&-3&1\end{pmatrix}\\C=\begin{pmatrix}0&i\\i&0\end{pmatrix},\qquad D=\begin{pmatrix}2&-1\\-3&1\\1&4\end{pmatrix}\end{gathered}$$`,
+        labels: ['1a', '1b', '1c', '2', '3', '4', '5'],
+        parts: [R`True or false: $C$ is regular.`, R`True or false: $C$ is Hermitian.`, R`True or false: $C$ is unitary.`,
+          R`Find every product $XY$ of two different matrices from $A$, $B$, $C$ and $D$ that is defined. Squares such as $C^2$ are not needed.`,
+          R`Write down the Hermitian conjugates $A^*$, $B^*$, $C^*$ and $D^*$.`,
+          R`Find every determinant of the four matrices that is defined, with your working.`,
+          R`Find every inverse of the four matrices that exists, with your working.`],
+        pts: [2, 2, 2, 8, 6, 8, 9],
+        answer: [R`(1a) True`, R`(1b) False`, R`(1c) True`,
+          R`(2) Only $AD$ and $DC$ are defined: $\mathord{AD=\begin{pmatrix}-2&-12\\-2&5\\10&-4\end{pmatrix}}$ and $\mathord{DC=\begin{pmatrix}-i&2i\\i&-3i\\4i&i\end{pmatrix}}$`,
+          R`(3) $\mathord{A^*=\begin{pmatrix}-1&0&2\\-1&1&-2\\-3&1&0\end{pmatrix}}$, $\mathord{B^*=\begin{pmatrix}1&0&-2&3\\2+i&4&1&-1\\-1&0&2&-3\\3&-2&3-i&1\end{pmatrix}}$, $\mathord{C^*=\begin{pmatrix}0&-i\\-i&0\end{pmatrix}}$ and $\mathord{D^*=\begin{pmatrix}2&-3&1\\-1&1&4\end{pmatrix}}$`,
+          R`(4) $|A|=2$, $|B|=0$ and $|C|=1$ ($D$ is not square)`,
+          R`(5) $\mathord{A^{-1}=\frac{1}{2}\begin{pmatrix}2&6&2\\2&6&1\\-2&-4&-1\end{pmatrix}}$ and $\mathord{C^{-1}=C^*=\begin{pmatrix}0&-i\\-i&0\end{pmatrix}}$; $B$ has no inverse ($|B|=0$) and $D$ is not square`],
+        sol: R`**(1a)** $|C|=0\cdot0-i\cdot i=-i^2=1$, not $0$: $C$ has an inverse, so it is regular. True.
+
+**(1b)** $\mathord{C^*=\begin{pmatrix}0&-i\\-i&0\end{pmatrix}}$: the $i$ off the diagonal becomes $-i$, so $C^*\ne C$. Not Hermitian. False.
+
+**(1c)** $\mathord{C^*C=\begin{pmatrix}0&-i\\-i&0\end{pmatrix}\begin{pmatrix}0&i\\i&0\end{pmatrix}=\begin{pmatrix}1&0\\0&1\end{pmatrix}}$, since $(-i)\cdot i=1$: unitary. True. A unitary matrix need not be Hermitian.
+
+**(2) Sizes.** $A$ is $3\times3$, $B$ is $4\times4$, $C$ is $2\times2$ and $D$ is $3\times2$. $XY$ needs the columns of $X$ to equal the rows of $Y$, so only $AD$ ($3\times3$ times $3\times2$) and $DC$ ($3\times2$ times $2\times2$) work; $B$ multiplies none of the others.
+
+**(2) Products.** Row times column. The first row of $AD$ is $(-2+3-3,\ 1-1-12)=(-2,-12)$, and the first row of $DC$ is $(2\cdot0-1\cdot i,\ 2\cdot i-1\cdot0)=(-i,\ 2i)$.
+
+**(3)** Each conjugate is the transpose with every entry conjugated. In $B^*$ the $2-i$ and the $3+i$ move across the diagonal as $2+i$ and $3-i$; $C^*$ is the one found in (1b); $A$ and $D$ are real, so theirs are plain transposes.
+
+**(4)** Only square matrices have determinants. For $A$, expand along the second row: $1\cdot\begin{vmatrix}-1&-3\\2&0\end{vmatrix}-1\cdot\begin{vmatrix}-1&-1\\2&-2\end{vmatrix}=6-4=2$. In $B$ the third column, $(-1,0,2,-3)$, is $-1$ times the first, so $|B|=0$. $|C|=1$ from (1a).
+
+**(5) A.** The cofactors of $A$, row by row, are $2,\ 2,\ -2$; $6,\ 6,\ -4$; $2,\ 1,\ -1$. Transposed, they give the adjugate, and dividing it by $|A|=2$ gives $A^{-1}$. Check: $AA^{-1}=I$.
+
+**(5) C.** $C$ is unitary, so $C^{-1}=C^*$. The $2\times2$ formula agrees: exchange the two diagonal entries, change the signs of the other two, and divide by $|C|=1$. With $|B|=0$, $B$ has no inverse.`,
+      },
+      {
+        label: '[2]', topic: 'A linear map and a rotation',
+        stem: R`A linear transformation $f$ of the $xy$-plane moves the points $P(2,-1)$ and $Q(1,3)$ to $P'(0,-3)$ and $Q'(7,2)$. The points $O$ (the origin), $P$, $R$ and $Q$, in this order, are the vertices of a parallelogram.`,
+        parts: [R`Without finding the matrix of $f$, find the point $R'$ that $f$ moves $R$ to.`, R`Find the matrix $A$ that represents $f$.`, R`Find the point $S$ that $f$ moves to $S'(-1,4)$.`,
+          R`Rotate $S'(-1,4)$ about the origin through $30$ degrees counter-clockwise. Find the point $S''$ it lands on.`],
+        pts: [5, 7, 6, 6],
+        answer: [R`(1) $R'(7,-1)$`, R`(2) $\mathord{A=\begin{pmatrix}1&2\\-1&1\end{pmatrix}}$`, R`(3) $S(-3,1)$`, R`(4) $S''\left(\frac{-4-\sqrt3}{2},\ \frac{-1+4\sqrt3}{2}\right)$`],
+        sol: R`**(1)** In the parallelogram $OPRQ$ the side from $P$ to $R$ equals the side from $O$ to $Q$, so $R=P+Q=(3,2)$ as vectors from the origin. A linear map keeps sums, so $R'=P'+Q'=(7,-1)$.
+
+**(2)** Put $P$ and $Q$ as the columns of $M$ and their images, in the same order, as the columns of $M'$. Then $AM=M'$, so $A=M'M^{-1}$. $\mathord{M=\begin{pmatrix}2&1\\-1&3\end{pmatrix}}$ has $|M|=7$ and $\mathord{M^{-1}=\frac{1}{7}\begin{pmatrix}3&-1\\1&2\end{pmatrix}}$, so
+$$\begin{aligned}A&=\frac{1}{7}\begin{pmatrix}0&7\\-3&2\end{pmatrix}\begin{pmatrix}3&-1\\1&2\end{pmatrix}\\&=\frac{1}{7}\begin{pmatrix}7&14\\-7&7\end{pmatrix}\end{aligned}$$
+
+**(3)** $|A|=1+2=3$, so $\mathord{A^{-1}=\frac{1}{3}\begin{pmatrix}1&-2\\1&1\end{pmatrix}}$ and $\mathord{S=A^{-1}\begin{pmatrix}-1\\4\end{pmatrix}=\begin{pmatrix}-3\\1\end{pmatrix}}$. Check: $\mathord{A\begin{pmatrix}-3\\1\end{pmatrix}=\begin{pmatrix}-1\\4\end{pmatrix}}$.
+
+**(4)** The rotation through $30^\circ$ counter-clockwise is
+$$\begin{pmatrix}\cos30^\circ&-\sin30^\circ\\\sin30^\circ&\cos30^\circ\end{pmatrix}=\begin{pmatrix}\frac{\sqrt3}{2}&-\frac{1}{2}\\\frac{1}{2}&\frac{\sqrt3}{2}\end{pmatrix}$$
+Applied to $(-1,4)$: $x=-\frac{\sqrt3}{2}-2$ and $y=-\frac{1}{2}+2\sqrt3$. Check: a rotation keeps length, $x^2+y^2=17=(-1)^2+4^2$.`,
+      },
+      {
+        label: '[3]', topic: 'Simultaneous equations',
+        stem: R`Solve the system below. If the roots are indeterminate, give them with parameters.`,
+        labels: [''],
+        parts: [R`$\begin{cases}x_1+x_2+2x_3-5x_4=4\\x_1-2x_2-2x_3+2x_4=2\\2x_1-x_2+x_3-4x_4=5\\-x_1-2x_2+4x_4=-8\end{cases}$`],
+        pts: [20],
+        answer: [R`The roots are indeterminate (one parameter): $x_1=4+2t$, $x_2=2+t$, $x_3=-1+t$, $x_4=t$`],
+        sol: R`**First column.** In the augmented matrix, clear the first column with $R_2-R_1$, $R_3-2R_1$ and $R_4+R_1$. The new rows are $(0,-3,-4,7\mid-2)$, $(0,-3,-3,6\mid-3)$ and $(0,-1,2,-1\mid-4)$.
+
+**Second column.** Take the last one times $-1$, $(0,1,-2,1\mid4)$, as the pivot row. Adding $3$ times it to the other two gives $(0,0,-10,10\mid10)$ and $(0,0,-9,9\mid9)$, both multiples of $(0,0,1,-1\mid-1)$, so one of them becomes zero and both matrices have rank $3$. There are roots, and $4-3=1$ unknown is free: one parameter.
+
+**Reduced form.** Clearing above the pivots: $(0,1,-2,1\mid4)+2(0,0,1,-1\mid-1)=(0,1,0,-1\mid2)$, and $R_1-(0,1,0,-1\mid2)-2(0,0,1,-1\mid-1)=(1,0,0,-2\mid4)$. So $x_1-2x_4=4$, $x_2-x_4=2$ and $x_3-x_4=-1$.
+
+**Parameter.** Let $x_4=t$: then $x_1=4+2t$, $x_2=2+t$ and $x_3=-1+t$. Check them in all four equations.`,
+      },
+      {
+        label: '[4]', topic: 'Determinants',
+        stem: R`Calculate the two determinants, with your working.`,
+        parts: [R`$\begin{vmatrix}0&0&2&2\\-3&0&-2&0\\-1&4&1&-1\\1&-1&3&-2\end{vmatrix}$`,
+          R`$D_n$, the determinant of the $n\times n$ matrix with $\min(i,j)^2$ in row $i$ and column $j$, as a formula in $n$; then $D_5$. $$D_n=\begin{vmatrix}1&1&1&\cdots&1\\1&4&4&\cdots&4\\1&4&9&\cdots&9\\\vdots&\vdots&\vdots&\ddots&\vdots\\1&4&9&\cdots&n^2\end{vmatrix}$$`],
+        pts: [10, 9],
+        answer: [R`(1) $120$`, R`(2) $D_n=1\cdot3\cdot5\cdots(2n-1)$, the product of the first $n$ odd numbers; $D_5=945$`],
+        sol: R`**(1)** The first row has two zeros, so expand along it: only its two $2$s (columns 3 and 4) count. The determinant is $2\cdot(-1)^{1+3}\begin{vmatrix}-3&0&0\\-1&4&-1\\1&-1&-2\end{vmatrix}+2\cdot(-1)^{1+4}\begin{vmatrix}-3&0&-2\\-1&4&1\\1&-1&3\end{vmatrix}$.
+
+**(1) continued.** The two $3\times3$ determinants are $27$ and $-33$, so it is $2\cdot27-2\cdot(-33)=54+66=120$.
+
+**(2) Rows.** Row $k$ is $(1,4,\dots,(k-1)^2,k^2,k^2,\dots,k^2)$. Working from the bottom row up, replace each row $R_k$ by $R_k-R_{k-1}$, for $k=n,\dots,2$; adding a multiple of another row doesn't change the determinant.
+
+**(2) Triangle.** Rows $k$ and $k-1$ agree in their first $k-1$ entries, and from column $k$ on they differ by $k^2-(k-1)^2=2k-1$. What is left is upper triangular, with $1,3,5,\dots,2n-1$ down its diagonal, so $D_n=1\cdot3\cdot5\cdots(2n-1)$. For $n=5$: $1\cdot3\cdot5\cdot7\cdot9=945$.`,
+      },
+    ],
+  },
+  {
+    id: 'lx1', title: 'Mock Christmas Exam 3 (quiz style)', minutes: 60, added: DEC18, focus: FOCUS, calc: true,
     qs: [
       {
         label: '[1]', topic: 'Matrices and products',
@@ -140,7 +317,7 @@ so $k=2$. Then row 2 $-$ row 1 and row 3 $-\,2\times$ row 1 both give $(0,2,1)$:
     ],
   },
   {
-    id: 'lx2', title: 'Mock Christmas Exam 2', minutes: 60, added: DEC18, focus: FOCUS, calc: true,
+    id: 'lx2', title: 'Mock Christmas Exam 4 (quiz style)', minutes: 60, added: DEC18, focus: FOCUS, calc: true,
     qs: [
       {
         label: '[1]', topic: 'Matrices, the trace and the zero product',
