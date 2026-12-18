@@ -62,7 +62,7 @@ async function newPage(browser, viewport, opts = {}) {
 }
 // A page change fades (a view transition: html.vt while it runs), and the page is drawn in its update (#main's data-route is the address it
 // drew); it is typeset in steps (its first screen at once, the rest while the page is idle): #main gets data-ready="1" once all of it is;
-// a change of module glides its colours a little longer (html.mod-glide while it runs)
+// (html.mod-glide, the colour glide between modules, is gone since 18 Dec 2026: every page has one colour)
 async function settle(page) {
   await page.waitForFunction(() => { const m = document.querySelector('#main'), c = document.documentElement.classList; return m.children.length > 0 && m.dataset.route === location.hash && m.dataset.ready === '1' && !c.contains('vt') && !c.contains('mod-glide'); });
   await page.waitForTimeout(60);
@@ -566,7 +566,7 @@ try {
       if (!st.wide || st.zoom !== 'flex' || st.names !== 'Zoom in|Zoom out|Fit map to view') bad(tag + ': layout or zoom buttons ' + JSON.stringify(st));
       if (st.ph !== 'Type a keyword, theorem, or module (e.g., LDU, Cramer, Eigenvalues)...' || !/K \/ \//.test(st.kbd)) bad(tag + ': search box ' + st.ph + ' / ' + st.kbd);
       if (st.prog !== '0/9 modules done') bad(tag + ': progress pill says ' + st.prog);
-      const look = dark ? ['rgb(8, 8, 10)', 'rgb(18, 18, 21)', 'rgb(244, 244, 245)'] : ['rgb(250, 250, 250)', 'rgb(255, 255, 255)', 'rgb(24, 24, 27)'];
+      const look = dark ? ['rgb(10, 11, 16)', 'rgb(18, 18, 21)', 'rgb(244, 244, 245)'] : ['rgb(248, 249, 253)', 'rgb(255, 255, 255)', 'rgb(24, 24, 27)']; // the page in Module 1's tint (18 Dec 2026)
       if ([st.bg, st.node, st.ink].join() !== look.join()) bad(tag + ': theme colours ' + [st.bg, st.node, st.ink].join(' / '));
       // each column's heading (its block, dates, name and what it covers) ends above the nodes of its column
       const heads = await page.evaluate(() => [...document.querySelectorAll('.ov-stage-h')].filter((h) => getComputedStyle(h).display !== 'none').map((h) => {
@@ -1690,11 +1690,13 @@ try {
     }
   }
 
-  console.log('Module colours: each module page has its own accent (its number badges, its open tabs, its section icons), a faint tint and a glow behind its title; other pages stay neutral; AA contrast in light and dark; the bars, cards and links as they were; a change of module glides over 0.6 s with the page fade (at once with reduced motion)');
+  console.log('One colour on every page: Module 1\'s indigo (the number badges, the open tabs, the section icons), its faint tint and a glow behind the title, on every page; AA contrast in light and dark; the bars, cards and links as they were; a change of page keeps the colours; print without tint or glow');
   {
     const MODIDS = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9'];
+    const ROUTES18 = ['#/', ...MODIDS.map((m) => '#/' + m), '#/quizzes', '#/exam', '#/lab/det', '#/lab/transform', '#/nope'];
+    const WANT = { light: { ac: [67, 56, 202, 1], page: [248, 249, 253, 1], glow: [99, 102, 241] }, dark: { ac: [165, 180, 252, 1], page: [10, 11, 16, 1], glow: [99, 102, 241] } };
     // What a page shows, read in it: the colours of the accent's places, the page, the glow and the bars, and the contrast of every pairing
-    // against the backgrounds as they are drawn (the chip tab's pill, a ::before, included; the title's texts over the glow at its strongest)
+    // against the backgrounds as they are drawn (the chip tab's pill, a ::before, included; the heading's texts over the glow at its strongest)
     const COLOURS = () => {
       const parse = (s) => {
         s = String(s || '').trim();
@@ -1708,7 +1710,7 @@ try {
       const bgOf = (el, base, stop) => { let bg = base || [255, 255, 255, 1]; for (const e of chain(el, stop)) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) bg = over(c, bg); } return bg; };
       const html = getComputedStyle(document.documentElement), q = (s) => document.querySelector(s), col = (el, p = 'color') => parse(getComputedStyle(el)[p]);
       const page = parse(getComputedStyle(document.body).backgroundColor), glowEl = q('#mod-glow'), glow = col(glowEl);
-      const r = { mod: document.documentElement.getAttribute('data-mod') || '', ac: parse(html.getPropertyValue('--ac')), page, bg: parse(html.getPropertyValue('--bg')), glow,
+      const r = { ac: parse(html.getPropertyValue('--ac')), page, bg: parse(html.getPropertyValue('--bg')), glow,
         fgStrong: parse(html.getPropertyValue('--fg-strong')), inset: parse(html.getPropertyValue('--inset-bg')), line: parse(html.getPropertyValue('--line')), accentInk: parse(html.getPropertyValue('--accent-ink')),
         card: parse(html.getPropertyValue('--card')), bar: parse('rgb(' + html.getPropertyValue('--bar-rgb').trim().replace(/\s+/g, ' ').split(/[ ,]+/).join(', ') + ')'), pairs: {}, places: {} };
       const ic = q('#main .sec-h .icon-chip');
@@ -1726,7 +1728,7 @@ try {
       const sn = q('.secnav'); if (sn) r.places.secnav = { bg: col(sn, 'backgroundColor') };
       const tb = q('#topbar'); if (tb && tb.getClientRects().length) r.places.topbar = { bg: col(tb, 'backgroundColor') };
       // the glow: from the top of the page to before the section nav (the first thing after the title), behind the title
-      const g = glowEl.getBoundingClientRect(), h1 = q('#main h1'), head = q('#main .mhead');
+      const g = glowEl.getBoundingClientRect(), h1 = q('#main h1'), head = q('#main .mhead') || (h1 && h1.closest('header'));
       r.glowBox = { top: Math.round(g.top + scrollY), bottom: Math.round(g.bottom + scrollY), h1Top: h1 ? Math.round(h1.getBoundingClientRect().top + scrollY) : null,
         navTop: sn ? Math.round(sn.getBoundingClientRect().top + scrollY) : null, firstCard: card ? Math.round(card.getBoundingClientRect().top + scrollY) : null };
       // every text of the title's header against the glow at its strongest, over the page's tint
@@ -1746,60 +1748,52 @@ try {
     const key = (c) => (c ? c.slice(0, 3).map(Math.round).join(',') + (c[3] < 1 ? '/' + c[3].toFixed(2) : '') : 'none');
     const same = (a, b, tol = 1) => !!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= (i === 3 ? 0.01 : tol));
     const dist = (a, b) => Math.max(...[0, 1, 2].map((i) => Math.abs(a[i] - b[i])));
-    const seen = {};
     for (const [w, h] of [[1440, 900], [390, 844]]) for (const dark of [false, true]) {
-      const tag = w + (dark ? ' dark' : ' light');
+      const tag = w + (dark ? ' dark' : ' light'), want = WANT[dark ? 'dark' : 'light'], seen = new Set();
       const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, mobile: w < 800 });
-      // the neutral pages: no data-mod, the page's own colour, no glow, the section icons as they were
-      for (const nh of ['#/', '#/quizzes', '#/exam', '#/lab/det']) {
-        await page.goto(BASE + nh); await settle(page);
-        const n = await page.evaluate(COLOURS);
-        if (n.mod || !same(n.page, n.bg) || n.glow[3] !== 0) bad(tag + ' ' + nh + ': should be neutral (no module colour, no tint, no glow) ' + JSON.stringify({ mod: n.mod, page: key(n.page), bg: key(n.bg), glow: key(n.glow) }));
-        if (n.places.icon && !(same(n.places.icon.color, n.fgStrong) && same(n.places.icon.bg, n.inset) && same(n.places.icon.edge, n.line))) bad(tag + ' ' + nh + ': a section icon should keep its neutral look ' + JSON.stringify(n.places.icon));
-      }
-      for (const id of MODIDS) {
-        await page.goto(BASE + '#/' + id); await settle(page);
-        // the big view open too (its open tab), on the first card of the first grid
-        await page.evaluate(() => { const b = document.querySelector('#main [data-cards] .ccard-btn'); if (b) b.click(); }); await page.waitForTimeout(450);
-        const c = await page.evaluate(COLOURS);
-        const t = tag + ' #/' + id;
-        (seen[tag] = seen[tag] || []).push({ id, ac: key(c.ac), page: key(c.page), glow: key(c.glow) });
-        if (c.mod !== id) bad(t + ': html should carry data-mod="' + id + '", not "' + c.mod + '"');
-        // the accent on the number badges, the open tabs (and their number) and the section icons
-        const want = ['icon', 'big view tab'].concat(c.hasCore ? ['.core-n'] : [], c.hasTypes ? ['.num-chip', 'question type tab'] : []);
-        for (const k of want) {
+      for (const route of ROUTES18) {
+        await page.goto(BASE + route); await settle(page);
+        const isMod = /^#\/m\d$/.test(route);
+        // on a module page the big view open too (its open tab), on the first card of the first grid
+        if (isMod) { await page.evaluate(() => { const b = document.querySelector('#main [data-cards] .ccard-btn'); if (b) b.click(); }); await page.waitForTimeout(450); }
+        const c = await page.evaluate(COLOURS), t = tag + ' ' + route;
+        seen.add(key(c.ac) + ' ' + key(c.page) + ' ' + key(c.glow));
+        if (!same(c.ac, want.ac)) bad(t + ': the accent should be Module 1\'s indigo ' + key(want.ac) + ', not ' + key(c.ac));
+        if (!same(c.page, want.page)) bad(t + ': the page should have Module 1\'s tint ' + key(want.page) + ', not ' + key(c.page));
+        if (!c.glow || !same(c.glow.slice(0, 3), want.glow) || c.glow[3] < 0.05 || c.glow[3] > 0.2) bad(t + ': the glow should be a faint wash of indigo, it is ' + key(c.glow));
+        // the accent on the section icons, and on a module page the number badges and the open tabs (and their number)
+        const places = (c.places.icon ? ['icon'] : []).concat(isMod ? ['big view tab'] : [], c.hasCore ? ['.core-n'] : [], c.hasTypes ? ['.num-chip', 'question type tab'] : []);
+        if (isMod && !c.places.icon) bad(t + ': no section icon to check');
+        for (const k of places) {
           const pl = c.places[k];
           if (!pl) { bad(t + ': no ' + k + ' to check'); continue; }
           if (!same(pl.color, c.ac)) bad(t + ': the ' + k + ' should be in the accent ' + key(c.ac) + ', not ' + key(pl.color));
           if (pl.ratio < 4.5) bad(t + ': the ' + k + ' reads at ' + pl.ratio + ':1 (4.5 needed)');
           if (pl.n && (!same(pl.n, c.ac) || pl.nRatio < 4.5)) bad(t + ': the open tab\'s number should be on the accent at 4.5:1 or more ' + JSON.stringify(pl));
         }
-        // a faint tint, not a coloured page: near the neutral colour, and not equal to it; the cards, the bars and links as they were
+        // a faint tint, not a coloured page; the cards, the bars and links as they were
         const d = dist(c.page, c.bg);
         if (!(d >= 2 && d <= 12)) bad(t + ': the page\'s tint should be faint (2 to 12 away from ' + key(c.bg) + '), it is ' + key(c.page) + ' (' + d + ')');
         if (c.places.card && !same(c.places.card.bg, c.card)) bad(t + ': a card should stay ' + key(c.card) + ', it is ' + key(c.places.card.bg));
         if (c.places.secnav && !same(c.places.secnav.bg, c.bar)) bad(t + ': the section nav should stay in the bars\' colour ' + key(c.bar) + ', it is ' + key(c.places.secnav.bg));
         if (c.places.topbar && !same(c.places.topbar.bg.slice(0, 3).concat(1), c.bar)) bad(t + ': the title bar should stay in the bars\' colour, it is ' + key(c.places.topbar.bg));
         if (c.places.link && !same(c.places.link.color, c.accentInk)) bad(t + ': links stay in the app\'s purple ' + key(c.accentInk) + ', not ' + key(c.places.link.color));
-        // the glow: there, behind the title, gone before the section nav and the first card
+        // the glow behind the title; on a module page gone before the section nav and the first card; the heading reads over it
         const g = c.glowBox;
-        if (!c.glow || c.glow[3] < 0.05 || c.glow[3] > 0.2) bad(t + ': the glow should be a faint wash of the accent, it is ' + key(c.glow));
-        if (!(g.h1Top < g.bottom && g.top <= g.h1Top)) bad(t + ': the glow should sit behind the title ' + JSON.stringify(g));
-        if (g.bottom > g.navTop || g.bottom > g.firstCard) bad(t + ': the glow should end before the section nav and the first card ' + JSON.stringify(g));
+        if (g.h1Top != null && !(g.h1Top < g.bottom && g.top <= g.h1Top)) bad(t + ': the glow should sit behind the title ' + JSON.stringify(g));
+        if (isMod && (g.bottom > g.navTop || g.bottom > g.firstCard)) bad(t + ': the glow should end before the section nav and the first card ' + JSON.stringify(g));
         if (c.headLow && c.headLow.length) bad(t + ': text over the glow below 4.5:1: ' + c.headLow.slice(0, 4).join(', '));
       }
-      // the nine accents, tints and glows are each a colour of their own
-      for (const k of ['ac', 'page', 'glow']) { const vs = seen[tag].map((x) => x[k]); if (new Set(vs).size !== vs.length) bad(tag + ': two modules share a ' + k + ': ' + vs.join(' · ')); }
-      // the bars look the same with the glow and the tint under them: the title bar (phones) with the glow under it
+      if (seen.size !== 1) bad(tag + ': every page should have the same colours, found ' + [...seen].join(' | '));
+      // the title bar (phones) looks the same with the glow and the tint under it
       if (w < 1024) {
         await page.goto(BASE + '#/m5'); await settle(page);
         await page.evaluate(() => window.scrollTo(0, 60)); await page.waitForTimeout(400);
         const clip = await page.evaluate(() => { const b = document.querySelector('#topbar').getBoundingClientRect(); return { x: 0, y: 0, width: Math.round(b.width), height: Math.round(b.bottom) }; });
-        const shot = async () => page.screenshot({ clip });
-        const withGlow = await shot();
-        await page.evaluate(() => document.documentElement.removeAttribute('data-mod')); await page.waitForTimeout(100);
-        const without = await shot();
-        await page.evaluate(() => document.documentElement.setAttribute('data-mod', 'm5'));
+        const withGlow = await page.screenshot({ clip });
+        await page.evaluate(() => { const st = document.documentElement.style; st.setProperty('--glow', 'transparent'); st.setProperty('--page', 'var(--bg)'); }); await page.waitForTimeout(100);
+        const without = await page.screenshot({ clip });
+        await page.evaluate(() => { const st = document.documentElement.style; st.removeProperty('--glow'); st.removeProperty('--page'); });
         const diff = await page.evaluate(async ([a, b]) => {
           const img = async (s) => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const cv = document.createElement('canvas'); cv.width = i.width; cv.height = i.height; const x = cv.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, i.width, i.height).data; };
           const p = await img(a), q = await img(b); let m = 0; for (let i = 0; i < p.length; i++) if (i % 4 !== 3) m = Math.max(m, Math.abs(p[i] - q[i])); return m;
@@ -1807,10 +1801,21 @@ try {
         if (diff > 1) bad(tag + ': the title bar looks different over the glow and the tint (' + diff + '/255 apart)');
         console.log('  ' + tag + ': the title bar over the glow differs by ' + diff + '/255 at most');
       }
-      for (const e of page.errors.splice(0)) bad(tag + ' module colours: ' + e);
+      // a change of page keeps the colours: no glide, no transition of the page's colour, the same values all the way
+      await page.goto(BASE + '#/m5'); await settle(page);
+      const keep = await page.evaluate(() => new Promise((res) => {
+        const out = [], t0 = performance.now(); location.hash = '#/quizzes';
+        const tick = () => {
+          out.push({ page: getComputedStyle(document.body).backgroundColor, glow: getComputedStyle(document.getElementById('mod-glow')).color, glide: document.documentElement.classList.contains('mod-glide'),
+            trans: document.getAnimations().filter((x) => x.transitionProperty === 'background-color' && x.effect.target === document.body).length });
+          if (performance.now() - t0 < 900) requestAnimationFrame(tick); else res(out);
+        };
+        requestAnimationFrame(tick);
+      }));
+      if (new Set(keep.map((x) => x.page + x.glow)).size !== 1 || keep.some((x) => x.glide || x.trans)) bad(tag + ': a change of page should keep the colours, without a glide ' + JSON.stringify(keep.slice(0, 3)));
+      for (const e of page.errors.splice(0)) bad(tag + ' colours: ' + e);
       await ctx.close();
     }
-    console.log('  accents ' + seen['1440 light'].map((x) => x.id + ' ' + x.ac).join(' · '));
     for (const [w, h] of [[360, 760], [820, 1180], [1024, 768], [1280, 800], [1920, 1080]]) {
       const { ctx, page } = await newPage(browser, { width: w, height: h }, { mobile: w < 800 });
       const room = [];
@@ -1823,95 +1828,24 @@ try {
       console.log('  ' + w + ' px: the glow ends ' + Math.min(...room) + ' to ' + Math.max(...room) + ' px above the section nav');
       await ctx.close();
     }
-
-    // The glide: sampled in every frame from the change of address. The page's tint, the glow and a section icon start at the old page's
-    // colours (no flash of the new or the old one), move steadily (no jump) and arrive after the fade (0.32 s), at about 0.6 s; html.mod-glide
-    // runs the glide and goes when it ends. Two quick changes in a row end on the second page's colours. With reduced motion: at once
-    const GLIDE = ([h, h2]) => new Promise((res) => {
-      const html = document.documentElement, out = [], t0 = performance.now();
-      location.hash = h; if (h2) setTimeout(() => { location.hash = h2; }, 100);
-      const tick = () => {
-        const ic = document.querySelector('#main .sec-h .icon-chip'), anim = document.getAnimations();
-        out.push({ t: Math.round(performance.now() - t0), page: getComputedStyle(document.body).backgroundColor, glow: getComputedStyle(document.getElementById('mod-glow')).color,
-          ac: ic ? getComputedStyle(ic).color : '', glide: html.classList.contains('mod-glide'), vt: html.classList.contains('vt'), route: document.querySelector('#main').dataset.route,
-          acAnims: anim.filter((a) => a.animationName === 'ac-in').length,
-          vtStart: (anim.find((a) => a.effect && /view-transition-new\(root\)/.test(a.effect.pseudoElement || '')) || {}).startTime,
-          glideStart: (anim.find((a) => a.transitionProperty === 'background-color' && a.effect.target === document.body) || {}).startTime,
-          acStart: (anim.find((a) => a.animationName === 'ac-in') || {}).startTime,
-          trans: anim.filter((a) => a.transitionProperty).map((a) => (a.effect.target.id || a.effect.target.tagName.toLowerCase()) + ':' + a.transitionProperty + ':' + Math.round(a.effect.getComputedTiming().duration)) });
-        if (performance.now() - t0 < 1500) requestAnimationFrame(tick); else res(out);
-      };
-      requestAnimationFrame(tick);
-    });
-    const P = (s) => { const m = /rgba?\(([^)]+)\)/.exec(s || ''); if (!m) return null; const p = m[1].split(/[\s,\/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; };
-    // premultiplied, so a colour fading to transparent is compared as it looks
-    const pm = (c) => [c[0] * c[3], c[1] * c[3], c[2] * c[3]];
-    const gap = (a, b) => Math.max(...[0, 1, 2].map((i) => Math.abs(pm(a)[i] - pm(b)[i])));
-    for (const [vp, reduce, mobile] of [[{ width: 390, height: 844 }, false, true], [{ width: 1280, height: 800 }, false, false], [{ width: 390, height: 844 }, true, true]]) {
-      for (const dark of [false, true]) {
-        const tag = 'the colour glide at ' + vp.width + (dark ? ' dark' : ' light') + (reduce ? ' with reduced motion' : '');
-        const { ctx, page } = await newPage(browser, vp, { dark, mobile, reduce });
-        const end = async (hh) => { await page.goto(BASE + hh); await settle(page); return page.evaluate(() => ({ page: getComputedStyle(document.body).backgroundColor, glow: getComputedStyle(document.getElementById('mod-glow')).color, ac: getComputedStyle(document.querySelector('#main .sec-h .icon-chip')).color })); };
-        for (const [from, to, to2] of [['#/m5', '#/m6'], ['#/', '#/m5'], ['#/m6', '#/quizzes'], ['#/m5', '#/m6', '#/m7']]) {
-          const B = await end(to2 || to), A = await end(from);
-          const s = await page.evaluate(GLIDE, [to, to2]);
-          const last = s[s.length - 1], t = tag + ' ' + from + ' -> ' + to + (to2 ? ' -> ' + to2 : '');
-          for (const k of ['page', 'glow', 'ac']) if (!same(P(last[k]), P(B[k]), 1)) bad(t + ': the ' + k + ' should end at ' + B[k] + ', it is ' + last[k]);
-          if (last.glide || last.vt || last.route !== (to2 || to)) bad(t + ': the glide or the fade never ended, or the page is not the one asked for ' + JSON.stringify(last));
-          const total = gap(P(A.page), P(B.page)), gtotal = gap(P(A.glow), P(B.glow));
-          if (reduce) {
-            const at = s.find((x) => x.route === to), moving = s.find((x) => x.glide || x.acAnims || x.trans.some((tr) => /^(body|mod-glow):/.test(tr)));
-            if (moving) bad(t + ': with reduced motion the colours should switch at once ' + JSON.stringify(moving));
-            if (!to2 && (!at || !same(P(at.page), P(B.page)) || !same(P(at.ac), P(B.ac)))) bad(t + ': with reduced motion the new page should have its colours at once ' + JSON.stringify(at));
-            continue;
-          }
-          if (to2) { // two quick changes: no jump on the way, no error, the second page's colours in the end
-            let worst = 0; for (let i = 1; i < s.length; i++) worst = Math.max(worst, gap(P(s[i].page), P(s[i - 1].page)));
-            if (worst > Math.max(3, 0.45 * Math.max(total, gap(P(A.page), P(B.page))))) bad(t + ': the tint jumps by ' + worst.toFixed(1) + ' in a frame');
-            continue;
-          }
-          // the first frame drawn after the change (the new page in place) still has the old colours: the content changes first
-          const first = s.find((x) => x.route === to);
-          if (!first || gap(P(first.page), P(A.page)) > 0.25 * total + 1 || gap(P(first.glow), P(A.glow)) > 0.25 * gtotal + 1) bad(t + ': the new page should start from the old colours ' + JSON.stringify({ A, first }));
-          if (first && gap(P(first.ac), P(A.ac)) > 0.3 * gap(P(A.ac), P(B.ac)) + 1) bad(t + ': the new page\'s accents should start from the old ones ' + JSON.stringify({ A: A.ac, first: first.ac, B: B.ac }));
-          // steady: closer to the new colour in every frame (never back towards the old one), no frame jumping a big part of the way
-          let back = 0, jump = 0;
-          for (let i = 1; i < s.length; i++) {
-            back = Math.max(back, gap(P(s[i].page), P(B.page)) - gap(P(s[i - 1].page), P(B.page)));
-            jump = Math.max(jump, gap(P(s[i].page), P(s[i - 1].page)));
-          }
-          if (back > 1) bad(t + ': the tint goes back towards the old colour by ' + back.toFixed(1));
-          if (jump > Math.max(3, 0.35 * total)) bad(t + ': the tint jumps ' + jump.toFixed(1) + ' of ' + total.toFixed(1) + ' in a frame');
-          // slower than the fade: the glide (0.6 s) starts in the same frame as the fade (0.32 s), the accents with it, so the colour settles
-          // just after the content; there by about 0.6 s; the glide on two lasting elements and the few accents only
-          const vtS = s.find((x) => x.vtStart != null), glS = s.find((x) => x.glideStart != null), acS = s.find((x) => x.acStart != null);
-          if (!vtS || !glS || !acS || Math.abs(glS.glideStart - vtS.vtStart) > 20 || Math.abs(acS.acStart - vtS.vtStart) > 20) bad(t + ': the glide should start with the fade ' + JSON.stringify({ fade: vtS && vtS.vtStart, glide: glS && glS.glideStart, accents: acS && acS.acStart }));
-          const arrive = s.find((x) => gap(P(x.page), P(B.page)) <= 1 && gap(P(x.glow), P(B.glow)) <= 1);
-          if (!arrive || arrive.t < 450 || arrive.t > 1100) bad(t + ': the colours should arrive at about 0.6 s, not ' + (arrive ? arrive.t + ' ms' : 'never'));
-          const trans = [...new Set(s.flatMap((x) => x.trans))], acMax = Math.max(...s.map((x) => x.acAnims));
-          const want = ['body:background-color:600', 'mod-glow:color:600'];
-          if (want.some((x) => !trans.includes(x)) || trans.some((x) => !want.includes(x) && /600$/.test(x))) bad(t + ': the glide should be two 0.6 s transitions (the page, the glow), not ' + trans.join(', '));
-          if (!acMax || acMax > 80) bad(t + ': the accents should glide on their own few elements (' + acMax + ' animations)');
-          if (!s.some((x) => x.glide)) bad(t + ': html.mod-glide never ran');
-        }
-        // a theme switch doesn't glide
-        await page.goto(BASE + '#/m5'); await settle(page);
-        const th = await page.evaluate(() => new Promise((res) => {
-          document.querySelector('#sidebar [data-action="theme"]').click();
-          requestAnimationFrame(() => res({ glide: document.documentElement.classList.contains('mod-glide'), trans: document.getAnimations().filter((a) => a.transitionProperty === 'background-color' && a.effect.target === document.body).length }));
-        }));
-        if (th.glide || th.trans) bad(tag + ': a theme switch should not glide ' + JSON.stringify(th));
-        for (const e of page.errors.splice(0)) bad(tag + ': ' + e);
-        await ctx.close();
-      }
+    // a theme switch changes the colours at once, without a transition
+    {
+      const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }, {});
+      await page.goto(BASE + '#/m5'); await settle(page);
+      const th = await page.evaluate(() => new Promise((res) => {
+        document.querySelector('#sidebar [data-action="theme"]').click();
+        requestAnimationFrame(() => res({ page: getComputedStyle(document.body).backgroundColor, trans: document.getAnimations().filter((a) => a.transitionProperty === 'background-color' && a.effect.target === document.body).length }));
+      }));
+      if (th.trans || th.page !== 'rgb(10, 11, 16)') bad('a theme switch should change the colours at once ' + JSON.stringify(th));
+      await ctx.close();
     }
-    // Print: no tint and no glow, the accents in their light inks (dark mode or not)
+    // Print: no tint and no glow, the accent in its light ink (dark mode or not)
     for (const dark of [false, true]) {
       const { ctx, page } = await newPage(browser, { width: 1280, height: 900 }, { dark });
       await page.goto(BASE + '#/m3'); await settle(page);
       await page.emulateMedia({ media: 'print' });
       const pr = await page.evaluate(() => ({ page: getComputedStyle(document.body).backgroundColor, glow: getComputedStyle(document.getElementById('mod-glow')).display, ac: getComputedStyle(document.querySelector('#main .core-n')).color }));
-      if (pr.page !== 'rgb(255, 255, 255)' || pr.glow !== 'none' || pr.ac !== 'rgb(174, 77, 0)') bad('print' + (dark ? ' (dark)' : '') + ': no tint, no glow and the light ink, not ' + JSON.stringify(pr));
+      if (pr.page !== 'rgb(255, 255, 255)' || pr.glow !== 'none' || pr.ac !== 'rgb(67, 56, 202)') bad('print' + (dark ? ' (dark)' : '') + ': no tint, no glow and the light ink, not ' + JSON.stringify(pr));
       await ctx.close();
     }
   }
@@ -2016,9 +1950,10 @@ try {
     // A module page that grows back past its budget fails; at 1440 px m1, m3, m5 and m6 must stay at least 25% under main; the Quizzes and exam pages never grow.
     const SEEDED = () => { let x = 1; Math.random = () => ((x = (x * 16807) % 2147483647) / 2147483647); };
     const MAIN = { 1440: { m1: 10775, m3: 9256, m5: 11581, m6: 8764, quizzes: 1859, exam: 1079 }, 390: { m1: 16045, m3: 12129, m5: 16028, m6: 12386, quizzes: 2624, exam: 1688 } };
-    const BUDGET = { // measured 11 Dec 2026 (m1 7656 / 13237 px …), plus 4%
-      1440: { m1: 8000, m2: 6250, m3: 6750, m4: 6300, m5: 8300, m6: 6750, m7: 6150, m8: 3900, m9: 5600, quizzes: 1600, exam: 950 },
-      390: { m1: 13800, m2: 10350, m3: 10250, m4: 10600, m5: 13600, m6: 10600, m7: 9500, m8: 6150, m9: 8050, quizzes: 2450, exam: 1500 }
+    const BUDGET = { // measured 11 Dec 2026 (m1 7656 / 13237 px …), plus 4%; Module 3 at 390 px and the Quizzes page measured again on
+      // 18 Dec 2026, after the class posts' rules (10469 px) and the Christmas exam template (1686 / 2457 px), plus 4%
+      1440: { m1: 8000, m2: 6250, m3: 6750, m4: 6300, m5: 8300, m6: 6750, m7: 6150, m8: 3900, m9: 5600, quizzes: 1760, exam: 950 },
+      390: { m1: 13800, m2: 10350, m3: 10890, m4: 10600, m5: 13600, m6: 10600, m7: 9500, m8: 6150, m9: 8050, quizzes: 2560, exam: 1500 }
     };
     const seen = {};
     for (const [w, h] of [[1440, 900], [390, 844]]) {

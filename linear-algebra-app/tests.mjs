@@ -1193,7 +1193,7 @@ test('Overview: the study map has its 16 nodes, in syllabus order, without overl
   }
   for (const m of C.modules) ok(L.by[m.id].title === m.title && L.by[m.id].sub.startsWith('Module ' + m.n) && L.by[m.id].kind === 'module', m.id + ': title from C.modules');
   for (const l of C.labs) ok(L.by['lab-' + l.id].title === l.title && L.by['lab-' + l.id].kind === 'lab', l.id + ': title from C.labs');
-  ok(L.by.xmas.title === 'Christmas exam (midterm)' && L.by.xmas.sub === '25 Dec · covers Blocks 1–3 (Modules 1–6)', 'the Christmas exam');
+  ok(L.by.xmas.title === 'Christmas exam (midterm)' && L.by.xmas.sub === '25 Dec · 60 min · Classes 35–52 (Modules 1–6)', 'the Christmas exam');
   ok(L.by.final.title === 'Final exam' && L.by.final.sub === 'After the wrap-up class · covers everything', 'the final');
   ok(L.W <= 960 && L.H <= 680, 'the map stays small enough to fit a 1024 px screen: ' + L.W + '×' + L.H);
   for (const a of L.nodes) {

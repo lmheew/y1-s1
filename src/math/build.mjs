@@ -35,6 +35,7 @@ import { mocks as INT_MOCKS } from './integrals/exams.mjs';
 import * as LA from './linear-algebra/content.mjs';
 import * as LAX from './linear-algebra/extras.mjs';
 import * as LAF from './linear-algebra/followups.mjs';
+import * as LAE from './linear-algebra/exams.mjs';
 import { SITE_URL, fmtDate, esc, tex, inline, items, blocks, withPts, texPlain, plain, entry, toggle, solToggle, lazyTab, sessionSetup, practiceButtons, nightTools, nightLink, partsList, answerBox, MARU,
   band, ring, addedAttr, meta, timerHTML, unlockForm, katexCSS, FONT_LINKS, indexScript, readAll, KATEX_TWEAK, hash, writeIfChanged,
   THEME_EARLY, HEAD_COMMON, ogTags, ITER, b64, unb64, normalize, readJSON, deriveKey, sealBox, openBox, PICKER_CSS, PICKER_JS, SB_EDGE, SB_FOOT, KATEX_DIR } from '../shared/build-lib.mjs';
@@ -215,10 +216,10 @@ const CALCULUS_FINAL = {
 // sheets (from Quiz 11, 27 Nov) are in private/inclass-linear-algebra.mjs; they print no points (`quizPoints`).
 const LINEAR_ALGEBRA = {
   id: 'linear-algebra', name: 'Linear Algebra', short: 'Linear Algebra',
-  units: LA.units, habits: LA.habits, practice: LA.practice, tags: LAX.tags, formulas: LAX.formulas, followups: LAF.followups, mocks: [],
+  units: LA.units, habits: LA.habits, practice: LA.practice, tags: LAX.tags, formulas: LAX.formulas, followups: LAF.followups, mocks: LAE.mocks,
   icons: LAX.UNIT_ICONS, graphs: LAX.GRAPHS, graphsAdded: LAX.GRAPHS_ADDED, quizPoints: '',
   testbarAdded: '', seen: 'math-linear-algebra', quizFile: 'inclass-linear-algebra.mjs', pastFile: 'past-linear-algebra.mjs',
-  span: 'Classes 35–59', unitNoun: 'parts', mockSpan: 'Parts 1–8',
+  span: 'Classes 35–59', unitNoun: 'parts', mockSpan: 'Parts 1–7', mockTitle: 'Mock Christmas exams',
   // each quiz's classes (as its sheet says) and what it asks, for its group in the Quizzes tab
   quizInfo: {
     11: { days: 'Classes 35 & 36', title: 'Matrices, products and a volume' },
@@ -251,9 +252,6 @@ const LINEAR_ALGEBRA = {
     formulas: 'The formulas of all eight parts on one page, plus the exact trig values that rotations need.',
     quizzes: 'In-class quizzes come almost every two classes, on dates announced after each quiz. Each sheet (password needed) and two open follow-ups are added here after the class.',
     exams: (n, lock) => `Upcoming exams with a countdown, and ${n} past exams${lock ? ' <span class="nw">(password needed)</span>' : ''}: the one before the winter break, and the finals. Start the timer, work on paper, then open the answers and mark your paper.`,
-  },
-  soon: {
-    mocks: 'Mock midterms with a timer and self-scoring are coming as the lessons are covered.',
   },
 };
 const PAGES = [DERIVATIVES, INTEGRALS, LINEAR_ALGEBRA, CALCULUS_FINAL];
@@ -529,7 +527,7 @@ function render(P, { quizzes, past, locked, lockedNos = [], lockedPast = [] }) {
     }).join('');
     const boxed = m.qs.some((x) => x.check);
     return `
-  <article class="sheet mock" id="${m.id}" data-seg="${seg}" data-mock="${m.id}" data-total="${points}"${visible ? '' : ' hidden'}${addedAttr(m)}>
+  <article class="sheet mock" id="${m.id}" data-seg="${seg}" data-mock="${m.id}" data-total="${points}"${m.calc ? ' data-calc' : ''}${visible ? '' : ' hidden'}${addedAttr(m)}>
     <header class="sheet-head">
       <div><h3 class="sheet-title">${esc(m.title)}</h3><p class="sheet-sub">${meta([about, `${m.minutes} min`, `${points} pt`])}</p></div>
       ${timerHTML(m.minutes * 60, boxed)}
@@ -574,7 +572,8 @@ function render(P, { quizzes, past, locked, lockedNos = [], lockedPast = [] }) {
     </section>`;
   }).join('');
   // an exam page without mocks yet says they are coming
-  const mocksInner = mocks.length ? `<div class="seg" role="tablist" aria-label="Mock midterms">${mocks.map((m, mi) =>
+  const mockTitle = P.mockTitle || 'Mock midterms';
+  const mocksInner = mocks.length ? `<div class="seg" role="tablist" aria-label="${esc(mockTitle)}">${mocks.map((m, mi) =>
     `<button type="button" class="seg-btn" role="tab" data-seg="${mi}" aria-controls="${m.id}" aria-selected="${mi === 0}">Mock ${mi + 1}<span class="seg-score"></span></button>`).join('')}</div>
       ${mockSheets}` : P.soon && P.soon.mocks ? soon(P.soon.mocks) : '';
   // an exams-only page has no mocks section and no night-before link (yet)
@@ -585,7 +584,7 @@ function render(P, { quizzes, past, locked, lockedNos = [], lockedPast = [] }) {
       ${P.examsOnly ? '' : nightLink('Every formula, the common mistakes and the exam-day habits on one page')}
     </section>${mocksInner ? `
     <section class="qgroup mockgroup" id="mocks">
-      <header class="qg-head"><p class="kicker">Practice under exam conditions</p><h2>Mock midterms</h2></header>
+      <header class="qg-head"><p class="kicker">Practice under exam conditions</p><h2>${esc(mockTitle)}</h2></header>
       ${mocksInner}
     </section>` : ''}${pastHTML}`;
   // Quizzes: a jump row and one group per quiz, or, before the first quiz, when it is

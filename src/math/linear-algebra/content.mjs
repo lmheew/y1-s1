@@ -23,12 +23,13 @@ const NOV29 = '2026-11-29';
 const NOV30 = '2026-11-30';
 const DEC10 = '2026-12-10';
 const DEC14 = '2026-12-14';
+const DEC18 = '2026-12-18';
 
 export const units = [
   {
-    id: 'u1', days: 'Part 1', tested: 'Quiz 11 · 3 past papers', added: DEC14,
+    id: 'u1', days: 'Part 1', tested: 'Quiz 11 · 3 past papers', added: DEC18,
     title: 'Matrices and products',
-    intro: R`**On the tests:** Quiz 11 (a size, a transpose, a combination, every product of two of three matrices), the Christmas exam AY2024 (every product of two of four matrices) and both finals (products with complex matrices, a system as $A\mathbf x=\mathbf b$). **Master:** the size of each matrix first, then every product that is defined, in both orders. From Classes 35 and 36 (24 and 26 Nov).`,
+    intro: R`**On the tests:** Quiz 11 (a size, a transpose, a combination, every product of two of three matrices), the Christmas exam AY2024 (every product of two of four matrices) and both finals (products with complex matrices, a system as $A\mathbf x=\mathbf b$). **Master:** the size of each matrix first, then every product that is defined, in both orders. From Classes 35 and 36 (24 and 26 Nov), with the trace, the zero matrix, the outer product and the zero product of Classes 36, 38 and 40.`,
     ideas: R`
 - **A matrix** is a rectangular array of numbers. An $m\times n$ matrix has $m$ rows and $n$ columns, and $a_{ij}$ is its entry in row $i$ and column $j$ (row first). We write $A=(a_{ij})$:
 $$A=\begin{pmatrix}a_{11}&a_{12}&a_{13}\\a_{21}&a_{22}&a_{23}\end{pmatrix}\quad(2\times3)$$
@@ -58,7 +59,17 @@ $$\begin{gathered}AB\ (2\times3),\quad AC\ (2\times1)\\B^2\ (3\times3),\quad BC\
 and the other five, $A^2$, $BA$, $CA$, $CB$ and $C^2$, are not. Only a square matrix has a square.
 - **Order matters:** in general $AB\ne BA$, and one of them may not even be defined. When $AB=BA$, $A$ and $B$ **commute**. The identity matrix $I$ ($1$ on the diagonal, $0$ elsewhere) commutes with every square matrix of its size: $AI=IA=A$.
 - **The rules that still hold:**
-$$\begin{aligned}(AB)C&=A(BC)\\A(B+C)&=AB+AC\\(A+B)C&=AC+BC\\r(AB)&=(rA)B=A(rB)\end{aligned}$$`,
+$$\begin{aligned}(AB)C&=A(BC)\\A(B+C)&=AB+AC\\(A+B)C&=AC+BC\\r(AB)&=(rA)B=A(rB)\end{aligned}$$
+- **The zero matrix and the trace:** the zero matrix $O$ has every entry $0$, so $A+O=A$ and $AO=OA=O$. The **trace** of a square matrix is the sum of its diagonal entries, $\operatorname{tr}A=a_{11}+a_{22}+\dots+a_{nn}$, and
+$$\begin{gathered}\operatorname{tr}(A+B)=\operatorname{tr}A+\operatorname{tr}B\\\operatorname{tr}(kA)=k\operatorname{tr}A,\quad\operatorname{tr}A^T=\operatorname{tr}A\\\operatorname{tr}(AB)=\operatorname{tr}(BA)\end{gathered}$$
+The last one holds even when $AB\ne BA$: in the example above both products have the trace $19+50=23+46=69$.
+- **Inner and outer products:** for two columns $\mathbf u$ and $\mathbf v$ with $n$ entries, $\mathbf u^T\mathbf v$ ($1\times n$ times $n\times1$) is a number, the inner (dot) product, while $\mathbf u\mathbf v^T$ ($n\times1$ times $1\times n$) is an $n\times n$ matrix, the **outer product**, with $u_iv_j$ in row $i$ and column $j$. With $\mathbf u=(1,2,3)^T$ and $\mathbf v=(4,-1,2)^T$:
+$$\begin{gathered}\mathbf u^T\mathbf v=4-2+6=8\\\mathbf u\mathbf v^T=\begin{pmatrix}4&-1&2\\8&-2&4\\12&-3&6\end{pmatrix}\end{gathered}$$
+The trace of the outer product is the inner product.
+- **What doesn't carry over from numbers:** $AB=O$ can happen with $A\ne O$ and $B\ne O$, and even $A^2=O$ with $A\ne O$:
+$$\begin{gathered}\begin{pmatrix}1&1\\1&1\end{pmatrix}\begin{pmatrix}1&-1\\-1&1\end{pmatrix}=O\\\begin{pmatrix}0&1\\0&0\end{pmatrix}^2=O\end{gathered}$$
+So a factor can't be cancelled: $AB=AC$ doesn't give $B=C$. And since the order matters, $(A+B)^2=A^2+AB+BA+B^2$, which is $A^2+2AB+B^2$ only when $AB=BA$.
+- **Powers:** $A^2=AA$, $A^3=A^2A$, … for a square $A$, with $A^rA^s=A^{r+s}$ and $(A^r)^s=A^{rs}$; but $(AB)^2=ABAB$, not $A^2B^2$. A diagonal matrix is raised to a power entry by entry: $\operatorname{diag}(2,-1)^3=\operatorname{diag}(8,-1)$.`,
     watch: R`
 - Matrices of different sizes can't be added, subtracted or equal: $A+B$ for a $2\times3$ and a $3\times2$ matrix is not defined. Don't fill the gaps with zeros.
 - $a_{ij}$ is row $i$, column $j$: $a_{23}$ is in the second row and the third column, not the other way round.
@@ -68,12 +79,16 @@ $$\begin{aligned}(AB)C&=A(BC)\\A(B+C)&=AB+AC\\(A+B)C&=AC+BC\\r(AB)&=(rA)B=A(rB)\
 - $(AB)_{ij}$ is a row times a column, not $a_{ij}b_{ij}$: matrices are not multiplied entry by entry.
 - For every product of two matrices, test both orders and the squares: $AB$ and $BA$ are different matrices, or one of them isn't defined.
 - $A^2$ needs a square matrix: a $1\times3$ row times itself is not defined.
-- $(AB)^T=B^TA^T$: the order reverses.`,
+- $(AB)^T=B^TA^T$: the order reverses.
+- $AB=O$ doesn't mean $A=O$ or $B=O$, and $A^2=O$ doesn't mean $A=O$: so never cancel a matrix from $AB=AC$.
+- $(A+B)^2=A^2+AB+BA+B^2$: the middle is $2AB$ only when $AB=BA$.
+- $\operatorname{tr}(AB)=\operatorname{tr}(BA)$, but $\operatorname{tr}(AB)$ is not $\operatorname{tr}A\cdot\operatorname{tr}B$ in general.
+- $\mathbf u^T\mathbf v$ is a number and $\mathbf u\mathbf v^T$ a matrix: check the sizes, $(1\times n)(n\times1)$ or $(n\times1)(1\times n)$.`,
   },
   {
-    id: 'u5', days: 'Part 2', tested: 'Quiz 12 · all 4 past papers', added: DEC14,
+    id: 'u5', days: 'Part 2', tested: 'Quiz 12 · all 4 past papers', added: DEC18,
     title: 'Complex matrices: Hermitian, orthogonal, unitary',
-    intro: R`**On the tests:** Quiz 12 (a Hermitian conjugate, an orthogonal matrix with two unknowns, a Hermitian matrix's unknowns in two cases) and all four past papers (Hermitian conjugates, $A^TA$ and $A^*A$, a Hermitian matrix's unknowns and determinant, orthogonal and unitary matrices). **Master:** $A^*$ (conjugate, then transpose), and the entry-by-entry equations that make a matrix Hermitian or orthogonal. The slides of Classes 37–39 weren't seen: these notes follow the quizzes, the past papers and the textbook.`,
+    intro: R`**On the tests:** Quiz 12 (a Hermitian conjugate, an orthogonal matrix with two unknowns, a Hermitian matrix's unknowns in two cases) and all four past papers (Hermitian conjugates, $A^TA$ and $A^*A$, a Hermitian matrix's unknowns and determinant, orthogonal and unitary matrices). **Master:** $A^*$ (conjugate, then transpose), and the entry-by-entry equations that make a matrix Hermitian or orthogonal. From Class 38 (30 Nov: symmetric, alternating, orthogonal and Hermitian matrices, as its word list names them), the quizzes, the past papers and the textbook.`,
     ideas: R`
 - **The conjugate** of $z=a+bi$ is $\bar z=a-bi$: only the sign of the imaginary part changes, so $\overline{2-3i}=2+3i$, $\bar i=-i$ and $\bar 5=5$. And $z\bar z=a^2+b^2=|z|^2$, a real number. $\bar A$ conjugates every entry of $A$.
 - **The Hermitian conjugate** $A^*$: conjugate every entry and transpose (in either order), $A^*=\bar A^{\,T}$, so $(A^*)_{ij}=\overline{a_{ji}}$. An $m\times n$ matrix gives an $n\times m$ one, and for a real matrix $A^*=A^T$.
@@ -96,7 +111,15 @@ To find unknowns in $Q$, calculate $Q^TQ$ with the letters and set it equal to $
 $$U=\frac{1}{\sqrt2}\begin{pmatrix}1&i\\i&1\end{pmatrix},\quad U^*=\frac{1}{\sqrt2}\begin{pmatrix}1&-i\\-i&1\end{pmatrix}$$
 and $U^*U=\frac{1}{2}\begin{pmatrix}2&0\\0&2\end{pmatrix}=I$.
 - **Determinants:** $|A^T|=|A|$ and $|A^*|=\overline{|A|}$. So a Hermitian $H$ has $|H|=|H^*|=\overline{|H|}$: its determinant is a real number. The usual rules hold too, such as $|kH|=k^n|H|$ and $|H^2|=|H|^2$ for an $n\times n$ $H$.
-- **What stays Hermitian:** if $H$ and $K$ are Hermitian, so are $H+K$, $kH$ for a real $k$, and $H^2$, since $(H^2)^*=H^*H^*=H^2$. But $(iH)^*=-iH^*=-iH$, so $iH$ is not Hermitian (unless $H=O$).`,
+- **What stays Hermitian:** if $H$ and $K$ are Hermitian, so are $H+K$, $kH$ for a real $k$, and $H^2$, since $(H^2)^*=H^*H^*=H^2$. But $(iH)^*=-iH^*=-iH$, so $iH$ is not Hermitian (unless $H=O$).
+- **Alternating (skew-symmetric) matrices:** $A^T=-A$, that is $a_{ji}=-a_{ij}$, so every diagonal entry is $0$ ($a_{ii}=-a_{ii}$). Every square matrix is a symmetric matrix plus an alternating one:
+$$A=\frac{1}{2}(A+A^T)+\frac{1}{2}(A-A^T)$$
+For example,
+$$\begin{pmatrix}1&4\\2&3\end{pmatrix}=\begin{pmatrix}1&3\\3&3\end{pmatrix}+\begin{pmatrix}0&1\\-1&0\end{pmatrix}$$
+- **A $3\times3$ orthogonal matrix:** each column has length $1$ and any two columns have the dot product $0$. For
+$$Q=\frac{1}{3}\begin{pmatrix}1&2&2\\2&1&-2\\2&-2&1\end{pmatrix}$$
+the columns give $\frac{1+4+4}{9}=1$ and $\frac{2+2-4}{9}=0$ and so on, so $Q^{-1}=Q^T$, and $Q\mathbf x=\mathbf b$ is solved by $\mathbf x=Q^T\mathbf b$.
+- **Two "adjoints":** the class's word list calls $A^*$ the **adjoint matrix** (随伴行列), while the textbook calls $\operatorname{adj}A$ of Part 4, the transposed matrix of cofactors, the "adjoint of $A$". They are different matrices: $A^*$ is a conjugate transpose, $\operatorname{adj}A$ is built from cofactors.`,
     watch: R`
 - $A^*$ takes both steps: conjugate every entry and transpose. An $m\times n$ matrix gives an $n\times m$ one, so $A^*$ of a $3\times2$ matrix is $2\times3$.
 - The conjugate changes only the sign of the imaginary part: $\overline{-2+i}=-2-i$, not $2-i$; a real entry stays as it is.
@@ -106,15 +129,23 @@ and $U^*U=\frac{1}{2}\begin{pmatrix}2&0\\0&2\end{pmatrix}=I$.
 - $(AB)^*=B^*A^*$ and $(kA)^*=\bar kA^*$: the order reverses, and $(iA)^*=-iA^*$.
 - For an orthogonal matrix calculate $Q^TQ$ (or $QQ^T$), not $Q^2$; for a unitary one $U^*U$, not $U^TU$.
 - The diagonal of $A^*A$ holds sums of $|z|^2=a^2+b^2$, never $z^2$: $|1+2i|^2=5$, while $(1+2i)^2=-3+4i$.
-- A determinant of $\pm1$ doesn't make a matrix unitary: check $U^*U=I$. And $|kH|=k^n|H|$, not $k|H|$.`,
+- A determinant of $\pm1$ doesn't make a matrix unitary: check $U^*U=I$. And $|kH|=k^n|H|$, not $k|H|$.
+- An alternating matrix has $0$ on its diagonal and $a_{ji}=-a_{ij}$; a symmetric one has $a_{ji}=a_{ij}$.
+- "Adjoint" can mean $A^*$ or $\operatorname{adj}A$: go by the definition the question gives.`,
   },
   {
-    id: 'u2', days: 'Part 3', tested: 'Quizzes 13–16 · all 4 past papers', added: DEC14,
+    id: 'u2', days: 'Part 3', tested: 'Quizzes 13–16 · all 4 past papers', added: DEC18,
     title: 'Determinants',
-    intro: R`**On every test:** Quizzes 13, 14, 15 and 16 and all four past papers (every determinant of a set of matrices, one of them complex; $|kA|$, $|AB|$, $|A^{-1}|$ and $|A^T|$ from $|A|$ and $|B|$ alone; $4\times4$, $5\times5$, $6\times6$ and $n\times n$ determinants, some with a constant or a letter; a block triangle, and the block trick once two rows and the same two columns are switched; a Vandermonde determinant), and Quiz 11 finds a volume. **Master:** look for a zero, a triangle or blocks first, then expand along the line with the most zeros, or row reduce. From Classes 41–46 (4–14 Dec), with the class's tricks: triangles, block triangles, the block trick and swaps.`,
+    intro: R`**On every test:** Quizzes 13, 14, 15 and 16 and all four past papers (every determinant of a set of matrices, one of them complex; $|kA|$, $|AB|$, $|A^{-1}|$ and $|A^T|$ from $|A|$ and $|B|$ alone; $4\times4$, $5\times5$, $6\times6$ and $n\times n$ determinants, some with a constant or a letter; a block triangle, and the block trick once two rows and the same two columns are switched; a Vandermonde determinant), and Quiz 11 finds a volume. **Master:** look for a zero, a triangle or blocks first, then expand along the line with the most zeros, or row reduce. From Classes 41–46 (4–14 Dec), with the class's tricks: triangles, block triangles, the block trick and swaps, and the definition by permutations of Classes 41 and 43.`,
     ideas: R`
 - **The determinant** of a square matrix $A$, written $|A|$ or $\det A$, is one number; a matrix that isn't square has none. For a $2\times2$ matrix it is $ad-bc$. For a $3\times3$ matrix, expand along row 1 with the signs $+,-,+$, each entry times the $2\times2$ determinant left when its row and column are crossed out:
 $$\begin{aligned}|A|&=a_{11}\begin{vmatrix}a_{22}&a_{23}\\a_{32}&a_{33}\end{vmatrix}-a_{12}\begin{vmatrix}a_{21}&a_{23}\\a_{31}&a_{33}\end{vmatrix}\\&\quad+a_{13}\begin{vmatrix}a_{21}&a_{22}\\a_{31}&a_{32}\end{vmatrix}\end{aligned}$$
+- **The definition (the class's "big formula"):** $|A|$ is a sum with one term for each permutation $\sigma$ of $1,2,\dots,n$, each term a product of one entry from every row and every column:
+$$|A|=\sum_{\sigma}\operatorname{sgn}(\sigma)\,a_{1\sigma(1)}a_{2\sigma(2)}\cdots a_{n\sigma(n)}$$
+There are $n!$ terms: $2$, $6$, $24$, $120$ for $n=2,3,4,5$. $\operatorname{sgn}(\sigma)$ is $+1$ for an **even** permutation and $-1$ for an **odd** one: count the pairs out of order (inversions) in $\big(\sigma(1),\dots,\sigma(n)\big)$. For example, $a_{12}a_{23}a_{31}$ has the column numbers $(2,3,1)$, with $2$ inversions ($2>1$, $3>1$): even, so it comes with $+$; $a_{13}a_{22}a_{31}$ has $(3,2,1)$, with $3$: odd, so $-$. With so many terms the definition is for small $n$; for bigger matrices use expansion and row operations.
+- **Sarrus' rule ($3\times3$ only):** the six terms are the three diagonals down to the right, with $+$, and the three down to the left, with $-$:
+$$\begin{aligned}|A|&=a_{11}a_{22}a_{33}+a_{12}a_{23}a_{31}\\&\quad+a_{13}a_{21}a_{32}-a_{13}a_{22}a_{31}\\&\quad-a_{11}a_{23}a_{32}-a_{12}a_{21}a_{33}\end{aligned}$$
+For example, $\begin{vmatrix}1&2&0\\3&1&2\\1&-1&1\end{vmatrix}=1+4+0-0+2-6=1$.
 - **Minors and cofactors:** the minor $M_{ij}$ is the determinant left when row $i$ and column $j$ are deleted, and the cofactor is $C_{ij}=(-1)^{i+j}M_{ij}$ (the class writes it $\tilde a_{ij}$). The signs $(-1)^{i+j}$ make a checkerboard that starts with $+$ in the top left corner:
 $$\begin{pmatrix}+&-&+&\cdots\\-&+&-&\cdots\\+&-&+&\cdots\\\vdots&\vdots&\vdots&\ddots\end{pmatrix}$$
 - **Cofactor expansion:** $|A|$ is the sum of the entries of any one row, or any one column, each times its cofactor:
@@ -160,12 +191,14 @@ $$V=|\mathbf a\cdot(\mathbf b\times\mathbf c)|$$
 - Zeros above the other diagonal (from the top right to the bottom left) don't make a triangular matrix: reverse the rows first, with the sign of the swaps.
 - The block trick needs $A$ and $B$ in the top block row and $B$ and $A$ in the bottom one, square blocks of one size. A block triangle needs square diagonal blocks and a block of zeros beside them.
 - The rule of Sarrus (the six diagonal products) works only for $3\times3$ determinants: a $4\times4$ needs expansion or row operations.
-- A matrix that isn't square has no determinant: when asked for every determinant, say so instead of writing $0$.`,
+- A matrix that isn't square has no determinant: when asked for every determinant, say so instead of writing $0$.
+- The sign of a term in the definition comes from its permutation (the column numbers, with the rows in order), not from the signs of the entries.
+- A $4\times4$ determinant has $4!=24$ terms in the definition, not $16$.`,
   },
   {
-    id: 'u6', days: 'Part 4', tested: 'Quizzes 12 & 13 · all 4 past papers', added: DEC14,
+    id: 'u6', days: 'Part 4', tested: 'Quizzes 12 & 13 · all 4 past papers', added: DEC18,
     title: 'Inverses',
-    intro: R`**On the tests:** Quizzes 12 and 13 (a $2\times2$ inverse) and all four past papers (every inverse of a set of matrices, a $3\times3$ by hand, once through $LDU$, Part 8). Part 6 needs an inverse too. **Master:** which inverses exist, the $2\times2$ formula, one $3\times3$ method, and the check $AA^{-1}=I$. The $2\times2$ inverse is from Class 38 (30 Nov); the $3\times3$ methods use the cofactors of Part 3.`,
+    intro: R`**On the tests:** Quizzes 12 and 13 (a $2\times2$ inverse) and all four past papers (every inverse of a set of matrices, a $3\times3$ by hand, once through $LDU$, Part 8). Part 6 needs an inverse too. **Master:** which inverses exist, the $2\times2$ formula, one $3\times3$ method, and the check $AA^{-1}=I$. The $2\times2$ inverse is from Class 38 (30 Nov); the $3\times3$ methods use the cofactors of Part 3. Classes 49 and 50 (18 and 21 Dec) teach the cofactor matrix and the adjugate, and elementary matrices (the textbook's 2.3 and 1.5).`,
     ideas: R`
 - **Which inverses exist:** a square matrix $A$ is **invertible** (nonsingular) when some matrix $B$ of its size has $AB=BA=I$. There is only one such $B$, written $A^{-1}$, and it exists exactly when $|A|\ne0$:
 $$AA^{-1}=A^{-1}A=I$$
@@ -189,7 +222,15 @@ $$\begin{aligned}(AB)^{-1}&=B^{-1}A^{-1}\\(A^{-1})^{-1}&=A\\(kA)^{-1}&=\frac{1}{
 The order reverses. Multiplying shows why:
 $$\begin{aligned}(AB)(B^{-1}A^{-1})&=A(BB^{-1})A^{-1}\\&=AA^{-1}=I\end{aligned}$$
 - **Inverses for free:** a diagonal matrix with no $0$ on its diagonal has the reciprocals on the diagonal of its inverse; an orthogonal matrix has $Q^{-1}=Q^T$, and a unitary one $U^{-1}=U^*$ (Part 2).
-- **Solving with the inverse:** if $A$ is invertible, $A\mathbf x=\mathbf b$ has exactly one solution, $\mathbf x=A^{-1}\mathbf b$: multiply both sides by $A^{-1}$ on the left. In the same way $AX=B$ gives $X=A^{-1}B$, but $XA=B$ gives $X=BA^{-1}$. There is no dividing by a matrix, and the side matters.`,
+- **Solving with the inverse:** if $A$ is invertible, $A\mathbf x=\mathbf b$ has exactly one solution, $\mathbf x=A^{-1}\mathbf b$: multiply both sides by $A^{-1}$ on the left. In the same way $AX=B$ gives $X=A^{-1}B$, but $XA=B$ gives $X=BA^{-1}$. There is no dividing by a matrix, and the side matters.
+- **Names:** an invertible matrix is also called **regular** or nonsingular. The class calls the matrix of the cofactors, as they stand, the **cofactor matrix** $\tilde A$, and its transpose the **adjugate**, $\operatorname{adj}A=\tilde A^T$. For a $2\times2$:
+$$\begin{gathered}\tilde A=\begin{pmatrix}d&-c\\-b&a\end{pmatrix},\quad\operatorname{adj}A=\begin{pmatrix}d&-b\\-c&a\end{pmatrix}\\A^{-1}=\frac{1}{ad-bc}\operatorname{adj}A\end{gathered}$$
+- **Elementary matrices:** doing one row operation to $I$ gives an **elementary matrix** $E$, and $EA$ is $A$ with that row operation done. There are three kinds: a swap of two rows (a **permutation matrix**), a row times a number $k\ne0$, and a row plus $c$ times another (an **elimination matrix**). Each is invertible, and its inverse undoes the operation. For example, row 2 $-\,2\times$ row 1 on a $3\times3$, and row 2 $+\,2\times$ row 1 to undo it:
+$$\begin{gathered}E=\begin{pmatrix}1&0&0\\-2&1&0\\0&0&1\end{pmatrix}\\E^{-1}=\begin{pmatrix}1&0&0\\2&1&0\\0&0&1\end{pmatrix}\end{gathered}$$
+Row reducing $A$ to $I$ is $E_k\cdots E_2E_1A=I$, so $A^{-1}=E_k\cdots E_2E_1$: that is why $(A\mid I)\to(I\mid A^{-1})$ works, and why $A$ is invertible exactly when it is a product of elementary matrices. Their determinants are $-1$, $k$ and $1$.
+- **By column operations:** $AE$ does a column operation on $A$. Write $A$ above $I$ and use column operations until the top is $I$; the bottom is then $A^{-1}$:
+$$\begin{pmatrix}A\\I\end{pmatrix}\longrightarrow\begin{pmatrix}I\\A^{-1}\end{pmatrix}$$
+Use rows only or columns only in one calculation, never both.`,
     watch: R`
 - A matrix that isn't square, or has $|A|=0$, has no inverse: say so instead of forcing one.
 - In the $2\times2$ inverse, swap $a$ and $d$ but only change the signs of $b$ and $c$, then divide by $ad-bc$. If $ad-bc=0$, there is no inverse.
@@ -198,10 +239,13 @@ $$\begin{aligned}(AB)(B^{-1}A^{-1})&=A(BB^{-1})A^{-1}\\&=AA^{-1}=I\end{aligned}$
 - In row reduction, do each operation on both halves of $(A\mid I)$, and never swap columns.
 - $(AB)^{-1}=B^{-1}A^{-1}$: the order reverses, and $A^{-1}B^{-1}$ is usually a different matrix.
 - There is no $\frac{B}{A}$ for matrices: $AX=B$ gives $X=A^{-1}B$, and $XA=B$ gives $X=BA^{-1}$.
-- Keep the entries exact, $\frac{3}{2}$ and not $1.5$, and multiply back to check.`,
+- Keep the entries exact, $\frac{3}{2}$ and not $1.5$, and multiply back to check.
+- An elementary matrix on the left, $EA$, acts on the rows; on the right, $AE$, on the columns.
+- The inverse of "row 2 $-\,2\times$ row 1" is "row 2 $+\,2\times$ row 1": it undoes the operation.
+- The cofactor matrix $\tilde A$ is not yet the adjugate: transpose it.`,
   },
   {
-    id: 'u7', days: 'Part 5', tested: 'Quiz 13', added: DEC14,
+    id: 'u7', days: 'Part 5', tested: 'Quiz 13', added: DEC18,
     title: 'The Cayley–Hamilton theorem',
     intro: R`**On the tests:** Quiz 13 (an inverse, the Cayley–Hamilton equation, and a polynomial in $A$ reduced with it); no past paper asks it. **Master:** the equation's two numbers, the sum of the diagonal and $|A|$, and the remainder of a division. From Class 40 (3 Dec).`,
     ideas: R`
@@ -216,16 +260,18 @@ $a+d$ is the sum of the diagonal (the trace) and $ad-bc=|A|$. For $\mathord{A=\b
 $$\begin{aligned}p(x)&=q(x)\big(x^2-(a+d)x+(ad-bc)\big)\\&\quad+r(x)\\p(A)&=r(A)\end{aligned}$$
 - **The inverse:** when $ad-bc\ne0$, the equation gives $A\big((a+d)I-A\big)=(ad-bc)I$, so
 $$A^{-1}=\frac{1}{ad-bc}\big((a+d)I-A\big)$$
-the $2\times2$ formula again.`,
+the $2\times2$ formula again.
+- **When $A^2=O$:** the theorem gives $A^2=(a+d)A-(ad-bc)I$, so a $2\times2$ matrix has $A^2=O$ exactly when $a+d=0$ and $ad-bc=0$. So $\mathord{\begin{pmatrix}3&9\\-1&-3\end{pmatrix}}$ squares to $O$ without being $O$ ($3-3=0$ and $-9+9=0$). To find unknowns that make $A^2=O$, solve those two equations, or multiply out $A^2$ and set every entry to $0$.`,
     watch: R`
 - In the Cayley–Hamilton equation the last term is $+(ad-bc)I$ with the sign of $ad-bc$ inside: when $ad-bc=-4$ the equation is $A^2-(a+d)A-4I=O$. And the constant is a multiple of $I$, never a bare number.
 - To find $p(A)$ with the theorem, divide $p(x)$ and keep the remainder: don't drop terms of $p$ or put numbers in for $A$.
-- In $p(A)$ the constant term is a multiple of $I$: $A^2-2A+3$ means $A^2-2A+3I$.`,
+- In $p(A)$ the constant term is a multiple of $I$: $A^2-2A+3$ means $A^2-2A+3I$.
+- $A^2=O$ doesn't mean $A=O$: for a $2\times2$ it means $a+d=0$ and $ad-bc=0$.`,
   },
   {
-    id: 'u8', days: 'Part 6', tested: 'Quiz 12 · 2 past papers', added: DEC14,
+    id: 'u8', days: 'Part 6', tested: 'Quiz 12 · 2 past papers', added: DEC18,
     title: 'Linear transformations',
-    intro: R`**On the tests:** Quiz 12 (a map of the plane from two points, with unknown coordinates), the Christmas exam AY2024 (the same, the point that moves to a given one, and a rotation) and the AY2022 final (a map of space from three points, orthogonal). **Master:** linearity on combinations of points, $A=M'M^{-1}$, and the rotation matrix. From Class 39 (1 Dec).`,
+    intro: R`**On the tests:** Quiz 12 (a map of the plane from two points, with unknown coordinates), the Christmas exam AY2024 (the same, the point that moves to a given one, and a rotation) and the AY2022 final (a map of space from three points, orthogonal). **Master:** linearity on combinations of points, $A=M'M^{-1}$, and the rotation matrix. From Class 39 (1 Dec), with its rotation by a complex number and the addition theorem.`,
     ideas: R`
 - **Linear transformations:** $f$ is **linear** when, for all vectors $\mathbf u$, $\mathbf v$ and numbers $k$,
 $$\begin{aligned}f(\mathbf u+\mathbf v)&=f(\mathbf u)+f(\mathbf v)\\f(k\mathbf u)&=kf(\mathbf u)\end{aligned}$$
@@ -246,7 +292,13 @@ A quarter turn, $\theta=\frac{\pi}{2}$, sends $(x,y)$ to $(-y,x)$, and $120^\cir
 $$R_{120^\circ}=\frac{1}{2}\begin{pmatrix}-1&-\sqrt3\\\sqrt3&-1\end{pmatrix}$$
 $R_\theta$ is orthogonal, and its inverse is the turn back, $R_{-\theta}=R_\theta^T$.
 - **One map after another:** $f$ first and then the rotation is $R_\theta A$: the map applied first stands on the right.
-- **Orthogonal maps keep lengths:** if $A^TA=I$, then $|A\mathbf x|=|\mathbf x|$. So the image of a segment $\mathrm{ST}$ has the same length: $\overrightarrow{\mathrm S'\mathrm T'}=A(\mathrm T-\mathrm S)$ and $|\mathrm S'\mathrm T'|=|\mathrm{ST}|$.`,
+- **Orthogonal maps keep lengths:** if $A^TA=I$, then $|A\mathbf x|=|\mathbf x|$. So the image of a segment $\mathrm{ST}$ has the same length: $\overrightarrow{\mathrm S'\mathrm T'}=A(\mathrm T-\mathrm S)$ and $|\mathrm S'\mathrm T'|=|\mathrm{ST}|$.
+- **Rotation with scaling:** a complex number $a+bi=r(\cos\theta+i\sin\theta)$ multiplies the point $x+yi$ into a turn through $\theta$ and a stretch by $r=\sqrt{a^2+b^2}$. As a matrix:
+$$\begin{gathered}\begin{pmatrix}a&-b\\b&a\end{pmatrix}=rR_\theta\\r=\sqrt{a^2+b^2},\quad\cos\theta=\frac{a}{r},\quad\sin\theta=\frac{b}{r}\end{gathered}$$
+For example, $\mathord{\begin{pmatrix}1&-1\\1&1\end{pmatrix}}=\sqrt2R_{45^\circ}$.
+- **Two rotations:** $R_\alpha R_\beta=R_{\alpha+\beta}$, and multiplying the matrices out gives exactly the addition theorem:
+$$\begin{aligned}\cos(\alpha+\beta)&=\cos\alpha\cos\beta-\sin\alpha\sin\beta\\\sin(\alpha+\beta)&=\sin\alpha\cos\beta+\cos\alpha\sin\beta\end{aligned}$$
+So $R_\theta^{\,n}=R_{n\theta}$: for example $R_{120^\circ}^{\,3}=R_{360^\circ}=I$, and $(rR_\theta)^n=r^nR_{n\theta}$.`,
     watch: R`
 - Write the points as columns: $(\mathrm P\ \mathrm Q)$ has the coordinates of $\mathrm P$ in its first column.
 - $A=M'M^{-1}$, not $M^{-1}M'$: $AM=M'$ is solved by multiplying by $M^{-1}$ on the right.
@@ -254,12 +306,14 @@ $R_\theta$ is orthogonal, and its inverse is the turn back, $R_{-\theta}=R_\thet
 - $f(\mathbf e_1)$, $f(\mathbf e_2)$, … go into the standard matrix as columns, not rows.
 - In the rotation matrix the minus sign is at the top right, $-\sin\theta$, for an anticlockwise turn; $\cos120^\circ=-\frac{1}{2}$ is negative.
 - $f$ first and then the rotation is $R_\theta A$, not $AR_\theta$.
-- Check the matrix at the end: $A\mathrm P=\mathrm P'$ and $A\mathrm Q=\mathrm Q'$.`,
+- Check the matrix at the end: $A\mathrm P=\mathrm P'$ and $A\mathrm Q=\mathrm Q'$.
+- In $\begin{pmatrix}a&-b\\b&a\end{pmatrix}$ the scale is $r=\sqrt{a^2+b^2}$, not $a$: divide it out before reading the angle.
+- $R_\theta^{\,n}=R_{n\theta}$: the angles add; don't raise each entry to the power $n$.`,
   },
   {
-    id: 'u3', days: 'Part 7', tested: 'Quiz 16 · all 4 past papers', added: DEC14,
+    id: 'u3', days: 'Part 7', tested: 'Quiz 16 · all 4 past papers', added: DEC18,
     title: 'Simultaneous linear equations',
-    intro: R`**On every test:** Quiz 16 and all four past papers (three equations in three unknowns by the sweeping-out method, with a parameter if the roots are indeterminate (Quiz 16); four equations in four unknowns whose roots need a parameter (the Christmas exam AY2024); and in every final a system with a constant $a$: its matrix form, when the roots are unique or indeterminate (with a row echelon form), and the rank). **Master:** row reduce $(A\mid\mathbf b)$, read the answer off the row echelon form, and split a constant into cases. Written before its classes (47–52, 15–24 Dec), from the past papers and the textbook (Anton, Elementary Linear Algebra, 1.1 and 1.2); Quiz 16 shows that Class 47 calls Gauss–Jordan elimination the sweeping-out method. Match the rest to the slides when they arrive.`,
+    intro: R`**On every test:** Quiz 16 and all four past papers (three equations in three unknowns by the sweeping-out method, with a parameter if the roots are indeterminate (Quiz 16); four equations in four unknowns whose roots need a parameter (the Christmas exam AY2024); and in every final a system with a constant $a$: its matrix form, when the roots are unique or indeterminate (with a row echelon form), and the rank). **Master:** row reduce $(A\mid\mathbf b)$, read the answer off the row echelon form, and split a constant into cases. From the class posts of Classes 47, 48 and 51 (the sweeping-out method, Cramer's rule, indeterminate roots), the past papers and the textbook (Anton, Elementary Linear Algebra, 1.1, 1.2 and 2.3); Quiz 16 shows that Class 47 calls Gauss–Jordan elimination the sweeping-out method.`,
     ideas: R`
 - **Matrix form:** $m$ equations in $n$ unknowns are $A\mathbf x=\mathbf b$, with the $m\times n$ **coefficient matrix** $A$, the unknowns as a column $\mathbf x$ and the constants as a column $\mathbf b$. The **augmented matrix** $(A\mid\mathbf b)$ holds all of it. For example,
 $$\begin{cases}x+y+z=2\\x+2y+3z=5\\2x+3y+4z=7\end{cases}$$
@@ -274,19 +328,28 @@ $$(x,y,z)=(-1+t,\ 3-2t,\ t)$$
 - **Reading a row echelon form:** a row $(0\ \cdots\ 0\mid c)$ with $c\ne0$ says $0=c$: there are **no roots**. Otherwise each unknown whose column has a leading entry is found from the ones after it, and each unknown whose column has none is **free** and becomes a parameter. No free unknown: **one set of roots** (unique). One or more: **infinitely many** (indeterminate), written with parameters $t$, $s$, …. In the example, the constant $8$ in place of the last $7$ leaves the row $(0\ 0\ 0\mid1)$: no roots.
 - **Rank:** the number of nonzero rows in a row echelon form, $\operatorname{rank}A$. It is at most the number of rows and at most the number of columns. With $n$ unknowns, the roots are unique when $\operatorname{rank}A=\operatorname{rank}(A\mid\mathbf b)=n$, indeterminate, with $n-\operatorname{rank}A$ parameters, when $\operatorname{rank}A=\operatorname{rank}(A\mid\mathbf b)<n$, and there are none when $\operatorname{rank}A<\operatorname{rank}(A\mid\mathbf b)$.
 - **A square system with a constant:** $A\mathbf x=\mathbf b$ with $A$ square has unique roots exactly when $|A|\ne0$. With a constant $a$ in it, find $|A|$ as a polynomial in $a$ (Part 3): for every $a$ with $|A|\ne0$ the roots are unique; for each $a$ with $|A|=0$, put that value in and row reduce, to see whether there are no roots or infinitely many.
-- **Check:** put the roots back into every equation, with the parameter left as a letter.`,
+- **Check:** put the roots back into every equation, with the parameter left as a letter.
+- **Cramer's rule:** for $n$ equations in $n$ unknowns with $|A|\ne0$, the unique roots are
+$$x_i=\frac{|A_i|}{|A|}$$
+where $A_i$ is $A$ with its column $i$ replaced by $\mathbf b$. For $2x+y=5$ and $x-3y=-1$:
+$$\begin{gathered}|A|=\begin{vmatrix}2&1\\1&-3\end{vmatrix}=-7\\x=\frac{1}{-7}\begin{vmatrix}5&1\\-1&-3\end{vmatrix}=\frac{-14}{-7}=2\\y=\frac{1}{-7}\begin{vmatrix}2&5\\1&-1\end{vmatrix}=\frac{-7}{-7}=1\end{gathered}$$
+When $|A|=0$ the rule doesn't apply: row reduce instead.
+- **Homogeneous systems** $A\mathbf x=\mathbf 0$: $\mathbf x=\mathbf 0$ (the trivial root) always works, so they always have roots. They have other (non-trivial) roots exactly when $\operatorname{rank}A<n$; for a square $A$, when $|A|=0$. More unknowns than equations always leaves non-trivial roots.
+- **The class's words:** the roots are **unique**, **indeterminate** (infinitely many) or **incompatible** (none); the number of parameters, $n-\operatorname{rank}A$, is the **degree of freedom**.`,
     watch: R`
 - Every row operation acts on the whole row, the constant after the bar included.
 - Don't divide by an expression that can be $0$, such as $a-2$: split into the cases $a=2$ and $a\ne2$.
 - A zero row $(0\ \cdots\ 0\mid0)$ is harmless; $(0\ \cdots\ 0\mid c)$ with $c\ne0$ means no roots.
 - The number of parameters is $n-\operatorname{rank}A$, the number of unknowns without a leading entry, not the number of zero rows.
 - In a row echelon form each leading entry is to the right of the one above: keep reducing until it is.
-- Write indeterminate roots with a letter for each free unknown, and check them in every equation.`,
+- Write indeterminate roots with a letter for each free unknown, and check them in every equation.
+- In Cramer's rule column $i$ of $A$ is replaced by $\mathbf b$ (not row $i$), and every $|A_i|$ is divided by the same $|A|$; with $|A|=0$ the rule can't be used.
+- A homogeneous system always has the root $\mathbf 0$: the question is whether it has others.`,
   },
   {
     id: 'u9', days: 'Part 8', tested: '3 past finals', added: DEC14,
     title: 'LDU decomposition',
-    intro: R`**On the finals:** all three past finals ask for the $LDU$ decomposition of a $3\times3$, and two of them for the inverse from it; the Christmas exam AY2024 doesn't. **Master:** elimination without swaps, with each multiplier written down. Written before its class (with Classes 47–52, or after the Christmas exam) from the past papers and the textbook; matched to the slides after class.`,
+    intro: R`**On the finals:** all three past finals ask for the $LDU$ decomposition of a $3\times3$, and two of them for the inverse from it; the Christmas exam AY2024 doesn't. **Master:** elimination without swaps, with each multiplier written down. Written before its class from the past papers and the textbook. Classes 47–51 don't teach it: it is on the Christmas exam only if Class 52 (24 Dec) does.`,
     ideas: R`
 - **Diagonal and triangular matrices:** a diagonal $D=\operatorname{diag}(d_1,\dots,d_n)$ is invertible exactly when no $d_i$ is $0$, and then $D^{-1}=\operatorname{diag}(\frac{1}{d_1},\dots,\frac{1}{d_n})$. A product of lower (upper) triangular matrices is lower (upper) triangular, and so is the inverse of one with no $0$ on its diagonal.
 - **The decomposition:** $A=LDU$, with $L$ lower triangular with $1$s on its diagonal, $D$ diagonal, and $U$ upper triangular with $1$s on its diagonal. It exists when Gaussian elimination needs no row swaps, every pivot not $0$, and then it is unique.
@@ -463,6 +526,50 @@ $$AB=\begin{pmatrix}4&7\\-6&3\end{pmatrix}$$
 $$BA=\begin{pmatrix}2&11\\-4&5\end{pmatrix}$$
 
 **(3)** $AB\ne BA$, so $A$ and $B$ don't commute. Most pairs of matrices don't.` },
+    { id: '1.33', src: 'The trace', added: DEC18,
+      stem: R`Let
+$$\begin{gathered}A=\begin{pmatrix}3&1\\-2&4\end{pmatrix}\\B=\begin{pmatrix}1&-2\\5&0\end{pmatrix}\end{gathered}$$`,
+      parts: [R`$\operatorname{tr}A$, $\operatorname{tr}B$ and $\operatorname{tr}(A+B)$`, R`$AB$, $BA$ and their traces`, R`Is $\operatorname{tr}(AB)=\operatorname{tr}A\cdot\operatorname{tr}B$?`],
+      hint: R`The trace adds the diagonal entries. $\operatorname{tr}(AB)=\operatorname{tr}(BA)$ even when $AB\ne BA$.`,
+      answer: [R`(1) $7$, $1$ and $8$`, R`(2) $\mathord{AB=\begin{pmatrix}8&-6\\18&4\end{pmatrix}}$ and $\mathord{BA=\begin{pmatrix}7&-7\\15&5\end{pmatrix}}$, both with the trace $12$`, R`(3) No: $7\cdot1=7\ne12$`],
+      sol: R`
+**(1)** $\operatorname{tr}A=3+4=7$ and $\operatorname{tr}B=1+0=1$. $A+B$ has the diagonal $4$ and $4$, so $\operatorname{tr}(A+B)=8=7+1$.
+
+**(2)** Row times column:
+$$\begin{gathered}AB=\begin{pmatrix}8&-6\\18&4\end{pmatrix}\\BA=\begin{pmatrix}7&-7\\15&5\end{pmatrix}\end{gathered}$$
+$AB\ne BA$, but both traces are $8+4=7+5=12$.
+
+**(3)** No: $\operatorname{tr}A\cdot\operatorname{tr}B=7\cdot1=7$, while $\operatorname{tr}(AB)=12$. The trace of a product is not the product of the traces.` },
+    { id: '1.34', src: 'Inner and outer products', added: DEC18,
+      stem: R`Let $\mathbf u=(2,-1,1)^T$ and $\mathbf v=(1,3,-2)^T$, as columns.`,
+      parts: [R`$\mathbf u^T\mathbf v$`, R`$\mathbf u\mathbf v^T$`, R`$\mathbf v\mathbf u^T$ and $\operatorname{tr}(\mathbf u\mathbf v^T)$`],
+      hint: R`$\mathbf u^T\mathbf v$ is $(1\times3)(3\times1)$, a number; $\mathbf u\mathbf v^T$ is $(3\times1)(1\times3)$, a $3\times3$ matrix with $u_iv_j$ in row $i$ and column $j$.`,
+      answer: [R`(1) $-3$`, R`(2) $\begin{pmatrix}2&6&-4\\-1&-3&2\\1&3&-2\end{pmatrix}$`, R`(3) $\begin{pmatrix}2&-1&1\\6&-3&3\\-4&2&-2\end{pmatrix}$, the transpose of (2); the trace is $-3$`],
+      sol: R`
+**(1)** Row times column: $\mathbf u^T\mathbf v=2\cdot1+(-1)\cdot3+1\cdot(-2)=-3$, a number (a $1\times1$ matrix).
+
+**(2)** Row $i$ of $\mathbf u\mathbf v^T$ is $u_i$ times $\mathbf v^T$:
+$$\mathbf u\mathbf v^T=\begin{pmatrix}2&6&-4\\-1&-3&2\\1&3&-2\end{pmatrix}$$
+
+**(3)** $\mathbf v\mathbf u^T=(\mathbf u\mathbf v^T)^T$, the transpose:
+$$\mathbf v\mathbf u^T=\begin{pmatrix}2&-1&1\\6&-3&3\\-4&2&-2\end{pmatrix}$$
+The trace of $\mathbf u\mathbf v^T$ is $2-3-2=-3$, the inner product of (1).` },
+    { id: '1.35', src: 'A zero product, and (A + B)²', added: DEC18,
+      stem: R`Let
+$$\begin{gathered}A=\begin{pmatrix}1&2\\2&4\end{pmatrix}\\B=\begin{pmatrix}2&-6\\-1&3\end{pmatrix}\end{gathered}$$`,
+      parts: [R`$AB$ and $BA$`, R`$(A+B)^2$, and $A^2+2AB+B^2$`],
+      hint: R`Multiply in both orders. $(A+B)^2=A^2+AB+BA+B^2$.`,
+      answer: [R`(1) $AB=O$, but $\mathord{BA=\begin{pmatrix}-10&-20\\5&10\end{pmatrix}}$`, R`(2) $\mathord{(A+B)^2=\begin{pmatrix}5&-40\\10&45\end{pmatrix}}$, while $\mathord{A^2+2AB+B^2=\begin{pmatrix}15&-20\\5&35\end{pmatrix}}$`],
+      sol: R`
+**(1)** Row times column:
+$$\begin{aligned}AB&=\begin{pmatrix}2-2&-6+6\\4-4&-12+12\end{pmatrix}=O\\BA&=\begin{pmatrix}2-12&4-24\\-1+6&-2+12\end{pmatrix}\\&=\begin{pmatrix}-10&-20\\5&10\end{pmatrix}\end{aligned}$$
+Neither $A$ nor $B$ is $O$, yet $AB=O$, and $BA\ne O$.
+
+**(2)** $\mathord{A+B=\begin{pmatrix}3&-4\\1&7\end{pmatrix}}$, so
+$$\begin{aligned}(A+B)^2&=\begin{pmatrix}9-4&-12-28\\3+7&-4+49\end{pmatrix}\\&=\begin{pmatrix}5&-40\\10&45\end{pmatrix}\end{aligned}$$
+With $\mathord{A^2=\begin{pmatrix}5&10\\10&20\end{pmatrix}}$ and $\mathord{B^2=\begin{pmatrix}10&-30\\-5&15\end{pmatrix}}$, and $AB=O$:
+$$A^2+2AB+B^2=\begin{pmatrix}15&-20\\5&35\end{pmatrix}$$
+That isn't $(A+B)^2$: the right expansion is $A^2+AB+BA+B^2$, and here $BA\ne AB$.` },
   ],
   // Part 2: complex matrices (new, 14 Dec)
   u5: [
@@ -569,6 +676,31 @@ It isn't symmetric ($-1\ne3$). Two symmetric matrices have a symmetric product o
 **(3)** $M$ is $2\times3$, so $MM^T$ is $2\times2$ and $M^TM$ is $3\times3$:
 $$\begin{gathered}MM^T=\begin{pmatrix}5&1\\1&11\end{pmatrix}\\[6pt]M^TM=\begin{pmatrix}2&-3&1\\-3&9&3\\1&3&5\end{pmatrix}\end{gathered}$$
 Both are symmetric, as $AA^T$ and $A^TA$ always are.` },
+    { id: '5.6', src: 'Symmetric plus alternating', added: DEC18,
+      stem: R`An alternating (skew-symmetric) matrix $K$ has $K^T=-K$. Let
+$$A=\begin{pmatrix}2&5&-1\\1&0&3\\3&-1&4\end{pmatrix}$$`,
+      parts: [R`Write $A=S+K$ with $S$ symmetric and $K$ alternating.`, R`Find the real numbers $p$, $q$, $r$, $s$ and $t$ that make $\mathord{N=\begin{pmatrix}p&2&q\\r&0&4\\1&s&t\end{pmatrix}}$ alternating.`],
+      hint: R`$S=\frac{1}{2}(A+A^T)$ and $K=\frac{1}{2}(A-A^T)$. An alternating matrix has $0$ on its diagonal and $n_{ji}=-n_{ij}$.`,
+      answer: [R`(1) $\mathord{S=\begin{pmatrix}2&3&1\\3&0&1\\1&1&4\end{pmatrix}}$, $\mathord{K=\begin{pmatrix}0&2&-2\\-2&0&2\\2&-2&0\end{pmatrix}}$`, R`(2) $p=t=0$, $q=-1$, $r=-2$, $s=-4$`],
+      sol: R`
+**(1)** $\mathord{A^T=\begin{pmatrix}2&1&3\\5&0&-1\\-1&3&4\end{pmatrix}}$, so
+$$\begin{gathered}S=\frac{1}{2}(A+A^T)=\begin{pmatrix}2&3&1\\3&0&1\\1&1&4\end{pmatrix}\\K=\frac{1}{2}(A-A^T)=\begin{pmatrix}0&2&-2\\-2&0&2\\2&-2&0\end{pmatrix}\end{gathered}$$
+$S^T=S$, $K^T=-K$, and $S+K=A$.
+
+**(2)** The diagonal must be $0$: $p=0$ and $t=0$. Each entry below it is minus its mirror image: $r=-2$, $q=-1$ (against the $1$ in row 3) and $s=-4$.` },
+    { id: '5.7', src: 'A 3 × 3 orthogonal matrix', added: DEC18,
+      stem: R`Let
+$$Q=\frac{1}{3}\begin{pmatrix}2&-2&1\\1&2&2\\2&1&-2\end{pmatrix}$$`,
+      parts: [R`Show that $Q$ is orthogonal.`, R`Find $Q^{-1}$.`, R`Solve $\mathord{Q\mathbf x=\begin{pmatrix}3\\0\\3\end{pmatrix}}$.`],
+      hint: R`Check that each column has length $1$ and that any two columns have the dot product $0$. Then $Q^{-1}=Q^T$.`,
+      answer: [R`(1) $Q^TQ=I$`, R`(2) $\mathord{Q^{-1}=Q^T=\frac{1}{3}\begin{pmatrix}2&1&2\\-2&2&1\\1&2&-2\end{pmatrix}}$`, R`(3) $\mathbf x=(4,-1,-1)^T$`],
+      sol: R`
+**(1)** The columns of $3Q$ are $(2,1,2)$, $(-2,2,1)$ and $(1,2,-2)$. Each has the squared length $9$ (for example $4+1+4$), and each pair has the dot product $0$ ($-4+2+2$, $2+2-4$, $-2+4-2$). Dividing by $3$ makes the lengths $1$, so $Q^TQ=I$.
+
+**(2)** For an orthogonal matrix the inverse is the transpose:
+$$Q^{-1}=Q^T=\frac{1}{3}\begin{pmatrix}2&1&2\\-2&2&1\\1&2&-2\end{pmatrix}$$
+
+**(3)** $\mathbf x=Q^T\mathbf b=\frac{1}{3}(6+0+6,\ -6+0+3,\ 3+0-6)=(4,-1,-1)$. Check: $Q\mathbf x=\frac{1}{3}(8+2-1,\ 4-2-2,\ 8-1+2)=(3,0,3)$.` },
   ],
   // Part 3: determinants
   u2: [
@@ -753,6 +885,43 @@ $$\mathbf a\cdot(\mathbf b\times\mathbf c)=24+0+1=25$$
 **(3)** The determinant with rows $\mathbf u$, $\mathbf v$ and $\mathbf w$, expanded along the first row:
 $$\begin{aligned}&1\cdot(0\cdot4-1\cdot2)-2\cdot(2\cdot4-1\cdot3)\\&\quad+3\cdot(2\cdot2-0\cdot3)\\&=-2-10+12=0\end{aligned}$$
 The volume is $0$: in fact $\mathbf w=\mathbf u+\mathbf v$, so the three vectors lie in one plane and the box is flat.` },
+    { id: '2.13', src: 'The big formula', added: DEC18,
+      stem: R`The definition of a determinant has one signed term for each permutation.`,
+      parts: [R`How many terms does the definition give for a $5\times5$ determinant?`, R`What sign does the term $a_{13}a_{21}a_{32}$ of a $3\times3$ determinant carry?`, R`What sign does the term $a_{12}a_{23}a_{34}a_{41}$ of a $4\times4$ determinant carry?`, R`Is $a_{11}a_{22}a_{23}a_{44}$ a term of a $4\times4$ determinant?`],
+      hint: R`With the rows in order, read the column numbers and count the pairs out of order: an even count gives $+$, an odd one $-$.`,
+      answer: [R`(1) $5!=120$`, R`(2) $+$: the permutation $(3,1,2)$ is even`, R`(3) $-$: the permutation $(2,3,4,1)$ is odd`, R`(4) No: it takes two entries from row 2 and none from row 3`],
+      sol: R`
+**(1)** One term for each ordering of the $5$ column numbers: $5!=5\cdot4\cdot3\cdot2\cdot1=120$.
+
+**(2)** With the rows in order, the column numbers are $(3,1,2)$. The pairs out of order are $3>1$ and $3>2$: $2$ inversions, even, so the sign is $+$.
+
+**(3)** The column numbers are $(2,3,4,1)$, with the inversions $2>1$, $3>1$ and $4>1$: $3$, odd, so the sign is $-$.
+
+**(4)** No. A term takes exactly one entry from every row and every column, and this product takes two from row 2 and none from row 3.` },
+    { id: '2.14', src: "Sarrus' rule", added: DEC18,
+      stem: R`Use Sarrus' rule, then check by expanding along a row or a column.`,
+      parts: [R`$\begin{vmatrix}2&1&3\\0&-1&4\\5&2&1\end{vmatrix}$`, R`$\begin{vmatrix}1&-2&0\\3&1&2\\-1&4&5\end{vmatrix}$`],
+      hint: R`The three diagonals down to the right with $+$, the three down to the left with $-$.`,
+      answer: [R`(1) $17$`, R`(2) $31$`],
+      sol: R`
+**(1)** The three diagonals down to the right, then minus the three down to the left:
+$$\begin{aligned}&2\cdot(-1)\cdot1+1\cdot4\cdot5+3\cdot0\cdot2\\&\quad-3\cdot(-1)\cdot5-2\cdot4\cdot2-1\cdot0\cdot1\\&=-2+20+0+15-16-0=17\end{aligned}$$
+Check along column 1: $2(-1-8)-0+5(4+3)=-18+35=17$.
+
+**(2)** In the same way:
+$$\begin{aligned}&1\cdot1\cdot5+(-2)\cdot2\cdot(-1)+0\cdot3\cdot4\\&\quad-0\cdot1\cdot(-1)-1\cdot2\cdot4-(-2)\cdot3\cdot5\\&=5+4+0-0-8+30=31\end{aligned}$$
+Check along row 1: $1(5-8)+2(15+2)=-3+34=31$.` },
+    { id: '2.15', src: 'Values of λ', added: DEC18,
+      stem: R`Find every value of $\lambda$ for which $|A|=0$.`,
+      parts: [R`$\mathord{A=\begin{pmatrix}\lambda-2&3\\1&\lambda-4\end{pmatrix}}$`, R`$\mathord{A=\begin{pmatrix}\lambda-3&0&0\\0&\lambda-1&2\\0&3&\lambda-2\end{pmatrix}}$`],
+      hint: R`Find $|A|$ as a polynomial in $\lambda$, then factor it.`,
+      answer: [R`(1) $\lambda=1$ and $\lambda=5$`, R`(2) $\lambda=-1$, $\lambda=3$ and $\lambda=4$`],
+      sol: R`
+**(1)** $|A|=(\lambda-2)(\lambda-4)-3=\lambda^2-6\lambda+5=(\lambda-1)(\lambda-5)$, which is $0$ for $\lambda=1$ and $\lambda=5$.
+
+**(2)** Expand along row 1, which has one entry that isn't $0$:
+$$\begin{aligned}|A|&=(\lambda-3)\big((\lambda-1)(\lambda-2)-6\big)\\&=(\lambda-3)(\lambda^2-3\lambda-4)\\&=(\lambda-3)(\lambda-4)(\lambda+1)\end{aligned}$$
+So $\lambda=3$, $\lambda=4$ or $\lambda=-1$.` },
   ],
   // Part 4: inverses
   u6: [
@@ -865,6 +1034,31 @@ $$\begin{aligned}X=A^{-1}B&=\begin{pmatrix}1&-1\\-1&2\end{pmatrix}\begin{pmatrix
 **(2)** Now $A$ stands on the right of $X$, so multiply on the right:
 $$\begin{aligned}X=BA^{-1}&=\begin{pmatrix}3&0\\1&2\end{pmatrix}\begin{pmatrix}1&-1\\-1&2\end{pmatrix}\\&=\begin{pmatrix}3&-3\\-1&3\end{pmatrix}\end{aligned}$$
 The two answers differ, because $A^{-1}B\ne BA^{-1}$. Check: $\mathord{\begin{pmatrix}3&-3\\-1&3\end{pmatrix}\begin{pmatrix}2&1\\1&1\end{pmatrix}=\begin{pmatrix}3&0\\1&2\end{pmatrix}}$.` },
+    { id: '6.4', src: 'Elementary matrices', added: DEC18,
+      stem: R`Let $\mathord{A=\begin{pmatrix}2&1\\4&3\end{pmatrix}}$.`,
+      parts: [R`Write the $3\times3$ elementary matrix $E$ that adds $3$ times row 1 to row 3, and $E^{-1}$.`, R`Find elementary matrices $E_1$, $E_2$ and $E_3$ with $E_3E_2E_1A=I$.`, R`Find $A^{-1}$ from them.`],
+      hint: R`Each elementary matrix is its row operation done to $I$. Reduce $A$: clear below the first pivot, then above the second, then scale.`,
+      answer: [R`(1) $\mathord{E=\begin{pmatrix}1&0&0\\0&1&0\\3&0&1\end{pmatrix}}$, $\mathord{E^{-1}=\begin{pmatrix}1&0&0\\0&1&0\\-3&0&1\end{pmatrix}}$`, R`(2) For example $\mathord{E_1=\begin{pmatrix}1&0\\-2&1\end{pmatrix}}$, $\mathord{E_2=\begin{pmatrix}1&-1\\0&1\end{pmatrix}}$, $\mathord{E_3=\begin{pmatrix}\frac{1}{2}&0\\0&1\end{pmatrix}}$`, R`(3) $\mathord{A^{-1}=\begin{pmatrix}\frac{3}{2}&-\frac{1}{2}\\-2&1\end{pmatrix}}$`],
+      sol: R`
+**(1)** Do the operation to $I$: row 3 gets $3$ times row 1, a $3$ in row 3, column 1. Its inverse subtracts it again:
+$$\begin{gathered}E=\begin{pmatrix}1&0&0\\0&1&0\\3&0&1\end{pmatrix}\\E^{-1}=\begin{pmatrix}1&0&0\\0&1&0\\-3&0&1\end{pmatrix}\end{gathered}$$
+
+**(2)** Row 2 $-\,2\times$ row 1, then row 1 $-$ row 2, then row 1 $\times\frac{1}{2}$, each done to $I$:
+$$\begin{gathered}E_1=\begin{pmatrix}1&0\\-2&1\end{pmatrix},\quad E_1A=\begin{pmatrix}2&1\\0&1\end{pmatrix}\\E_2=\begin{pmatrix}1&-1\\0&1\end{pmatrix},\quad E_2E_1A=\begin{pmatrix}2&0\\0&1\end{pmatrix}\\E_3=\begin{pmatrix}\frac{1}{2}&0\\0&1\end{pmatrix},\quad E_3E_2E_1A=I\end{gathered}$$
+
+**(3)** $A^{-1}=E_3E_2E_1$, with $\mathord{E_2E_1=\begin{pmatrix}3&-1\\-2&1\end{pmatrix}}$:
+$$A^{-1}=\begin{pmatrix}\frac{3}{2}&-\frac{1}{2}\\-2&1\end{pmatrix}$$
+The $2\times2$ formula agrees: $\frac{1}{2}\begin{pmatrix}3&-1\\-4&2\end{pmatrix}$.` },
+    { id: '6.5', src: 'An inverse by column operations', added: DEC18,
+      stem: R`Let $\mathord{A=\begin{pmatrix}1&2\\3&5\end{pmatrix}}$.`,
+      parts: [R`Find $A^{-1}$ by column operations on $A$ written above $I$.`],
+      hint: R`Clear the top row with column operations until the top half is $I$; every operation acts on the whole column.`,
+      answer: [R`$\mathord{A^{-1}=\begin{pmatrix}-5&2\\3&-1\end{pmatrix}}$`],
+      sol: R`
+**(1)** Column 2 $-\,2\times$ column 1, then column 2 $\times(-1)$, then column 1 $-\,3\times$ column 2:
+$$\begin{aligned}\begin{pmatrix}1&2\\3&5\\1&0\\0&1\end{pmatrix}&\to\begin{pmatrix}1&0\\3&-1\\1&-2\\0&1\end{pmatrix}\\&\to\begin{pmatrix}1&0\\3&1\\1&2\\0&-1\end{pmatrix}\\&\to\begin{pmatrix}1&0\\0&1\\-5&2\\3&-1\end{pmatrix}\end{aligned}$$
+
+**(2)** The top half is $I$, so the bottom half is $A^{-1}$. Check: $\begin{pmatrix}1&2\\3&5\end{pmatrix}\begin{pmatrix}-5&2\\3&-1\end{pmatrix}=I$, and the $2\times2$ formula gives $\frac{1}{-1}\begin{pmatrix}5&-2\\-3&1\end{pmatrix}$, the same.` },
   ],
   // Part 5: the Cayley–Hamilton theorem
   u7: [
@@ -906,6 +1100,18 @@ The $2\times2$ formula agrees: $ad-bc=-6$, and $\frac{1}{-6}\begin{pmatrix}0&-2\
 $$\begin{aligned}&x^4+x^3-5x^2+2x+1\\&=(x^2+x-6)(x^2+1)+x+7\end{aligned}$$
 At $A$ the bracket is $O$, so the answer is the remainder:
 $$A+7I=\begin{pmatrix}8&2\\2&5\end{pmatrix}$$` },
+    { id: '7.1', src: 'When A² = O', added: DEC18,
+      stem: R`Use the Cayley–Hamilton theorem, or multiply out.`,
+      parts: [R`Find $x$ and $y$ with $A^2=O$ for $\mathord{A=\begin{pmatrix}2&4\\x&y\end{pmatrix}}$.`, R`For which $k$ does $\mathord{B=\begin{pmatrix}k&1\\-9&-k\end{pmatrix}}$ have $B^2=O$?`],
+      hint: R`A $2\times2$ matrix has $A^2=O$ exactly when the sum of its diagonal and its determinant are both $0$.`,
+      answer: [R`(1) $x=-1$, $y=-2$`, R`(2) $k=3$ and $k=-3$`],
+      sol: R`
+**(1)** By the theorem, $A^2=O$ needs $2+y=0$ (the sum of the diagonal) and $2y-4x=0$ (the determinant): $y=-2$ and $x=-1$. Check by multiplying out:
+$$A^2=\begin{pmatrix}4+4x&8+4y\\2x+xy&4x+y^2\end{pmatrix}=O$$
+at $x=-1$, $y=-2$.
+
+**(2)** The sum of the diagonal is $k-k=0$ for every $k$, and $|B|=-k^2+9$, which is $0$ for $k=\pm3$. In fact $B^2=(k^2-9)I$; for example
+$$\begin{aligned}&\begin{pmatrix}3&1\\-9&-3\end{pmatrix}^2\\&=\begin{pmatrix}9-9&3-3\\-27+27&-9+9\end{pmatrix}=O\end{aligned}$$` },
   ],
   // Part 6: linear transformations
   u8: [
@@ -987,6 +1193,31 @@ A line with no $x_2$, such as $3x_1$, gets a $0$ in the $x_2$ column.
 **(2)** As a column:
 $$[T]\begin{pmatrix}2\\-1\end{pmatrix}=\begin{pmatrix}2+2\\6+0\\2-1\end{pmatrix}=\begin{pmatrix}4\\6\\1\end{pmatrix}$$
 The formula gives the same: $2-2\cdot(-1)=4$, $3\cdot2=6$ and $2+(-1)=1$.` },
+    { id: '8.4', src: 'Rotation with scaling', added: DEC18,
+      stem: R`Let $\mathord{A=\begin{pmatrix}\sqrt3&-1\\1&\sqrt3\end{pmatrix}}$.`,
+      parts: [R`Write $A$ as $rR_\theta$.`, R`Find the image of the point $(2,0)$.`, R`Find $A^6$.`],
+      hint: R`$A$ has the form $\begin{pmatrix}a&-b\\b&a\end{pmatrix}$: $r=\sqrt{a^2+b^2}$, $\cos\theta=\frac{a}{r}$ and $\sin\theta=\frac{b}{r}$.`,
+      answer: [R`(1) $A=2R_{30^\circ}$`, R`(2) $(2\sqrt3,\ 2)$`, R`(3) $A^6=2^6R_{180^\circ}=-64I$`],
+      sol: R`
+**(1)** Here $a=\sqrt3$ and $b=1$: $r=\sqrt{3+1}=2$, $\cos\theta=\frac{\sqrt3}{2}$ and $\sin\theta=\frac{1}{2}$, so $\theta=30^\circ$ and $A=2R_{30^\circ}$.
+
+**(2)** $A\begin{pmatrix}2\\0\end{pmatrix}=\begin{pmatrix}2\sqrt3\\2\end{pmatrix}$: the point turns through $30^\circ$ and its distance from $\mathrm O$ doubles, from $2$ to $4$.
+
+**(3)** $A^6=2^6R_{30^\circ}^{\,6}=64R_{180^\circ}$, and $R_{180^\circ}=-I$, so $A^6=-64I$.` },
+    { id: '8.5', src: 'Two rotations', added: DEC18,
+      stem: R`Use $R_\alpha R_\beta=R_{\alpha+\beta}$.`,
+      parts: [R`Multiply $R_{30^\circ}R_{60^\circ}$ with the exact values, and compare it with $R_{90^\circ}$.`, R`Find the smallest $n\ge1$ with $R_{45^\circ}^{\,n}=I$.`, R`Find $R_{120^\circ}^{\,5}$.`],
+      hint: R`$\cos30^\circ=\sin60^\circ=\frac{\sqrt3}{2}$ and $\sin30^\circ=\cos60^\circ=\frac{1}{2}$. Powers add angles.`,
+      answer: [R`(1) $\mathord{\begin{pmatrix}0&-1\\1&0\end{pmatrix}}=R_{90^\circ}$`, R`(2) $n=8$`, R`(3) $\mathord{R_{240^\circ}=\frac{1}{2}\begin{pmatrix}-1&\sqrt3\\-\sqrt3&-1\end{pmatrix}}$`],
+      sol: R`
+**(1)**
+$$\begin{aligned}&\frac{1}{2}\begin{pmatrix}\sqrt3&-1\\1&\sqrt3\end{pmatrix}\cdot\frac{1}{2}\begin{pmatrix}1&-\sqrt3\\\sqrt3&1\end{pmatrix}\\&=\frac{1}{4}\begin{pmatrix}\sqrt3-\sqrt3&-3-1\\1+3&-\sqrt3+\sqrt3\end{pmatrix}\\&=\begin{pmatrix}0&-1\\1&0\end{pmatrix}=R_{90^\circ}\end{aligned}$$
+The angles add, $30^\circ+60^\circ=90^\circ$: written out entry by entry, this is the addition theorem.
+
+**(2)** $R_{45^\circ}^{\,n}=R_{45n^\circ}$, which is $I$ when $45n$ is a multiple of $360$: the smallest is $n=8$.
+
+**(3)** $R_{120^\circ}^{\,5}=R_{600^\circ}=R_{240^\circ}$, since $600-360=240$, with $\cos240^\circ=-\frac{1}{2}$ and $\sin240^\circ=-\frac{\sqrt3}{2}$:
+$$R_{240^\circ}=\frac{1}{2}\begin{pmatrix}-1&\sqrt3\\-\sqrt3&-1\end{pmatrix}$$` },
   ],
   // Part 7: simultaneous linear equations (new, 14 Dec, before Classes 47–52)
   u3: [
@@ -1054,6 +1285,31 @@ No swaps or scaling were used, so $|A|=1\cdot1\cdot(a-1)(a-3)$.
 **(3)** Three nonzero rows and three unknowns: the roots are unique. $4z=8$ gives $z=2$; $3y-z=4$ gives $y=2$; $2x+y+z=6$ gives $x=1$.
 
 **(4)** The zero row is harmless: both ranks are $3$, the number of unknowns, so the roots are unique. $z=3$, then $y=2+z=5$, then $x=1-2z=-5$.` },
+    { id: '3.5', src: "Cramer's rule", added: DEC18,
+      stem: R`Solve by Cramer's rule.`,
+      parts: [R`$\begin{cases}3x-2y=4\\5x+y=11\end{cases}$`, R`$\begin{cases}x+y+z=6\\2x-y+z=3\\x+2y-z=2\end{cases}$`],
+      hint: R`$x_i=\frac{|A_i|}{|A|}$, with column $i$ of $A$ replaced by the constants.`,
+      answer: [R`(1) $x=2$, $y=1$`, R`(2) $x=1$, $y=2$, $z=3$`],
+      sol: R`
+**(1)** $|A|=\begin{vmatrix}3&-2\\5&1\end{vmatrix}=3+10=13$. Put the constants $(4,11)$ in column 1, then in column 2:
+$$\begin{gathered}x=\frac{1}{13}\begin{vmatrix}4&-2\\11&1\end{vmatrix}=\frac{26}{13}=2\\y=\frac{1}{13}\begin{vmatrix}3&4\\5&11\end{vmatrix}=\frac{13}{13}=1\end{gathered}$$
+
+**(2)** Expanding along row 1, $|A|=\begin{vmatrix}1&1&1\\2&-1&1\\1&2&-1\end{vmatrix}=-1+3+5=7$. Then
+$$\begin{aligned}x&=\frac{1}{7}\begin{vmatrix}6&1&1\\3&-1&1\\2&2&-1\end{vmatrix}=\frac{7}{7}=1\\y&=\frac{1}{7}\begin{vmatrix}1&6&1\\2&3&1\\1&2&-1\end{vmatrix}=\frac{14}{7}=2\\z&=\frac{1}{7}\begin{vmatrix}1&1&6\\2&-1&3\\1&2&2\end{vmatrix}=\frac{21}{7}=3\end{aligned}$$
+Check: $1+2+3=6$, $2-2+3=3$ and $1+4-3=2$.` },
+    { id: '3.6', src: 'Homogeneous systems', added: DEC18,
+      stem: R`A homogeneous system $A\mathbf x=\mathbf 0$ always has the root $\mathbf 0$.`,
+      parts: [R`Find every root of $\begin{cases}x-y+2z=0\\2x+y+z=0\\3x+3z=0\end{cases}$ and its degree of freedom.`, R`For which $k$ does $\begin{cases}x+y+z=0\\x+2y+kz=0\\x+4y+k^2z=0\end{cases}$ have roots other than $\mathbf 0$? Find them.`],
+      hint: R`Row reduce the coefficient matrix alone: the constants stay $0$. Roots other than $\mathbf 0$ exist exactly when the rank is less than the number of unknowns.`,
+      answer: [R`(1) $(x,y,z)=t(-1,1,1)$ for any number $t$; degree of freedom $1$`, R`(2) $k=1$: $t(-1,0,1)$; $k=2$: $t(0,-1,1)$; any other $k$ gives only $\mathbf 0$`],
+      sol: R`
+**(1)** Row 2 $-\,2\times$ row 1 and row 3 $-\,3\times$ row 1, then row 3 $-$ row 2:
+$$\begin{pmatrix}1&-1&2\\0&3&-3\\0&0&0\end{pmatrix}$$
+The rank is $2<3$, so $z$ is free: $z=t$, then $y=t$ and $x=y-2z=-t$. The roots are $t(-1,1,1)$, and the degree of freedom is $3-2=1$.
+
+**(2)** The coefficient matrix is the transpose of a Vandermonde matrix (Part 3) with the numbers $1$, $2$ and $k$, so $|A|=(2-1)(k-1)(k-2)$. There are roots other than $\mathbf 0$ exactly when $|A|=0$: $k=1$ or $k=2$.
+
+**(3)** $k=1$: the rows reduce to $(1,1,1)$ and $(0,1,0)$, so $y=0$, $z=t$ and $x=-t$: the roots are $t(-1,0,1)$. $k=2$: they reduce to $(1,1,1)$ and $(0,1,1)$, so $z=t$, $y=-t$ and $x=0$: the roots are $t(0,-1,1)$.` },
   ],
   // Part 8: LDU decomposition (new, 14 Dec)
   u9: [

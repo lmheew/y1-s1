@@ -5,6 +5,7 @@ const NOV29 = '2026-11-29';
 const NOV30 = '2026-11-30';
 const DEC10 = '2026-12-10';
 const DEC14 = '2026-12-14';
+const DEC18 = '2026-12-18';
 
 // search tags for the practice problems (by id)
 export const tags = {
@@ -61,6 +62,21 @@ export const tags = {
   '3.4': 'row echelon form rank A rank (A|b) no roots unique roots parameters zero row',
   '9.1': 'LDU decomposition multipliers pivots L D U row echelon form determinant',
   '9.2': 'symmetric LDL^T inverse U^-1 D^-1 L^-1 L inverse reciprocals',
+  '1.33': 'trace tr sum of the diagonal tr(AB) = tr(BA) product of traces',
+  '1.34': 'inner product outer product u^T v u v^T column times row dot product trace',
+  '1.35': 'zero product AB = O BA (A + B)^2 square of a sum not commutative cancel',
+  '5.6': 'alternating skew-symmetric K^T = −K symmetric part (A + A^T)/2 diagonal zero unknowns',
+  '5.7': 'orthogonal matrix 3×3 Q^T Q = I columns length 1 perpendicular inverse transpose solve',
+  '2.13': 'big formula definition permutation sgn sign of a term even odd inversions n! number of terms',
+  '2.14': 'Sarrus rule 3×3 determinant six diagonal products check by expansion',
+  '2.15': 'values of lambda λ determinant zero factor polynomial',
+  '6.4': 'elementary matrix row operation E inverse permutation elimination product of elementary matrices',
+  '6.5': 'inverse by column operations A above I elementary column operations',
+  '7.1': 'A^2 = O square zero unknowns Cayley–Hamilton trace determinant zero',
+  '8.4': 'rotation with scaling (a −b; b a) r R_θ complex number power A^6',
+  '8.5': 'two rotations R_α R_β = R_(α+β) addition theorem powers of a rotation',
+  '3.5': "Cramer's rule determinants column replaced by the constants unique roots 2×2 3×3",
+  '3.6': 'homogeneous system Ax = 0 trivial non-trivial roots rank degree of freedom parameter k Vandermonde',
 };
 
 // Formula groups: `quiz` starts with the lesson's day label (its class numbers), which the night-before sheet matches,
@@ -92,7 +108,18 @@ export const formulas = [
     ['Transpose of a sum and of a multiple', R`(A\pm B)^T=A^T\pm B^T,\quad (kA)^T=kA^T`],
     ['Transpose of a product', R`(AB)^T=B^TA^T`],
   ] },
-  { id: 'g5', title: 'Complex matrices', quiz: 'Part 2', added: DEC14, rows: [
+  { id: 'g1f', title: 'Trace, the zero matrix and products of vectors', quiz: 'Part 1', added: DEC18, rows: [
+    ['Zero matrix', R`A+O=A,\quad AO=OA=O`],
+    ['Trace', R`\operatorname{tr}A=a_{11}+a_{22}+\cdots+a_{nn}`],
+    ['Trace of a sum and of a multiple', R`\operatorname{tr}(A+B)=\operatorname{tr}A+\operatorname{tr}B,\quad\operatorname{tr}(kA)=k\operatorname{tr}A`],
+    ['Trace of a product', R`\operatorname{tr}(AB)=\operatorname{tr}(BA)`],
+    ['Inner product', R`\mathbf u^T\mathbf v=u_1v_1+u_2v_2+\cdots+u_nv_n`],
+    ['Outer product', R`(\mathbf u\mathbf v^T)_{ij}=u_iv_j`],
+    ['Square of a sum', R`(A+B)^2=A^2+AB+BA+B^2`],
+    ['A zero product', R`AB=O\ \not\Rightarrow\ A=O\ \text{or}\ B=O`],
+    ['Powers', R`A^rA^s=A^{r+s},\quad(A^r)^s=A^{rs}`],
+  ] },
+  { id: 'g5', title: 'Complex matrices', quiz: 'Part 2', added: DEC18, rows: [
     ['Conjugate of a number', R`\overline{a+bi}=a-bi,\quad z\bar z=|z|^2`],
     ['Hermitian conjugate (A* of an m × n matrix is n × m)', R`A^*=\bar A^{\,T},\quad (A^*)_{ij}=\overline{a_{ji}}`],
     ['Its rules', R`(A^*)^*=A,\quad (A+B)^*=A^*+B^*`],
@@ -105,6 +132,14 @@ export const formulas = [
     ['Unitary matrix (complex)', R`U^*U=I,\quad U^{-1}=U^*`],
     ['Their determinants', R`|A^*|=\overline{|A|},\quad |Q|=\pm1,\quad |\det U|=1`],
     ['An orthogonal matrix keeps lengths', R`|Q\mathbf x|=|\mathbf x|`],
+    ['Alternating (skew-symmetric) matrix', R`A^T=-A\ \Rightarrow\ a_{ii}=0`],
+    ['Symmetric part plus alternating part', R`A=\frac{1}{2}(A+A^T)+\frac{1}{2}(A-A^T)`],
+  ] },
+  { id: 'g2c', title: 'The definition of the determinant', quiz: 'Part 3', added: DEC18, rows: [
+    ['The big formula', R`|A|=\sum_{\sigma}\operatorname{sgn}(\sigma)\,a_{1\sigma(1)}a_{2\sigma(2)}\cdots a_{n\sigma(n)}`],
+    ['Number of terms', R`n!\ \text{terms: }2,\ 6,\ 24,\ 120,\ \dots`],
+    ['Sign of a permutation', R`\operatorname{sgn}(\sigma)=(-1)^{\text{number of inversions}}`],
+    ['Sarrus (3 × 3 only)', R`\begin{aligned}|A|&=a_{11}a_{22}a_{33}+a_{12}a_{23}a_{31}\\&\quad+a_{13}a_{21}a_{32}-a_{13}a_{22}a_{31}\\&\quad-a_{11}a_{23}a_{32}-a_{12}a_{21}a_{33}\end{aligned}`],
   ] },
   { id: 'g2', title: 'Determinants', quiz: 'Part 3', added: DEC14, rows: [
     ['2 × 2 determinant', R`\begin{vmatrix}a&b\\c&d\end{vmatrix}=ad-bc`],
@@ -133,7 +168,7 @@ export const formulas = [
     ['Invertible', R`A^{-1}\ \text{exists}\iff|A|\ne0`],
     ['A sum', R`|A+B|\ne|A|+|B|\ \text{in general}`],
   ] },
-  { id: 'g6', title: 'Inverses', quiz: 'Part 4', added: DEC14, rows: [
+  { id: 'g6', title: 'Inverses', quiz: 'Part 4', added: DEC18, rows: [
     ['Inverse', R`AA^{-1}=A^{-1}A=I`],
     ['Inverse of a 2 × 2 matrix (ad − bc ≠ 0)', R`\begin{pmatrix}a&b\\c&d\end{pmatrix}^{-1}=\frac{1}{ad-bc}\begin{pmatrix}d&-b\\-c&a\end{pmatrix}`],
     ['Adjugate: the cofactors, transposed', R`(\operatorname{adj}A)_{ij}=C_{ji}`],
@@ -145,14 +180,18 @@ export const formulas = [
     ['Inverse of a product', R`(AB)^{-1}=B^{-1}A^{-1}`],
     ['Inverse of an inverse and of a multiple', R`(A^{-1})^{-1}=A,\quad (kA)^{-1}=\frac{1}{k}A^{-1}`],
     ['Transpose of an inverse', R`(A^T)^{-1}=(A^{-1})^T`],
+    ['Cofactor matrix and adjugate', R`\tilde A=(C_{ij}),\quad\operatorname{adj}A=\tilde A^T`],
+    ['Elementary matrices', R`E_k\cdots E_2E_1A=I\ \Rightarrow\ A^{-1}=E_k\cdots E_2E_1`],
+    ['Inverse by column operations', R`\begin{pmatrix}A\\I\end{pmatrix}\longrightarrow\begin{pmatrix}I\\A^{-1}\end{pmatrix}`],
   ] },
-  { id: 'g1e', title: 'The Cayley–Hamilton theorem', quiz: 'Part 5', added: DEC10, rows: [
+  { id: 'g1e', title: 'The Cayley–Hamilton theorem', quiz: 'Part 5', added: DEC18, rows: [
     ['Matrix polynomial', R`p(A)=a_0I+a_1A+\dots+a_mA^m`],
     ['Cayley–Hamilton, for A = (a b; c d)', R`A^2-(a+d)A+(ad-bc)I=O`],
     ['The inverse from it (ad − bc ≠ 0)', R`A^{-1}=\frac{1}{ad-bc}\big((a+d)I-A\big)`],
     ['A polynomial in A: divide by φ(x) = x² − (a+d)x + (ad − bc) and keep the remainder', R`p(x)=q(x)\varphi(x)+r(x)\ \Rightarrow\ p(A)=r(A)`],
+    ['A square that is O (2 × 2)', R`A^2=O\iff a+d=0\ \text{and}\ ad-bc=0`],
   ] },
-  { id: 'g1d', title: 'Linear transformations', quiz: 'Part 6', added: DEC14, rows: [
+  { id: 'g1d', title: 'Linear transformations', quiz: 'Part 6', added: DEC18, rows: [
     ['Linear: sums', R`T(\mathbf u+\mathbf v)=T(\mathbf u)+T(\mathbf v)`],
     ['Linear: multiples', R`T(k\mathbf u)=kT(\mathbf u)`],
     ['A linear T keeps the origin', R`T(\mathbf 0)=\mathbf 0`],
@@ -164,13 +203,18 @@ export const formulas = [
     ['Rotation through 120°', R`R_{120^\circ}=\frac{1}{2}\begin{pmatrix}-1&-\sqrt3\\\sqrt3&-1\end{pmatrix}`],
     ['Turning back', R`R_\theta^{-1}=R_{-\theta}=R_\theta^T`],
     ['First f, then g', R`[g\circ f]=[g]\,[f]`],
+    ['Rotation with scaling', R`\begin{pmatrix}a&-b\\b&a\end{pmatrix}=rR_\theta,\quad r=\sqrt{a^2+b^2}`],
+    ['Two rotations', R`R_\alpha R_\beta=R_{\alpha+\beta},\quad R_\theta^{\,n}=R_{n\theta}`],
   ] },
-  { id: 'g3', title: 'Simultaneous linear equations', quiz: 'Part 7', added: DEC14, rows: [
+  { id: 'g3', title: 'Simultaneous linear equations', quiz: 'Part 7', added: DEC18, rows: [
     ['Matrix form and augmented matrix', R`A\mathbf x=\mathbf b,\quad (A\mid\mathbf b)`],
     ['Unique roots (n unknowns)', R`\operatorname{rank}A=\operatorname{rank}(A\mid\mathbf b)=n`],
     ['Indeterminate roots, with n − rank A parameters', R`\operatorname{rank}A=\operatorname{rank}(A\mid\mathbf b)<n`],
     ['No roots', R`\operatorname{rank}A<\operatorname{rank}(A\mid\mathbf b)`],
     ['A square system', R`\text{unique roots}\iff|A|\ne0`],
+    ["Cramer's rule", R`x_i=\frac{|A_i|}{|A|}\quad(|A|\ne0)`],
+    ['Homogeneous system', R`A\mathbf x=\mathbf 0\ \text{has roots other than }\mathbf 0\iff\operatorname{rank}A<n`],
+    ['Degree of freedom', R`n-\operatorname{rank}A\ \text{parameters}`],
   ] },
   { id: 'g9', title: 'LDU decomposition', quiz: 'Part 8', added: DEC14, rows: [
     ['Diagonal inverse (no d_i = 0)', R`D^{-1}=\operatorname{diag}\big(\tfrac{1}{d_1},\dots,\tfrac{1}{d_n}\big)`],

@@ -98,7 +98,7 @@ with sync_playwright() as p:
               and page.locator('.exam.soon').count() == 0)
         # Linear Algebra has notes since 24 Nov 2026 and keeps its past papers in two groups; the Calculus final has only past papers
         check(f'{label}: the Linear Algebra and Calculus final cards say what they hold', page.locator('#exam-linear-algebra .e-stats').inner_text().replace('\n', ' ')
-              == '8 parts · 53 practice problems · 6 quizzes · 1 past midterm · 3 past finals'
+              == '8 parts · 68 practice problems · 6 quizzes · 2 mocks · 1 past midterm · 3 past finals'
               and 'Classes 35–59' in page.locator('#exam-linear-algebra .kicker').inner_text()
               and page.locator('#exam-calculus-final .e-stats').inner_text() == '3 past finals', page.locator('#exam-linear-algebra .e-stats').inner_text())
         check(f'{label}: exam picker has no sideways scroll', overflow(page) <= 0, overflow(page))
@@ -519,18 +519,20 @@ with sync_playwright() as p:
                 shot(page, f'{label}-{slug}-summary')
                 page.click('#tab-practice')
                 page.wait_for_selector('#view-practice .prob')
-                check(f'{label}: {brand} Practice has 53 problems in the eight parts, each keeping its id (1.32 in Part 5, 2.7 in Part 3)',
-                      page.locator('#view-practice .prob').count() == 53 and page.locator('#pu1 .prob').count() == 10 and page.locator('#pu2 .prob').count() == 14
+                check(f'{label}: {brand} Practice has 68 problems in the eight parts, each keeping its id (1.32 in Part 5, 2.7 in Part 3; the class posts\' 1.33, 2.13, 7.1 and 3.6)',
+                      page.locator('#view-practice .prob').count() == 68 and page.locator('#pu1 .prob').count() == 13 and page.locator('#pu2 .prob').count() == 17
                       and page.locator('#prob-1-1').count() == 1 and page.locator('#pu7 #prob-1-32').count() == 1 and page.locator('#pu2 #prob-2-7').count() == 1
-                      and page.locator('#pu3 .prob').count() == 4 and page.locator('#prob-1-6').count() == 0
+                      and page.locator('#pu1 #prob-1-33').count() == 1 and page.locator('#pu2 #prob-2-13').count() == 1 and page.locator('#pu7 #prob-7-1').count() == 1
+                      and page.locator('#pu3 #prob-3-6').count() == 1 and page.locator('#pu3 .prob').count() == 6 and page.locator('#prob-1-6').count() == 0
                       and page.locator('.uring-no').all_inner_texts() == ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8'])
                 page.click('#tab-formulas')
                 page.wait_for_selector('#view-formulas .frow')
-                kick = {g: page.locator(f'#fg-{g} .kicker').inner_text() for g in ('g1', 'g1b', 'g5', 'g2', 'g2b', 'g6', 'g1e', 'g1d', 'g3', 'g9')}
+                kick = {g: page.locator(f'#fg-{g} .kicker').inner_text() for g in ('g1', 'g1b', 'g1f', 'g5', 'g2c', 'g2', 'g2b', 'g6', 'g1e', 'g1d', 'g3', 'g9')}
                 check(f'{label}: {brand} Formulas has its groups by part, labelled with the part', page.locator('#fg-g1 .frow').count() == 9
-                      and page.locator('#fg-g1b .frow').count() == 11 and page.locator('#fg-g5 .frow').count() == 12 and page.locator('#fg-g2 .frow').count() == 13
-                      and page.locator('#fg-g9 .frow').count() == 8 and kick == {'g1': 'Part 1', 'g1b': 'Part 1', 'g5': 'Part 2', 'g2': 'Part 3', 'g2b': 'Part 3',
-                      'g6': 'Part 4', 'g1e': 'Part 5', 'g1d': 'Part 6', 'g3': 'Part 7', 'g9': 'Part 8'}, kick)
+                      and page.locator('#fg-g1b .frow').count() == 11 and page.locator('#fg-g1f .frow').count() == 9 and page.locator('#fg-g5 .frow').count() == 14
+                      and page.locator('#fg-g2c .frow').count() == 4 and page.locator('#fg-g2 .frow').count() == 13
+                      and page.locator('#fg-g9 .frow').count() == 8 and kick == {'g1': 'Part 1', 'g1b': 'Part 1', 'g1f': 'Part 1', 'g5': 'Part 2', 'g2c': 'Part 3',
+                      'g2': 'Part 3', 'g2b': 'Part 3', 'g6': 'Part 4', 'g1e': 'Part 5', 'g1d': 'Part 6', 'g3': 'Part 7', 'g9': 'Part 8'}, kick)
                 # Quiz 11 (27 Nov) covers Classes 35 and 36 of the block: its own label (quizDays), the in-class sheet locked, the
                 # follow-ups open, and no points on any of its sheets (the paper prints none)
                 page.click('#tab-quizzes')
@@ -548,9 +550,15 @@ with sync_playwright() as p:
             if not notes:
                 check(f'{label}: {brand} opens on Exams', page.locator('#view-exams').is_visible() and page.locator('.brand small').inner_text() == brand)
             segs = {g: [b.inner_text().strip() for b in page.locator(f'#{g} .seg-btn').all()] for g in groups}
-            check(f'{label}: {brand} Exams has its past papers in their groups, locked, and no mocks yet', segs == groups and page.locator('#view-exams .sheet.lock').count() == len(papers)
-                  and page.locator('#view-exams .rq').count() == 0 and page.locator('#mocks .soon-box').count() == (1 if notes else 0)
-                  and page.locator('#view-exams .night-link').count() == (1 if notes else 0), segs)
+            # Linear Algebra has two mock Christmas exams (18 Dec 2026), six questions each, whose sheets keep the calculator on
+            # (data-calc: one is provided at that exam); the Calculus final has no mocks section
+            mock_segs = [b.inner_text().strip() for b in page.locator('#mocks .seg-btn').all()]
+            check(f'{label}: {brand} Exams has its past papers in their groups, locked, and ' + ('two mock Christmas exams that keep the calculator on' if notes else 'no mocks'),
+                  segs == groups and page.locator('#view-exams .sheet.lock').count() == len(papers)
+                  and page.locator('#view-exams .rq').count() == (12 if notes else 0) and page.locator('#mocks .soon-box').count() == 0
+                  and mock_segs == (['Mock 1', 'Mock 2'] if notes else []) and page.locator('#mocks .sheet.mock[data-calc]').count() == (2 if notes else 0)
+                  and (not notes or page.locator('#mocks h2').inner_text() == 'Mock Christmas exams')
+                  and page.locator('#view-exams .night-link').count() == (1 if notes else 0), (segs, mock_segs))
             check(f'{label}: {brand} Exams lists the five Math exams', page.locator('#view-exams .up-item').count() == 5)
             check(f'{label}: {brand} Exams has no sideways scroll', overflow(page) <= 0, overflow(page))
             shot(page, f'{label}-{slug}-exams')

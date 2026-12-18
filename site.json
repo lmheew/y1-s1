@@ -60,6 +60,20 @@
   ],
   "news": [
     {
+      "date": "2026-12-18",
+      "subject": "math",
+      "link": "linear-algebra-app/",
+      "title": "Study app: one colour, and a Christmas exam",
+      "text": "The Linear Algebra study app has Module 1's indigo on every page, and a Christmas exam under Quizzes (New quiz): ten questions for 60 minutes, of the kinds Quizzes 11–16 asked, with Cramer's rule and two of the class posts' topics, typed and marked. Modules 1–6 have the new topics as rules too."
+    },
+    {
+      "date": "2026-12-18",
+      "subject": "math",
+      "link": "math/linear-algebra/#exams",
+      "title": "Linear Algebra: mock Christmas exams, and every class topic",
+      "text": "The Linear Algebra page has two mock Christmas exams in the quizzes' style (60 minutes, 100 points, worked answers; the site's calculator stays on during them, as a calculator is provided on 25 Dec). Its parts now cover every topic of the class posts: the trace, the zero matrix and outer products, alternating matrices, the definition of the determinant by permutations and Sarrus' rule, elementary matrices and inverses by column operations, A² = O, rotation with scaling, Cramer's rule, and homogeneous systems with the degree of freedom. 15 new practice problems, every answer checked."
+    },
+    {
       "date": "2026-12-17",
       "subject": "math",
       "link": "math/linear-algebra/#quizzes",

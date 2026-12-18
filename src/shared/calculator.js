@@ -731,9 +731,10 @@
       btn._t = setTimeout(() => btn.classList.remove('pressed'), 110);
     }, true);
 
-    // calculator-free like the real quizzes: off while any quiz timer runs (page.js sends "quiztimer")
+    // calculator-free like the real quizzes: off while any quiz timer runs (page.js sends "quiztimer"), except the
+    // timer of a sheet marked data-calc (the Linear Algebra mock Christmas exams: a calculator is provided at that exam)
     function syncTimers() {
-      off = Boolean(document.querySelector('.timer.running'));
+      off = [...document.querySelectorAll('.timer.running')].some((t) => !t.closest('[data-calc]'));
       fab.classList.toggle('off', off);
       fab.setAttribute('aria-disabled', String(off));
       if (off) { disarm(); closePanel(); }
