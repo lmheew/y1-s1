@@ -62,16 +62,30 @@
     {
       "date": "2026-12-18",
       "subject": "math",
+      "link": "math/linear-algebra/#exams",
+      "title": "Linear Algebra: last year's Christmas exam, and mocks in its layout",
+      "text": "Last year's Christmas exam (AY2025) is under Past midterms, locked with the same password, with worked answers. It is laid out like the AY2024 one: [1] four matrices (true or false, products, conjugates, determinants, inverses), [2] a linear map from two points and a rotation, [3] four equations with parameters, [4] a 4 × 4 and a patterned determinant. Mocks 1 and 2 now follow that layout, with new numbers and worked answers, and the parts count it among the past papers that ask each topic."
+    },
+    {
+      "date": "2026-12-18",
+      "subject": "math",
       "link": "linear-algebra-app/",
-      "title": "Study app: one colour, and a Christmas exam",
-      "text": "The Linear Algebra study app has Module 1's indigo on every page, and a Christmas exam under Quizzes (New quiz): ten questions for 60 minutes, of the kinds Quizzes 11–16 asked, with Cramer's rule and two of the class posts' topics, typed and marked. Modules 1–6 have the new topics as rules too."
+      "title": "Study app: Christmas exams in last year's layout",
+      "text": "In the Linear Algebra study app, the Christmas exam of Exam-style practice and the Christmas exam template under Quizzes now make new papers laid out like the last two Christmas exams: four problems, the first with true or false, every product, the conjugates, the determinants and the inverses of four matrices. Typed answers can be sums with a root, such as (5 - √3)/2. Core 20% counts last year's paper too."
+    },
+    {
+      "date": "2026-12-18",
+      "subject": "math",
+      "link": "linear-algebra-app/",
+      "title": "Study app: one colour, and a review of Quizzes 11–16",
+      "text": "The Linear Algebra study app has Module 1's indigo on every page, and Modules 1–6 have the class posts' topics as rules. Quizzes (New quiz) has a review of Quizzes 11–16: ten questions of the kinds they asked, with Cramer's rule and two of the class posts' topics, typed and marked."
     },
     {
       "date": "2026-12-18",
       "subject": "math",
       "link": "math/linear-algebra/#exams",
-      "title": "Linear Algebra: mock Christmas exams, and every class topic",
-      "text": "The Linear Algebra page has two mock Christmas exams in the quizzes' style (60 minutes, 100 points, worked answers; the site's calculator stays on during them, as a calculator is provided on 25 Dec). Its parts now cover every topic of the class posts: the trace, the zero matrix and outer products, alternating matrices, the definition of the determinant by permutations and Sarrus' rule, elementary matrices and inverses by column operations, A² = O, rotation with scaling, Cramer's rule, and homogeneous systems with the degree of freedom. 15 new practice problems, every answer checked."
+      "title": "Linear Algebra: every class topic, and quiz-style mocks",
+      "text": "The Linear Algebra page has two mock exams in the quizzes' style (now Mocks 3 and 4: 60 minutes, 100 points, worked answers; the site's calculator stays on during them, as a calculator is provided on 25 Dec). Its parts now cover every topic of the class posts: the trace, the zero matrix and outer products, alternating matrices, the definition of the determinant by permutations and Sarrus' rule, elementary matrices and inverses by column operations, A² = O, rotation with scaling, Cramer's rule, and homogeneous systems with the degree of freedom. 15 new practice problems, every answer checked."
     },
     {
       "date": "2026-12-17",

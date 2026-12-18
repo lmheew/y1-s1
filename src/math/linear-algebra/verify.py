@@ -2260,9 +2260,129 @@ def on_mock(mid, lab, what, t):
     check(f"{mid} {lab}: {what} is on the sheet", t in mtext(mid, lab), t)
 def ztex(A):   # a complex matrix (Python complex with whole parts) as the sheets write it
     return ctex(A)
-check("mocks: two, 60 minutes and 100 points each", [m['id'] for m in PAGE['mocks']] == ['lx1', 'lx2']
-      and all(m['minutes'] == 60 and sum(sum(q['pts']) for q in m['qs']) == 100 for m in PAGE['mocks']))
-# ---- Mock 1 ----
+# ---- Mocks 1 and 2 (lx3, lx4): laid out like the last two Christmas exams ----
+def ay_paper(mid, mats, cxname, tf, prods, dets, invs, sq_names):
+    """[1] of an AY-layout mock: the sizes give exactly the products named, the true-or-false answers of the complex 2x2,
+    every determinant and every inverse (exact, complex too)"""
+    defined = sorted(x + y for x in mats for y in mats if x != y and len(mats[x][0]) == len(mats[y]))
+    X = mats[cxname]
+    reg, herm, unit = zdet(X) != Z(), zeq(zH(X), X), zeq(zmul(zH(X), X), zeye(2))
+    ok = defined == sorted(prods) and (reg, herm, unit) == tf
+    ok = ok and all(zeq(zmul(mats[n[0]], mats[n[1]]), P) for n, P in prods.items())
+    ok = ok and all(zdet(mats[n]) == zc(d) for n, d in dets.items()) and sorted(dets) == sorted(sq_names)
+    ok = ok and all(zeq(zmul(mats[n], Ai), zeye(len(Ai))) and zeq(zmul(Ai, mats[n]), zeye(len(Ai))) for n, Ai in invs.items())
+    ok = ok and all((n in invs) == (zdet(mats[n]) != Z()) for n in sq_names)
+    return ok
+q3 = ['lx3', 'lx4']
+check("mocks: four, Mocks 1 and 2 in the AY layout first, then the two in the quizzes' style; 60 minutes and 100 points each",
+      [m['id'] for m in PAGE['mocks']] == ['lx3', 'lx4', 'lx1', 'lx2'] and all(m['minutes'] == 60 and sum(sum(q['pts']) for q in m['qs']) == 100 for m in PAGE['mocks'])
+      and all([q['label'] for q in MOCK[m].values()] == ['[1]', '[2]', '[3]', '[4]'] and [q['pts'] for q in MOCK[m].values()] == [[2, 2, 2, 8, 6, 8, 9], [5, 7, 6, 6], [20], [10, 9]] for m in q3)
+      and all(MOCK[m]['[1]']['labels'] == ['1a', '1b', '1c', '2', '3', '4', '5'] for m in q3))
+# Mock 1 [1]
+A1 = [[1, -2, 3], [0, 2, -1]]; B1 = [[2, 1 + 1j], [1 - 1j, -1]]; C1 = [[2, -1, 1], [-1, 0, -1], [1, -1, 1]]
+D1 = [[2, -1, 0, 3], [1, 4, -2, 1], [-3, 2, 5, 0], [3, 12, -6, 3]]
+Binv1 = zscale(Fr(1, 4), [[1, 1 + 1j], [1 - 1j, -2]]); Cinv1 = [[1, 0, -1], [0, -1, -1], [-1, -1, 1]]
+check("lx3 [1]: B regular, Hermitian, not unitary (B*B = B^2 = (6, 1+i; 1-i, 3)); only BA and AC; |B| = -4, |C| = -1, |D| = 0; B^-1, C^-1",
+      ay_paper('lx3', {'A': A1, 'B': B1, 'C': C1, 'D': D1}, 'B', (True, True, False),
+               {'BA': [[2, -2 + 2j, 5 - 1j], [1 - 1j, -4 + 2j, 4 - 3j]], 'AC': [[7, -4, 6], [-3, 1, -3]]},
+               {'B': -4, 'C': -1, 'D': 0}, {'B': Binv1, 'C': Cinv1}, ['B', 'C', 'D'])
+      and zeq(zmul(zH(B1), B1), [[6, 1 + 1j], [1 - 1j, 3]]) and zeq(zH(M(C1)), M(C1))
+      and all(D1[3][k] == 3 * D1[1][k] for k in range(4)) and zdet([[2, -1], [1, -1]]) == zc(-1) and zdet([[-1, 1], [-1, 1]]) == Z()
+      and [[cofac(M(C1), i, j) for j in range(3)] for i in range(3)] == M([[-1, 0, 1], [0, 1, 1], [1, 1, -1]])
+      and 2 * -1 - (1 + 1j) * (1 - 1j) == -4 and (2, -4 + 2 * (1 + 1j), 6 - (1 + 1j)) == (2, -2 + 2j, 5 - 1j) and (2 + 2 + 3, -1 + 0 - 3, 1 + 2 + 3) == (7, -4, 6))
+for t_ in (tex(M(A1)), ctex(B1), tex(M(C1)), tex(M(D1)), ctex([[2, -2 + 2j, 5 - 1j], [1 - 1j, -4 + 2j, 4 - 3j]]), tex(M([[7, -4, 6], [-3, 1, -3]])),
+           tex(T(M(A1))), tex(T(M(D1))), ctex([[6, 1 + 1j], [1 - 1j, 3]]), r'\frac{1}{4}' + ctex([[1, 1 + 1j], [1 - 1j, -2]]), tex(M(Cinv1)),
+           r'\begin{pmatrix}-1&-(1+i)\\-(1-i)&2\end{pmatrix}', r'\begin{vmatrix}-1&1\\-1&1\end{vmatrix}', r'\begin{vmatrix}2&-1\\1&-1\end{vmatrix}'):
+    on_mock('lx3', '[1]', 'a matrix', t_)
+checked.add('lx3[1]')
+# Mock 1 [2]
+Af = M([[1, -2], [2, -1]]); Mm, Mp = M([[1, 3], [2, 1]]), M([[-3, 1], [0, 5]])
+c45 = 2 ** 0.5 / 2
+x2, y2 = c45 * 4 - c45 * 5, c45 * 4 + c45 * 5
+check("lx3 [2]: f(P) = (-3, 0), f(Q) = (1, 5); area 5/2; M^-1, A = M'M^-1; |A| = 3, A^-1, S = (2, -1); S'' = (-√2/2, 9√2/2) by 45 degrees, length kept",
+      mul(Af, col(1, 2)) == col(-3, 0) and mul(Af, col(3, 1)) == col(1, 5) and Fr(abs(1 * 1 - 3 * 2), 2) == Fr(5, 2)
+      and inv(Mm) == scale(Fr(1, 5), M([[-1, 3], [2, -1]])) and mul(Mp, M([[-1, 3], [2, -1]])) == M([[5, -10], [10, -5]]) and scale(Fr(1, 5), M([[5, -10], [10, -5]])) == Af
+      and det_leibniz(Af) == 3 and inv(Af) == scale(Fr(1, 3), M([[-1, 2], [-2, 1]])) and mul(inv(Af), col(4, 5)) == col(2, -1)
+      and abs(x2 + 2 ** 0.5 / 2) < 1e-12 and abs(y2 - 9 * 2 ** 0.5 / 2) < 1e-12 and abs(x2 ** 2 + y2 ** 2 - 41) < 1e-9 and Fr(1, 2) + Fr(81, 2) == 41)
+for t_ in (tex(Mm), r'\frac{1}{5}' + tex(M([[-1, 3], [2, -1]])), r'\frac{1}{5}' + tex(Mp) + tex(M([[-1, 3], [2, -1]])), r'\frac{1}{5}' + tex(M([[5, -10], [10, -5]])),
+           tex(Af), r'\frac{1}{3}' + tex(M([[-1, 2], [-2, 1]])), tex(col(4, 5)), tex(col(2, -1)), r'-\frac{\sqrt2}{2}', r'\frac{9\sqrt2}{2}', r'\frac{\sqrt2}{2}\begin{pmatrix}1&-1\\1&1\end{pmatrix}'):
+    on_mock('lx3', '[2]', 'a matrix or value', t_)
+checked.add('lx3[2]')
+# Mock 1 [3]
+Aug = M([[1, 1, 0, 0, -6], [2, 0, -2, 4, -4], [1, -1, -2, 4, 2], [-2, -1, 1, -2, 8]])
+r1 = Aug[0]; rows = [[a - 2 * b for a, b in zip(Aug[1], r1)], [a - b for a, b in zip(Aug[2], r1)], [a + 2 * b for a, b in zip(Aug[3], r1)]]
+base = M([[0, 1, 1, -2, -4]])[0]
+check("lx3 [3]: rank 2 for both; the printed rows; multiples of (0, 1, 1, -2 | -4); R1 - it = (1, 0, -1, 2 | -2); the roots solve all four",
+      rank([r[:4] for r in Aug]) == 2 and rank(Aug) == 2 and rows == M([[0, -2, -2, 4, 8], [0, -2, -2, 4, 8], [0, 1, 1, -2, -4]])
+      and rows[0] == [-2 * x for x in base] and rows[1] == [-2 * x for x in base] and rows[2] == base and [a - b for a, b in zip(r1, base)] == M([[1, 0, -1, 2, -2]])[0]
+      and all(all(sum(Aug[i][k] * x[k] for k in range(4)) == Aug[i][4] for i in range(4)) for s, t in ((0, 0), (1, 2), (Fr(-3, 2), Fr(5, 7))) for x in [[-2 + s - 2 * t, -4 - s + 2 * t, s, t]]))
+on_mock('lx3', '[3]', 'the system', r'\begin{cases}x_1+x_2=-6\\2x_1-2x_3+4x_4=-4\\x_1-x_2-2x_3+4x_4=2\\-2x_1-x_2+x_3-2x_4=8\end{cases}')
+checked.add('lx3[3]')
+# Mock 1 [4]
+M41 = M([[-3, -2, 4, 1], [0, 2, -1, 0], [2, -3, -2, 0], [-1, 3, -2, -3]])
+cyc = lambda a, b: M([[a if i == j else b if abs(i - j) in (1, 5) else 0 for j in range(6)] for i in range(6)])
+Kb, Lb = M([[1, 2, 0], [2, 1, 2], [0, 2, 1]]), M([[0, 0, 2], [0, 0, 0], [2, 0, 0]])
+check("lx3 [4]: (1) -36 along column 4 (minors 9 and 9); (2) the cyclic 6x6 with 1 and 2 is (X Y; Y X), |X+Y| = 5, |X-Y| = -27, -135",
+      det_leibniz(M41) == -36 and det_leibniz(M([[0, 2, -1], [2, -3, -2], [-1, 3, -2]])) == 9 and det_leibniz(M([[-3, -2, 4], [0, 2, -1], [2, -3, -2]])) == 9
+      and [M41[k][3] for k in range(4)].count(0) == 2 and -9 - 27 == -36
+      and [r[:3] for r in cyc(1, 2)[:3]] == Kb and [r[3:] for r in cyc(1, 2)[:3]] == Lb and [r[3:] for r in cyc(1, 2)[3:]] == Kb and [r[:3] for r in cyc(1, 2)[3:]] == Lb
+      and det_leibniz(add(Kb, Lb)) == 5 and det_leibniz(sub(Kb, Lb)) == -27 and det_leibniz(cyc(1, 2)) == -135)
+for t_ in (vtex_(M41), vtex_(cyc(1, 2)), tex(Kb), tex(Lb), vtex_(add(Kb, Lb)), vtex_(sub(Kb, Lb)), vtex_(M([[0, 2, -1], [2, -3, -2], [-1, 3, -2]])), vtex_(M([[-3, -2, 4], [0, 2, -1], [2, -3, -2]]))):
+    on_mock('lx3', '[4]', 'a determinant', t_)
+checked.add('lx3[4]')
+# Mock 2 [1]
+A2 = [[-1, -1, -3], [0, 1, 1], [2, -2, 0]]; B2 = [[1, 2 - 1j, -1, 3], [0, 4, 0, -2], [-2, 1, 2, 3 + 1j], [3, -1, -3, 1]]
+C2 = [[0, 1j], [1j, 0]]; D2 = [[2, -1], [-3, 1], [1, 4]]
+Ainv2 = zscale(Fr(1, 2), [[2, 6, 2], [2, 6, 1], [-2, -4, -1]]); Cinv2 = [[0, -1j], [-1j, 0]]
+check("lx4 [1]: C regular, not Hermitian, unitary; only AD and DC; |A| = 2, |B| = 0 (column 3 = -column 1), |C| = 1; A^-1, C^-1 = C*",
+      ay_paper('lx4', {'A': A2, 'B': B2, 'C': C2, 'D': D2}, 'C', (True, False, True),
+               {'AD': [[-2, -12], [-2, 5], [10, -4]], 'DC': [[-1j, 2j], [1j, -3j], [4j, 1j]]},
+               {'A': 2, 'B': 0, 'C': 1}, {'A': Ainv2, 'C': Cinv2}, ['A', 'B', 'C'])
+      and zeq(zH(C2), Cinv2) and all(B2[k][2] == -B2[k][0] for k in range(4))
+      and zeq(zH(B2), [[1, 0, -2, 3], [2 + 1j, 4, 1, -1], [-1, 0, 2, -3], [3, -2, 3 - 1j, 1]])
+      and [[cofac(M(A2), i, j) for j in range(3)] for i in range(3)] == M([[2, 2, -2], [6, 6, -4], [2, 1, -1]])
+      and det_leibniz(M([[-1, -3], [2, 0]])) == 6 and det_leibniz(M([[-1, -1], [2, -2]])) == 4 and (-2 + 3 - 3, 1 - 1 - 12) == (-2, -12))
+for t_ in (tex(M(A2)), ctex(B2), ctex(C2), tex(M(D2)), tex(M([[-2, -12], [-2, 5], [10, -4]])), ctex([[-1j, 2j], [1j, -3j], [4j, 1j]]),
+           tex(T(M(A2))), ctex([[1, 0, -2, 3], [2 + 1j, 4, 1, -1], [-1, 0, 2, -3], [3, -2, 3 - 1j, 1]]), ctex(Cinv2), tex(T(M(D2))),
+           r'\frac{1}{2}' + tex(M([[2, 6, 2], [2, 6, 1], [-2, -4, -1]])), r'\begin{vmatrix}-1&-3\\2&0\end{vmatrix}', r'\begin{vmatrix}-1&-1\\2&-2\end{vmatrix}'):
+    on_mock('lx4', '[1]', 'a matrix', t_)
+checked.add('lx4[1]')
+# Mock 2 [2]
+Af2 = M([[1, 2], [-1, 1]]); Mm2, Mp2 = M([[2, 1], [-1, 3]]), M([[0, 7], [-3, 2]])
+c30, s30 = 3 ** 0.5 / 2, 0.5
+x4, y4 = c30 * -1 - s30 * 4, s30 * -1 + c30 * 4
+check("lx4 [2]: f(P) = (0, -3), f(Q) = (7, 2); R = P + Q = (3, 2), R' = (7, -1); A = M'M^-1; S = (-3, 1); S'' = ((-4 - √3)/2, (-1 + 4√3)/2), length kept",
+      mul(Af2, col(2, -1)) == col(0, -3) and mul(Af2, col(1, 3)) == col(7, 2) and mul(Af2, col(3, 2)) == col(7, -1)
+      and inv(Mm2) == scale(Fr(1, 7), M([[3, -1], [1, 2]])) and mul(Mp2, M([[3, -1], [1, 2]])) == M([[7, 14], [-7, 7]]) and scale(Fr(1, 7), M([[7, 14], [-7, 7]])) == Af2
+      and det_leibniz(Af2) == 3 and inv(Af2) == scale(Fr(1, 3), M([[1, -2], [1, 1]])) and mul(inv(Af2), col(-1, 4)) == col(-3, 1)
+      and abs(x4 - (-4 - 3 ** 0.5) / 2) < 1e-12 and abs(y4 - (-1 + 4 * 3 ** 0.5) / 2) < 1e-12 and abs(x4 ** 2 + y4 ** 2 - 17) < 1e-9)
+for t_ in (tex(Mm2), r'\frac{1}{7}' + tex(M([[3, -1], [1, 2]])), r'\frac{1}{7}' + tex(Mp2) + tex(M([[3, -1], [1, 2]])), r'\frac{1}{7}' + tex(M([[7, 14], [-7, 7]])),
+           tex(Af2), r'\frac{1}{3}' + tex(M([[1, -2], [1, 1]])), tex(col(-1, 4)), tex(col(-3, 1)), r'\frac{-4-\sqrt3}{2}', r'\frac{-1+4\sqrt3}{2}', "R'(7,-1)"):
+    on_mock('lx4', '[2]', 'a matrix or value', t_)
+checked.add('lx4[2]')
+# Mock 2 [3]
+Aug2 = M([[1, 1, 2, -5, 4], [1, -2, -2, 2, 2], [2, -1, 1, -4, 5], [-1, -2, 0, 4, -8]])
+r1 = Aug2[0]; rows = [[a - b for a, b in zip(Aug2[1], r1)], [a - 2 * b for a, b in zip(Aug2[2], r1)], [a + b for a, b in zip(Aug2[3], r1)]]
+piv = [-x for x in rows[2]]; q_ = M([[0, 0, 1, -1, -1]])[0]
+check("lx4 [3]: the printed rows; the pivot row (0, 1, -2, 1 | 4); 3 times it gives multiples of (0, 0, 1, -1 | -1); rank 3; the reduced rows; the roots solve all four",
+      rows == M([[0, -3, -4, 7, -2], [0, -3, -3, 6, -3], [0, -1, 2, -1, -4]]) and piv == M([[0, 1, -2, 1, 4]])[0]
+      and [a + 3 * b for a, b in zip(rows[0], piv)] == [-10 * x for x in q_] and [a + 3 * b for a, b in zip(rows[1], piv)] == [-9 * x for x in q_]
+      and rank([r[:4] for r in Aug2]) == 3 and rank(Aug2) == 3
+      and [a + 2 * b for a, b in zip(piv, q_)] == M([[0, 1, 0, -1, 2]])[0] and [a - b - 2 * c for a, b, c in zip(r1, M([[0, 1, 0, -1, 2]])[0], q_)] == M([[1, 0, 0, -2, 4]])[0]
+      and all(all(sum(Aug2[i][k] * x[k] for k in range(4)) == Aug2[i][4] for i in range(4)) for t in (0, 1, Fr(-5, 3)) for x in [[4 + 2 * t, 2 + t, -1 + t, t]]))
+on_mock('lx4', '[3]', 'the system', r'\begin{cases}x_1+x_2+2x_3-5x_4=4\\x_1-2x_2-2x_3+2x_4=2\\2x_1-x_2+x_3-4x_4=5\\-x_1-2x_2+4x_4=-8\end{cases}')
+checked.add('lx4[3]')
+# Mock 2 [4]
+M42 = M([[0, 0, 2, 2], [-3, 0, -2, 0], [-1, 4, 1, -1], [1, -1, 3, -2]])
+sqm = lambda n: M([[min(i, j) ** 2 for j in range(1, n + 1)] for i in range(1, n + 1)])
+check("lx4 [4]: (1) 120 along row 1 (minors 27 and -33); (2) D_n = 1·3·5···(2n-1) for n = 1..8, the row steps, D_5 = 945",
+      det_leibniz(M42) == 120 and det_leibniz(M([[-3, 0, 0], [-1, 4, -1], [1, -1, -2]])) == 27 and det_leibniz(M([[-3, 0, -2], [-1, 4, 1], [1, -1, 3]])) == -33
+      and 2 * 27 - 2 * -33 == 120 and all(det_leibniz(sqm(n)) == math.prod(2 * k - 1 for k in range(1, n + 1)) for n in range(1, 7))
+      and all(i * i - (i - 1) ** 2 == 2 * i - 1 for i in range(1, 30)) and math.prod(2 * k - 1 for k in range(1, 6)) == 945)
+for t_ in (vtex_(M42), vtex_(M([[-3, 0, 0], [-1, 4, -1], [1, -1, -2]])), vtex_(M([[-3, 0, -2], [-1, 4, 1], [1, -1, 3]]))):
+    on_mock('lx4', '[4]', 'a determinant', t_)
+checked.add('lx4[4]')
+# ---- Mock 3 (lx1, in the quizzes' style) ----
 A1, B1, C1 = M([[1, -2, 0], [3, 1, -1]]), M([[2, 1], [0, -1], [1, 3]]), M([[1, 2], [-1, 0]])
 check("lx1 [1]: sizes, the defined products AB, BA, BC, CA and C^2, AB, BA, B^T - 2A and both traces 1",
       defined_products({'A': A1, 'B': B1, 'C': C1}) == sorted(['AB', 'BA', 'BC', 'CA', 'CC'])
@@ -2328,7 +2448,7 @@ check("lx1 [6]: the printed sweeping-out steps, roots (4 - 5t, -1 + 3t, t) with 
 for t_ in (atex(step1, 3), atex(step2, 3)):
     on_mock('lx1', '[6]', 'an augmented matrix', t_)
 checked.add('lx1[6]')
-# ---- Mock 2 ----
+# ---- Mock 4 (lx2, in the quizzes' style) ----
 u2, v2 = col(1, -2, 2), col(3, 0, -1)
 A21 = M([[2, 1, 0], [-1, 3, 4], [0, 2, -2]])
 C21 = M([[1, 4], [0, 3]])

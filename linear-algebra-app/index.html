@@ -1996,7 +1996,7 @@ C.m1.types = [
     { title: 'Which products exist: the size rule',
       line: String.raw`Write every size first. An $m\times n$ times an $n\times p$ exists only when the inner numbers match, and it is $m\times p$.`,
       formula: String.raw`(m\times n)(n\times p) = m\times p`,
-      why: '3 of the 4 past papers ask for the products of given matrices of different sizes (the AY2024 Christmas exam: every product that exists), and so did Quiz 11.', to: 'type-1' },
+      why: '4 of the 5 past papers ask for the products of given matrices of different sizes (the AY2024 and AY2025 Christmas exams: every product of two different ones that exists), and so did Quiz 11.', to: 'type-1' },
     { title: 'The row–column rule, and AB ≠ BA',
       line: String.raw`Entry $(i, j)$ of $AB$ is row $i$ of $A$ times column $j$ of $B$. The order matters.`,
       formula: String.raw`(AB)_{ij} = \sum_{k} a_{ik}b_{kj},\qquad AB \ne BA\ \text{in general}`,
@@ -2004,11 +2004,11 @@ C.m1.types = [
     { title: 'Transposes, and the transpose of a product',
       line: String.raw`Rows become columns; a product's transpose reverses the order.`,
       formula: String.raw`(A^{T})_{ij} = a_{ji},\qquad (AB)^{T} = B^{T}A^{T}`,
-      why: 'Products with a transpose, such as PᵀP, are in 2 of the 4 past papers; Quiz 11 asked a transpose and a combination of two matrices.', to: 'rule-3' },
+      why: 'Products with a transpose, such as PᵀP, are in 2 of the 5 past papers; Quiz 11 asked a transpose and a combination of two matrices.', to: 'rule-3' },
     { title: 'Scalar triple product and volume',
       line: String.raw`Three vectors in the rows of a $3\times3$: the absolute value of its determinant is the volume, and $0$ means coplanar.`,
       formula: String.raw`\mathbf a\cdot(\mathbf b\times\mathbf c) = \begin{vmatrix} a_1 & a_2 & a_3\\ b_1 & b_2 & b_3\\ c_1 & c_2 & c_3\end{vmatrix},\qquad V = \bigl|\mathbf a\cdot(\mathbf b\times\mathbf c)\bigr|`,
-      why: 'Quiz 11 asked a volume; none of the 4 past papers did.', to: 'type-7' }
+      why: 'Quiz 11 asked a volume; none of the 5 past papers did.', to: 'type-7' }
   ];
   LA.CONTENT.m1.shortcuts = [
     { title: 'Write the sizes first',
@@ -2447,11 +2447,11 @@ C.m2.types = [
     { title: 'The Hermitian conjugate A*',
       line: String.raw`Conjugate every entry and transpose, in either order. A product's conjugate transpose reverses the order.`,
       formula: String.raw`A^{*} = \bar A^{T},\qquad (A^{*})_{ij} = \overline{a_{ji}},\qquad (AB)^{*} = B^{*}A^{*}`,
-      why: '3 of the 4 past papers ask for Hermitian conjugates or products like P*P (the AY2024 Christmas exam: A* of four matrices), and so did Quiz 12.', to: 'type-1' },
+      why: '4 of the 5 past papers ask for Hermitian conjugates or products like P*P (the AY2024 and AY2025 Christmas exams: A* of four matrices), and so did Quiz 12.', to: 'type-1' },
     { title: 'Unitary and orthogonal',
       line: String.raw`$U^{*}U = I$: the columns are orthonormal and $U^{-1} = U^{*}$. A real one is orthogonal: $A^{T}A = I$.`,
       formula: String.raw`U^{*}U = I \iff U^{-1} = U^{*},\qquad A^{T}A = I\ \ (A\ \text{real})`,
-      why: '3 of the 4 past papers ask whether a matrix is orthogonal or unitary (to prove, or true or false), and Quiz 12 asked the unknowns of an orthogonal matrix.', to: 'type-3' },
+      why: '4 of the 5 past papers ask whether a matrix is orthogonal or unitary (to prove, or true or false: the AY2025 Christmas exam asks it of a complex 2×2, with regular and Hermitian), and Quiz 12 asked the unknowns of an orthogonal matrix.', to: 'type-3' },
     { title: 'Unknowns that make a matrix Hermitian',
       line: String.raw`$H^{*} = H$: the diagonal is real, and each mirror pair are conjugates (real parts equal, imaginary parts opposite).`,
       formula: String.raw`h_{ii} \in \mathbb R,\qquad h_{ji} = \overline{h_{ij}}`,
@@ -2843,7 +2843,7 @@ C.m3.types = [
     { title: 'An inverse on the correct side',
       line: String.raw`Multiply by $A^{-1}$ on the side where $A$ stands; inverting a product reverses it.`,
       formula: String.raw`AX = B \Rightarrow X = A^{-1}B,\qquad XA = B \Rightarrow X = BA^{-1},\qquad (AB)^{-1} = B^{-1}A^{-1}`,
-      why: 'Every linear map from the images of points needs A = M′M⁻¹, an inverse on the right: Quiz 12 and 2 of the 4 past papers.', to: 'type-4' },
+      why: 'Every linear map from the images of points needs A = M′M⁻¹, an inverse on the right: Quiz 12 and 3 of the 5 past papers.', to: 'type-4' },
     { title: 'A 3×3 inverse by hand',
       line: String.raw`Row-reduce $[A\,|\,I]$ until the left half is $I$; a zero row on the left means there is no inverse.`,
       formula: String.raw`[\,A\,|\,I\,] \longrightarrow [\,I\,|\,A^{-1}\,]`,
@@ -2851,7 +2851,7 @@ C.m3.types = [
     { title: 'Cayley–Hamilton for a 2×2',
       line: String.raw`Every $2\times2$ satisfies $A^{2} - (\operatorname{tr}A)A + |A|I = O$: it gives $A^{-1}$ and turns any polynomial in $A$ into $pA + qI$.`,
       formula: String.raw`A^{2} - (\operatorname{tr}A)A + |A|I = O,\qquad A^{-1} = \frac{1}{|A|}\bigl((\operatorname{tr}A)I - A\bigr)`,
-      why: 'Quiz 13 asked the equation and used it to reduce a power of A; none of the 4 past papers did.', to: 'type-5' }
+      why: 'Quiz 13 asked the equation and used it to reduce a power of A; none of the 5 past papers did.', to: 'type-5' }
   ];
   LA.CONTENT.m3.shortcuts = [
     { title: 'The 2×2 formula',
@@ -3284,7 +3284,7 @@ C.m4.types = [
     { title: 'The representation matrix from images of points',
       line: String.raw`The points as the columns of $M$, their images in the same order as the columns of $M'$: then $A = M'M^{-1}$. The point mapped to $\mathbf w$ is the root of $A\mathbf x = \mathbf w$.`,
       formula: String.raw`AM = M'\ \Longrightarrow\ A = M'M^{-1},\qquad T(\mathbf x) = \mathbf w \iff A\mathbf x = \mathbf w`,
-      why: 'Quiz 12 and 2 of the 4 past papers (the AY2024 Christmas exam and the AY2022 final) ask for it; Quiz 12 and the Christmas exam also ask which point maps to a given one.', to: 'type-3' },
+      why: 'Quiz 12 and 3 of the 5 past papers (the AY2024 and AY2025 Christmas exams and the AY2022 final) ask for it; Quiz 12 and both Christmas exams also ask which point maps to a given one, and both Christmas exams end with a rotation.', to: 'type-3' },
     { title: 'Images by linearity',
       line: String.raw`Write a point as a combination of known points: its image is the same combination of their images.`,
       formula: String.raw`T(\alpha\mathbf p + \beta\mathbf q) = \alpha T(\mathbf p) + \beta T(\mathbf q)`,
@@ -3802,23 +3802,23 @@ C.m5.core = [
   { title: 'Expand along the line with the most zeros',
     line: String.raw`Any row or column gives $|A|$; a line with one entry turns an $n\times n$ into one $(n-1)\times(n-1)$.`,
     formula: String.raw`|A| = \sum_{j} a_{ij}C_{ij},\qquad C_{ij} = (-1)^{i+j}M_{ij}`,
-    why: 'All 4 past papers have a 3×3 determinant to work out; Quizzes 11, 14 and 15 asked them, Quiz 15 a 4×4 by cofactor expansion and Quiz 14 a 6×6 with lines of one entry.', to: 'type-1' },
+    why: 'All 5 past papers have a 3×3 determinant to work out; Quizzes 11, 14 and 15 asked them, Quiz 15 a 4×4 by cofactor expansion and Quiz 14 a 6×6 with lines of one entry.', to: 'type-1' },
   { title: 'Block and patterned determinants',
     line: String.raw`A zero block: multiply the diagonal blocks. $(A\ B;\ B\ A)$: switch rows, and the same columns, until it shows. Equal row sums: add every row into row 1 and take the sum out.`,
     formula: String.raw`\begin{vmatrix} A & B\\ B & A\end{vmatrix} = |A+B|\,|A-B|,\qquad D_n = \bigl(a + (n-1)b\bigr)(a - b)^{n-1}`,
-    why: '3 of the 4 past papers: a block 6×6 equation in the AY2023 final and its retake, a patterned n×n on the AY2024 Christmas exam. Quiz 15 asked two: a block triangular 5×5, and a 6×6 that becomes (A B; B A) once two rows and the same two columns are switched; Quiz 16 an n×n made triangular by switching two columns and subtracting one row from the others.', to: 'type-5' },
-  { title: 'Invertible exactly when |A| ≠ 0',
-    line: String.raw`Find the values of a constant that make $|A| = 0$: there $A$ has no inverse. A zero line, two equal lines or proportional lines give $0$ at a glance.`,
-    formula: String.raw`|A| \ne 0 \iff A^{-1}\ \text{exists}`,
-    why: '3 of the 4 past papers ask for the values of a constant that make |A| zero; Quiz 14 had a complex 4×4 that is 0 at a glance.', to: 'rule-4' },
-  { title: 'Products split, sums do not',
-    line: String.raw`Replace each factor by its determinant; a scalar comes out once per row.`,
-    formula: String.raw`|AB| = |A||B|,\quad |A^{T}| = |A|,\quad |A^{-1}| = \frac{1}{|A|},\quad |kA| = k^{n}|A|`,
-    why: 'Quiz 13 asked |B| from |AB|, and Quiz 16 three determinants of products, powers, inverses and transposes from |A| and |B| alone; the AY2023 final and its retake have true-or-false items on rules such as |kA| = kⁿ|A|.', to: 'type-3' },
+    why: '4 of the 5 past papers: a block 6×6 equation in the AY2023 final and its retake, a patterned n×n on the AY2024 Christmas exam, and on the AY2025 one a 6×6 with the same cyclic pattern, in numbers. Quiz 15 asked two: a block triangular 5×5, and a 6×6 that becomes (A B; B A) once two rows and the same two columns are switched; Quiz 16 an n×n made triangular by switching two columns and subtracting one row from the others.', to: 'type-5' },
   { title: '4×4 (and larger) by row operations',
     line: String.raw`Clear each column below its pivot with row additions, then multiply the diagonal; every swap flips the sign.`,
     formula: String.raw`R_i \leftarrow R_i + cR_j\ \text{keeps } |A|,\qquad |A| = (-1)^{s}\,u_{11}u_{22}\cdots u_{nn}`,
-    why: 'The AY2024 Christmas exam and the AY2022 final each asked a 4×4 by hand; Quiz 14 asked a triangular 4×4 and one by row operations, and Quiz 15 another 4×4.', to: 'type-2' }
+    why: 'The AY2024 and AY2025 Christmas exams and the AY2022 final each asked a 4×4 by hand; Quiz 14 asked a triangular 4×4 and one by row operations, and Quiz 15 another 4×4.', to: 'type-2' },
+  { title: 'Invertible exactly when |A| ≠ 0',
+    line: String.raw`Find the values of a constant that make $|A| = 0$: there $A$ has no inverse. A zero line, two equal lines or proportional lines give $0$ at a glance.`,
+    formula: String.raw`|A| \ne 0 \iff A^{-1}\ \text{exists}`,
+    why: '3 of the 5 past papers ask for the values of a constant that make |A| zero; Quiz 14 had a complex 4×4 that is 0 at a glance.', to: 'rule-4' },
+  { title: 'Products split, sums do not',
+    line: String.raw`Replace each factor by its determinant; a scalar comes out once per row.`,
+    formula: String.raw`|AB| = |A||B|,\quad |A^{T}| = |A|,\quad |A^{-1}| = \frac{1}{|A|},\quad |kA| = k^{n}|A|`,
+    why: 'Quiz 13 asked |B| from |AB|, and Quiz 16 three determinants of products, powers, inverses and transposes from |A| and |B| alone; the AY2023 final and its retake have true-or-false items on rules such as |kA| = kⁿ|A|.', to: 'type-3' }
 ];
 C.m5.shortcuts = [
   { title: 'Sarrus for a 3×3',
@@ -4343,19 +4343,19 @@ C.m6.types = [
     { title: 'Roots with parameters',
       line: String.raw`Reduce $[A\,|\,\mathbf b]$; the pivot unknowns are solved for and the others become parameters, $n - \operatorname{rank}A$ of them.`,
       formula: String.raw`\mathbf x = \mathbf x_p + t_1\mathbf v_1 + \cdots + t_{n-r}\mathbf v_{n-r},\qquad A\mathbf x_p = \mathbf b,\ \ A\mathbf v_i = \mathbf 0`,
-      why: 'All 4 past papers ask for indeterminate roots written with parameters.', to: 'type-2' },
+      why: 'All 5 past papers ask for indeterminate roots written with parameters (two of them on both Christmas exams).', to: 'type-2' },
     { title: 'A constant decides: unique, none or indeterminate',
       line: String.raw`Factor $|A|$ in the constant. Where it isn't $0$ the root is unique; at each value where it is $0$, substitute and compare the ranks.`,
       formula: String.raw`|A| \ne 0 \Rightarrow \text{unique};\qquad |A| = 0 \Rightarrow \text{compare } \operatorname{rank}A \text{ and } \operatorname{rank}(A\,|\,\mathbf b)`,
-      why: '3 of the 4 past papers (the AY2022 and AY2023 finals and the retake) turn on the values of a constant.', to: 'type-4' },
+      why: '3 of the 5 past papers (the AY2022 and AY2023 finals and the retake) turn on the values of a constant.', to: 'type-4' },
     { title: 'Rank decides the case',
       line: String.raw`Write the system as $A\mathbf x = \mathbf b$ and compare $\operatorname{rank}A$, $\operatorname{rank}(A\,|\,\mathbf b)$ and the number of unknowns $n$.`,
       formula: String.raw`\begin{aligned} r < r' &\Rightarrow \text{no roots}\\ r = r' = n &\Rightarrow \text{unique}\\ r = r' < n &\Rightarrow n - r\ \text{parameters}\end{aligned}`,
-      why: '3 of the 4 past papers ask for the matrix form Ax = b and for the ranks of A and (A | b).', to: 'rule-3' },
+      why: '3 of the 5 past papers ask for the matrix form Ax = b and for the ranks of A and (A | b).', to: 'rule-3' },
     { title: 'Elimination on the whole augmented matrix',
       line: String.raw`Row operations on $[A\,|\,\mathbf b]$, right-hand side included: down to an echelon form, then back up (the sweeping-out method), or back-substitute.`,
       formula: String.raw`[\,A\,|\,\mathbf b\,] \longrightarrow \text{REF} \longrightarrow \text{RREF}`,
-      why: 'Every system in the 4 past papers is solved this way, with the echelon form shown; Quiz 16 asked for it by name, the sweeping-out method.', to: 'type-1' }
+      why: 'Every system in the 5 past papers is solved this way, with the echelon form shown; Quiz 16 asked for it by name, the sweeping-out method.', to: 'type-1' }
   ];
   LA.CONTENT.m6.shortcuts = [
     { title: 'Count the parameters first',
@@ -5244,120 +5244,7 @@ function compose(keys) {
   };
 }
 EX.compose = compose;
-const unit = (R) => R.pick([LA.I, LA.I.neg(), simp(new Cx(F1, F1))]);
-function squareFor(R, n, cx) { // a clean square matrix: |A| = ±1 (times a unit when complex)
-  const U = randUnimodular(R, n, 3);
-  if (!cx) return U;
-  const k = R.int(0, n - 1), u = unit(R);
-  return U.map((r, i) => (i === k ? r.map((x) => simp(x.mul(u))) : r));
-}
-
-/* Exam type 1: several matrices of different sizes */
-const TPL = [[['A', 2, 2, 1], ['B', 2, 3, 0], ['C', 3, 3, 0]], [['A', 2, 2, 1], ['B', 2, 3, 1], ['C', 3, 2, 0]],
-  [['A', 2, 2, 0], ['B', 3, 2, 1], ['C', 2, 3, 0], ['D', 3, 3, 1]], [['A', 3, 3, 1], ['B', 3, 2, 0], ['C', 2, 2, 1], ['D', 2, 3, 0]]];
-LA.GEN['ex.products'] = {
-  module: 'exam', label: 'Products, A*, determinants, inverses',
-  make(R) {
-    const tpl = R.pick(TPL);
-    const ent = (cx) => (cx && R.chance(0.5) ? simp(new Cx(F(R.int(-2, 2)), F(R.nz(-2, 2)))) : F(R.int(-2, 3)));
-    const Ms = tpl.map(([nm, m, n, cx]) => {
-      let A = m === n ? squareFor(R, m, cx) : Array.from({ length: m }, () => Array.from({ length: n }, () => ent(cx)));
-      if (cx && A.flat().every((x) => x.isReal())) A = A.map((r, i) => r.map((x, j) => (i === 0 && j === 0 ? simp(x.add(LA.I)) : x)));
-      return { nm, A, cx };
-    });
-    if (Ms.some((o) => o.A.length === o.A[0].length && maxAbs(o.A) > 6)) return null;
-    const prods = [];
-    for (const Xo of Ms) for (const Yo of Ms) if (Xo !== Yo && Xo.A[0].length === Yo.A.length) prods.push({ nm: Xo.nm + Yo.nm, X: Xo, Y: Yo, P: mul(Xo.A, Yo.A) });
-    if (prods.length < 2 || prods.length > 6) return null;
-    const sq = Ms.filter((o) => o.A.length === o.A[0].length);
-    const sz = (A) => A.length + '\\times ' + A[0].length;
-    const pairs = Ms.map((o) => o.nm + ' = ' + texMat(o.A));
-    const prompt = '<p>Let</p>' + D(pairs.slice(0, 2).join(',\\qquad ')) + D(pairs.slice(2).join(',\\qquad ')) +
-      '<p><strong>(a)</strong> Find every product ' + M('XY') + ' (' + M('X \\ne Y') + ' from ' + Ms.map((o) => M(o.nm)).join(', ') + ') that is defined. <strong>(b)</strong> Find the Hermitian conjugate of each matrix. <strong>(c)</strong> Find every determinant that is defined. <strong>(d)</strong> Find every inverse that exists.</p>';
-    const chips = [];
-    for (const Xo of Ms) for (const Yo of Ms) if (Xo !== Yo) { const ok = Xo.A[0].length === Yo.A.length; chips.push(X.chip(M(Xo.nm + Yo.nm) + ': ' + M('(' + sz(Xo.A) + ')(' + sz(Yo.A) + ')') + ' → ' + (ok ? M(Xo.A.length + '\\times ' + Yo.A[0].length) : 'not defined'), ok)); }
-    const detLine = (o) => {
-      const d = det(o.A);
-      if (o.A.length === 2) return D('|' + o.nm + '| = ' + X.det2Expr(o.A) + ' = ' + tex(d));
-      const b = X.bestLine(o.A), e = X.expandLine(o.A, b.line, b.k);
-      return D('\\begin{aligned}|' + o.nm + '| &= ' + e.l1 + ' \\\\ &= ' + e.l2 + ' = ' + tex(d) + '\\end{aligned}');
-    };
-    const invLine = (o) => {
-      const d = det(o.A);
-      if (d.isZero()) return '<p>' + M('|' + o.nm + '| = 0') + ', so ' + M(o.nm) + ' has no inverse.</p>';
-      const Ai = inv(o.A);
-      if (o.A.length === 2) { const [[a, b], [c, e]] = o.A; return D(o.nm + '^{-1} = \\frac{1}{' + tex(d) + '}' + texMat([[e, b.neg()], [c.neg(), a]]) + ' = ' + X.factored(Ai)); }
-      return D(o.nm + '^{-1} = \\frac{1}{|' + o.nm + '|}\\operatorname{adj}' + o.nm + ' = ' + X.scalarTeX(F1.div(d)) + texMat(LA.adj(o.A)) + ' = ' + X.factored(Ai));
-    };
-    const steps = [
-      'Sizes first: ' + Ms.map((o) => M(o.nm) + ' is ' + M(sz(o.A))).join(', ') + '. ' + M('XY') + ' needs (columns of ' + M('X') + ') = (rows of ' + M('Y') + '):<div class="grid sm:grid-cols-2 gap-1.5 mt-2">' + chips.join('') + '</div>',
-      ...prods.map((p) => 'Row by column' + (p.X.cx || p.Y.cx ? ' (with ' + M('i^{2} = -1') + ')' : '') + ':' + D(p.nm + ' = ' + (p.P.length * p.P[0].length <= 4 ? X.exprMat(p.X.A, p.Y.A) + ' = ' : '') + texMat(p.P))),
-      'Hermitian conjugates: conjugate every entry and transpose (for a real matrix that is just the transpose):' + Ms.map((o) => D(o.nm + '^{*} = ' + texMat(Hs(o.A)))).join(''),
-      'Only square matrices have determinants: ' + sq.map((o) => M(o.nm)).join(' and ') + '.' + sq.map(detLine).join(''),
-      'Inverses exist for the square matrices with a non-zero determinant:' + sq.map(invLine).join('') + 'Check each with ' + M('XX^{-1} = I') + ' ✓'
-    ];
-    const answer = '<p><strong>(a)</strong></p>' + D(prods.map((p) => p.nm + ' = ' + texMat(p.P)).join(',\\qquad ')) + '<p><strong>(b)</strong></p>' + D(Ms.map((o) => o.nm + '^{*} = ' + texMat(Hs(o.A))).join(',\\qquad ')) +
-      '<p><strong>(c)</strong> ' + sq.map((o) => M('|' + o.nm + '| = ' + tex(det(o.A)))).join(', ') + '. <strong>(d)</strong></p>' + D(sq.filter((o) => !det(o.A).isZero()).map((o) => o.nm + '^{-1} = ' + X.factored(inv(o.A))).join(',\\qquad '));
-    const check = X.check([
-      ['Every defined product agrees with the column method; the others really fail', prods.every((p) => eqM(p.P, X.colMethod(p.X.A, p.Y.A))) && Ms.every((a) => Ms.every((b) => a === b || (a.A[0].length === b.A.length) === LA.canMul(a.A, b.A)))],
-      ['A* = conj(Aᵀ) for each', Ms.every((o) => eqM(Hs(o.A), conjM(T(o.A))))],
-      ['Determinants agree with cofactor expansion; inverses give I', sq.every((o) => det(o.A).eq(detCofactor(o.A)) && (det(o.A).isZero() || isIdentity(mul(o.A, inv(o.A)))))]
-    ]);
-    return { prompt, answer, steps, check };
-  }
-};
-
-/* Exam type 2: a linear map from images of points, then a rotation */
-LA.GEN['ex.lintrans'] = {
-  module: 'exam', label: 'A linear map from images of points',
-  make(R) {
-    const Mm = randUnimodular(R, 2, 2), A = X.randDetMatrix(R, 2, R.pick([1, -1, 2, -2, 3, -3, 4, 5]), 4);
-    if (!A) return null;
-    const P = colAt(Mm, 0), Q = colAt(Mm, 1), Pp = X.apply(A, P), Qp = X.apply(A, Q), Mp = mul(A, Mm), Mi = inv(Mm);
-    const a = R.nz(-2, 2), b = R.nz(-2, 2), Rv = LA.vadd(LA.vscale(F(a), P), LA.vscale(F(b), Q)), Rp = X.apply(A, Rv);
-    const s = R.vec(2, -3, 3); if (s.every((x) => x.isZero())) return null;
-    const w = X.apply(A, s), deg = R.pick([30, 45, 60, 90, 120, 135, 150, 180, -60, -90]), Rot = X.rot(deg), RA = mul(Rot, A), SP = X.apply(Rot, Pp);
-    if (maxAbs(Mp) > 12) return null;
-    const th = X.radTeX(deg), { cos, sin } = LA.trigExact(deg);
-    const prompt = '<p>A linear map ' + M('T:\\mathbb R^{2}\\to\\mathbb R^{2}') + ' has ' + M('T' + texTuple(P) + ' = ' + texTuple(Pp)) + ' and ' + M('T' + texTuple(Q) + ' = ' + texTuple(Qp)) + '.</p>' +
-      '<p><strong>(a)</strong> Find ' + M('T' + texTuple(Rv)) + ' without finding a matrix. <strong>(b)</strong> Find the representation matrix ' + M('A') + ' of ' + M('T') + '. <strong>(c)</strong> Find the point ' + M('\\mathbf x') + ' with ' + M('T(\\mathbf x) = ' + texTuple(w)) + '. <strong>(d)</strong> ' + M('S') + ' is ' + M('T') + ' followed by the rotation through ' + M(th) + ' about the origin. Find the representation matrix of ' + M('S') + ' and ' + M('S' + texTuple(P)) + '.</p>';
-    const steps = [
-      '<strong>(a)</strong> ' + M(texTuple(Rv) + ' = ' + texLin2(a, P, b, Q)) + ', so by linearity' + D('T' + texTuple(Rv) + ' = ' + LA.texTerm(F(a), texTuple(Pp), true) + LA.texTerm(F(b), texTuple(Qp), false) + ' = ' + texTuple(Rp)),
-      '<strong>(b)</strong> Points and images as columns: ' + M("AM = M'") + ', so ' + M("A = M'M^{-1}") + '.' + D("M = " + texMat(Mm) + ",\\quad M' = " + texMat(Mp) + ',\\quad M^{-1} = ' + texMat(Mi)) + D("A = M'M^{-1} = " + texMat(A)) + 'Check: ' + M('A' + texCol(Rv) + ' = ' + texCol(Rp)) + ', as in (a) ✓',
-      '<strong>(c)</strong> ' + M('|A| = ' + tex(det(A)) + ' \\ne 0') + ', so ' + M('\\mathbf x = A^{-1}' + texCol(w)) + ' with ' + M('A^{-1} = ' + X.factored(inv(A))) + ':' + D('\\mathbf x = ' + texCol(s)),
-      '<strong>(d)</strong> With ' + M('\\cos' + th + ' = ' + tex(cos)) + ' and ' + M('\\sin' + th + ' = ' + tex(sin)) + ', the rotation is ' + M('R = ' + texMat(Rot)) + '. ' + M('T') + ' acts first, so it stands on the right:' + D('[S] = RA = ' + texMat(RA)) + D('S' + texTuple(P) + ' = R\\,T' + texTuple(P) + ' = R' + texCol(Pp) + ' = ' + texCol(SP)) + 'Check: the rotation keeps length, ' + M('\\|S' + texTuple(P) + '\\|^{2} = ' + tex(simp(LA.norm2(SP))) + ' = \\|' + texTuple(Pp) + '\\|^{2}') + ' ✓'
-    ];
-    const answer = '<p>(a) ' + M('T' + texTuple(Rv) + ' = ' + texTuple(Rp)) + '. (c) ' + M('\\mathbf x = ' + texTuple(s)) + '.</p>' + D('\\text{(b)}\\ \\ A = ' + texMat(A) + '\\qquad \\text{(d)}\\ \\ [S] = ' + texMat(RA) + ',\\ \\ S' + texTuple(P) + ' = ' + texTuple(SP));
-    const check = X.check([['AM = M′, and A·(combination) = combination of images', eqM(mul(A, Mm), Mp) && X.apply(A, Rv).every((x, i) => x.eq(Rp[i]))], ['A x = w', X.apply(A, s).every((x, i) => x.eq(w[i]))], ['[S]P = R(T(P)), and lengths are kept', X.apply(RA, P).every((x, i) => x.eq(SP[i])) && simp(LA.norm2(SP)).eq(LA.norm2(Pp))]]);
-    return { prompt, answer, steps, check };
-  }
-};
-function texLin2(a, P, b, Q) { return LA.texTerm(F(a), texTuple(P), true) + LA.texTerm(F(b), texTuple(Q), false); }
-
-/* Exam type 3: four equations in four unknowns */
-LA.GEN['ex.system4'] = {
-  module: 'exam', label: 'A system of four equations',
-  make(R) {
-    let A, b;
-    if (R.chance(0.3)) { A = X.randDetMatrix(R, 4, R.pick([1, -1, 2]), 5); if (!A) return null; b = X.apply(A, R.vec(4, -3, 4)); }
-    else { const sys = X.fromRREF(R, 4, 4, R.pick([2, 3, 3]), true); if (!sys) return null; A = sys.A; b = sys.b; }
-    const vars = ['x', 'y', 'z', 'w'], s = solve(A, b), red = s.red;
-    if (red.steps.length > 13) return null;
-    const prompt = '<p>Solve the system. If the roots are indeterminate, give them with parameters.</p>' + D(X.sysTeX(A, b, vars));
-    const steps = [
-      'Augmented matrix:' + D(texMat(A.map((r, i) => r.concat([b[i]])), { aug: 4 })),
-      'Gauss–Jordan elimination:' + X.stepsHTML(red, 4),
-      s.type === 'unique'
-        ? M('\\operatorname{rank}A = \\operatorname{rank}(A\\,|\\,\\mathbf b) = 4') + ': a <strong>unique</strong> root.' + D(vars.map((v, i) => v + ' = ' + tex(s.x[i])).join(',\\quad '))
-        : (() => { const pr = X.paramRoots(s, vars); return M('\\operatorname{rank}A = \\operatorname{rank}(A\\,|\\,\\mathbf b) = ' + s.rankA + ' < 4') + ': <strong>indeterminate</strong>, ' + (4 - s.rankA) + ' parameter' + (4 - s.rankA > 1 ? 's' : '') + '. Free: ' + s.free.map((f, k) => M(vars[f] + ' = ' + pr.ps[k])).join(', ') + '.' + D('\\begin{aligned}' + pr.lines.map((l) => l.replace(' = ', ' &= ')).join(' \\\\ ') + '\\end{aligned}') + D(pr.vecForm); })(),
-      'Check: substitute into all four equations ✓'
-    ];
-    const answer = s.type === 'unique' ? D(vars.map((v, i) => v + ' = ' + tex(s.x[i])).join(',\\quad ')) : '<p>Indeterminate:</p>' + D(X.paramRoots(s, vars).vecForm);
-    const check = X.check([['Particular root solves Ax = b; directions solve Av = 0', X.apply(A, s.x).every((x, i) => x.eq(b[i])) && (s.basis || []).every((v) => X.apply(A, v).every((x) => x.isZero()))], ['Consistent', s.type !== 'none']]);
-    return { prompt, answer, steps, check };
-  }
-};
-
+function fromKind(id, R) { const k = LA.QUIZ.kinds[id], p = k.make(R); return p ? k.build(p) : null; }
 /* Exam type 6b: true or false on determinants and unitary matrices */
 const randUnitary = (R, n) => { const p = R.shuffle([...Array(n).keys()]); return Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (j === p[i] ? R.pick([F1, F(-1), LA.I, LA.I.neg()]) : F0))); };
 const randCx = (R, n) => Array.from({ length: n }, () => Array.from({ length: n }, () => simp(new Cx(F(R.int(-3, 3)), F(R.int(-3, 3))))));
@@ -5397,10 +5284,10 @@ LA.GEN['ex.tf'] = {
 
 /* ---------- The question types and papers ---------- */
 EX.types = [
-  { id: 'products', title: 'Matrices of different sizes: products, A*, determinants, inverses', modules: [1, 2, 3, 5], pts: 16, make: (R) => LA.GEN['ex.products'].make(R) },
-  { id: 'lintrans', title: 'A linear map from images of points, then a rotation', modules: [4], pts: 14, make: (R) => LA.GEN['ex.lintrans'].make(R) },
-  { id: 'system4', title: 'A system of four equations', modules: [6], pts: 13, make: (R) => LA.GEN['ex.system4'].make(R) },
-  { id: 'det4n', title: 'A 4×4 determinant and a patterned n×n one', modules: [5], pts: 14, make: compose(['m5.det4', 'm5.pattern']) },
+  { id: 'products', title: 'Four matrices: true or false, products, A*, determinants, inverses', modules: [1, 2, 3, 5], pts: 16, make: (R) => fromKind('x.four', R) },
+  { id: 'lintrans', title: 'A linear map from two points: an area, its matrix, a point, a rotation', modules: [4], pts: 14, make: (R) => fromKind('x.map', R) },
+  { id: 'system4', title: 'Four equations in four unknowns', modules: [6], pts: 13, make: (R) => fromKind('x.sys', R) },
+  { id: 'det4n', title: 'A 4×4 determinant and a patterned one', modules: [5], pts: 14, make: (R) => fromKind('x.dets', R) },
   { id: 'ak', title: 'A system with constants a and k', modules: [6], pts: 16, make: (R) => LA.GEN['m6.ak'].make(R) },
   { id: 'hermtf', title: 'Hermitian parameters; true or false on determinants and unitary matrices', modules: [2, 5], pts: 14, make: compose(['m2.params', 'ex.tf']) },
   { id: 'block', title: 'A block 6×6 determinant equation', modules: [5], pts: 12, make: (R) => LA.GEN['m5.block'].make(R) },
@@ -5409,10 +5296,17 @@ EX.types = [
   { id: 'lsq', title: 'A least-squares line', modules: [8], pts: 12, starter: true, make: (R) => LA.GEN['m8.lsq'].make(R) },
   { id: 'matlab', title: 'MATLAB: commands, exact answers, conditioning', modules: [9], pts: 10, make: (R) => LA.GEN[R.chance(0.5) ? 'm9.hilb' : 'm9.cmd'].make(R) }
 ];
-EX.pool = (mode) => EX.types.filter((t) => mode === 'final' || t.modules.every((m) => m <= 6));
+/* The Christmas exam is always laid out like the last two (AY2024 and AY2025): four problems, with estimated points (the papers
+   give none). The final draws `count` types from all of them. */
+EX.layout = { xmas: [['products', '[1]', 37], ['lintrans', '[2]', 24], ['system4', '[3]', 20], ['det4n', '[4]', 19]] };
+EX.pool = (mode) => (mode === 'xmas' ? EX.layout.xmas.map(([id]) => EX.types.find((t) => t.id === id)) : EX.types.slice());
 EX.question = (t, R) => { for (let k = 0; k < 80; k++) { const q = t.make(R); if (q && q.check.ok) return q; } return null; };
 EX.paper = (mode, count, seed) => {
   const R = LA.rng(seed), pool = EX.pool(mode);
+  if (mode === 'xmas') {
+    const qs = EX.layout.xmas.map(([id, label, pts]) => { const t = EX.types.find((x) => x.id === id); return { type: id, label, title: t.title, starter: false, raw: pts, pts, q: EX.question(t, R) }; }).filter((x) => x.q);
+    return { mode, seed, questions: qs };
+  }
   const chosen = count >= pool.length ? pool.slice() : R.shuffle(pool).slice(0, count);
   chosen.sort((a, b) => EX.types.indexOf(a) - EX.types.indexOf(b));
   const qs = chosen.map((t) => ({ type: t.id, title: t.title, starter: !!t.starter, raw: t.pts, q: EX.question(t, R) })).filter((x) => x.q);
@@ -5728,11 +5622,32 @@ Q.mdSteps = (s) => {
 };
 
 /* ---------- Reading typed answers ---------- */
-function parseSurd(t) { // [sign][coefficient]√n[/denominator], with sqrt(n) for √n: 2√3, -√29, √3/2, 3sqrt(5)/2
+function surdTerm(t) { // [sign][coefficient]√n[/denominator], with sqrt(n) for √n: 2√3, -√29, √3/2, 3sqrt(5)/2
   const m = /^([+-]?)(\d+)?\*?(?:√|sqrt)\(?(\d+)\)?(?:\/(\d+))?$/.exec(t);
   if (!m || (m[4] && +m[4] === 0)) return { bad: true };
   const r = surd(F(m[3])), c = r.c.mul(F(m[2] || 1)).div(F(m[4] || 1)).mul(F(m[1] === '-' ? -1 : 1));
   return { v: r.m === 1n || c.isZero() ? c : new Sq(F0, c, r.m) };
+}
+function parseSurd(t) { // a surd, or a sum with one kind of root: 7/2-7√3/2, -√3/2+1/2, (7-7√3)/2, 1/2-sqrt(3)/2
+  const over = /^\((.*)\)\/(\d+)$/.exec(t);
+  if (over) { const v = parseSurd(over[1]); return v.bad || +over[2] === 0 ? { bad: true } : { v: simp(v.v.div(F(over[2]))) }; }
+  const terms = t.match(/[+-]?(?:sqrt\([^)]*\)|[^+-])+/g);
+  if (!terms || terms.join('') !== t) return { bad: true };
+  let a = F0, b = F0, d = null;
+  for (const term of terms) {
+    if (/√|sqrt/.test(term)) {
+      const s = surdTerm(term); if (s.bad) return s;
+      if (!(s.v instanceof Sq)) { a = a.add(s.v); continue; }
+      if (d !== null && d !== s.v.d) return { bad: true }; // √2 and √3 together: not one number a + b√d
+      d = s.v.d; b = b.add(s.v.b);
+    } else {
+      const m = /^([+-]?\d+(?:\.\d+)?)(?:\/(\d+))?$/.exec(term);
+      if (!m || (m[2] && +m[2] === 0)) return { bad: true };
+      let v = Frac.parse(m[1]); if (m[2]) v = v.div(Frac.parse(m[2]));
+      a = a.add(v);
+    }
+  }
+  return { v: d === null ? a : simp(new Sq(a, b, d)) };
 }
 function parseNum(s) {
   let t = String(s == null ? '' : s).replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
@@ -5805,7 +5720,7 @@ Q.keyTeX = (k) => {
 Q.keyHTML = (k) => {
   if (k.type === 'choice') return k.options[k.value];
   if (k.type === 'self') return 'see the solution';
-  if ((k.type === 'prod' || k.type === 'psize') && k.value === null) return 'not defined';
+  if ((k.type === 'prod' || k.type === 'psize') && k.value === null) return k.defs ? k.defs[1].toLowerCase() : 'not defined';
   return M((k.pre ? k.pre + ' ' : '') + Q.keyTeX(k));
 };
 
@@ -6486,17 +6401,18 @@ Q.kinds['q.detops'] = {
 
 /* Quiz 14: a list of determinants, each of a kind (`kinds`: exp3, tri4, rowops4, zero4c, sparse6, anti3, factor3, swap4,
    a name and a size, c for complex entries) that says how it is best evaluated */
-function propPair(A) { // a zero row or column, or two rows (columns) one a multiple of the other
-  const n = A.length;
+function propPair(A) { // a zero row or column, or two rows (columns) one a multiple of the other (a whole multiple if there is one)
+  const n = A.length, found = [];
   for (const [w, B] of [['Row', A], ['Column', T(A)]]) for (let i = 0; i < n; i++) {
     if (B[i].every((x) => x.isZero())) return { w, i, zero: true };
     const k = B[i].findIndex((x) => !x.isZero());
     for (let j = 0; j < n; j++) if (j !== i) {
       const c = simp(B[j][k].div(B[i][k]));
-      if (B[j].every((x, t) => simp(x).eq(simp(B[i][t].mul(c))))) return { w, i, j, c };
+      if (B[j].every((x, t) => simp(x).eq(simp(B[i][t].mul(c))))) found.push({ w, i, j, c });
     }
   }
-  return null;
+  const whole = (c) => (c instanceof Cx ? c.re.isInt() && c.im.isInt() : c.isInt());
+  return found.find((f) => whole(f.c)) || found[0] || null;
 }
 function peel(A) { // expand along rows or columns with one entry that isn't 0, while there is one
   let B = A.map((r) => r.slice()), f = F1, rows = A.map((_, i) => i), cols = A.map((_, j) => j);
@@ -7183,7 +7099,7 @@ Q.openWith = async (key) => {
   return data;
 };
 
-/* ---------- Kinds for the Christmas exam template (18 Dec 2026): the topics of the class posts ---------- */
+/* ---------- Kinds for the review template (18 Dec 2026): the topics of the class posts ---------- */
 const trM = (A) => A.reduce((s, r, i) => s.add(r[i]), F0);
 const colTeX = (w) => '(' + w.map(tex).join(',') + ')^{T}';
 Q.kinds['q.trace'] = {
@@ -7302,6 +7218,333 @@ Q.kinds['q.homog'] = {
   }
 };
 
+/* ---------- The Christmas exam's four problems (18 Dec 2026), laid out like the last two Christmas exams (AY2024 and
+   AY2025): [1] four matrices of different sizes, [2] a linear map from two points, [3] four equations in four unknowns,
+   [4] two determinants. New numbers every time, in the app's own words: the papers are only counted, never copied. ---------- */
+const TF2 = ['True', 'False'];
+const lcmDen = (xs) => xs.reduce((q, x) => { for (const d of x instanceof Cx ? [x.re.d, x.im.d] : [x.d]) q = q * d / LA.bgcd(q, d); return q; }, 1n);
+function factoredC(A) { // (1/q)·(whole or Gaussian whole numbers) when that is tidier; complex entries too
+  const q = lcmDen(A.flat());
+  if (q === 1n) return texMat(A);
+  const Fq = new Frac(q);
+  return '\\frac{1}{' + q + '}' + texMat(A.map((r) => r.map((x) => simp(x.mul(Fq)))));
+}
+const UNITS = [F1, F(-1), LA.I, LA.I.neg()];
+const gint = (R) => simp(new Cx(F(R.int(-3, 3)), F(R.int(-3, 3))));
+function cx2(R) { // the complex 2×2 the true-or-false part is about: Hermitian (and regular or not), unitary, or neither
+  const v = R.pick(['herm', 'herm', 'herm', 'herm', 'hsing', 'unit', 'unit', 'plain', 'plain', 'plain']);
+  if (v === 'herm' || v === 'hsing') {
+    for (let t = 0; t < 80; t++) {
+      const p = R.nz(-4, 5), q = R.nz(-4, 4), a = R.int(-3, 3), b = R.nz(-3, 3), d = p * q - (a * a + b * b);
+      if (v === 'hsing' ? d !== 0 : d === 0 || Math.abs(d) > 24) continue;
+      const u = simp(new Cx(F(a), F(b))), A = [[F(p), u], [simp(u.conj()), F(q)]];
+      if (!LA.isUnitary(A)) return A;
+    }
+    return null;
+  }
+  if (v === 'unit') { // ±1 and ±i in two places: always unitary, Hermitian only when it is its own conjugate transpose
+    const a = R.pick(UNITS), b = R.pick(UNITS);
+    if (a.isReal() && b.isReal()) return null;
+    return R.chance(0.6) ? [[F0, a], [b, F0]] : [[a, F0], [F0, b]];
+  }
+  let A = [[gint(R), gint(R)], [gint(R), gint(R)]];
+  if (R.chance(0.3)) { const c = R.pick([F(2), F(-1), LA.I, LA.I.neg(), simp(new Cx(F1, F1))]); A = [A[0], A[0].map((x) => simp(x.mul(c)))]; }
+  if (A.flat().filter((x) => !x.isReal()).length < 2 || A.some((r) => r.every((x) => x.isZero())) || isHermitian(A) || LA.isUnitary(A)) return null;
+  return A;
+}
+function sing4(R, cx) { // a 4×4 with determinant 0 because one row (or column) is a multiple of another; complex entries elsewhere if cx
+  for (let t = 0; t < 60; t++) {
+    const A = R.mat(4, 4, -4, 8, 0.12), i = R.int(0, 3), byCol = R.chance(0.5), c = F(R.pick([-2, 2, -1, 3, -3]));
+    let j = R.int(0, 2); if (j >= i) j++;
+    if (cx) {
+      const others = [0, 1, 2, 3].filter((k) => k !== i && k !== j);
+      for (const k of others) { const l = R.int(0, 3), z = simp(new Cx(F(R.int(-3, 3)), F(R.nz(-3, 3)))); if (byCol) A[l][k] = z; else A[k][l] = z; }
+    }
+    for (let k = 0; k < 4; k++) { if (byCol) A[k][j] = simp(A[k][i].mul(c)); else A[j][k] = simp(A[i][k].mul(c)); }
+    if (A.some((r) => r.every((x) => x.isZero())) || T(A).some((r) => r.every((x) => x.isZero())) || LA.maxAbs(A) > 16) continue;
+    if (!propPair(A)) continue;
+    return A;
+  }
+  return null;
+}
+const SZ4 = (A) => dims(A)[0] + '\\times ' + dims(A)[1];
+Q.kinds['x.four'] = {
+  module: 'm1', label: 'Four matrices: true or false, products, conjugates, determinants, inverses', tag: 'Christmas exam [1] · Four matrices',
+  make(R) {
+    const X2 = cx2(R); if (!X2) return null;
+    const X3 = X.randDetMatrix(R, 3, R.pick([1, -1, 2, -2, 3, -3]), 4);
+    if (!X3 || X3.flat().filter((x) => x.isZero()).length > 3) return null;
+    const X4 = sing4(R, R.chance(0.35)); if (!X4) return null;
+    const sh = R.pick([[3, 2], [2, 3]]), N = R.mat(sh[0], sh[1], -3, 4, 0.12);
+    if (N.some((r) => r.every((x) => x.isZero())) || T(N).some((r) => r.every((x) => x.isZero()))) return null;
+    const order = R.shuffle([0, 1, 2, 3]), mats = [];
+    [X2, X3, X4, N].forEach((A, k) => { mats[order[k]] = A; });
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      if (i === j || dims(mats[i])[1] !== dims(mats[j])[0]) continue;
+      const P = mul(mats[i], mats[j]); if (isZeroM(P) || LA.maxAbs(P) > 30) return null;
+    }
+    return { mats: mats.map((A) => A.map((r) => r.map((x) => (x instanceof Cx ? typed(x) : Number(x.toString()))))) };
+  },
+  build(P) {
+    const names = ['A', 'B', 'C', 'D'], Ms = P.mats.map(mat), sizes = Ms.map(dims), ids = [0, 1, 2, 3];
+    const sq = ids.filter((i) => sizes[i][0] === sizes[i][1]), ns = ids.find((i) => sizes[i][0] !== sizes[i][1]);
+    const i2 = sq.find((i) => sizes[i][0] === 2), X2 = Ms[i2], n2 = names[i2], X2s = HC(X2), X2sX2 = mul(X2s, X2);
+    const dets = Ms.map((A, i) => (sq.includes(i) ? simp(det(A)) : null)), invs = Ms.map((A, i) => (sq.includes(i) && !dets[i].isZero() ? inv(A) : null));
+    const reg = !dets[i2].isZero(), herm = isHermitian(X2), unit = LA.isUnitary(X2), keys = [], steps = [];
+    // (1) true or false about the complex 2×2
+    const why = {
+      reg: M('|' + n2 + '| = ' + tex(dets[i2]) + (reg ? ' \\ne 0' : '')) + (reg ? ', so ' + M(n2) + ' has an inverse: it is regular.' : ', so ' + M(n2) + ' has no inverse: it is not regular.'),
+      herm: herm ? M(n2 + '^{*} = ' + n2) + ': it is Hermitian.' : M(n2 + '^{*} \\ne ' + n2) + ' (compare them entry by entry): it is not Hermitian.',
+      unit: unit ? M(n2 + '^{*}' + n2 + ' = I') + ': it is unitary.' : M(n2 + '^{*}' + n2 + ' \\ne I') + ': it is not unitary.'
+    };
+    [['reg', 'regular', reg], ['herm', 'Hermitian', herm], ['unit', 'unitary', unit]].forEach(([k, w, t], i) =>
+      keys.push({ label: '(1)(' + 'abc'[i] + ') ' + M(n2) + ' is ' + w, type: 'choice', options: TF2.slice(), value: t ? 0 : 1, why: why[k] }));
+    steps.push('<strong>(1)</strong> ' + M(n2 + '^{*}') + ' is the transpose of ' + M(n2) + ' with every entry conjugated:' + D(n2 + '^{*} = ' + texMat(X2s)) +
+      '<p>(a) ' + M('|' + n2 + '| = ' + X.det2Expr(X2) + ' = ' + tex(dets[i2])) + (reg ? ', not ' + M('0') + ': ' + M(n2) + ' is regular, true.' : ': ' + M(n2) + ' is not regular, false.') + '</p>' +
+      '<p>(b) ' + (herm ? M(n2 + '^{*}') + ' is ' + M(n2) + ' itself: Hermitian, true.' : M(n2 + '^{*}') + ' differs from ' + M(n2) + ': not Hermitian, false.') + '</p>' +
+      '<p>(c) Unitary means ' + M(n2 + '^{*}' + n2 + ' = I') + ':' + D(n2 + '^{*}' + n2 + ' = ' + texMat(X2sX2)) + (unit ? 'That is ' + M('I') + ': unitary, true.' : 'That is not ' + M('I') + ': not unitary, false.') + '</p>');
+    // (2) every product of two different matrices that is defined
+    const pairs = []; for (const i of ids) for (const j of ids) if (i !== j) pairs.push([i, j]);
+    const prods = pairs.map(([i, j]) => (sizes[i][1] === sizes[j][0] ? mul(Ms[i], Ms[j]) : null));
+    pairs.forEach(([i, j], k) => keys.push({ label: '(2) ' + M(names[i] + names[j]), type: 'prod', value: prods[k], why: prodWhy(names, sizes, i, j) }));
+    const defd = pairs.map((pq, k) => [pq, prods[k]]).filter(([, Pm]) => Pm);
+    steps.push('<strong>(2)</strong> The sizes: ' + ids.map((i) => M(names[i]) + ' is ' + M(SZ4(Ms[i]))).join(', ') + '. A product ' + M('XY') + ' exists only when ' + M('X') + ' has as many columns as ' + M('Y') + ' has rows. Of the twelve products of two different matrices, ' + defd.length + ' exist:' +
+      '<ul>' + pairs.map(([i, j]) => '<li>' + prodWhy(names, sizes, i, j) + '</li>').join('') + '</ul>');
+    defd.forEach(([[i, j], Pm]) => steps.push('Row by column' + (Ms[i].flat().concat(Ms[j].flat()).some((x) => !x.isReal()) ? ' (with ' + M('i^{2} = -1') + ')' : '') + ':' + D(names[i] + names[j] + ' = ' + texMat(Pm))));
+    // (3) the Hermitian conjugates
+    ids.forEach((i) => {
+      const A = Ms[i], As = HC(A), traps = [];
+      if (A.flat().some((x) => !x.isReal())) { trapM(traps, T(A), As, 'That is only the transpose: ' + M(names[i] + '^{*}') + ' also conjugates every entry (' + M('i \\to -i') + ').'); trapM(traps, conjM(A), As, 'That is ' + M('\\overline{' + names[i] + '}') + ': ' + M(names[i] + '^{*}') + ' also swaps rows and columns.'); }
+      else if (sizes[i][0] === sizes[i][1]) trapM(traps, A, As, 'That is ' + M(names[i]) + ' itself: for a real matrix ' + M(names[i] + '^{*}') + ' is the transpose.');
+      keys.push({ label: '(3) ' + M(names[i] + '^{*}'), type: 'mat', value: As, traps });
+    });
+    steps.push('<strong>(3)</strong> Transpose each matrix and conjugate every entry; for a real matrix that is just the transpose:' + D(ids.map((i) => names[i] + '^{*} = ' + texMat(HC(Ms[i]))).join(',\\qquad ')));
+    // (4) the determinants that exist
+    sq.forEach((i) => {
+      const A = Ms[i], traps = [];
+      if (sizes[i][0] === 3) { const b = X.bestLine(A); let plus = F0; for (let k = 0; k < 3; k++) { const [r, c] = b.line === 'row' ? [b.k, k] : [k, b.k]; if (!A[r][c].isZero()) plus = plus.add(A[r][c].mul(det(minor(A, r, c)))); } trapN(traps, plus, dets[i], 'Check the checkerboard signs: place ' + M('(i,j)') + ' has the sign ' + M('(-1)^{i+j}') + '.'); }
+      if (sizes[i][0] === 2) { const [[a, b], [c, d]] = A, adbc = simp(a.mul(d).add(b.mul(c))); if (!same(adbc, dets[i])) traps.push({ value: adbc, msg: 'A ' + M('2\\times2') + ' determinant is ' + M('ad - bc') + ', with a minus sign.' }); }
+      keys.push({ label: '(4) ' + M('|' + names[i] + '|'), type: 'num', value: dets[i], traps });
+    });
+    const detStep = (i) => {
+      const A = Ms[i];
+      if (sizes[i][0] === 2) return '<p>' + M('|' + names[i] + '| = ' + X.det2Expr(A) + ' = ' + tex(dets[i])) + '</p>';
+      if (sizes[i][0] === 3) { const b = X.bestLine(A), e = X.expandLine(A, b.line, b.k); return '<p>' + M(names[i]) + ': expand along ' + b.line + ' ' + (b.k + 1) + ':</p>' + D('\\begin{aligned}|' + names[i] + '| &= ' + e.l1 + ' \\\\ &= ' + e.l2 + ' = ' + tex(dets[i]) + '\\end{aligned}'); }
+      return '<p>' + M(names[i]) + ': ' + detWays.zero(A)[0] + '</p>';
+    };
+    steps.push('<strong>(4)</strong> Only square matrices have determinants: ' + sq.map((i) => M(names[i])).join(', ') + '. ' + M(names[ns]) + ' is ' + M(SZ4(Ms[ns])) + ', so it has none.' + sq.map(detStep).join(''));
+    // (5) the inverses that exist
+    sq.forEach((i) => {
+      const A = Ms[i], Ai = invs[i], traps = [];
+      if (Ai && sizes[i][0] === 2) { trapM(traps, neg(Ai), Ai, 'Every sign is flipped: check the sign of ' + M('|' + names[i] + '|') + '.'); trapM(traps, adj(A), Ai, 'That is ' + M('\\operatorname{adj}' + names[i]) + ': divide every entry by ' + M('|' + names[i] + '|') + '.'); }
+      if (Ai && sizes[i][0] === 3) trapM(traps, scale(dets[i].inv(), T(adj(A))), Ai, 'That is the matrix of cofactors divided by ' + M('|' + names[i] + '|') + ': transpose it first (the adjugate is the transposed cofactor matrix).');
+      keys.push({ label: '(5) ' + M(names[i] + '^{-1}'), type: 'prod', defs: ['Exists', 'No inverse'], value: Ai, shown: Ai ? factoredC(Ai) : undefined, traps,
+        why: Ai ? M('|' + names[i] + '| = ' + tex(dets[i]) + ' \\ne 0') + ', so ' + M(names[i]) + ' has an inverse.' : M('|' + names[i] + '| = 0') + ', so ' + M(names[i]) + ' has no inverse.' });
+    });
+    const invStep = (i) => {
+      const A = Ms[i], Ai = invs[i];
+      if (!Ai) return '<p>' + M('|' + names[i] + '| = 0') + ', so ' + M(names[i]) + ' has no inverse.</p>';
+      if (sizes[i][0] === 2) { const [[a, b], [c, d]] = A; return '<p>' + M(names[i]) + ': swap the diagonal entries, negate the other two, divide by ' + M('|' + names[i] + '|') + ':</p>' + D(names[i] + '^{-1} = \\frac{1}{' + tex(dets[i]) + '}' + texMat([[d, simp(b.neg())], [simp(c.neg()), a]]) + ' = ' + factoredC(Ai)); }
+      return '<p>' + M(names[i]) + ': the cofactors, transposed, give the adjugate; divide it by ' + M('|' + names[i] + '| = ' + tex(dets[i])) + ':</p>' + D('\\operatorname{adj}' + names[i] + ' = ' + texMat(adj(A))) + D(names[i] + '^{-1} = \\frac{1}{|' + names[i] + '|}\\operatorname{adj}' + names[i] + ' = ' + factoredC(Ai)) + '<p>Check: ' + M(names[i] + names[i] + '^{-1} = I') + ' ✓</p>';
+    };
+    steps.push('<strong>(5)</strong> An inverse needs a square matrix with a determinant that isn’t ' + M('0') + '. ' + M(names[ns]) + ' is not square, so it has none.' + sq.map(invStep).join(''));
+    const has = sq.filter((i) => invs[i]), hasNot = sq.filter((i) => !invs[i]);
+    const answer = '<p><strong>(1)</strong> (a) ' + TF2[reg ? 0 : 1].toLowerCase() + ', (b) ' + TF2[herm ? 0 : 1].toLowerCase() + ', (c) ' + TF2[unit ? 0 : 1].toLowerCase() + '.</p>' +
+      '<p><strong>(2)</strong></p>' + D(defd.map(([[i, j], Pm]) => names[i] + names[j] + ' = ' + texMat(Pm)).join(',\\qquad ')) + '<p>The other ' + (12 - defd.length) + ' products of two different matrices are not defined.</p>' +
+      '<p><strong>(3)</strong></p>' + D(ids.map((i) => names[i] + '^{*} = ' + texMat(HC(Ms[i]))).join(',\\qquad ')) +
+      '<p><strong>(4)</strong> ' + sq.map((i) => M('|' + names[i] + '| = ' + tex(dets[i]))).join(', ') + '; ' + M(names[ns]) + ' is not square, so it has no determinant.</p>' +
+      '<p><strong>(5)</strong></p>' + D(has.map((i) => names[i] + '^{-1} = ' + factoredC(invs[i])).join(',\\qquad ')) +
+      '<p>' + hasNot.map((i) => M(names[i])).join(' and ') + ' ' + (hasNot.length > 1 ? 'have' : 'has') + ' no inverse (' + hasNot.map((i) => M('|' + names[i] + '| = 0')).join(', ') + '), and ' + M(names[ns]) + ' is not square.</p>';
+    const okProd = pairs.every(([i, j], k) => { let can = true; try { mul(Ms[i], Ms[j]); } catch (e) { can = false; } return can === !!prods[k] && (!prods[k] || eqM(prods[k], X.colMethod(Ms[i], Ms[j]))); });
+    const check = X.check([
+      ['Defined / not defined agrees with multiplying, and each product with the column method', okProd],
+      ['A* = conj(Aᵀ) for each, and (A*)* = A', ids.every((i) => eqM(HC(Ms[i]), conjM(T(Ms[i]))) && eqM(HC(HC(Ms[i])), Ms[i]))],
+      ['Each determinant agrees with cofactor expansion; the 4×4 has two proportional lines', sq.every((i) => dets[i].eq(simp(detCofactor(Ms[i])))) && sq.some((i) => sizes[i][0] === 4 && dets[i].isZero() && !!propPair(Ms[i]))],
+      ['Each inverse gives I on both sides', has.every((i) => LA.isIdentity(mul(Ms[i], invs[i])) && LA.isIdentity(mul(invs[i], Ms[i])))],
+      ['True or false: regular ⇔ |A| ≠ 0, Hermitian ⇔ A* = A, unitary ⇔ A*A = I (and so regular)', reg === !simp(detCofactor(X2)).isZero() && herm === eqM(X2s, X2) && unit === LA.isIdentity(X2sX2) && (!unit || reg)]
+    ]);
+    const prompt = '<p>Four matrices are given:</p>' + D(ids.slice(0, 2).map((i) => names[i] + ' = ' + texMat(Ms[i])).join(',\\qquad ')) + D(ids.slice(2).map((i) => names[i] + ' = ' + texMat(Ms[i])).join(',\\qquad ')) +
+      part(1, 'True or false? (a) ' + M(n2) + ' is regular. (b) ' + M(n2) + ' is Hermitian. (c) ' + M(n2) + ' is unitary.') +
+      part(2, 'Find every product ' + M('XY') + ' of two different matrices from ' + M('A') + ', ' + M('B') + ', ' + M('C') + ' and ' + M('D') + ' that is defined (no squares such as ' + M('A^{2}') + ').') +
+      part(3, 'Write down the Hermitian conjugates ' + M('A^{*}') + ', ' + M('B^{*}') + ', ' + M('C^{*}') + ' and ' + M('D^{*}') + '.') +
+      part(4, 'Find every determinant of the four that exists, with your working.') +
+      part(5, 'Find every inverse of the four that exists, with your working.');
+    return { prompt, keys, answer, steps, check };
+  }
+};
+
+const minusV = (u, v) => u.map((x, i) => simp(x.sub(v[i])));
+Q.kinds['x.map'] = {
+  module: 'm4', label: 'A linear map from two points: an area or a point, its matrix, a point, a rotation', tag: 'Christmas exam [2] · A linear map and a rotation',
+  make(R) {
+    for (let t = 0; t < 60; t++) {
+      const A = X.randDetMatrix(R, 2, R.pick([1, -1, 2, -2, 3, -3, 5, -5, 7, -7]), 4);
+      if (!A || A.flat().filter((x) => x.isZero()).length > 1) continue;
+      const P = [R.int(-3, 4), R.nz(-3, 4)], Qv = [R.nz(-3, 4), R.int(-4, 3)], dPQ = P[0] * Qv[1] - Qv[0] * P[1];
+      if (!dPQ || Math.abs(dPQ) > 20) continue;
+      const S = [R.nz(-3, 4), R.int(-3, 4)];
+      const im = [P, Qv, S, [P[0] + Qv[0], P[1] + Qv[1]], [Qv[0] - P[0], Qv[1] - P[1]]].map((v) => X.apply(A, vec(v)));
+      if (im.flat().some((x) => Math.abs(x.toNumber()) > 15) || im[2].every((x) => x.isZero())) continue;
+      return { A: ints(A), P, Q: Qv, S, first: R.chance(0.6) ? 'area' : R.pick(['sum', 'diff']), deg: R.pick([60, 60, 120, 120, 30, 150, 45, 135, 90]) };
+    }
+    return null;
+  },
+  build(p) {
+    const A = mat(p.A), P = vec(p.P), Qv = vec(p.Q), S = vec(p.S), Pp = X.apply(A, P), Qp = X.apply(A, Qv), Sp = X.apply(A, S);
+    const Mm = [[P[0], Qv[0]], [P[1], Qv[1]]], Mp = [[Pp[0], Qp[0]], [Pp[1], Qp[1]]], dPQ = det(Mm), Ai = inv(A);
+    const Rt = X.rot(p.deg), S2 = X.apply(Rt, Sp).map(simp), back = X.apply(X.rot(-p.deg), Sp).map(simp), { cos, sin } = LA.trigExact(p.deg);
+    const keys = [], steps = [], ask = [], ans = [], pq = (n, v) => M('\\mathrm{' + n[0] + '}' + n.slice(1) + '(' + v.map(tex).join(',') + ')');
+    const head = '<p>On the ' + M('xy') + '-plane, a linear transformation ' + M('f') + ' moves ' + pq('P', P) + ' to ' + pq("P'", Pp) + ' and ' + pq('Q', Qv) + ' to ' + pq("Q'", Qp) + '. ' + M('\\mathrm O') + ' is the origin.</p>';
+    let Rv = null, Rp = null;
+    if (p.first === 'area') {
+      const area = dPQ.abs().div(F(2)), traps = [];
+      trapN(traps, dPQ.abs(), area, 'That is the area of the parallelogram on ' + M('\\mathrm{OP}') + ' and ' + M('\\mathrm{OQ}') + ': the triangle is half of it.');
+      ask.push(part(1, 'Find the area of the triangle ' + M('\\mathrm{OPQ}') + '.'));
+      keys.push({ label: '(1) the area', type: 'num', value: area, traps });
+      steps.push('<strong>(1)</strong> The triangle ' + M('\\mathrm{OPQ}') + ' is half of the parallelogram on ' + M('\\overrightarrow{\\mathrm{OP}}') + ' and ' + M('\\overrightarrow{\\mathrm{OQ}}') + ', and that area is the absolute value of the determinant of the two vectors:' +
+        D('\\frac{1}{2}\\left|' + X.det2Expr(Mm) + '\\right| = \\frac{1}{2}\\cdot ' + tex(dPQ.abs()) + ' = ' + tex(area)));
+      ans.push('<p>(1) the area is ' + M(tex(area)) + '</p>');
+    } else {
+      const sum = p.first === 'sum';
+      Rv = sum ? LA.vadd(P, Qv) : minusV(Qv, P); Rp = X.apply(A, Rv);
+      const other = sum ? X.apply(A, minusV(Qv, P)) : X.apply(A, LA.vadd(P, Qv)), traps = [];
+      if (!sameV(other, Rp)) traps.push({ value: other, msg: 'Check which vertex ' + M('\\mathrm R') + ' is: go round the parallelogram in the order given.' });
+      ask.push(part(1, 'The points ' + (sum ? M('\\mathrm O') + ', ' + M('\\mathrm P') + ', ' + M('\\mathrm R') + ' and ' + M('\\mathrm Q') : M('\\mathrm O') + ', ' + M('\\mathrm P') + ', ' + M('\\mathrm Q') + ' and ' + M('\\mathrm R')) +
+        ', in this order, are the vertices of a parallelogram. Without finding the matrix of ' + M('f') + ', find the point ' + M("\\mathrm R'") + ' that ' + M('f') + ' moves ' + M('\\mathrm R') + ' to.'));
+      keys.push({ label: '(1) ' + M("\\mathrm R'"), type: 'vec', value: Rp, traps });
+      steps.push('<strong>(1)</strong> Opposite sides of a parallelogram are equal vectors, so ' + (sum ? M('\\overrightarrow{\\mathrm{OR}} = \\overrightarrow{\\mathrm{OP}} + \\overrightarrow{\\mathrm{OQ}}') + ': ' + pq('R', Rv) : M('\\overrightarrow{\\mathrm{OP}} = \\overrightarrow{\\mathrm{RQ}}') + ', so ' + M('\\overrightarrow{\\mathrm{OR}} = \\overrightarrow{\\mathrm{OQ}} - \\overrightarrow{\\mathrm{OP}}') + ': ' + pq('R', Rv)) +
+        '. A linear map keeps sums and differences: ' + M("f(\\mathrm R) = f(\\mathrm Q) " + (sum ? '+' : '-') + " f(\\mathrm P)") + ', so ' + pq("R'", Rp) + '.');
+      ans.push('<p>(1) ' + pq("R'", Rp) + '</p>');
+    }
+    const t2 = []; trapM(t2, mul(inv(Mm), Mp), A, 'That is ' + M("M^{-1}M'") + '. From ' + M("AM = M'") + ', ' + M("A = M'M^{-1}") + ', with ' + M('M^{-1}') + ' on the right.');
+    ask.push(part(2, 'Find the matrix ' + M('A') + ' that represents ' + M('f') + '.'));
+    keys.push({ label: '(2) ' + M('A'), type: 'mat', value: A, fixed: true, traps: t2 });
+    steps.push('<strong>(2)</strong> Put ' + M('\\mathrm P') + ' and ' + M('\\mathrm Q') + ' as the columns of ' + M('M') + ', and their images, in the same order, as the columns of ' + M("M'") + '. Then ' + M("AM = M'") + ', so ' + M("A = M'M^{-1}") + ':' +
+      D("M = " + texMat(Mm) + ",\\qquad M' = " + texMat(Mp)) + D('M^{-1} = ' + X.factored(inv(Mm)) + ',\\qquad A = M\'M^{-1} = ' + texMat(A)) + 'Check: ' + M('A') + ' sends ' + M(LA.texTuple(P)) + ' to ' + M(LA.texTuple(Pp)) + ' and ' + M(LA.texTuple(Qv)) + ' to ' + M(LA.texTuple(Qp)) + ' ✓');
+    ans.push(D('\\text{(2)}\\ \\ A = ' + texMat(A)));
+    const t3 = [], fS = X.apply(A, Sp);
+    if (!sameV(fS, S)) t3.push({ value: fS, msg: 'That is ' + M('f') + ' applied to ' + M("\\mathrm S'") + '. ' + M('\\mathrm S') + ' is the point ' + M('f') + ' sends to ' + M("\\mathrm S'") + ': undo ' + M('f') + ' with ' + M('A^{-1}') + '.' });
+    ask.push(part(3, 'Which point ' + M('\\mathrm S') + ' does ' + M('f') + ' move to ' + pq("S'", Sp) + '?'));
+    keys.push({ label: '(3) ' + M('\\mathrm S'), type: 'vec', value: S, traps: t3 });
+    steps.push('<strong>(3)</strong> ' + M('|A| = ' + tex(det(A)) + ' \\ne 0') + ', so ' + M('f') + ' can be undone: ' + M('\\mathbf s = A^{-1}\\mathbf s\'') + ' with' + D('A^{-1} = ' + X.factored(Ai) + ',\\qquad A^{-1}' + LA.texCol(Sp) + ' = ' + LA.texCol(S)) + 'Check: ' + M('A') + ' sends ' + M(LA.texTuple(S)) + ' to ' + M(LA.texTuple(X.apply(A, S))) + ' ✓');
+    ans.push('<p>(3) ' + pq('S', S) + '</p>');
+    const t4 = [];
+    if (!sameV(back, S2)) t4.push({ value: back, msg: 'That turns clockwise: counter-clockwise uses ' + M('\\begin{pmatrix}\\cos\\theta&-\\sin\\theta\\\\\\sin\\theta&\\cos\\theta\\end{pmatrix}') + '.' });
+    const onS = X.apply(Rt, S).map(simp); if (!sameV(onS, S2) && !t4.some((t) => sameV(t.value, onS))) t4.push({ value: onS, msg: 'That rotates ' + M('\\mathrm S') + ': the point to rotate is ' + M("\\mathrm S'") + '.' });
+    ask.push(part(4, 'Rotate ' + M("\\mathrm S'") + ' about the origin through ' + M(p.deg + '^{\\circ}') + ', counter-clockwise. Find the point ' + M("\\mathrm S''") + ' it lands on.'));
+    keys.push({ label: '(4) ' + M("\\mathrm S''"), type: 'vec', value: S2, traps: t4 });
+    steps.push('<strong>(4)</strong> The rotation through ' + M('\\theta = ' + p.deg + '^{\\circ}') + ' counter-clockwise is ' + M('\\begin{pmatrix}\\cos\\theta&-\\sin\\theta\\\\\\sin\\theta&\\cos\\theta\\end{pmatrix}') + ', with ' + M('\\cos\\theta = ' + tex(cos)) + ' and ' + M('\\sin\\theta = ' + tex(sin)) + ':' +
+      D("\\begin{aligned}\\mathbf s'' &= " + texMat(Rt) + LA.texCol(Sp) + ' \\\\ &= ' + LA.texCol(S2) + '\\end{aligned}') + 'Check: a rotation keeps length, ' + M("\\|\\mathbf s''\\|^{2} = " + tex(simp(LA.norm2(S2))) + " = \\|\\mathbf s'\\|^{2}") + ' ✓');
+    ans.push('<p>(4) ' + pq("S''", S2) + '</p>');
+    const check = X.check([
+      ['A sends P and Q to P′ and Q′, and S to S′; M′M⁻¹ = A', sameV(X.apply(A, P), Pp) && sameV(X.apply(A, Qv), Qp) && sameV(X.apply(A, S), Sp) && eqM(mul(Mp, inv(Mm)), A)],
+      ['(1): the area is half of |det(P Q)|, or R′ = f(R) for the fourth vertex', p.first === 'area' ? !dPQ.isZero() : sameV(X.apply(A, Rv), Rp) && (p.first === 'sum' ? sameV(LA.vadd(P, Qv), Rv) : sameV(LA.vadd(Rv, P), Qv))],
+      ['the rotation is exact and keeps length, and turning back gives S′', simp(LA.norm2(S2)).eq(LA.norm2(Sp)) && sameV(X.apply(X.rot(-p.deg), S2).map(simp), Sp)]
+    ]);
+    return { prompt: head + ask.join(''), keys, answer: ans.join(''), steps, check };
+  }
+};
+
+const XV = ['x_1', 'x_2', 'x_3', 'x_4'];
+Q.kinds['x.sys'] = {
+  module: 'm6', label: 'Four equations in four unknowns, with parameters', tag: 'Christmas exam [3] · Four equations',
+  make(R) {
+    const r = R.pick([2, 2, 2, 2, 3, 3, 4]);
+    for (let t = 0; t < 60; t++) {
+      let A, b;
+      if (r === 4) { A = X.randDetMatrix(R, 4, R.pick([1, -1, 2, -2]), 5); if (!A) continue; b = X.apply(A, R.vec(4, -3, 4)); }
+      else { const s = X.fromRREF(R, 4, 4, r, true); if (!s) continue; A = s.A; b = s.b; }
+      if (A.some((row) => row.every((x) => x.isZero())) || LA.maxAbs(A) > 12 || b.some((x) => Math.abs(x.toNumber()) > 30)) continue;
+      const sol = LA.solve(A, b);
+      if (sol.type !== (r === 4 ? 'unique' : 'indeterminate')) continue;
+      if (LA.rowReduce(A.map((row, i) => row.concat([b[i]]))).steps.length > 14) continue;
+      return { A: ints(A), b: b.map((x) => Number(x.toString())) };
+    }
+    return null;
+  },
+  build(P) {
+    const A = mat(P.A), b = P.b.map((v) => F(v)), sol = LA.solve(A, b), red = LA.rowReduce(A.map((r, k) => r.concat([b[k]]))), keys = [];
+    let answer, last;
+    if (sol.type === 'unique') {
+      keys.push({ label: 'the roots', type: 'nums', names: XV, value: sol.x });
+      answer = '<p>' + M(XV.map((v, k) => v + '=' + tex(sol.x[k])).join(',\\ ')) + '</p>';
+      last = 'Both ranks are ' + M('4') + ', the number of unknowns: one set of roots, ' + M(XV.map((v, k) => v + '=' + tex(sol.x[k])).join(',\\ ')) + '.';
+    } else {
+      const pr = X.paramRoots(sol, XV), k = 4 - sol.rankA;
+      keys.push({ label: 'the roots are', type: 'choice', options: WHICH.slice(), value: 1, why: 'Both ranks are ' + sol.rankA + ', fewer than the 4 unknowns: the roots are indeterminate.' });
+      keys.push({ label: 'with ' + (k > 1 ? k + ' parameters' : 'a parameter'), type: 'self' });
+      answer = '<p>Indeterminate, with ' + (k > 1 ? k + ' parameters' : 'one parameter') + ': ' + M(pr.lines.join(',\\ ')) + ' (' + M(pr.ps.join(', ')) + ' any number' + (k > 1 ? 's' : '') + ')</p>';
+      last = 'Both ranks are ' + M(String(sol.rankA)) + ', fewer than the ' + M('4') + ' unknowns: the roots are indeterminate, with ' + M(String(k)) + ' parameter' + (k > 1 ? 's' : '') + '. Let the free unknown' + (k > 1 ? 's' : '') + ' be ' + pr.ps.map((x) => M(x)).join(' and ') + ':' +
+        D('\\begin{aligned}' + pr.lines.map((l) => l.replace(' = ', ' &= ')).join(' \\\\ ') + '\\end{aligned}');
+    }
+    const ok = X.apply(A, sol.x).every((v, k) => v.eq(b[k])) && (sol.basis || []).every((v) => X.apply(A, v).every((y) => y.isZero()));
+    return {
+      prompt: '<p>Solve the four equations below. If the roots are indeterminate, give them with parameters.</p>' + D(casesTeX(A, b, XV)),
+      keys, answer,
+      steps: ['The augmented matrix, reduced by the sweeping-out method (a pivot ' + M('1') + ' in each column, zeros below it and then above it):' + D(texMat(A.map((r, k) => r.concat([b[k]])), { aug: 4 })) + X.stepsHTML(red, 4), last,
+        'Check: put the roots back into all four equations ✓'],
+      check: X.check([['the roots (for every value of the parameters) solve all four equations', ok], ['the system has roots', sol.type !== 'none']])
+    };
+  }
+};
+
+const CYC = [[1, 2], [3, 1], [4, 1], [2, 3], [4, 3], [1, 3], [5, 2], [5, 3]];
+const cyc6 = (a, b) => Array.from({ length: 6 }, (_, i) => Array.from({ length: 6 }, (_, j) => F(i === j ? a : Math.abs(i - j) === 1 || Math.abs(i - j) === 5 ? b : 0)));
+function exp4(R) { // a 4×4 with exactly two zeros in one row or column: the line to expand along
+  for (let t = 0; t < 60; t++) {
+    const A = R.mat(4, 4, -3, 4, 0.06), k = R.int(0, 3), row = R.chance(0.5);
+    R.shuffle([0, 1, 2, 3]).slice(0, 2).forEach((j) => { if (row) A[k][j] = F0; else A[j][k] = F0; });
+    if ((row ? A[k] : A.map((r) => r[k])).filter((x) => x.isZero()).length !== 2) continue;
+    const d = det(A); if (d.isZero() || Math.abs(d.toNumber()) > 500) continue;
+    return A;
+  }
+  return null;
+}
+function patternFor(seed) { // a patterned n×n of Module 5 that asks for a formula (not the x-family, which asks for x)
+  for (let k = 0; k < 40; k++) { const q = LA.GEN['m5.pattern'].make(LA.rng(seed + k)); if (q && q.check.ok && !/values of/.test(q.prompt)) return q; }
+  return null;
+}
+Q.kinds['x.dets'] = {
+  module: 'm5', label: 'A 4×4 determinant and a patterned one', tag: 'Christmas exam [4] · Two determinants',
+  make(R) {
+    const A = exp4(R); if (!A) return null;
+    const kind = R.pick(['cyc', 'cyc', 'cyc', 'npat', 'npat', 'abba']);
+    if (kind === 'cyc') { const [a, b] = R.pick(CYC); return { A: ints(A), second: { kind, a, b: R.chance(0.5) ? b : -b } }; }
+    if (kind === 'abba') { let B = null; for (let t = 0; t < 30 && !B; t++) B = makeDet(R, 'abba6'); return B ? { A: ints(A), second: { kind, mat: ints(B) } } : null; }
+    return { A: ints(A), second: { kind, seed: R.int(1, 2147483000) } };
+  },
+  build(P) {
+    const A = mat(P.A), v1 = det(A), sec = P.second, keys = [], t1 = [];
+    { const b = X.bestLine(A); let plus = F0; for (let k = 0; k < 4; k++) { const [r, c] = b.line === 'row' ? [b.k, k] : [k, b.k]; if (!A[r][c].isZero()) plus = plus.add(A[r][c].mul(det(minor(A, r, c)))); } trapN(t1, plus, v1, 'Check the checkerboard signs: place ' + M('(i,j)') + ' has the sign ' + M('(-1)^{i+j}') + '.'); }
+    keys.push({ label: '(1)', type: 'num', value: v1, traps: t1 });
+    const steps = ['<strong>(1)</strong> ' + detWays.exp(A)[0]];
+    let second, ans2, ok2;
+    if (sec.kind === 'npat') {
+      const q = patternFor(sec.seed);
+      keys.push({ label: '(2) the formula and its value', type: 'self' });
+      second = '<p><strong>(2)</strong></p>' + q.prompt; ans2 = '<p><strong>(2)</strong></p>' + q.answer;
+      q.steps.forEach((s, i) => steps.push((i ? '' : '<strong>(2)</strong> ') + s));
+      ok2 = q.check.ok;
+    } else {
+      const B = sec.kind === 'cyc' ? cyc6(sec.a, sec.b) : mat(sec.mat), v2 = det(B), t2 = [];
+      const o = abbaOrder(B);
+      if (o) { const h = 3, Pm = o.p.map((r) => o.p.map((c) => B[r][c])), a = det(Pm.slice(0, h).map((r) => r.slice(0, h))), bb = det(Pm.slice(0, h).map((r) => r.slice(h))); trapN(t2, a.mul(a).sub(bb.mul(bb)), v2, 'That is ' + M('|A|^2-|B|^2') + ', but blocks don’t multiply like numbers: the determinant is ' + M('|A+B|\\,|A-B|') + '.'); }
+      if (sec.kind === 'cyc') trapN(t2, F(sec.a).pow(6), v2, 'That is the product of the diagonal, but the matrix isn’t triangular.');
+      trapN(t2, v2.neg(), v2, 'Check the sign.');
+      keys.push({ label: '(2)', type: 'num', value: v2, traps: t2 });
+      second = '<p><strong>(2)</strong></p>' + D(texDet(B)); ans2 = '<p>(2) ' + M(tex(v2)) + '</p>';
+      const ways = detWays.abba(B);
+      ways.forEach((s, i) => steps.push((i ? '' : '<strong>(2)</strong> ' + (sec.kind === 'cyc' ? 'Every row has ' + M(String(sec.a)) + ' on the diagonal and ' + M(String(sec.b)) + ' on both sides of it, wrapping round from the last column to the first. ' : '')) + s));
+      ok2 = v2.eq(simp(detCofactor(B))) && !!o && (sec.kind !== 'cyc' || v2.eq(F((sec.a + 2 * sec.b) * (sec.a - 2 * sec.b) * (sec.a + sec.b) ** 2 * (sec.a - sec.b) ** 2)));
+    }
+    return {
+      prompt: '<p>Calculate the two determinants, with your working.</p><p><strong>(1)</strong></p>' + D(texDet(A)) + second,
+      keys, answer: '<p>(1) ' + M(tex(v1)) + '</p>' + ans2, steps,
+      check: X.check([['(1) by row reduction = by cofactor expansion, along a line with two zeros', v1.eq(simp(detCofactor(A))) && !v1.isZero()], ['(2) checks itself (the block trick and the formula against the determinant)', ok2]])
+    };
+  }
+};
+
 /* ===================================================================
    Templates and quizzes
    =================================================================== */
@@ -7309,7 +7552,8 @@ Q.sheet = (no) => Q.sheets.find((s) => s.no === String(no)) || null;
 Q.templates = () => Q.sheets.map((s) => ({ id: 'like:' + s.no, label: 'Like Quiz ' + s.no, sub: s.shape.length + (s.shape.length === 1 ? ' question' : ' questions') + ' of the kinds Quiz ' + s.no + ' asked (' + s.covers + '), with new numbers' }))
   .concat([{ id: 'mixed', label: 'Mixed', sub: 'Three questions from ' + Q.coveredText },
     { id: 'mistakes', label: 'Common mistakes', sub: 'Five questions built around the usual slips: AB and BA, the order in (AB)ᵀ, undefined products, cofactor signs, |2A| and more' },
-    { id: 'xmas', label: 'Christmas exam', sub: 'Ten questions for 60 minutes, as on 25 Dec: the kinds Quizzes 11–16 asked, Cramer’s rule, and two topics of the class posts (the trace and vector products, A² = O, alternating matrices, the definition by permutations, a homogeneous system)' }]);
+    { id: 'xmas', label: 'Christmas exam', sub: 'Four problems for 60 minutes, laid out like the last two Christmas exams: four matrices (true or false, products, A*, determinants, inverses), a linear map and a rotation, four equations, and two determinants' },
+    { id: 'review', label: 'Review of Quizzes 11–16', sub: 'Ten questions: one of each kind Quizzes 11–16 asked, Cramer’s rule, and two topics of the class posts (the trace and vector products, A² = O, alternating matrices, the definition by permutations, a homogeneous system)' }]);
 const MODNO = (id) => 'Module ' + String(id).replace(/^m/, '');
 function draw(R, sp) {
   for (let t = 0; t < 80; t++) {
@@ -7322,7 +7566,7 @@ function draw(R, sp) {
       } else {
         const k = Q.kinds[sp.kind], params = k.make(R, sp.like);
         if (!params) continue;
-        q = Object.assign(k.build(params), { tag: (k.mistake ? 'Common mistake · ' : MODNO(k.module) + ' · ') + k.label, src: sp.kind, params });
+        q = Object.assign(k.build(params), { tag: k.tag || (k.mistake ? 'Common mistake · ' : MODNO(k.module) + ' · ') + k.label, src: sp.kind, params });
       }
     } catch (e) { continue; }
     withKeys(q);
@@ -7362,13 +7606,16 @@ Q.make = function (tpl, seed) {
     const main = R.shuffle(ids.filter((k) => Q.kinds[k].mistake === 'main')).slice(0, 3), extra = R.shuffle(ids.filter((k) => Q.kinds[k].mistake === 'extra')).slice(0, 2);
     specs = R.shuffle(main.concat(extra)).map((kind) => ({ kind }));
     title = 'Common mistakes'; sub = 'Each question is built around a usual slip';
-  } else if (tpl === 'xmas') { // one question of each kind the real quizzes asked (a choice where a quiz asked two), Cramer's rule, two new topics
+  } else if (tpl === 'xmas') { // the four problems of the last two Christmas exams, with new numbers
+    specs = ['x.four', 'x.map', 'x.sys', 'x.dets'].map((kind) => ({ kind }));
+    title = 'Christmas exam'; sub = 'Laid out like the last two Christmas exams: 60 minutes, as on 25 Dec';
+  } else if (tpl === 'review') { // one question of each kind the real quizzes asked (a choice where a quiz asked two), Cramer's rule, two new topics
     const sh = (no, i) => { const s = Q.sheet(no), q = s && s.shape[i]; return q ? { kind: q.kind, like: q.like } : null; };
     const one = (list) => { const ok = list.filter(Boolean); return ok.length ? R.pick(ok) : null; };
     specs = [one([sh(11, 0), sh(11, 2)]), sh(12, 0), one([sh(12, 1), sh(12, 2)]), sh(13, 1), one([sh(14, 0), sh(15, 0), sh(15, 1), sh(15, 2)]),
       one([sh(16, 0), sh(16, 1)]), sh(16, 2), { gen: 'm5.cramer' }].concat(R.shuffle(['q.trace', 'q.sqzero', 'q.altpart', 'q.permsign', 'q.homog']).slice(0, 2).map((kind) => ({ kind })));
     if (specs.some((x) => !x)) return null;
-    title = 'Christmas exam'; sub = 'The kinds of question Quizzes 11–16 asked, Cramer’s rule and the class posts’ topics: 60 minutes, as on 25 Dec';
+    title = 'Review of Quizzes 11–16'; sub = 'The kinds of question Quizzes 11–16 asked, Cramer’s rule and the class posts’ topics';
   } else return null;
   const questions = [];
   for (const sp of specs) { const q = draw(R, sp); if (!q) return null; questions.push(q); }
@@ -9952,7 +10199,7 @@ function questionHTML(x, i, inPaper) {
   const marks = inPaper ? '<div class="flex flex-wrap items-center gap-1.5 mt-3 no-print" role="group" aria-label="Mark question ' + (i + 1) + '"><span class="text-sm text-zinc-600 dark:text-zinc-400 mr-1">Mark it yourself:</span>' +
     [[1, 'Full marks'], [0.5, 'Half'], [0, 'Missed']].map(([v, t]) => '<button type="button" data-ex="mark" data-q="' + i + '" data-v="' + v + '" aria-pressed="' + (st.marks[i] === v) + '" class="' + small + (st.marks[i] === v ? ' ring-2 ring-indigo-500' : '') + '">' + t + '</button>').join('') + '</div>' : '';
   return '<section class="glass rounded-2xl p-4 sm:p-5 mt-3 min-w-0 fade-in" id="' + (inPaper ? 'exq-' : 'exb-') + i + '">' +
-    '<div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="m-0 text-lg font-semibold tracking-[-0.02em]">' + (inPaper ? 'Q' + (i + 1) + '. ' : '') + x.title + '</h2>' +
+    '<div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="m-0 text-lg font-semibold tracking-[-0.02em]">' + (inPaper ? (x.label ? x.label + ' ' : 'Q' + (i + 1) + '. ') : '') + x.title + '</h2>' +
       (inPaper ? '<span class="shrink-0 inline-flex rounded-full bg-indigo-500/15 text-indigo-800 dark:text-indigo-300 px-2.5 py-0.5 text-xs font-semibold">' + x.pts + ' pt</span>' : '') + '</div>' +
     (x.starter ? '<p class="m-0 mt-2 inline-block rounded-lg warn px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-200">Starter topic: may or may not be on the final.</p>' : '') +
     '<div class="prose-la mt-2 text-[15px] leading-relaxed min-w-0">' + x.q.prompt + '</div>' +
@@ -9979,13 +10226,14 @@ function paperHTML() {
 function setupHTML() {
   const pool = EX.pool(st.mode), sel = 'inset rounded-full pl-3 pr-7 py-1.5 text-sm font-medium';
   const modeBtn = (k, t, sub) => '<button type="button" data-ex="mode" data-m="' + k + '" aria-pressed="' + (st.mode === k) + '" class="opt glass"><span class="block font-semibold">' + t + '</span><span class="block text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">' + sub + '</span></button>';
-  const cnt = [4, 6, 99].map((v) => '<option value="' + v + '"' + (st.count === v ? ' selected' : '') + '>' + (v === 99 ? 'All ' + pool.length : v) + '</option>').join('');
+  const cnt = [4, 6, 99].map((v) => '<option value="' + v + '"' + (st.count === v ? ' selected' : '') + '>' + (v === 99 ? 'All ' + pool.length : v) + '</option>').join(''), xmas = st.mode === 'xmas';
   const tim = [[0, 'Off'], [60, '60 minutes'], [90, '90 minutes']].map(([v, t]) => '<option value="' + v + '"' + (st.timer === v ? ' selected' : '') + '>' + t + '</option>').join('');
-  return '<div class="grid sm:grid-cols-2 gap-2.5">' + modeBtn('xmas', 'Christmas exam', 'Modules 1–6: Classes 35–52 (25 Dec, 60 min)') + modeBtn('final', 'Final', 'Everything: also LDU, the Application starters and MATLAB') + '</div>' +
-    '<div class="flex flex-wrap items-end gap-3 mt-3"><label class="text-sm"><span class="block mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Questions</span><select data-ex="count" class="' + sel + '">' + cnt + '</select></label>' +
+  return '<div class="grid sm:grid-cols-2 gap-2.5">' + modeBtn('xmas', 'Christmas exam', 'Four problems, laid out like the last two Christmas exams (25 Dec, 60 min)') + modeBtn('final', 'Final', 'Everything: also LDU, the Application starters and MATLAB') + '</div>' +
+    '<div class="flex flex-wrap items-end gap-3 mt-3">' + (xmas ? '' : '<label class="text-sm"><span class="block mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Questions</span><select data-ex="count" class="' + sel + '">' + cnt + '</select></label>') +
     '<label class="text-sm"><span class="block mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Timer</span><select data-ex="timer" class="' + sel + '">' + tim + '</select></label>' +
     '<button type="button" data-ex="new" class="' + U.btnPrimary + '">' + U.svg('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>', 'w-4 h-4') + 'New paper</button></div>' +
-    '<p class="mt-3 mb-0 text-xs text-zinc-600 dark:text-zinc-400">' + NAME[st.mode] + ' questions: ' + pool.map((t) => t.title.replace(/ \(starter topic\)/, '')).join(' · ') + '. With a timer, the answers stay closed until you press Finish or the time runs out; afterwards, mark each question yourself.</p>';
+    '<p class="mt-3 mb-0 text-xs text-zinc-600 dark:text-zinc-400">' + (xmas ? 'The paper: ' + EX.layout.xmas.map(([id, label]) => label + ' ' + pool.find((t) => t.id === id).title).join(' · ') + ', with new numbers every time'
+      : NAME[st.mode] + ' questions: ' + pool.map((t) => t.title.replace(/ \(starter topic\)/, '')).join(' · ')) + '. With a timer, the answers stay closed until you press Finish or the time runs out; afterwards, mark each question yourself.</p>';
 }
 function bankHTML() {
   return '<p class="sec-intro">One question of a chosen type, with its answer open at once:</p><div class="flex flex-wrap gap-1.5">' +
@@ -10159,7 +10407,7 @@ function widget(k, s, i, j, done, mk) {
     case 'vec': return '<div class="flex flex-wrap items-center gap-1.5"><span class="text-2xl font-light">(</span>' + s.map((v, t) => box(i, j, t, v, lab + ' component ' + (t + 1), cells ? cells[t] : undefined, done) + (t < s.length - 1 ? '<span>,</span>' : '')).join('') + '<span class="text-2xl font-light">)</span></div>';
     case 'size': return '<div class="flex flex-wrap items-center gap-2">' + box(i, j, 0, s[0], lab + ' rows', cells ? cells[0] : undefined, done) + '<span>×</span>' + box(i, j, 1, s[1], lab + ' columns', cells ? cells[1] : undefined, done) + '<span>matrix</span></div>';
     case 'mat': return matWidget(i, j, s, k.fixed, done, cells, lab);
-    case 'prod': return toggle(i, j, s, done, [[true, 'Defined'], [false, 'Not defined']]) + (s.def === true ? matWidget(i, j, s.mat, false, done, cells, lab) : '');
+    case 'prod': return toggle(i, j, s, done, [[true, k.defs ? k.defs[0] : 'Defined'], [false, k.defs ? k.defs[1] : 'Not defined']]) + (s.def === true ? matWidget(i, j, s.mat, false, done, cells, lab) : '');
     case 'psize': return toggle(i, j, s, done, [[true, 'Defined'], [false, 'Not defined']]) + (s.def === true ? '<div class="flex flex-wrap items-center gap-2">' + box(i, j, 's0', s.size[0], lab + ' rows', cells ? cells[0] : undefined, done) + '<span>×</span>' + box(i, j, 's1', s.size[1], lab + ' columns', cells ? cells[1] : undefined, done) + '<span>matrix</span></div>' : '');
     case 'choice': return '<div class="flex flex-wrap gap-1.5" role="group">' + k.options.map((o, t) => '<button type="button" data-qz="choice" data-v="' + t + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + (s === t) + '" class="' + small + (s === t ? ' ring-2 ring-indigo-500 tint' : '') + '"' + (done ? ' disabled' : '') + '>' + o + '</button>').join('') + '</div>';
     default: // self
