@@ -5559,6 +5559,1410 @@ L.randomSquare = function (R, n, singular) {
 </script>
 
 <!-- ===================================================================
+     la-tf: the true-or-false bank (no DOM; tests.mjs runs it): families of claims of the kinds on the class's
+     true–false exercises (Introduction to Matrices, Determinants) and on complex matrices. Each family has true and
+     false variants with new numbers on every draw; a true claim is tested on random exact matrices, a false one
+     carries a counterexample, computed, that breaks it. The Quizzes page's "True or false" template draws from it.
+     =================================================================== -->
+<script id="la-tf">
+(function (G) {
+'use strict';
+const LA = G.LA, X = LA.H_, { M } = X;
+const D = (t) => '$$' + t + '$$ '; // a space after it, so text that follows never touches the closing $$
+const { F, F0, F1, Cx, num, simp, mul, add, sub, scale, neg, T, H: HS, eqM, det, minor, cofactor, inv, eye, mapM, trace, pow,
+  tex, texP, texMat, texDet, isSymmetric, isHermitian, isUnitary, isOrthogonal, isDiagonal, isUpper, isLower, isZeroM, isIdentity } = LA;
+const IU = LA.I; // the complex unit i
+
+/* The bank: families of claims, each with true and false variants. A variant's make(R) returns
+   { s (the claim), why (one sentence), steps, checks: [[what, true/false], …] } or null for a draw it rejects.
+   A true claim is tested on random exact matrices; a false one carries a counterexample, computed, that breaks it. */
+const TF = LA.TF = { fams: [], byId: {}, topics: { mat: 'Matrices', det: 'Determinants', cx: 'Complex matrices' } };
+function fam(topic, id, title, variants) { const f = { topic, id, title, variants }; TF.fams.push(f); TF.byId[id] = f; return f; }
+TF.claim = (f, R, truth) => {
+  const vs = f.variants.filter((v) => truth == null || v.t === truth);
+  if (!vs.length) return null;
+  for (let k = 0; k < 40; k++) {
+    const v = R.pick(vs);
+    let c = null;
+    try { c = v.make(R); } catch (e) { c = null; }
+    if (c) return { fam: f.id, title: f.title, topic: f.topic, key: v.k, t: v.t, s: c.s, why: c.why, steps: c.steps, check: X.check(c.checks) };
+  }
+  return null;
+};
+
+/* ---------- Helpers ---------- */
+const nx = (m, n = m) => m + '\\times ' + n;
+const range = (n) => Array.from({ length: n }, (_, i) => i);
+const every = (K, f) => range(K).every((k) => !!f(k));
+const K = 8; // random matrices each true claim is tested on
+const rM = (R, m, n = m, lo = -3, hi = 4, z = 0.12) => R.mat(m, n, lo, hi, z);
+const rN = (R) => R.pick([2, 3, 3, 4]);
+const dg = (xs) => xs.map((x, i) => xs.map((_, j) => (i === j ? num(x) : F0)));
+const rReg = (R, n, lo = -3, hi = 4) => { for (let t = 0; t < 80; t++) { const A = rM(R, n, n, lo, hi); if (!det(A).isZero()) return A; } return eye(n); };
+const rUni = (R, n) => LA.randUnimodular(R, n, 4);
+const tri = (A, up) => mapM(A, (x, i, j) => ((up ? j >= i : j <= i) ? x : F0));
+const nzDiag = (R, A) => mapM(A, (x, i, j) => (i === j && x.isZero() ? F(R.nz(-3, 3)) : x));
+const rUp = (R, n, reg) => { const A = tri(rM(R, n), true); return reg ? nzDiag(R, A) : A; };
+const rLo = (R, n, reg) => T(rUp(R, n, reg));
+const rDiag = (R, n, reg) => dg(range(n).map(() => (reg ? R.nz(-4, 4) : R.int(-4, 4))));
+const rSym = (R, n) => { const A = rM(R, n); return mapM(A, (x, i, j) => (j >= i ? x : A[j][i])); };
+const rCx = (R, m, n = m) => range(m).map(() => range(n).map(() => simp(new Cx(F(R.int(-3, 3)), F(R.chance(0.6) ? R.int(-3, 3) : 0)))));
+const rHerm = (R, n) => { const B = rCx(R, n); return add(B, HS(B)); };
+const rUnit = (R, n) => { const p = R.shuffle(range(n)); return range(n).map((i) => range(n).map((j) => (j === p[i] ? R.pick([F1, F(-1), IU, IU.neg()]) : F0))); };
+const find = (gen, tries = 120) => { for (let t = 0; t < tries; t++) { const x = gen(); if (x) return x; } return null; };
+const isTri = (A) => isUpper(A) || isLower(A);
+/* A number times something: '' for 1, '-' for −1, \tfrac for a fraction */
+const coef = (k) => { k = F(k); if (k.isOne()) return ''; if (k.eq(F(-1))) return '-'; if (k.isInt()) return k.toTeX(); return (k.sign() < 0 ? '-' : '') + '\\tfrac{' + k.abs().n + '}{' + k.abs().d + '}'; };
+const pw = (k, n) => { k = F(k); return (k.isInt() && k.sign() >= 0 ? k.toTeX() : '\\left(' + k.toTeX() + '\\right)') + '^{' + n + '}'; };
+const pair = (a, A, b, B) => D(a + ' = ' + texMat(A) + ',\\qquad ' + b + ' = ' + texMat(B));
+const triple = (a, A, b, B, c, C) => D(a + ' = ' + texMat(A) + ',\\quad ' + b + ' = ' + texMat(B) + ',\\quad ' + c + ' = ' + texMat(C));
+const proportional = (u, v) => { // u = c v or v = c u
+  const nz = v.findIndex((x) => !x.isZero());
+  if (nz < 0) return true;
+  const c = u[nz].div(v[nz]);
+  return u.every((x, i) => x.eq(simp(c.mul(v[i]))));
+};
+/* "A + 3I"-style polynomials: coefficients of A², A and I */
+const polyTeX = (a2, a1, a0) => {
+  const terms = [[a2, 'A^{2}'], [a1, 'A'], [a0, 'I']].filter(([c]) => c !== 0);
+  return terms.map(([c, v], i) => (c < 0 ? (i ? ' - ' : '-') : i ? ' + ' : '') + (Math.abs(c) === 1 ? '' : Math.abs(c)) + v).join('');
+};
+const polyM = (A, a2, a1, a0) => add(add(scale(F(a2), mul(A, A)), scale(F(a1), A)), scale(F(a0), eye(A.length)));
+/* Counterexample helpers */
+const noncommuting = (R, gen) => find(() => { const A = gen(), B = gen(); return eqM(mul(A, B), mul(B, A)) ? null : [A, B]; });
+const small2 = (R) => rM(R, 2, 2, -2, 3, 0.1);
+
+/* ===================================================================
+   Matrices (the kinds of claims on the true–false sheet for Introduction to Matrices)
+   =================================================================== */
+fam('mat', 'size', 'Rows and columns', (() => {
+  const mn = (R) => { const m = R.int(2, 4); let n; do n = R.int(2, 5); while (n === m); return [m, n]; };
+  const ex = (R, m, n) => R.mat(m, n, 0, 9);
+  const show = (A, m, n) => 'For example, ' + D('A = ' + texMat(A)) + ' is ' + M(nx(m, n)) + ': it has ' + M(m) + ' rows, each with ' + M(n) + ' entries, and ' + M(n) + ' columns, each with ' + M(m) + ' entries.';
+  const ok = (A, m, n) => [['the example has ' + m + ' rows of ' + n + ' entries and ' + n + ' columns of ' + m, A.length === m && A.every((r) => r.length === n) && T(A).length === n && T(A).every((c) => c.length === m)]];
+  const v = (k, t, text, why) => ({ k, t, make(R) { const [m, n] = mn(R), A = ex(R, m, n); return { s: text(m, n), why: why(m, n), steps: [why(m, n), show(A, m, n)], checks: ok(A, m, n) }; } });
+  return [
+    v('rows', true, (m, n) => 'A ' + M(nx(m, n)) + ' matrix has ' + M(m) + ' row vectors, each with ' + M(n) + ' entries.', (m, n) => 'The size names the rows first: ' + M(m) + ' rows, each running across the ' + M(n) + ' columns.'),
+    v('swapped', false, (m, n) => 'A ' + M(nx(m, n)) + ' matrix has ' + M(m) + ' column vectors and ' + M(n) + ' row vectors.', (m, n) => 'It is the other way round: the size names the rows first, so there are ' + M(m) + ' row vectors and ' + M(n) + ' column vectors.'),
+    v('cols', true, (m, n) => 'A ' + M(nx(m, n)) + ' matrix has ' + M(n) + ' column vectors, each with ' + M(m) + ' entries.', (m, n) => 'There are ' + M(n) + ' columns, and each runs down the ' + M(m) + ' rows.'),
+    v('colLen', false, (m, n) => 'Each column vector of a ' + M(nx(m, n)) + ' matrix has ' + M(n) + ' entries.', (m, n) => 'A column runs down the ' + M(m) + ' rows, so it has ' + M(m) + ' entries; it is each row that has ' + M(n) + '.'),
+    { k: 'entry', t: true, make(R) {
+      const [m, n] = mn(R), A = ex(R, m, n); let p, q; do { p = R.int(1, m); q = R.int(1, n); } while (p === q);
+      const why = 'In ' + M('a_{ij}') + ' the first index is the row and the second the column.';
+      return { s: 'In a ' + M(nx(m, n)) + ' matrix, the entry ' + M('a_{' + p + q + '}') + ' is in row ' + M(p) + ' and column ' + M(q) + '.', why, steps: [why, show(A, m, n) + ' Its entry ' + M('a_{' + p + q + '}') + ' is ' + M(tex(A[p - 1][q - 1])) + '.'], checks: ok(A, m, n).concat([['the entry exists', p <= m && q <= n]]) };
+    } },
+    { k: 'noEntry', t: false, make(R) {
+      const [m, n] = mn(R), A = ex(R, m, n), p = R.int(m + 1, Math.min(9, m + 3)), q = R.int(1, n);
+      const why = M('a_{' + p + q + '}') + ' would be in row ' + M(p) + ', but there are only ' + M(m) + ' rows.';
+      return { s: 'A ' + M(nx(m, n)) + ' matrix has an entry ' + M('a_{' + p + q + '}') + '.', why, steps: [why, show(A, m, n)], checks: ok(A, m, n).concat([['row ' + p + ' is past the last row', p > m]]) };
+    } }
+  ];
+})());
+
+fam('mat', 'commute', 'The order of a product', (() => {
+  const counter = (R, gen, kind) => {
+    const pr = noncommuting(R, gen); if (!pr) return null;
+    const [A, B] = pr;
+    return { steps: [pair('A', A, 'B', B) + (kind ? 'Both are ' + kind + '.' : ''), pair('AB', mul(A, B), 'BA', mul(B, A)), 'So ' + M('AB \\ne BA') + '.'], checks: [['AB ≠ BA for the counterexample', !eqM(mul(A, B), mul(B, A))]], A, B };
+  };
+  return [
+    { k: 'any', t: false, make(R) {
+      const n = R.pick([2, 2, 3]), c = counter(R, () => rM(R, n, n, -2, 3));
+      return c && { s: 'If ' + M('A') + ' and ' + M('B') + ' are ' + M(nx(n)) + ' matrices, then ' + M('AB = BA') + '.', why: 'The order of a product matters: most pairs give ' + M('AB \\ne BA') + '.', steps: c.steps, checks: c.checks };
+    } },
+    { k: 'diag', t: true, make(R) {
+      const n = rN(R), why = 'Both products are diagonal, with diagonal entries ' + M('a_{ii}b_{ii} = b_{ii}a_{ii}') + '.';
+      const A = rDiag(R, n), B = rDiag(R, n);
+      return { s: 'If ' + M('A') + ' and ' + M('B') + ' are ' + M(nx(n)) + ' diagonal matrices, then ' + M('AB = BA') + '.', why, steps: [why, 'For example, ' + pair('A', A, 'B', B) + 'give ' + D('AB = BA = ' + texMat(mul(A, B)) + '.')],
+        checks: [['diagonal matrices commute (' + K + ' random pairs)', every(K, () => { const P = rDiag(R, n), Q = rDiag(R, n); return eqM(mul(P, Q), mul(Q, P)); }) && eqM(mul(A, B), mul(B, A))]] };
+    } },
+    { k: 'upper', t: false, make(R) {
+      const c = counter(R, () => rUp(R, 2)), why = 'Two triangular matrices of the same kind usually give ' + M('AB \\ne BA') + '.';
+      return c && { s: 'If ' + M('A') + ' and ' + M('B') + ' are upper triangular ' + M(nx(2)) + ' matrices, then ' + M('AB = BA') + '.', why, steps: c.steps, checks: c.checks.concat([['both are upper triangular', isUpper(c.A) && isUpper(c.B)]]) };
+    } },
+    { k: 'sym', t: false, make(R) {
+      const c = counter(R, () => rSym(R, 2)), why = 'Two symmetric matrices usually give ' + M('AB \\ne BA') + '.';
+      return c && { s: 'If ' + M('A') + ' and ' + M('B') + ' are symmetric ' + M(nx(2)) + ' matrices, then ' + M('AB = BA') + '.', why, steps: c.steps, checks: c.checks.concat([['both are symmetric', isSymmetric(c.A) && isSymmetric(c.B)]]) };
+    } },
+    { k: 'scalar', t: true, make(R) {
+      const n = rN(R), k = R.pick([2, 3, 5, -2, -3]), why = 'Both sides equal ' + M(k + 'A') + ': a multiple of ' + M('I') + ' commutes with every matrix of its size.';
+      return { s: 'For every ' + M(nx(n)) + ' matrix ' + M('A') + ', ' + M('A(' + k + 'I) = (' + k + 'I)A') + '.', why, steps: [why],
+        checks: [['A(kI) = (kI)A = kA (' + K + ' random matrices)', every(K, () => { const A = rM(R, n), S = scale(F(k), eye(n)); return eqM(mul(A, S), mul(S, A)) && eqM(mul(A, S), scale(F(k), A)); })]] };
+    } },
+    { k: 'poly', t: true, make(R) {
+      const n = rN(R), a1 = R.pick([-3, -2, -1, 1, 2, 4]), a0 = R.pick([-5, -2, 1, 3, 6]), p = polyTeX(1, a1, a0);
+      const cube = polyTeX(1, a1, a0).replace('A^{2}', 'A^{3}').replace(/(\d|\s)A(?=$|\s)/, '$1A^{2}').replace(/I$/, 'A');
+      const why = 'Both sides equal ' + M(cube) + ': a matrix commutes with every polynomial in itself.';
+      return { s: 'For every ' + M(nx(n)) + ' matrix ' + M('A') + ', ' + M('A(' + p + ') = (' + p + ')A') + '.', why, steps: [why],
+        checks: [['A p(A) = p(A) A (' + K + ' random matrices)', every(K, () => { const A = rM(R, n), P = polyM(A, 1, a1, a0); return eqM(mul(A, P), mul(P, A)); })]] };
+    } },
+    { k: 'aat', t: false, make(R) {
+      const A = find(() => { const P = small2(R); return eqM(mul(P, T(P)), mul(T(P), P)) ? null : P; }); if (!A) return null;
+      const why = M('AA^{T}') + ' and ' + M('A^{T}A') + ' are both symmetric, but they are usually different.';
+      return { s: 'For every square matrix ' + M('A') + ', ' + M('AA^{T} = A^{T}A') + '.', why, steps: [D('A = ' + texMat(A)), pair('AA^{T}', mul(A, T(A)), 'A^{T}A', mul(T(A), A)), 'They differ, so the claim is false.'],
+        checks: [['AAᵀ ≠ AᵀA for the counterexample', !eqM(mul(A, T(A)), mul(T(A), A))]] };
+    } },
+    { k: 'inv', t: true, make(R) {
+      const n = rN(R), why = 'Both products are ' + M('I') + ', by the definition of the inverse.';
+      return { s: 'If ' + M('A') + ' is a regular ' + M(nx(n)) + ' matrix, then ' + M('AA^{-1} = A^{-1}A') + '.', why, steps: [why],
+        checks: [['AA⁻¹ = A⁻¹A = I (' + K + ' random matrices)', every(K, () => { const A = rReg(R, n), V = inv(A); return isIdentity(mul(A, V)) && isIdentity(mul(V, A)); })]] };
+    } }
+  ];
+})());
+
+fam('mat', 'transpose', 'Transposes', (() => {
+  const rnd = (R) => rM(R, 2, 2, -2, 3);
+  const identity = (k, s, why, test, n) => ({ k, t: true, make(R) { const m = n || rN(R); return { s: s(m), why, steps: [why], checks: [['holds on ' + K + ' random matrices', every(K, () => test(R, m))]] }; } });
+  return [
+    identity('tt', () => 'For every matrix ' + M('A') + ', ' + M('(A^{T})^{T} = A') + '.', 'Transposing twice switches the rows and columns back.', (R) => { const A = rM(R, R.int(1, 4), R.int(1, 4)); return eqM(T(T(A)), A); }),
+    { k: 'abT', t: false, make(R) {
+      const pr = find(() => { const A = rnd(R), B = rnd(R); return eqM(T(mul(A, B)), mul(T(A), T(B))) ? null : [A, B]; }); if (!pr) return null;
+      const [A, B] = pr, why = 'The order reverses: ' + M('(AB)^{T} = B^{T}A^{T}') + ', which is usually not ' + M('A^{T}B^{T}') + '.';
+      return { s: 'If ' + M('A') + ' and ' + M('B') + ' are square matrices of the same size, then ' + M('(AB)^{T} = A^{T}B^{T}') + '.', why,
+        steps: [pair('A', A, 'B', B), pair('(AB)^{T}', T(mul(A, B)), 'A^{T}B^{T}', mul(T(A), T(B))), why],
+        checks: [['(AB)ᵀ ≠ AᵀBᵀ for the counterexample', !eqM(T(mul(A, B)), mul(T(A), T(B)))]] };
+    } },
+    identity('baT', (n) => 'If ' + M('A') + ' and ' + M('B') + ' are ' + M(nx(n)) + ' matrices, then ' + M('(AB)^{T} = B^{T}A^{T}') + '.', 'Entry ' + M('(i, j)') + ' of ' + M('(AB)^{T}') + ' is row ' + M('j') + ' of ' + M('A') + ' times column ' + M('i') + ' of ' + M('B') + ', which is entry ' + M('(i, j)') + ' of ' + M('B^{T}A^{T}') + '.', (R, n) => { const A = rM(R, n), B = rM(R, n); return eqM(T(mul(A, B)), mul(T(B), T(A))); }),
+    { k: 'lin', t: true, make(R) {
+      const k = R.pick([2, 3, 4, -2, -3, -5]), sg = R.chance(0.5), why = 'Transposing moves every entry to its mirror place, so it keeps sums, differences and multiples.';
+      const m = R.int(1, 3), n = R.int(2, 4), lhs = '(' + k + 'A ' + (sg ? '+' : '-') + ' B)^{T}', rhs = k + 'A^{T} ' + (sg ? '+' : '-') + ' B^{T}';
+      return { s: 'If ' + M('A') + ' and ' + M('B') + ' are matrices of the same size, then ' + M(lhs + ' = ' + rhs) + '.', why, steps: [why],
+        checks: [['holds on ' + K + ' random pairs', every(K, () => { const A = rM(R, m, n), B = rM(R, m, n), Bs = sg ? B : neg(B); return eqM(T(add(scale(F(k), A), Bs)), add(scale(F(k), T(A)), T(Bs))); })]] };
+    } },
+    { k: 'abcWrong', t: false, make(R) {
+      const tr = find(() => { const A = rnd(R), B = rnd(R), C = rnd(R); return eqM(T(mul(mul(A, B), C)), mul(mul(T(A), T(B)), T(C))) ? null : [A, B, C]; }); if (!tr) return null;
+      const [A, B, C] = tr, why = 'The order reverses: ' + M('(ABC)^{T} = C^{T}B^{T}A^{T}') + '.';
+      return { s: 'If ' + M('A') + ', ' + M('B') + ' and ' + M('C') + ' are square matrices of the same size, then ' + M('(ABC)^{T} = A^{T}B^{T}C^{T}') + '.', why,
+        steps: [triple('A', A, 'B', B, 'C', C), pair('(ABC)^{T}', T(mul(mul(A, B), C)), 'A^{T}B^{T}C^{T}', mul(mul(T(A), T(B)), T(C))), why],
+        checks: [['(ABC)ᵀ ≠ AᵀBᵀCᵀ for the counterexample', !eqM(T(mul(mul(A, B), C)), mul(mul(T(A), T(B)), T(C)))]] };
+    } },
+    identity('cba', (n) => 'If ' + M('A') + ', ' + M('B') + ' and ' + M('C') + ' are ' + M(nx(n)) + ' matrices, then ' + M('(ABC)^{T} = C^{T}B^{T}A^{T}') + '.', M('(ABC)^{T} = C^{T}(AB)^{T} = C^{T}B^{T}A^{T}') + ': the order reverses.', (R, n) => { const A = rM(R, n), B = rM(R, n), C = rM(R, n); return eqM(T(mul(mul(A, B), C)), mul(mul(T(C), T(B)), T(A))); }),
+    identity('sqT', (n) => 'For every ' + M(nx(n)) + ' matrix ' + M('A') + ', ' + M('(A^{2})^{T} = (A^{T})^{2}') + '.', M('(AA)^{T} = A^{T}A^{T}') + ': with both factors equal, the reversed order is the same.', (R, n) => { const A = rM(R, n); return eqM(T(mul(A, A)), mul(T(A), T(A))); }),
+    { k: 'diffT', t: false, make(R) {
+      const A = rnd(R), B = find(() => { const P = rnd(R); return eqM(P, A) ? null : P; }); if (!B) return null;
+      const why = M('(A - B)^{T} = A^{T} - B^{T}') + ', which is the negative of ' + M('B^{T} - A^{T}') + ' (and different unless ' + M('A = B') + ').';
+      return { s: 'If ' + M('A') + ' and ' + M('B') + ' are matrices of the same size, then ' + M('(A - B)^{T} = B^{T} - A^{T}') + '.', why,
+        steps: [pair('A', A, 'B', B), pair('(A - B)^{T}', T(sub(A, B)), 'B^{T} - A^{T}', sub(T(B), T(A))), why],
+        checks: [['(A − B)ᵀ ≠ Bᵀ − Aᵀ for the counterexample', !eqM(T(sub(A, B)), sub(T(B), T(A)))]] };
+    } },
+    { k: 'sizeT', t: false, make(R) {
+      const m = R.int(2, 4); let n; do n = R.int(2, 5); while (n === m);
+      const A = R.mat(m, n, 0, 9), why = 'Transposing turns the ' + M(m) + ' rows into columns: ' + M('A^{T}') + ' is ' + M(nx(n, m)) + '.';
+      return { s: 'If ' + M('A') + ' is a ' + M(nx(m, n)) + ' matrix, then ' + M('A^{T}') + ' is a ' + M(nx(m, n)) + ' matrix too.', why,
+        steps: [why, 'For example, ' + pair('A', A, 'A^{T}', T(A))], checks: [['Aᵀ is n×m', T(A).length === n && T(A)[0].length === m && m !== n]] };
+    } }
+  ];
+})());
+
+fam('mat', 'trace', 'The trace', (() => {
+  const tr = (A) => trace(A);
+  const identity = (k, s, why, test) => ({ k, t: true, make(R) { const n = rN(R); return { s: s(n, R), why, steps: [why], checks: [['holds on ' + K + ' random matrices', every(K, () => test(R, n))]] }; } });
+  return [
+    { k: 'prod', t: false, make(R) {
+      const n = R.int(2, 4), why = 'For ' + M('A = B = I') + ' (' + M(nx(n)) + '): ' + M('\\operatorname{tr}(I) = ' + n) + ', but ' + M('\\operatorname{tr}(I)\\operatorname{tr}(I) = ' + n * n) + '.';
+      return { s: 'If ' + M('A') + ' and ' + M('B') + ' are ' + M(nx(n)) + ' matrices, then ' + M('\\operatorname{tr}(AB) = \\operatorname{tr}(A)\\operatorname{tr}(B)') + '.', why,
+        steps: ['Take ' + M('A = B = I') + ', the ' + M(nx(n)) + ' identity matrix. Then ' + M('AB = I') + ' and ' + M('\\operatorname{tr}(AB) = ' + n) + '.', 'But ' + M('\\operatorname{tr}(A)\\operatorname{tr}(B) = ' + n + '\\cdot ' + n + ' = ' + n * n) + '. The trace of a product is not the product of the traces.'],
+        checks: [['tr(I·I) = ' + n + ' ≠ ' + n * n, tr(eye(n)).eq(F(n)) && !tr(eye(n)).eq(F(n * n))]] };
+    } },
+    identity('swap', (n) => 'If ' + M('A') + ' and ' + M('B') + ' are ' + M(nx(n)) + ' matrices, then ' + M('\\operatorname{tr}(AB) = \\operatorname{tr}(BA)') + '.', 'Both are the sum of all the products ' + M('a_{ij}b_{ji}') + ', even when ' + M('AB \\ne BA') + '.', (R, n) => { const A = rM(R, n), B = rM(R, n); return tr(mul(A, B)).eq(tr(mul(B, A))); }),
+    identity('tT', () => 'For every square matrix ' + M('A') + ', ' + M('\\operatorname{tr}(A^{T}) = \\operatorname{tr}(A)') + '.', 'Transposing leaves the main diagonal where it is.', (R, n) => { const A = rM(R, n); return tr(T(A)).eq(tr(A)); }),
+    { k: 'scalar', t: true, make(R) {
+      const n = rN(R), c = R.pick([2, 3, 5, -2, -4]), why = 'Each diagonal entry is multiplied by ' + M(c) + ' once.';
+      return { s: 'For every ' + M(nx(n)) + ' matrix ' + M('A') + ', ' + M('\\operatorname{tr}(' + c + 'A) = ' + c + '\\operatorname{tr}(A)') + '.', why, steps: [why],
+        checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rM(R, n); return tr(scale(F(c), A)).eq(F(c).mul(tr(A))); })]] };
+    } },
+    { k: 'scalarN', t: false, make(R) {
+      const n = R.int(2, 4), c = R.pick([2, 3, -2]), cn = Math.pow(c, n);
+      const why = 'Only the determinant picks up ' + M(pw(c, n)) + '; the trace picks up ' + M(c) + ' once: ' + M('\\operatorname{tr}(' + c + 'A) = ' + c + '\\operatorname{tr}(A)') + '.';
+      return { s: 'For every ' + M(nx(n)) + ' matrix ' + M('A') + ', ' + M('\\operatorname{tr}(' + c + 'A) = ' + cn + '\\operatorname{tr}(A)') + '.', why,
+        steps: ['Take ' + M('A = I') + ' (' + M(nx(n)) + '): ' + M('\\operatorname{tr}(' + c + 'I) = ' + c * n) + ', but ' + M(cn + '\\operatorname{tr}(I) = ' + cn * n) + '.', why],
+        checks: [['tr(cI) = ' + c * n + ' ≠ ' + cn * n, tr(scale(F(c), eye(n))).eq(F(c * n)) && c * n !== cn * n]] };
+    } },
+    identity('sum', (n) => 'If ' + M('A') + ' and ' + M('B') + ' are ' + M(nx(n)) + ' matrices, then ' + M('\\operatorname{tr}(A + B) = \\operatorname{tr}(A) + \\operatorname{tr}(B)') + '.', 'The diagonal of ' + M('A + B') + ' is the diagonal of ' + M('A') + ' plus that of ' + M('B') + '.', (R, n) => { const A = rM(R, n), B = rM(R, n); return tr(add(A, B)).eq(tr(A).add(tr(B))); }),
+    { k: 'sq', t: false, make(R) {
+      const A = find(() => { const P = small2(R); return tr(mul(P, P)).eq(tr(P).mul(tr(P))) ? null : P; }); if (!A) return null;
+      const why = M('\\operatorname{tr}(A^{2})') + ' adds the diagonal of ' + M('A^{2}') + ', which is not the square of the sum of the diagonal.';
+      return { s: 'For every square matrix ' + M('A') + ', ' + M('\\operatorname{tr}(A^{2}) = (\\operatorname{tr}A)^{2}') + '.', why,
+        steps: [D('A = ' + texMat(A) + ',\\qquad A^{2} = ' + texMat(mul(A, A))), M('\\operatorname{tr}(A^{2}) = ' + tex(tr(mul(A, A)))) + ', but ' + M('(\\operatorname{tr}A)^{2} = ' + texP(tr(A)) + '^{2} = ' + tex(tr(A).mul(tr(A)))) + '.'],
+        checks: [['tr(A²) ≠ (tr A)² for the counterexample', !tr(mul(A, A)).eq(tr(A).mul(tr(A)))]] };
+    } },
+    identity('cyc', (n) => 'If ' + M('A') + ', ' + M('B') + ' and ' + M('C') + ' are ' + M(nx(n)) + ' matrices, then ' + M('\\operatorname{tr}(ABC) = \\operatorname{tr}(CAB)') + '.', 'Use ' + M('\\operatorname{tr}(XY) = \\operatorname{tr}(YX)') + ' with ' + M('X = AB') + ' and ' + M('Y = C') + '.', (R, n) => { const A = rM(R, n), B = rM(R, n), C = rM(R, n); return tr(mul(mul(A, B), C)).eq(tr(mul(mul(C, A), B))); }),
+    { k: 'noncyc', t: false, make(R) {
+      const t3 = find(() => { const A = small2(R), B = small2(R), C = small2(R); return tr(mul(mul(A, B), C)).eq(tr(mul(mul(B, A), C))) ? null : [A, B, C]; }); if (!t3) return null;
+      const [A, B, C] = t3, why = 'The trace allows a cyclic shift (' + M('ABC \\to CAB') + '), not a swap of two factors.';
+      return { s: 'If ' + M('A') + ', ' + M('B') + ' and ' + M('C') + ' are square matrices of the same size, then ' + M('\\operatorname{tr}(ABC) = \\operatorname{tr}(BAC)') + '.', why,
+        steps: [triple('A', A, 'B', B, 'C', C), M('\\operatorname{tr}(ABC) = ' + tex(tr(mul(mul(A, B), C)))) + ', but ' + M('\\operatorname{tr}(BAC) = ' + tex(tr(mul(mul(B, A), C)))) + '.', why],
+        checks: [['tr(ABC) ≠ tr(BAC) for the counterexample', !tr(mul(mul(A, B), C)).eq(tr(mul(mul(B, A), C)))]] };
+    } },
+    { k: 'ata', t: true, make(R) {
+      const m = R.int(2, 3), n = R.int(2, 4), why = 'Diagonal entry ' + M('j') + ' of ' + M('A^{T}A') + ' is column ' + M('j') + ' of ' + M('A') + ' times itself: the sum of the squares of that column.';
+      return { s: 'For every real ' + M(nx(m, n)) + ' matrix ' + M('A') + ', ' + M('\\operatorname{tr}(A^{T}A)') + ' is the sum of the squares of all the entries of ' + M('A') + '.', why, steps: [why],
+        checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rM(R, m, n); return tr(mul(T(A), A)).eq(A.flat().reduce((s, x) => s.add(x.mul(x)), F0)); })]] };
+    } },
+    { k: 'zero', t: false, make(R) {
+      const p = R.nz(-4, 4), q = R.int(-4, 4), r = R.int(-4, 4), A = [[F(p), F(q)], [F(r), F(-p)]], why = 'A matrix whose diagonal adds up to ' + M('0') + ' need not be ' + M('O') + '.';
+      return { s: 'If ' + M('\\operatorname{tr}(A) = 0') + ', then ' + M('A = O') + '.', why, steps: [D('A = ' + texMat(A)) + 'has ' + M('\\operatorname{tr}(A) = ' + p + ' + ' + texP(F(-p)) + ' = 0') + ', but ' + M('A \\ne O') + '.'],
+        checks: [['tr(A) = 0 and A ≠ O', tr(A).isZero() && !isZeroM(A)]] };
+    } }
+  ];
+})());
+
+fam('mat', 'sizes', 'Sizes of products', (() => {
+  const three = (R) => { const a = R.shuffle([2, 3, 4, 5, 6]); return a.slice(0, 3); };
+  // the size of B from A's size (p×q) and the size of a product, for each way of writing the product
+  const EXPR = [
+    { e: 'AB', size: (p, q, r) => [p, r], B: (p, q, r) => [q, r], prod: (A, B) => mul(A, B) },
+    { e: 'BA', size: (p, q, r) => [r, q], B: (p, q, r) => [r, p], prod: (A, B) => mul(B, A) },
+    { e: 'A^{T}B', size: (p, q, r) => [q, r], B: (p, q, r) => [p, r], prod: (A, B) => mul(T(A), B) },
+    { e: 'AB^{T}', size: (p, q, r) => [p, r], B: (p, q, r) => [r, q], prod: (A, B) => mul(A, T(B)) },
+    { e: 'B^{T}A^{T}', size: (p, q, r) => [r, p], B: (p, q, r) => [q, r], prod: (A, B) => mul(T(B), T(A)) }
+  ];
+  const sizeOf = (x, A, B) => { try { const P = x.prod(A, B); return [P.length, P[0].length]; } catch (e) { return null; } };
+  const bSize = (t) => ({ k: t ? 'bRight' : 'bWrong', t, make(R) {
+    const [p, q, r] = three(R), x = R.pick(EXPR), ps = x.size(p, q, r), b = x.B(p, q, r), claim = t ? b : [b[1], b[0]];
+    const A = R.mat(p, q, -2, 3), Bt = R.mat(b[0], b[1], -2, 3), Bc = R.mat(claim[0], claim[1], -2, 3);
+    const got = sizeOf(x, A, Bc), why = 'For ' + M(x.e) + ' to be defined and ' + M(nx(ps[0], ps[1])) + ', ' + M('B') + ' must be ' + M(nx(b[0], b[1])) + '.';
+    const s = 'If ' + M('A') + ' is ' + M(nx(p, q)) + ' and ' + M('B') + ' is a matrix such that ' + M(x.e) + ' is ' + M(nx(ps[0], ps[1])) + ', then ' + M('B') + ' is ' + M(nx(claim[0], claim[1])) + '.';
+    const steps = ['Write the sizes: ' + M('A') + ' is ' + M(nx(p, q)) + (x.e.includes('A^{T}') ? ', so ' + M('A^{T}') + ' is ' + M(nx(q, p)) : '') + '. The inner sizes of a product must match, and the outer ones give its size.',
+      why + (t ? '' : ' With ' + M('B') + ' of size ' + M(nx(claim[0], claim[1])) + ', ' + M(x.e) + (got ? ' would be ' + M(nx(got[0], got[1])) : ' would not be defined') + '.')];
+    return { s, why, steps, checks: [['B of size ' + b.join('×') + ' gives the stated product size', JSON.stringify(sizeOf(x, A, Bt)) === JSON.stringify(ps)],
+      ['the claimed size ' + claim.join('×') + (t ? ' is the right one' : ' does not give it'), t ? JSON.stringify(got) === JSON.stringify(ps) : JSON.stringify(got) !== JSON.stringify(ps)]] };
+  } });
+  const sizesUpTo = (n) => range(n).flatMap((i) => range(n).map((j) => [i + 1, j + 1]));
+  return [
+    bSize(true), bSize(false),
+    { k: 'abba', t: true, make() {
+      const why = 'If ' + M('A') + ' is ' + M(nx('m', 'n')) + ', then ' + M('B') + ' must be ' + M(nx('n', 'm')) + ' for both products; ' + M('AB') + ' is ' + M(nx('m')) + ' and ' + M('BA') + ' is ' + M(nx('n')) + ', and adding them needs ' + M('m = n') + '.';
+      // A is m×n and B is p×q: AB (m×q) needs n = p, BA (p×n) needs q = m, and the sum needs m = p and q = n
+      const defd = (m, n, p, q) => n === p && q === m && m === p && q === n;
+      const ok = sizesUpTo(4).every(([m, n]) => sizesUpTo(4).every(([p, q]) => !defd(m, n, p, q) || (m === n && p === q && m === p)));
+      return { s: 'If ' + M('AB + BA') + ' is defined, then ' + M('A') + ' and ' + M('B') + ' are square matrices of the same size.', why, steps: [why],
+        checks: [['every pair of sizes up to 4×4: AB + BA is defined only for two n×n matrices', ok && defd(3, 3, 3, 3) && !defd(2, 3, 3, 2)]] };
+    } },
+    { k: 'both', t: false, make(R) {
+      const m = R.int(1, 3), n = R.int(m + 1, 4), A = R.mat(m, n, -2, 3), B = R.mat(n, m, -2, 3), why = 'A ' + M(nx(m, n)) + ' and a ' + M(nx(n, m)) + ' matrix can be multiplied both ways, and neither is square.';
+      return { s: 'If ' + M('AB') + ' and ' + M('BA') + ' are both defined, then ' + M('A') + ' and ' + M('B') + ' are square matrices.', why,
+        steps: [pair('A', A, 'B', B), M('AB') + ' is ' + M(nx(m)) + ' and ' + M('BA') + ' is ' + M(nx(n)) + ': both are defined, but ' + M('A') + ' is ' + M(nx(m, n)) + '.'],
+        checks: [['AB and BA are defined, A is not square', mul(A, B).length === m && mul(B, A).length === n && m !== n]] };
+    } },
+    { k: 'oneway', t: false, make(R) {
+      const m = R.int(2, 3), n = R.int(2, 4); let p; do p = R.int(2, 4); while (p === m);
+      const A = R.mat(m, n, -2, 3), B = R.mat(n, p, -2, 3), why = M('AB') + ' needs the columns of ' + M('A') + ' to match the rows of ' + M('B') + '; ' + M('BA') + ' needs the columns of ' + M('B') + ' to match the rows of ' + M('A') + '.';
+      let ba = true; try { mul(B, A); } catch (e) { ba = false; }
+      return { s: 'If ' + M('AB') + ' is defined, then ' + M('BA') + ' is defined.', why,
+        steps: ['Take ' + M('A') + ' of size ' + M(nx(m, n)) + ' and ' + M('B') + ' of size ' + M(nx(n, p)) + ': ' + M('AB') + ' is ' + M(nx(m, p)) + '.', 'But ' + M('BA') + ' would need ' + M(p + ' = ' + m) + ': it is not defined.'],
+        checks: [['AB is defined and BA is not', mul(A, B).length === m && !ba]] };
+    } },
+    { k: 'samesize', t: false, make(R) {
+      const m = R.int(1, 3), n = R.int(m + 1, 4), why = 'With ' + M('A') + ' of size ' + M(nx(m, n)) + ' and ' + M('B') + ' of size ' + M(nx(n, m)) + ', ' + M('AB') + ' is ' + M(nx(m)) + ' but ' + M('BA') + ' is ' + M(nx(n)) + '.';
+      const A = R.mat(m, n, -2, 3), B = R.mat(n, m, -2, 3);
+      return { s: 'If ' + M('AB') + ' and ' + M('BA') + ' are both defined, then they have the same size.', why, steps: [pair('A', A, 'B', B), why],
+        checks: [['AB and BA have different sizes', mul(A, B).length !== mul(B, A).length]] };
+    } },
+    { k: 'square', t: true, make(R) {
+      const why = 'If ' + M('A') + ' is ' + M(nx('m', 'n')) + ', both products need ' + M('B') + ' to be ' + M(nx('n', 'm')) + ': then ' + M('AB') + ' is ' + M(nx('m')) + ' and ' + M('BA') + ' is ' + M(nx('n')) + '.';
+      return { s: 'If ' + M('AB') + ' and ' + M('BA') + ' are both defined, then ' + M('AB') + ' and ' + M('BA') + ' are both square.', why, steps: [why],
+        checks: [['every pair of sizes up to 4×4 with both products defined gives square products', sizesUpTo(4).every(([m, n]) => sizesUpTo(4).every(([p, q]) => {
+          if (!(n === p && q === m)) return true; const A = R.mat(m, n, 1, 2), B = R.mat(p, q, 1, 2), P = mul(A, B), Q = mul(B, A);
+          return P.length === P[0].length && Q.length === Q[0].length;
+        }))]] };
+    } },
+    { k: 'aat', t: true, make(R) {
+      const m = R.int(2, 4); let n; do n = R.int(2, 5); while (n === m);
+      const A = R.mat(m, n, -2, 3), why = M('A') + ' is ' + M(nx(m, n)) + ' and ' + M('A^{T}') + ' is ' + M(nx(n, m)) + ', so ' + M('AA^{T}') + ' is ' + M(nx(m)) + '.';
+      return { s: 'If ' + M('A') + ' is a ' + M(nx(m, n)) + ' matrix, then ' + M('AA^{T}') + ' is ' + M(nx(m)) + '.', why, steps: [why], checks: [['AAᵀ is m×m', mul(A, T(A)).length === m && mul(A, T(A))[0].length === m]] };
+    } },
+    { k: 'ataWrong', t: false, make(R) {
+      const m = R.int(2, 4); let n; do n = R.int(2, 5); while (n === m);
+      const A = R.mat(m, n, -2, 3), why = M('A') + ' is ' + M(nx(m, n)) + ' and ' + M('A^{T}') + ' is ' + M(nx(n, m)) + ', so ' + M('AA^{T}') + ' is ' + M(nx(m)) + ', not ' + M(nx(n)) + '.';
+      return { s: 'If ' + M('A') + ' is a ' + M(nx(m, n)) + ' matrix, then ' + M('AA^{T}') + ' is ' + M(nx(n)) + '.', why, steps: [why], checks: [['AAᵀ is m×m, not n×n', mul(A, T(A)).length === m && m !== n]] };
+    } }
+  ];
+})());
+
+fam('mat', 'cancel', 'Cancelling and zero products', (() => {
+  // C with row 2 = k·row 1 (so (A − B)C = O when the rows of A − B are multiples of (k, −1)), or the same with columns for CA = CB
+  const rightCancel = (R) => find(() => {
+    const k = R.nz(-2, 2), c1 = R.nz(-3, 3), c2 = R.int(-3, 3), C = [[F(c1), F(c2)], [F(k * c1), F(k * c2)]];
+    const p = R.nz(-2, 2), q = R.int(-2, 2), Dm = [[F(p * k), F(-p)], [F(q * k), F(-q)]], A = small2(R), B = sub(A, Dm);
+    return eqM(mul(A, C), mul(B, C)) && !eqM(A, B) ? [A, B, C] : null;
+  });
+  const leftCancel = (R) => find(() => {
+    const k = R.nz(-2, 2), c1 = R.nz(-3, 3), c2 = R.int(-3, 3), C = [[F(c1), F(k * c1)], [F(c2), F(k * c2)]];
+    const p = R.nz(-2, 2), q = R.int(-2, 2), Dm = [[F(k * p), F(k * q)], [F(-p), F(-q)]], A = small2(R), B = sub(A, Dm);
+    return eqM(mul(C, A), mul(C, B)) && !eqM(A, B) ? [A, B, C] : null;
+  });
+  return [
+    { k: 'add', t: true, make(R) {
+      const sg = R.chance(0.5), why = (sg ? 'Add ' : 'Subtract ') + M('C') + (sg ? ' to' : ' from') + ' both sides: matrices of the same size can be added and subtracted entry by entry.';
+      const m = R.int(1, 3), n = R.int(2, 4);
+      return { s: 'If ' + M('A') + ', ' + M('B') + ' and ' + M('C') + ' are matrices of the same size such that ' + M(sg ? 'A - C = B - C' : 'A + C = B + C') + ', then ' + M('A = B') + '.', why, steps: [why],
+        checks: [['B is found from the equation, and it is A (' + K + ' random matrices)', every(K, () => { const A = rM(R, m, n), C = rM(R, m, n), B = sg ? add(sub(A, C), C) : sub(add(A, C), C); return eqM(A, B); })]] };
+    } },
+    { k: 'right', t: false, make(R) {
+      const t3 = rightCancel(R); if (!t3) return null;
+      const [A, B, C] = t3, why = 'Cancelling ' + M('C') + ' needs ' + M('C^{-1}') + ': when ' + M('C') + ' is not regular, ' + M('AC = BC') + ' can hold with ' + M('A \\ne B') + '.';
+      return { s: 'If ' + M('A') + ', ' + M('B') + ' and ' + M('C') + ' are square matrices of the same size such that ' + M('AC = BC') + ', then ' + M('A = B') + '.', why,
+        steps: [triple('A', A, 'B', B, 'C', C), D('AC = ' + texMat(mul(A, C)) + ' = BC'), 'yet ' + M('A \\ne B') + '. Here ' + M('|C| = 0') + ', so ' + M('C') + ' cannot be cancelled.'],
+        checks: [['AC = BC, A ≠ B and |C| = 0', eqM(mul(A, C), mul(B, C)) && !eqM(A, B) && det(C).isZero()]] };
+    } },
+    { k: 'rightReg', t: true, make(R) {
+      const n = rN(R), why = 'Multiply both sides by ' + M('C^{-1}') + ' on the right: ' + M('ACC^{-1} = BCC^{-1}') + ' gives ' + M('A = B') + '.';
+      return { s: 'If ' + M('A') + ', ' + M('B') + ' and ' + M('C') + ' are ' + M(nx(n)) + ' matrices, ' + M('C') + ' is regular and ' + M('AC = BC') + ', then ' + M('A = B') + '.', why, steps: [why],
+        checks: [['B = (AC)C⁻¹ is A (' + K + ' random matrices)', every(K, () => { const A = rM(R, n), C = rReg(R, n); return eqM(mul(mul(A, C), inv(C)), A); })]] };
+    } },
+    { k: 'left', t: false, make(R) {
+      const t3 = leftCancel(R); if (!t3) return null;
+      const [A, B, C] = t3, why = 'When ' + M('C') + ' is not regular, ' + M('CA = CB') + ' can hold with ' + M('A \\ne B') + '.';
+      return { s: 'If ' + M('A') + ', ' + M('B') + ' and ' + M('C') + ' are square matrices of the same size such that ' + M('CA = CB') + ', then ' + M('A = B') + '.', why,
+        steps: [triple('A', A, 'B', B, 'C', C), D('CA = ' + texMat(mul(C, A)) + ' = CB'), 'yet ' + M('A \\ne B') + '. Here ' + M('|C| = 0') + '.'],
+        checks: [['CA = CB, A ≠ B and |C| = 0', eqM(mul(C, A), mul(C, B)) && !eqM(A, B) && det(C).isZero()]] };
+    } },
+    { k: 'zeroprod', t: false, make(R) {
+      const k = R.nz(-2, 2), a = R.nz(-3, 3), b = R.int(-3, 3), p = R.nz(-2, 2), q = R.int(-2, 2);
+      const A = [[F(a), F(k * a)], [F(b), F(k * b)]], B = [[F(k * p), F(k * q)], [F(-p), F(-q)]], why = 'Two nonzero matrices can multiply to ' + M('O') + ' (neither of them is regular).';
+      return { s: 'If ' + M('A') + ' and ' + M('B') + ' are square matrices with ' + M('AB = O') + ', then ' + M('A = O') + ' or ' + M('B = O') + '.', why,
+        steps: [pair('A', A, 'B', B) + 'give ' + D('AB = ' + texMat(mul(A, B)) + ','), 'but neither ' + M('A') + ' nor ' + M('B') + ' is ' + M('O') + '.'],
+        checks: [['AB = O with A ≠ O and B ≠ O', isZeroM(mul(A, B)) && !isZeroM(A) && !isZeroM(B)]] };
+    } },
+    { k: 'nil', t: false, make(R) {
+      const a = R.int(-3, 3), divs = a === 0 ? [1, 2, 3, -1, -2] : [1, -1, a, -a, a * a, -a * a].filter((x) => x !== 0), b = R.pick(divs), c = a === 0 ? 0 : -(a * a) / b;
+      const A = [[F(a), F(b)], [F(c), F(-a)]], why = 'A nonzero matrix can have ' + M('A^{2} = O') + '.';
+      return { s: 'If ' + M('A') + ' is a square matrix with ' + M('A^{2} = O') + ', then ' + M('A = O') + '.', why,
+        steps: [D('A = ' + texMat(A) + '\\quad\\text{gives}\\quad A^{2} = ' + texMat(mul(A, A)) + ','), 'but ' + M('A \\ne O') + '.'],
+        checks: [['A² = O with A ≠ O', isZeroM(mul(A, A)) && !isZeroM(A)]] };
+    } },
+    { k: 'idem', t: false, make(R) {
+      const b = R.int(-4, 4), A = R.chance(0.5) ? [[F1, F(b)], [F0, F0]] : [[F0, F0], [F(b), F1]], why = 'A matrix with ' + M('A^{2} = A') + ' need not be ' + M('O') + ' or ' + M('I') + '.';
+      return { s: 'If ' + M('A') + ' is a square matrix with ' + M('A^{2} = A') + ', then ' + M('A = O') + ' or ' + M('A = I') + '.', why,
+        steps: [D('A = ' + texMat(A) + '\\quad\\text{gives}\\quad A^{2} = ' + texMat(mul(A, A)) + ' = A,'), 'but ' + M('A') + ' is neither ' + M('O') + ' nor ' + M('I') + '.'],
+        checks: [['A² = A with A ≠ O, I', eqM(mul(A, A), A) && !isZeroM(A) && !isIdentity(A)]] };
+    } },
+    { k: 'invol', t: false, make(R) {
+      const a = R.int(-3, 3), w = 1 - a * a, opts = w === 0 ? [[1, 0], [0, 1], [2, 0], [0, -3]] : [1, -1, w, -w].filter((x) => x !== 0 && w % x === 0).map((x) => [x, w / x]);
+      const [b, c] = R.pick(opts), A = [[F(a), F(b)], [F(c), F(-a)]], why = 'Many matrices other than ' + M('\\pm I') + ' have ' + M('A^{2} = I') + '.';
+      return { s: 'If ' + M('A') + ' is a ' + M(nx(2)) + ' matrix with ' + M('A^{2} = I') + ', then ' + M('A = I') + ' or ' + M('A = -I') + '.', why,
+        steps: [D('A = ' + texMat(A) + '\\quad\\text{gives}\\quad A^{2} = ' + texMat(mul(A, A)) + ' = I,'), 'but ' + M('A \\ne \\pm I') + '.'],
+        checks: [['A² = I with A ≠ ±I', isIdentity(mul(A, A)) && !isIdentity(A) && !isIdentity(neg(A))]] };
+    } },
+    { k: 'scalar', t: true, make(R) {
+      const why = 'Multiply both sides by ' + M('\\frac{1}{k}') + '.';
+      return { s: 'If ' + M('kA = kB') + ' for a number ' + M('k \\ne 0') + ', then ' + M('A = B') + '.', why, steps: [why],
+        checks: [['(1/k)(kA) = A (' + K + ' random matrices)', every(K, () => { const A = rM(R, 2, 3), k = F(R.nz(-5, 5)); return eqM(scale(k.inv(), scale(k, A)), A); })]] };
+    } }
+  ];
+})());
+
+fam('mat', 'inverse', 'Inverses', (() => {
+  const kp = (R) => R.pick([2, 3, 4, -2, -3]);
+  return [
+    { k: 'zeroDef', t: false, make(R) {
+      const a = R.nz(-3, 3), b = R.nz(-3, 3), A = dg([a, 0]), B = dg([0, b]), why = 'The condition is ' + M('AB = BA = I') + '; matrices with ' + M('AB = BA = O') + ' need not even be regular.';
+      return { s: 'Two square matrices ' + M('A') + ' and ' + M('B') + ' are inverses of each other exactly when ' + M('AB = BA = O') + '.', why,
+        steps: [pair('A', A, 'B', B) + 'give ' + M('AB = BA = O') + ', but ' + M('|A| = |B| = 0') + ': neither has an inverse.', why],
+        checks: [['AB = BA = O and neither is regular', isZeroM(mul(A, B)) && isZeroM(mul(B, A)) && det(A).isZero() && det(B).isZero()]] };
+    } },
+    { k: 'def', t: true, make(R) {
+      const n = rN(R), why = 'That is the definition of the inverse: ' + M('B = A^{-1}') + '.';
+      return { s: 'Two ' + M(nx(n)) + ' matrices ' + M('A') + ' and ' + M('B') + ' are inverses of each other exactly when ' + M('AB = BA = I') + '.', why, steps: [why],
+        checks: [['A·A⁻¹ = A⁻¹·A = I (' + K + ' random matrices)', every(K, () => { const A = rUni(R, n), B = inv(A); return isIdentity(mul(A, B)) && isIdentity(mul(B, A)); })]] };
+    } },
+    { k: 'prodWrong', t: false, make(R) {
+      const pr = find(() => { const A = rUni(R, 2), B = rUni(R, 2); return eqM(mul(inv(A), inv(B)), mul(inv(B), inv(A))) ? null : [A, B]; }); if (!pr) return null;
+      const [A, B] = pr, why = 'The order reverses: ' + M('(AB)^{-1} = B^{-1}A^{-1}') + '.';
+      return { s: 'If ' + M('A') + ' and ' + M('B') + ' are regular matrices of the same size, then ' + M('AB') + ' is regular and ' + M('(AB)^{-1} = A^{-1}B^{-1}') + '.', why,
+        steps: [pair('A', A, 'B', B), pair('(AB)^{-1}', inv(mul(A, B)), 'A^{-1}B^{-1}', mul(inv(A), inv(B))), why],
+        checks: [['(AB)⁻¹ ≠ A⁻¹B⁻¹ for the counterexample', !eqM(inv(mul(A, B)), mul(inv(A), inv(B)))]] };
+    } },
+    { k: 'prod', t: true, make(R) {
+      const n = rN(R), why = M('(AB)(B^{-1}A^{-1}) = A(BB^{-1})A^{-1} = AA^{-1} = I') + '.';
+      return { s: 'If ' + M('A') + ' and ' + M('B') + ' are regular ' + M(nx(n)) + ' matrices, then ' + M('AB') + ' is regular and ' + M('(AB)^{-1} = B^{-1}A^{-1}') + '.', why, steps: [why],
+        checks: [['holds on ' + K + ' random pairs', every(K, () => { const A = rUni(R, n), B = rUni(R, n); return eqM(inv(mul(A, B)), mul(inv(B), inv(A))); })]] };
+    } },
+    { k: 'invinv', t: true, make(R) {
+      const n = rN(R), why = M('A^{-1}A = AA^{-1} = I') + ' says that ' + M('A') + ' is the inverse of ' + M('A^{-1}') + '.';
+      return { s: 'If ' + M('A') + ' is a regular ' + M(nx(n)) + ' matrix, then ' + M('A^{-1}') + ' is regular and ' + M('(A^{-1})^{-1} = A') + '.', why, steps: [why],
+        checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rReg(R, n); return eqM(inv(inv(A)), A); })]] };
+    } },
+    { k: 'kWrong', t: false, make(R) {
+      const k = kp(R), n = R.int(2, 3), why = M('(' + k + 'A)\\bigl(' + coef(F(1, k)) + 'A^{-1}\\bigr) = I') + ', so ' + M('(' + k + 'A)^{-1} = ' + coef(F(1, k)) + 'A^{-1}') + ', not ' + M(k + 'A^{-1}') + '.';
+      return { s: 'If ' + M('A') + ' is a regular matrix, then ' + M('(' + k + 'A)^{-1} = ' + k + 'A^{-1}') + '.', why,
+        steps: ['Take ' + M('A = I') + ' (' + M(nx(n)) + '): ' + M('(' + k + 'I)^{-1} = ' + coef(F(1, k)) + 'I') + ', but ' + M(k + 'I^{-1} = ' + k + 'I') + '.', why],
+        checks: [['(kI)⁻¹ ≠ kI', !eqM(inv(scale(F(k), eye(n))), scale(F(k), eye(n))) && eqM(inv(scale(F(k), eye(n))), scale(F(1, k), eye(n)))]] };
+    } },
+    { k: 'k', t: true, make(R) {
+      const k = kp(R), n = rN(R), why = M('(' + k + 'A)\\bigl(' + coef(F(1, k)) + 'A^{-1}\\bigr) = ' + k + '\\cdot' + texP(F(1, k)) + 'AA^{-1} = I') + '.';
+      return { s: 'If ' + M('A') + ' is a regular ' + M(nx(n)) + ' matrix, then ' + M('(' + k + 'A)^{-1} = ' + coef(F(1, k)) + 'A^{-1}') + '.', why, steps: [why],
+        checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rReg(R, n); return eqM(inv(scale(F(k), A)), scale(F(1, k), inv(A))); })]] };
+    } },
+    { k: 'tInv', t: true, make(R) {
+      const n = rN(R), why = M('A^{T}(A^{-1})^{T} = (A^{-1}A)^{T} = I^{T} = I') + '.';
+      return { s: 'If ' + M('A') + ' is a regular ' + M(nx(n)) + ' matrix, then ' + M('A^{T}') + ' is regular and ' + M('(A^{T})^{-1} = (A^{-1})^{T}') + '.', why, steps: [why],
+        checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rReg(R, n); return eqM(inv(T(A)), T(inv(A))); })]] };
+    } },
+    { k: 'sumReg', t: false, make(R) {
+      const n = R.int(2, 3), A = rUni(R, n), B = neg(A), why = 'Take ' + M('B = -A') + ': both are regular, but ' + M('A + B = O') + ' is not.';
+      return { s: 'If ' + M('A') + ' and ' + M('B') + ' are regular ' + M(nx(n)) + ' matrices, then ' + M('A + B') + ' is regular.', why,
+        steps: [pair('A', A, 'B', B) + 'are regular (' + M('|A| = ' + tex(det(A))) + ', ' + M('|B| = ' + tex(det(B))) + '), but ' + M('A + B = O') + ', which has no inverse.'],
+        checks: [['A and B are regular and A + B = O', !det(A).isZero() && !det(B).isZero() && isZeroM(add(A, B))]] };
+    } },
+    { k: 'sq', t: true, make(R) {
+      const n = rN(R), why = M('A^{2}(A^{-1})^{2} = AAA^{-1}A^{-1} = AA^{-1} = I') + '.';
+      return { s: 'If ' + M('A') + ' is a regular ' + M(nx(n)) + ' matrix, then ' + M('A^{2}') + ' is regular and ' + M('(A^{2})^{-1} = (A^{-1})^{2}') + '.', why, steps: [why],
+        checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rReg(R, n), V = inv(A); return eqM(inv(mul(A, A)), mul(V, V)); })]] };
+    } },
+    { k: 'rect', t: false, make(R) {
+      const a = R.int(-3, 3), b = R.int(-3, 3), A = [[F1, F0, F(a)], [F0, F1, F(b)]], B = [[F1, F0], [F0, F1], [F0, F0]], why = 'A ' + M(nx(2, 3)) + ' and a ' + M(nx(3, 2)) + ' matrix can multiply to ' + M('I') + '.';
+      return { s: 'If ' + M('AB = I') + ', then ' + M('A') + ' and ' + M('B') + ' are square matrices.', why,
+        steps: [pair('A', A, 'B', B) + 'give ' + M('AB = I') + ' (' + M(nx(2)) + '), but neither is square. (For square matrices, ' + M('AB = I') + ' does make them inverses.)'],
+        checks: [['AB = I₂ with A 2×3 and B 3×2', isIdentity(mul(A, B))]] };
+    } },
+    { k: 'oneSide', t: true, make(R) {
+      const n = rN(R), why = M('|A|\\,|B| = |I| = 1') + ', so ' + M('A') + ' is regular; then ' + M('B = A^{-1}(AB) = A^{-1}') + ' and ' + M('BA = A^{-1}A = I') + '.';
+      return { s: 'If ' + M('A') + ' and ' + M('B') + ' are ' + M(nx(n)) + ' matrices with ' + M('AB = I') + ', then ' + M('BA = I') + '.', why, steps: [why],
+        checks: [['B = A⁻¹ gives BA = I (' + K + ' random matrices)', every(K, () => { const A = rUni(R, n), B = inv(A); return isIdentity(mul(A, B)) && isIdentity(mul(B, A)); })]] };
+    } }
+  ];
+})());
+
+fam('mat', 'binomial', 'Squares of sums', (() => {
+  const pairNC = (R) => noncommuting(R, () => small2(R));
+  const kq = (R) => R.pick([2, 3, -2, -3, 4]);
+  return [
+    { k: 'sqWrong', t: false, make(R) {
+      const pr = pairNC(R); if (!pr) return null;
+      const [A, B] = pr, S = add(A, B), lhs = mul(S, S), rhs = add(add(mul(A, A), scale(F(2), mul(A, B))), mul(B, B)), why = M('(A + B)^{2} = A^{2} + AB + BA + B^{2}') + ', and ' + M('AB + BA \\ne 2AB') + ' unless ' + M('AB = BA') + '.';
+      return { s: 'For all square matrices ' + M('A') + ' and ' + M('B') + ' of the same size, ' + M('(A + B)^{2} = A^{2} + 2AB + B^{2}') + '.', why,
+        steps: [pair('A', A, 'B', B), pair('(A + B)^{2}', lhs, 'A^{2} + 2AB + B^{2}', rhs), why],
+        checks: [['(A + B)² ≠ A² + 2AB + B² for the counterexample', !eqM(lhs, rhs)]] };
+    } },
+    { k: 'sq', t: true, make(R) {
+      const n = rN(R), why = 'Expand ' + M('(A + B)(A + B)') + ' term by term, keeping the order of each product.';
+      return { s: 'For all ' + M(nx(n)) + ' matrices ' + M('A') + ' and ' + M('B') + ', ' + M('(A + B)^{2} = A^{2} + AB + BA + B^{2}') + '.', why, steps: [why],
+        checks: [['holds on ' + K + ' random pairs', every(K, () => { const A = rM(R, n), B = rM(R, n), S = add(A, B); return eqM(mul(S, S), add(add(add(mul(A, A), mul(A, B)), mul(B, A)), mul(B, B))); })]] };
+    } },
+    { k: 'diffWrong', t: false, make(R) {
+      const pr = pairNC(R); if (!pr) return null;
+      const [A, B] = pr, lhs = sub(mul(A, A), mul(B, B)), rhs = mul(sub(A, B), add(A, B)), why = M('(A - B)(A + B) = A^{2} + AB - BA - B^{2}') + ', which is ' + M('A^{2} - B^{2}') + ' only when ' + M('AB = BA') + '.';
+      return { s: 'For all square matrices ' + M('A') + ' and ' + M('B') + ' of the same size, ' + M('A^{2} - B^{2} = (A - B)(A + B)') + '.', why,
+        steps: [pair('A', A, 'B', B), pair('A^{2} - B^{2}', lhs, '(A - B)(A + B)', rhs), why],
+        checks: [['A² − B² ≠ (A − B)(A + B) for the counterexample', !eqM(lhs, rhs)]] };
+    } },
+    { k: 'comm', t: true, make(R) {
+      const n = rN(R), why = 'Then ' + M('AB + BA = 2AB') + ' in ' + M('(A + B)^{2} = A^{2} + AB + BA + B^{2}') + '.';
+      return { s: 'If ' + M('A') + ' and ' + M('B') + ' are ' + M(nx(n)) + ' matrices with ' + M('AB = BA') + ', then ' + M('(A + B)^{2} = A^{2} + 2AB + B^{2}') + '.', why, steps: [why],
+        checks: [['holds on ' + K + ' random commuting pairs (B a polynomial in A)', every(K, () => { const A = rM(R, n), B = polyM(A, R.int(-1, 1), R.int(-2, 2), R.int(-3, 3)), S = add(A, B); return eqM(mul(A, B), mul(B, A)) && eqM(mul(S, S), add(add(mul(A, A), scale(F(2), mul(A, B))), mul(B, B))); })]] };
+    } },
+    { k: 'kI', t: true, make(R) {
+      const n = rN(R), k = kq(R), why = M('A') + ' and ' + M('I') + ' commute, so the usual expansion works: ' + M('(A + kI)^{2} = A^{2} + 2kA + k^{2}I') + '.';
+      return { s: 'For every ' + M(nx(n)) + ' matrix ' + M('A') + ', ' + M('(' + polyTeX(0, 1, k) + ')^{2} = ' + polyTeX(1, 2 * k, k * k)) + '.', why, steps: [why],
+        checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rM(R, n), S = polyM(A, 0, 1, k); return eqM(mul(S, S), polyM(A, 1, 2 * k, k * k)); })]] };
+    } },
+    { k: 'kIWrong', t: false, make(R) {
+      const n = R.int(2, 3), k = kq(R), why = 'The middle term ' + M(2 * k + 'A') + ' is missing: ' + M('(' + polyTeX(0, 1, k) + ')^{2} = ' + polyTeX(1, 2 * k, k * k)) + '.';
+      const A = eye(n), S = polyM(A, 0, 1, k), lhs = mul(S, S), rhs = polyM(A, 1, 0, k * k);
+      return { s: 'For every ' + M(nx(n)) + ' matrix ' + M('A') + ', ' + M('(' + polyTeX(0, 1, k) + ')^{2} = ' + polyTeX(1, 0, k * k)) + '.', why,
+        steps: ['Take ' + M('A = I') + ': the left side is ' + M('(' + coef(F(1 + k)) + 'I)^{2} = ' + coef(F((1 + k) * (1 + k))) + 'I') + ', the right side ' + M((1 + k * k) + 'I') + '.', why],
+        checks: [['the two sides differ at A = I', !eqM(lhs, rhs) && eqM(lhs, scale(F((1 + k) * (1 + k)), eye(n))) && eqM(rhs, scale(F(1 + k * k), eye(n)))]] };
+    } },
+    { k: 'ab2', t: false, make(R) {
+      const pr = find(() => { const A = small2(R), B = small2(R), P = mul(A, B); return eqM(mul(P, P), mul(mul(A, A), mul(B, B))) ? null : [A, B]; }); if (!pr) return null;
+      const [A, B] = pr, P = mul(A, B), why = M('(AB)^{2} = ABAB') + ', and the middle ' + M('BA') + ' cannot be turned into ' + M('AB') + ' in general.';
+      return { s: 'For all square matrices ' + M('A') + ' and ' + M('B') + ' of the same size, ' + M('(AB)^{2} = A^{2}B^{2}') + '.', why,
+        steps: [pair('A', A, 'B', B), pair('(AB)^{2}', mul(P, P), 'A^{2}B^{2}', mul(mul(A, A), mul(B, B))), why],
+        checks: [['(AB)² ≠ A²B² for the counterexample', !eqM(mul(P, P), mul(mul(A, A), mul(B, B)))]] };
+    } },
+    { k: 'diffI', t: true, make(R) {
+      const n = rN(R), k = Math.abs(kq(R)), why = M('A') + ' commutes with ' + M('I') + ', so ' + M('(A - kI)(A + kI) = A^{2} + kA - kA - k^{2}I') + '.';
+      return { s: 'For every ' + M(nx(n)) + ' matrix ' + M('A') + ', ' + M('(A - ' + k + 'I)(A + ' + k + 'I) = A^{2} - ' + k * k + 'I') + '.', why, steps: [why],
+        checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rM(R, n); return eqM(mul(polyM(A, 0, 1, -k), polyM(A, 0, 1, k)), polyM(A, 1, 0, -k * k)); })]] };
+    } }
+  ];
+})());
+
+fam('mat', 'reg2', 'Regular 2 × 2 matrices', (() => {
+  const G2 = String.raw`\begin{pmatrix} a & b\\ c & d\end{pmatrix}`;
+  const propRows = (R) => { const p = R.nz(-3, 3), q = R.nz(-3, 3), k = R.pick([2, 3, -2, -1]); return [[F(p), F(q)], [F(k * p), F(k * q)]]; };
+  return [
+    { k: 'iff', t: true, make(R) {
+      const why = 'Its inverse is ' + M('\\frac{1}{ad - bc}' + String.raw`\begin{pmatrix} d & -b\\ -c & a\end{pmatrix}`) + ', which exists exactly when ' + M('ad - bc \\ne 0') + '.';
+      return { s: 'The matrix ' + M(G2) + ' is regular exactly when ' + M('ad - bc \\ne 0') + '.', why, steps: [why],
+        checks: [['regular exactly when ad − bc ≠ 0 (' + 3 * K + ' random matrices, half of them singular)', every(3 * K, (i) => { const A = i % 2 ? propRows(R) : rM(R, 2); return (inv(A) !== null) === !A[0][0].mul(A[1][1]).sub(A[0][1].mul(A[1][0])).isZero(); })]] };
+    } },
+    { k: 'plus', t: false, make(R) {
+      const A = propRows(R), s = A[0][0].mul(A[1][1]).add(A[0][1].mul(A[1][0])), why = 'The test is ' + M('ad - bc \\ne 0') + ', not ' + M('ad + bc \\ne 0') + '.';
+      return { s: 'The matrix ' + M(G2) + ' is regular exactly when ' + M('ad + bc \\ne 0') + '.', why,
+        steps: [D('A = ' + texMat(A)) + 'has ' + M('ad + bc = ' + tex(s) + ' \\ne 0') + ', but ' + M('ad - bc = ' + tex(det(A))) + ': its rows are proportional, so it is not regular.'],
+        checks: [['ad + bc ≠ 0 but A is not regular', !s.isZero() && inv(A) === null]] };
+    } },
+    { k: 'nonzero', t: false, make(R) {
+      const A = propRows(R), why = 'The entries can all be nonzero while ' + M('ad - bc = 0') + '.';
+      return { s: 'If ' + M('a') + ', ' + M('b') + ', ' + M('c') + ' and ' + M('d') + ' are all nonzero, then ' + M(G2) + ' is regular.', why,
+        steps: [D('A = ' + texMat(A)) + 'has no zero entry, but ' + M('ad - bc = ' + tex(det(A))) + ' (its rows are proportional): it is not regular.'],
+        checks: [['every entry is nonzero and |A| = 0', A.flat().every((x) => !x.isZero()) && det(A).isZero()]] };
+    } },
+    { k: 'formula', t: true, make(R) {
+      const why = 'Multiply out: ' + M(String.raw`\begin{pmatrix} a & b\\ c & d\end{pmatrix}\begin{pmatrix} d & -b\\ -c & a\end{pmatrix} = (ad - bc)I`) + '.';
+      return { s: 'If ' + M('ad - bc \\ne 0') + ', then ' + M(G2 + '^{-1} = \\frac{1}{ad - bc}' + String.raw`\begin{pmatrix} d & -b\\ -c & a\end{pmatrix}`) + '.', why, steps: [why],
+        checks: [['the formula is the inverse (' + K + ' random matrices)', every(K, () => { const A = rReg(R, 2); return eqM(inv(A), LA.inv2(A)); })]] };
+    } },
+    { k: 'formulaWrong', t: false, make(R) {
+      const A = find(() => { const P = rReg(R, 2); return P[0][0].eq(P[1][1]) ? null : P; }); if (!A) return null;
+      const [[a, b], [c, d]] = A, W = scale(F1.div(det(A)), [[a, b.neg()], [c.neg(), d]]), why = 'The diagonal entries switch places: the inverse is ' + M('\\frac{1}{ad - bc}' + String.raw`\begin{pmatrix} d & -b\\ -c & a\end{pmatrix}`) + '.';
+      return { s: 'If ' + M('ad - bc \\ne 0') + ', then ' + M(G2 + '^{-1} = \\frac{1}{ad - bc}' + String.raw`\begin{pmatrix} a & -b\\ -c & d\end{pmatrix}`) + '.', why,
+        steps: ['For ' + M('A = ' + texMat(A)) + ' (' + M('ad - bc = ' + tex(det(A))) + ') the formula gives ' + D('W = ' + texMat(W) + ',\\qquad AW = ' + texMat(mul(A, W)) + ' \\ne I.'), why],
+        checks: [['AW ≠ I for the counterexample', !isIdentity(mul(A, W))]] };
+    } },
+    { k: 'numYes', t: true, make(R) {
+      const A = find(() => { const P = rM(R, 2, 2, -5, 6, 0); return det(P).isZero() ? null : P; }), why = M('ad - bc = ' + tex(det(A)) + ' \\ne 0') + '.';
+      return { s: 'The matrix ' + M(texMat(A)) + ' is regular.', why, steps: [M('ad - bc = ' + texP(A[0][0]) + '\\cdot ' + texP(A[1][1]) + ' - ' + texP(A[0][1]) + '\\cdot ' + texP(A[1][0]) + ' = ' + tex(det(A))) + ', which is not ' + M('0') + ', so the matrix is regular.'],
+        checks: [['|A| ≠ 0 and A has an inverse', !det(A).isZero() && inv(A) !== null]] };
+    } },
+    { k: 'numNo', t: false, make(R) {
+      const A = propRows(R), why = M('ad - bc = 0') + ': the second row is a multiple of the first.';
+      return { s: 'The matrix ' + M(texMat(A)) + ' is regular.', why, steps: [M('ad - bc = ' + texP(A[0][0]) + '\\cdot ' + texP(A[1][1]) + ' - ' + texP(A[0][1]) + '\\cdot ' + texP(A[1][0]) + ' = ' + tex(det(A))) + ', so the matrix is not regular.'],
+        checks: [['|A| = 0 and A has no inverse', det(A).isZero() && inv(A) === null]] };
+    } }
+  ];
+})());
+
+fam('mat', 'diagonal', 'Diagonal and triangular matrices', (() => {
+  const showUp = (R) => find(() => { const A = rUp(R, 3, true); return isLower(A) ? null : A; });
+  return [
+    { k: 'diagT', t: true, make(R) {
+      const why = 'A diagonal matrix has zeros off the diagonal, and transposing keeps the diagonal and mirrors the zeros.';
+      return { s: 'The transpose of a diagonal matrix is a diagonal matrix.', why, steps: [why], checks: [['holds on ' + K + ' random matrices', every(K, () => isDiagonal(T(rDiag(R, rN(R)))))]] };
+    } },
+    { k: 'upT', t: false, make(R) {
+      const A = showUp(R); if (!A) return null;
+      const why = 'Transposing moves the entries above the diagonal below it: the transpose of an upper triangular matrix is lower triangular.';
+      return { s: 'The transpose of an upper triangular matrix is an upper triangular matrix.', why, steps: [pair('A', A, 'A^{T}', T(A)) + M('A^{T}') + ' has nonzero entries below the diagonal.', why],
+        checks: [['A is upper triangular and Aᵀ is not', isUpper(A) && !isUpper(T(A))]] };
+    } },
+    { k: 'upTlo', t: true, make(R) {
+      const why = 'Transposing moves the entries above the diagonal below it, and the zeros below it above.';
+      return { s: 'The transpose of an upper triangular matrix is a lower triangular matrix.', why, steps: [why], checks: [['holds on ' + K + ' random matrices', every(K, () => isLower(T(rUp(R, rN(R)))))]] };
+    } },
+    { k: 'invLoUp', t: false, make(R) {
+      const A = find(() => { const L = mapM(rLo(R, 3, true), (x, i, j) => (i === j ? F(R.pick([1, -1])) : x)); return isUpper(L) ? null : L; }); if (!A) return null;
+      const why = 'The inverse of a regular lower triangular matrix is lower triangular.';
+      return { s: 'The inverse of a regular lower triangular matrix is an upper triangular matrix.', why, steps: [pair('A', A, 'A^{-1}', inv(A)) + M('A^{-1}') + ' is lower triangular, not upper triangular.', why],
+        checks: [['A is lower triangular; A⁻¹ is lower and not upper triangular', isLower(A) && isLower(inv(A)) && !isUpper(inv(A))]] };
+    } },
+    { k: 'invLo', t: true, make(R) {
+      const why = 'Solving ' + M('AX = I') + ' from the top down, each column of ' + M('X') + ' starts with zeros, so ' + M('A^{-1}') + ' is lower triangular too.';
+      return { s: 'The inverse of a regular lower triangular matrix is a lower triangular matrix.', why, steps: [why], checks: [['holds on ' + K + ' random matrices', every(K, () => isLower(inv(rLo(R, rN(R), true))))]] };
+    } },
+    { k: 'diagPos', t: false, make(R) {
+      const n = R.int(2, 3), A = find(() => { const P = rDiag(R, n, true); return P.some((r, i) => r[i].sign() < 0) ? P : null; }); if (!A) return null;
+      const why = 'A diagonal matrix is regular exactly when no diagonal entry is ' + M('0') + '; negative entries are fine.';
+      return { s: 'A diagonal matrix is regular exactly when all its diagonal entries are positive.', why,
+        steps: [D('A = ' + texMat(A)) + 'has a negative diagonal entry, but ' + M('|A| = ' + tex(det(A)) + ' \\ne 0') + ' and ' + D('A^{-1} = ' + texMat(inv(A)) + '.'), why],
+        checks: [['A has a negative diagonal entry and is regular', A.some((r, i) => r[i].sign() < 0) && inv(A) !== null]] };
+    } },
+    { k: 'diagNz', t: true, make(R) {
+      const why = 'Its determinant is the product of the diagonal entries, and its inverse takes their reciprocals.';
+      return { s: 'A diagonal matrix is regular exactly when none of its diagonal entries is ' + M('0') + '.', why, steps: [why],
+        checks: [['regular exactly when no diagonal entry is 0 (' + K + ' random matrices)', every(K, () => { const A = rDiag(R, rN(R)); return (inv(A) !== null) === A.every((r, i) => !r[i].isZero()); })]] };
+    } },
+    { k: 'diagPlusLo', t: true, make(R) {
+      const why = 'Adding a diagonal matrix changes only the diagonal, so the zeros above it stay.';
+      return { s: 'The sum of a diagonal matrix and a lower triangular matrix of the same size is lower triangular.', why, steps: [why],
+        checks: [['holds on ' + K + ' random pairs', every(K, () => { const n = rN(R); return isLower(add(rDiag(R, n), rLo(R, n))); })]] };
+    } },
+    { k: 'upPlusLo', t: false, make(R) {
+      const pr = find(() => { const U = rUp(R, 3), L = rLo(R, 3), S = add(U, L); return isTri(S) ? null : [U, L]; }); if (!pr) return null;
+      const [U, L] = pr, why = 'The sum keeps the entries above the diagonal from one and those below from the other.';
+      return { s: 'The sum of an upper triangular and a lower triangular matrix of the same size is triangular.', why,
+        steps: [pair('U', U, 'L', L), D('U + L = ' + texMat(add(U, L))) + 'has nonzero entries both above and below the diagonal.'],
+        checks: [['U is upper, L is lower, U + L is not triangular', isUpper(U) && isLower(L) && !isTri(add(U, L))]] };
+    } },
+    { k: 'upTimesUp', t: true, make(R) {
+      const why = 'Entry ' + M('(i, j)') + ' of the product with ' + M('i > j') + ' is a sum of terms ' + M('a_{ik}b_{kj}') + ', and each has ' + M('k \\lt i') + ' (so ' + M('a_{ik} = 0') + ') or ' + M('k \\ge i > j') + ' (so ' + M('b_{kj} = 0') + ').';
+      return { s: 'The product of two upper triangular matrices of the same size is upper triangular.', why, steps: [why],
+        checks: [['holds on ' + K + ' random pairs', every(K, () => { const n = rN(R); return isUpper(mul(rUp(R, n), rUp(R, n))); })]] };
+    } },
+    { k: 'loTimesUp', t: false, make(R) {
+      const pr = find(() => { const L = rLo(R, 2, true), U = rUp(R, 2, true); return isTri(mul(L, U)) ? null : [L, U]; }); if (!pr) return null;
+      const [L, U] = pr, why = 'A lower times an upper triangular matrix can be any matrix: that is what an LU decomposition writes.';
+      return { s: 'The product of a lower triangular and an upper triangular matrix is triangular.', why,
+        steps: [pair('L', L, 'U', U), D('LU = ' + texMat(mul(L, U))) + 'is not triangular.', why],
+        checks: [['L is lower, U is upper, LU is not triangular', isLower(L) && isUpper(U) && !isTri(mul(L, U))]] };
+    } },
+    { k: 'diagInv', t: true, make(R) {
+      const why = 'Multiplying the two gives the products ' + M('d_{i}\\cdot\\frac{1}{d_{i}} = 1') + ' on the diagonal.';
+      return { s: 'If ' + M('D = \\operatorname{diag}(d_{1}, \\dots, d_{n})') + ' is regular, then ' + M('D^{-1} = \\operatorname{diag}\\bigl(\\frac{1}{d_{1}}, \\dots, \\frac{1}{d_{n}}\\bigr)') + '.', why, steps: [why],
+        checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rDiag(R, rN(R), true); return eqM(inv(A), mapM(A, (x, i, j) => (i === j ? F1.div(x) : F0))); })]] };
+    } }
+  ];
+})());
+
+fam('mat', 'symmetric', 'Symmetric matrices', (() => {
+  const nonSym2 = (R) => find(() => { const A = small2(R); return isSymmetric(A) ? null : A; });
+  return [
+    { k: 'symUp', t: true, make(R) {
+      const why = 'Each entry above the diagonal equals the mirror entry below it, which is ' + M('0') + '.';
+      return { s: 'A matrix that is both symmetric and upper triangular is a diagonal matrix.', why, steps: [why],
+        checks: [['the upper triangular part mirrored: symmetric only when diagonal (' + K + ' random matrices)', every(K, () => { const A = rUp(R, rN(R)); return isSymmetric(A) === isDiagonal(A); })]] };
+    } },
+    { k: 'sqSym', t: false, make(R) {
+      const p = R.int(-3, 3); let q, r; do { q = R.int(-3, 3); r = R.int(-3, 3); } while (q === r);
+      const A = [[F(p), F(q)], [F(r), F(-p)]], why = M('A^{2}') + ' can be symmetric when ' + M('A') + ' is not.';
+      return { s: 'If ' + M('A^{2}') + ' is a symmetric matrix, then ' + M('A') + ' is a symmetric matrix.', why,
+        steps: [D('A = ' + texMat(A) + '\\quad\\text{gives}\\quad A^{2} = ' + texMat(mul(A, A)) + ','), 'which is symmetric, but ' + M('A') + ' is not (' + M(q + ' \\ne ' + r) + ').'],
+        checks: [['A² is symmetric and A is not', isSymmetric(mul(A, A)) && !isSymmetric(A)]] };
+    } },
+    { k: 'kSym', t: true, make(R) {
+      const why = M('A = \\frac{1}{k}(kA)') + ', and a multiple of a symmetric matrix is symmetric.';
+      return { s: 'If ' + M('kA') + ' is a symmetric matrix for some number ' + M('k \\ne 0') + ', then ' + M('A') + ' is a symmetric matrix.', why, steps: [why],
+        checks: [['(kA)ᵀ = kA forces Aᵀ = A (' + K + ' random matrices)', every(K, () => { const A = rM(R, rN(R)), k = F(R.nz(-4, 4)); return isSymmetric(scale(k, A)) === isSymmetric(A); })]] };
+    } },
+    { k: 'plusT', t: true, make(R) {
+      const why = M('(A + A^{T})^{T} = A^{T} + A') + '.';
+      return { s: 'For every square matrix ' + M('A') + ', ' + M('A + A^{T}') + ' is symmetric.', why, steps: [why], checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rM(R, rN(R)); return isSymmetric(add(A, T(A))); })]] };
+    } },
+    { k: 'minusT', t: false, make(R) {
+      const A = nonSym2(R); if (!A) return null;
+      const S = sub(A, T(A)), why = M('(A - A^{T})^{T} = A^{T} - A = -(A - A^{T})') + ': it is alternating, and not symmetric unless it is ' + M('O') + '.';
+      return { s: 'For every square matrix ' + M('A') + ', ' + M('A - A^{T}') + ' is symmetric.', why, steps: [pair('A', A, 'A - A^{T}', S), why],
+        checks: [['A − Aᵀ is not symmetric', !isSymmetric(S)]] };
+    } },
+    { k: 'aaT', t: true, make(R) {
+      const m = R.int(2, 3), n = R.int(2, 4), why = M('(AA^{T})^{T} = (A^{T})^{T}A^{T} = AA^{T}') + '.';
+      return { s: 'For every ' + M(nx(m, n)) + ' matrix ' + M('A') + ', ' + M('AA^{T}') + ' is symmetric.', why, steps: [why], checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rM(R, m, n); return isSymmetric(mul(A, T(A))); })]] };
+    } },
+    { k: 'prodSym', t: false, make(R) {
+      const pr = find(() => { const A = rSym(R, 2), B = rSym(R, 2); return isSymmetric(mul(A, B)) ? null : [A, B]; }); if (!pr) return null;
+      const [A, B] = pr, why = M('(AB)^{T} = B^{T}A^{T} = BA') + ', which equals ' + M('AB') + ' only when ' + M('A') + ' and ' + M('B') + ' commute.';
+      return { s: 'The product of two symmetric matrices of the same size is symmetric.', why, steps: [pair('A', A, 'B', B), D('AB = ' + texMat(mul(A, B))) + 'is not symmetric.', why],
+        checks: [['A and B are symmetric, AB is not', isSymmetric(A) && isSymmetric(B) && !isSymmetric(mul(A, B))]] };
+    } },
+    { k: 'invSym', t: true, make(R) {
+      const why = M('(A^{-1})^{T} = (A^{T})^{-1} = A^{-1}') + '.';
+      return { s: 'If ' + M('A') + ' is symmetric and regular, then ' + M('A^{-1}') + ' is symmetric.', why, steps: [why],
+        checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = find(() => { const P = rSym(R, rN(R)); return det(P).isZero() ? null : P; }); return A && isSymmetric(inv(A)); })]] };
+    } },
+    { k: 'anti', t: true, make(R) {
+      const why = M('(AB + BA)^{T} = B^{T}A^{T} + A^{T}B^{T} = BA + AB') + '.';
+      return { s: 'If ' + M('A') + ' and ' + M('B') + ' are symmetric matrices of the same size, then ' + M('AB + BA') + ' is symmetric.', why, steps: [why],
+        checks: [['holds on ' + K + ' random pairs', every(K, () => { const n = rN(R), A = rSym(R, n), B = rSym(R, n); return isSymmetric(add(mul(A, B), mul(B, A))); })]] };
+    } },
+    { k: 'comm', t: false, make(R) {
+      const pr = find(() => { const A = rSym(R, 2), B = rSym(R, 2); return eqM(mul(A, B), mul(B, A)) ? null : [A, B]; }); if (!pr) return null;
+      const [A, B] = pr, S = sub(mul(A, B), mul(B, A)), why = M('(AB - BA)^{T} = BA - AB') + ': it is alternating, so it is symmetric only when it is ' + M('O') + '.';
+      return { s: 'If ' + M('A') + ' and ' + M('B') + ' are symmetric matrices of the same size, then ' + M('AB - BA') + ' is symmetric.', why,
+        steps: [pair('A', A, 'B', B), D('AB - BA = ' + texMat(S)) + 'is not symmetric.', why],
+        checks: [['A and B are symmetric, AB − BA is not', isSymmetric(A) && isSymmetric(B) && !isSymmetric(S)]] };
+    } }
+  ];
+})());
+
+/* ===================================================================
+   Determinants (the kinds of claims on the true–false sheet for Determinants)
+   =================================================================== */
+fam('det', 'det2', 'The 2 × 2 formula', (() => {
+  const nice = (R) => find(() => { const A = rM(R, 2, 2, -5, 6, 0); return A[0][1].mul(A[1][0]).isZero() ? null : A; });
+  const expr = (A) => texP(A[0][0]) + '\\cdot ' + texP(A[1][1]) + ' - ' + texP(A[0][1]) + '\\cdot ' + texP(A[1][0]);
+  return [
+    { k: 'formula', t: true, make(R) {
+      const why = 'The product along the main diagonal minus the product along the other diagonal.';
+      return { s: 'The determinant of ' + M(String.raw`\begin{pmatrix} a & b\\ c & d\end{pmatrix}`) + ' is ' + M('ad - bc') + '.', why, steps: [why],
+        checks: [['ad − bc is the determinant (' + K + ' random matrices)', every(K, () => { const A = rM(R, 2); return det(A).eq(A[0][0].mul(A[1][1]).sub(A[0][1].mul(A[1][0]))); })]] };
+    } },
+    { k: 'plus', t: false, make(R) {
+      const A = nice(R); if (!A) return null;
+      const s = A[0][0].mul(A[1][1]).add(A[0][1].mul(A[1][0])), why = 'It is ' + M('ad - bc') + ': the second product is subtracted.';
+      return { s: 'The determinant of ' + M(String.raw`\begin{pmatrix} a & b\\ c & d\end{pmatrix}`) + ' is ' + M('ad + bc') + '.', why,
+        steps: ['For ' + M('A = ' + texMat(A)) + ': ' + M('|A| = ' + expr(A) + ' = ' + tex(det(A))) + ', but ' + M('ad + bc = ' + tex(s)) + '.', why],
+        checks: [['ad + bc ≠ |A| for the counterexample', !s.eq(det(A))]] };
+    } },
+    { k: 'num', t: true, make(R) {
+      const A = nice(R); if (!A) return null;
+      const why = M('ad - bc = ' + expr(A) + ' = ' + tex(det(A))) + '.';
+      return { s: M(texDet(A) + ' = ' + tex(det(A))) + '.', why, steps: [why], checks: [['the value is the determinant', det(A).eq(LA.detCofactor(A))]] };
+    } },
+    { k: 'numWrong', t: false, make(R) {
+      const A = nice(R); if (!A) return null;
+      const s = A[0][0].mul(A[1][1]).add(A[0][1].mul(A[1][0])), why = M('ad - bc = ' + expr(A) + ' = ' + tex(det(A))) + '. The value ' + M(tex(s)) + ' is ' + M('ad + bc') + ': it adds the second product instead of subtracting it.';
+      return { s: M(texDet(A) + ' = ' + tex(s)) + '.', why, steps: [why], checks: [['the stated value (ad + bc) is not the determinant', !s.eq(det(A))]] };
+    } },
+    { k: 'swapCols', t: true, make(R) {
+      const why = 'Switching the two columns changes the sign: ' + M('bc - ad = -(ad - bc)') + '.';
+      return { s: M(String.raw`\begin{vmatrix} b & a\\ d & c\end{vmatrix} = bc - ad`) + ' for all numbers ' + M('a, b, c, d') + '.', why, steps: [why],
+        checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rM(R, 2); return det([[A[0][1], A[0][0]], [A[1][1], A[1][0]]]).eq(det(A).neg()); })]] };
+    } },
+    { k: 'acbd', t: false, make(R) {
+      const A = find(() => { const P = rM(R, 2, 2, -4, 5, 0); return P[0][0].mul(P[1][0]).sub(P[0][1].mul(P[1][1])).eq(det(P)) ? null : P; }); if (!A) return null;
+      const v = A[0][0].mul(A[1][0]).sub(A[0][1].mul(A[1][1])), why = 'The products run along the diagonals: ' + M('ad - bc') + ', not down the columns.';
+      return { s: 'The determinant of ' + M(String.raw`\begin{pmatrix} a & b\\ c & d\end{pmatrix}`) + ' is ' + M('ac - bd') + '.', why,
+        steps: ['For ' + M('A = ' + texMat(A)) + ': ' + M('|A| = ' + tex(det(A))) + ', but ' + M('ac - bd = ' + tex(v)) + '.', why],
+        checks: [['ac − bd ≠ |A| for the counterexample', !v.eq(det(A))]] };
+    } }
+  ];
+})());
+
+fam('det', 'samedet', 'Equal determinants', [
+  { k: 'size', t: false, make(R) {
+    const d = R.pick([2, 3, -2, 5, -1]), A = dg([d, 1]), B = dg([d, 1, 1]), why = 'Matrices of different sizes can have the same determinant.';
+    return { s: 'Two square matrices that have the same determinant must have the same size.', why, steps: [pair('A', A, 'B', B) + 'have ' + M('|A| = |B| = ' + d) + ', but ' + M('A') + ' is ' + M(nx(2)) + ' and ' + M('B') + ' is ' + M(nx(3)) + '.'],
+      checks: [['|A| = |B| with different sizes', det(A).eq(det(B))]] };
+  } },
+  { k: 'equal', t: false, make(R) {
+    const d = R.pick([2, 3, -2, 5]), A = dg([d, 1]), B = dg([1, d]), why = 'Many different matrices share a determinant.';
+    return { s: 'Two square matrices of the same size with the same determinant are equal.', why, steps: [pair('A', A, 'B', B) + 'both have determinant ' + M(d) + ', but ' + M('A \\ne B') + '.'],
+      checks: [['|A| = |B| and A ≠ B', det(A).eq(det(B)) && !eqM(A, B)]] };
+  } },
+  { k: 'transp', t: true, make(R) {
+    const why = 'A determinant can be expanded along columns as well as rows, so transposing does not change it.';
+    return { s: 'For every square matrix ' + M('A') + ', ' + M('|A^{T}| = |A|') + '.', why, steps: [why], checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rM(R, rN(R)); return det(T(A)).eq(det(A)); })]] };
+  } },
+  { k: 'diffSize', t: true, make() {
+    const why = 'For example, ' + M('|I_{2}| = |I_{3}| = 1') + '.';
+    return { s: 'A ' + M(nx(2)) + ' matrix and a ' + M(nx(3)) + ' matrix can have the same determinant.', why, steps: [why], checks: [['|I₂| = |I₃|', det(eye(2)).eq(det(eye(3)))]] };
+  } },
+  { k: 'ratio', t: true, make(R) {
+    const n = rN(R), why = M('|AB^{-1}| = |A|\\,|B^{-1}| = \\frac{|A|}{|B|} = 1') + '.';
+    return { s: 'If ' + M('A') + ' and ' + M('B') + ' are ' + M(nx(n)) + ' matrices with ' + M('|A| = |B| \\ne 0') + ', then ' + M('|AB^{-1}| = 1') + '.', why, steps: [why],
+      checks: [['holds on ' + K + ' random pairs', every(K, () => { const A = rReg(R, n), B = mul(rUni(R, n), A); return det(A).eq(det(B)) ? det(mul(A, inv(B))).eq(F1) : true; })]] };
+  } }
+]);
+
+fam('det', 'cofactor', 'Minors and cofactors', (() => {
+  const C3 = (R) => rM(R, 3, 3, -3, 4, 0.1);
+  return [
+    { k: 'sym', t: true, make(R) {
+      const why = 'Deleting row ' + M('j') + ' and column ' + M('i') + ' of a symmetric matrix leaves the transpose of what deleting row ' + M('i') + ' and column ' + M('j') + ' leaves, so the two minors are equal, and so are their signs ' + M('(-1)^{i+j}') + '.';
+      return { s: 'If ' + M('A') + ' is a symmetric ' + M(nx(3)) + ' matrix, then its cofactors satisfy ' + M('C_{ij} = C_{ji}') + ' for all ' + M('i') + ' and ' + M('j') + '.', why, steps: [why],
+        checks: [['the cofactor matrix is symmetric (' + K + ' random matrices)', every(K, () => isSymmetric(LA.cofactorMatrix(rSym(R, 3))))]] };
+    } },
+    { k: 'any', t: false, make(R) {
+      const A = find(() => { const P = C3(R); return cofactor(P, 0, 1).eq(cofactor(P, 1, 0)) ? null : P; }); if (!A) return null;
+      const why = 'Without symmetry the two minors come from different entries, so they usually differ.';
+      return { s: 'For every ' + M(nx(3)) + ' matrix ' + M('A') + ', the cofactors satisfy ' + M('C_{ij} = C_{ji}') + ' for all ' + M('i') + ' and ' + M('j') + '.', why,
+        steps: [D('A = ' + texMat(A)), D('C_{12} = -' + texDet(minor(A, 0, 1)) + ' = ' + tex(cofactor(A, 0, 1)) + ',\\qquad C_{21} = -' + texDet(minor(A, 1, 0)) + ' = ' + tex(cofactor(A, 1, 0))), 'So ' + M('C_{12} \\ne C_{21}') + '.'],
+        checks: [['C₁₂ ≠ C₂₁ for the counterexample', !cofactor(A, 0, 1).eq(cofactor(A, 1, 0))]] };
+    } },
+    { k: 'minorEq', t: false, make(R) {
+      const A = find(() => { const P = C3(R); return det(minor(P, 0, 1)).isZero() ? null : P; }); if (!A) return null;
+      const why = M('C_{ij} = (-1)^{i+j}M_{ij}') + ': the sign flips when ' + M('i + j') + ' is odd.';
+      return { s: 'For every square matrix ' + M('A') + ', the cofactor ' + M('C_{ij}') + ' equals the minor ' + M('M_{ij}') + '.', why,
+        steps: [D('A = ' + texMat(A)), D('M_{12} = ' + texDet(minor(A, 0, 1)) + ' = ' + tex(det(minor(A, 0, 1))) + ',\\qquad C_{12} = -M_{12} = ' + tex(cofactor(A, 0, 1))), why],
+        checks: [['C₁₂ ≠ M₁₂ for the counterexample', !cofactor(A, 0, 1).eq(det(minor(A, 0, 1)))]] };
+    } },
+    { k: 'num', t: true, make(R) {
+      const A = C3(R), i = R.int(0, 2), j = R.int(0, 2), c = cofactor(A, i, j), sg = (i + j) % 2 ? '-' : '';
+      const why = M('C_{' + (i + 1) + (j + 1) + '} = (-1)^{' + (i + 1) + '+' + (j + 1) + '}M_{' + (i + 1) + (j + 1) + '}') + ', where ' + M('M_{' + (i + 1) + (j + 1) + '}') + ' is the determinant left after deleting row ' + M(i + 1) + ' and column ' + M(j + 1) + '.';
+      return { s: 'For ' + M('A = ' + texMat(A)) + ', the cofactor ' + M('C_{' + (i + 1) + (j + 1) + '}') + ' is ' + M(tex(c)) + '.', why,
+        steps: [D('C_{' + (i + 1) + (j + 1) + '} = ' + sg + texDet(minor(A, i, j)) + ' = ' + tex(c) + '.')], checks: [['the stated value is the cofactor', c.eq(LA.cofactorMatrix(A)[i][j])]] };
+    } },
+    { k: 'numSign', t: false, make(R) {
+      const A = find(() => { const P = C3(R); return det(minor(P, 0, 1)).isZero() ? null : P; }); if (!A) return null;
+      const [i, j] = R.pick([[0, 1], [1, 0], [1, 2], [2, 1]]), Mn = det(minor(A, i, j));
+      if (Mn.isZero()) return null;
+      const why = M('C_{' + (i + 1) + (j + 1) + '} = -M_{' + (i + 1) + (j + 1) + '}') + ': ' + M((i + 1) + ' + ' + (j + 1)) + ' is odd, so the sign flips.';
+      return { s: 'For ' + M('A = ' + texMat(A)) + ', the cofactor ' + M('C_{' + (i + 1) + (j + 1) + '}') + ' is ' + M(tex(Mn)) + '.', why,
+        steps: [D('M_{' + (i + 1) + (j + 1) + '} = ' + texDet(minor(A, i, j)) + ' = ' + tex(Mn) + ',\\qquad C_{' + (i + 1) + (j + 1) + '} = -M_{' + (i + 1) + (j + 1) + '} = ' + tex(Mn.neg()) + '.'), why],
+        checks: [['the stated value is the minor, not the cofactor', !Mn.eq(cofactor(A, i, j))]] };
+    } },
+    { k: 'transp', t: true, make(R) {
+      const why = 'Deleting row ' + M('i') + ' and column ' + M('j') + ' of ' + M('A^{T}') + ' leaves the transpose of what deleting row ' + M('j') + ' and column ' + M('i') + ' of ' + M('A') + ' leaves, and transposing keeps a determinant.';
+      return { s: 'For every square matrix ' + M('A') + ', the cofactor ' + M('C_{ij}') + ' of ' + M('A^{T}') + ' equals the cofactor ' + M('C_{ji}') + ' of ' + M('A') + '.', why, steps: [why],
+        checks: [['cof(Aᵀ) = cof(A)ᵀ (' + K + ' random matrices)', every(K, () => { const A = rM(R, rN(R)); return eqM(LA.cofactorMatrix(T(A)), T(LA.cofactorMatrix(A))); })]] };
+    } }
+  ];
+})());
+
+fam('det', 'expansion', 'Cofactor expansion', (() => {
+  const C3 = (R) => rM(R, 3, 3, -3, 4, 0.1);
+  const along = (A, k, row) => range(A.length).reduce((s, t) => s.add((row ? A[k][t] : A[t][k]).mul(row ? cofactor(A, k, t) : cofactor(A, t, k))), F0);
+  return [
+    { k: 'indep', t: true, make(R) {
+      const why = 'Every row and every column gives the same number, ' + M('|A|') + ': choose the line with the most zeros.';
+      return { s: 'The number given by a cofactor expansion of a square matrix ' + M('A') + ' does not depend on the row or column chosen.', why, steps: [why],
+        checks: [['every row and column gives |A| (' + K + ' random matrices)', every(K, () => { const n = rN(R), A = rM(R, n), d = det(A); return range(n).every((k) => along(A, k, true).eq(d) && along(A, k, false).eq(d)); })]] };
+    } },
+    { k: 'differ', t: false, make(R) {
+      const A = C3(R), r = R.int(0, 2), c = R.int(0, 2), why = 'Every row and every column gives the same number, ' + M('|A|') + '.';
+      return { s: 'Expanding the determinant of a square matrix along a row and along a column can give different numbers.', why,
+        steps: [why, 'For example, for ' + M('A = ' + texMat(A)) + ', row ' + M(r + 1) + ' and column ' + M(c + 1) + ' both give ' + M(tex(det(A))) + '.'],
+        checks: [['row and column expansions agree (' + K + ' random matrices)', along(A, r, true).eq(along(A, c, false)) && every(K, () => { const B = rM(R, rN(R)); return along(B, 0, true).eq(along(B, B.length - 1, false)); })]] };
+    } },
+    { k: 'allMinors', t: true, make(R) {
+      const why = 'Expanding along the first row, ' + M('|A| = a_{11}C_{11} + a_{12}C_{12} + \\dots') + ', and every cofactor is ' + M('\\pm') + ' a minor, so every term is ' + M('0') + '.';
+      return { s: 'If ' + M('A') + ' is a square matrix whose minors are all ' + M('0') + ', then ' + M('|A| = 0') + '.', why, steps: [why],
+        checks: [['matrices with every minor 0 (rank 1) have |A| = 0 (' + K + ' random matrices)', every(K, () => { const u = R.vec(3, -3, 3), v = R.vec(3, -3, 3), A = u.map((x) => v.map((y) => x.mul(y))); return range(3).every((i) => range(3).every((j) => det(minor(A, i, j)).isZero())) && det(A).isZero(); })]] };
+    } },
+    { k: 'oneMinor', t: false, make(R) {
+      const p = R.int(-4, 4), q = R.nz(-4, 4), r = R.nz(-4, 4), A = [[F(p), F(q)], [F(r), F0]], why = 'One zero minor is not enough: the other terms of an expansion can still add up to something nonzero.';
+      return { s: 'If one of the minors of a square matrix ' + M('A') + ' is ' + M('0') + ', then ' + M('|A| = 0') + '.', why,
+        steps: ['For ' + M('A = ' + texMat(A)) + ', the minor of ' + M('a_{11}') + ' is ' + M('M_{11} = 0') + ', but ' + M('|A| = ' + tex(det(A)) + ' \\ne 0') + '.'],
+        checks: [['M₁₁ = 0 and |A| ≠ 0', det(minor(A, 0, 0)).isZero() && !det(A).isZero()]] };
+    } },
+    { k: 'detMinors', t: false, make(R) {
+      const p = R.nz(-3, 3), q = R.nz(-3, 3), k = R.pick([2, -1, 3, -2]), A = [[F(p), F(q)], [F(k * p), F(k * q)]], why = 'A matrix with ' + M('|A| = 0') + ' can have nonzero minors.';
+      return { s: 'If ' + M('|A| = 0') + ', then every minor of ' + M('A') + ' is ' + M('0') + '.', why,
+        steps: ['For ' + M('A = ' + texMat(A)) + ', ' + M('|A| = 0') + ' (the rows are proportional), but its minors are the entries ' + M(tex(A[1][1]) + ', ' + tex(A[1][0]) + ', ' + tex(A[0][1]) + ', ' + tex(A[0][0])) + ', none of them ' + M('0') + '.'],
+        checks: [['|A| = 0 and a minor is not', det(A).isZero() && !det(minor(A, 0, 0)).isZero()]] };
+    } },
+    { k: 'alien', t: true, make(R) {
+      const why = 'It is the expansion along row ' + M('k') + ' of the matrix with row ' + M('k') + ' replaced by row ' + M('i') + ': two equal rows, so ' + M('0') + '.';
+      return { s: 'For a square matrix ' + M('A') + ' and two different rows ' + M('i \\ne k') + ', ' + M('a_{i1}C_{k1} + a_{i2}C_{k2} + \\dots + a_{in}C_{kn} = 0') + '.', why, steps: [why],
+        checks: [['entries of one row times cofactors of another add to 0 (' + K + ' random matrices)', every(K, () => { const n = rN(R), A = rM(R, n), i = R.int(0, n - 1); let k; do k = R.int(0, n - 1); while (k === i); return range(n).reduce((s, t) => s.add(A[i][t].mul(cofactor(A, k, t))), F0).isZero(); })]] };
+    } },
+    { k: 'alienWrong', t: false, make(R) {
+      const A = find(() => { const P = C3(R); return det(P).isZero() ? null : P; }); if (!A) return null;
+      const s = range(3).reduce((acc, t) => acc.add(A[0][t].mul(cofactor(A, 1, t))), F0), why = 'Entries of one row times the cofactors of another row always add to ' + M('0') + ', not to ' + M('|A|') + '.';
+      return { s: 'For a square matrix ' + M('A') + ' and two different rows ' + M('i \\ne k') + ', ' + M('a_{i1}C_{k1} + a_{i2}C_{k2} + \\dots + a_{in}C_{kn} = |A|') + '.', why,
+        steps: ['For ' + M('A = ' + texMat(A)) + ' (' + M('|A| = ' + tex(det(A))) + '), row 1 against the cofactors of row 2 gives ' + M(range(3).map((t) => texP(A[0][t]) + '\\cdot' + texP(cofactor(A, 1, t))).join(' + ') + ' = ' + tex(s)) + '.', why],
+        checks: [['the sum is 0 and |A| is not', s.isZero() && !det(A).isZero()]] };
+    } }
+  ];
+})());
+
+fam('det', 'triangular', 'Triangular determinants', (() => {
+  const prodDiag = (A) => A.reduce((s, r, i) => s.mul(r[i]), F1), sumDiag = (A) => A.reduce((s, r, i) => s.add(r[i]), F0);
+  const nice = (R, up) => find(() => { const A = nzDiag(R, up ? rUp(R, 3) : rLo(R, 3)); return prodDiag(A).eq(sumDiag(A)) ? null : A; });
+  return [
+    { k: 'prod', t: true, make(R) {
+      const why = 'Expand along the first row again and again: only the diagonal entry survives each time.';
+      return { s: 'The determinant of a lower triangular matrix is the product of the entries on its main diagonal.', why, steps: [why],
+        checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rLo(R, rN(R)); return det(A).eq(prodDiag(A)); })]] };
+    } },
+    { k: 'sum', t: false, make(R) {
+      const A = nice(R, false); if (!A) return null;
+      const why = 'It is the product of the diagonal entries, not their sum.';
+      return { s: 'The determinant of a lower triangular matrix is the sum of the entries on its main diagonal.', why,
+        steps: ['For ' + M('A = ' + texMat(A)) + ', ' + M('|A| = ' + A.map((r, i) => texP(r[i])).join('\\cdot ') + ' = ' + tex(det(A))) + ', but the sum of the diagonal is ' + M(tex(sumDiag(A))) + '.'],
+        checks: [['|A| ≠ the sum of the diagonal', !det(A).eq(sumDiag(A))]] };
+    } },
+    { k: 'num', t: true, make(R) {
+      const A = nzDiag(R, rUp(R, 3)), why = 'It is upper triangular: the product of the diagonal, ' + M(A.map((r, i) => texP(r[i])).join('\\cdot ') + ' = ' + tex(det(A))) + '.';
+      return { s: M(texDet(A) + ' = ' + tex(prodDiag(A))) + '.', why, steps: [why], checks: [['the value is the determinant', det(A).eq(prodDiag(A)) && LA.detCofactor(A).eq(prodDiag(A))]] };
+    } },
+    { k: 'numSum', t: false, make(R) {
+      const A = nice(R, true); if (!A) return null;
+      const why = 'For a triangular matrix the determinant is the product of the diagonal, ' + M(A.map((r, i) => texP(r[i])).join('\\cdot ') + ' = ' + tex(det(A))) + ', not its sum.';
+      return { s: M(texDet(A) + ' = ' + tex(sumDiag(A))) + '.', why, steps: [why], checks: [['the stated value (the sum) is not the determinant', !sumDiag(A).eq(det(A))]] };
+    } },
+    { k: 'regTri', t: true, make(R) {
+      const why = 'Its determinant is the product of the diagonal entries, which is ' + M('0') + ' exactly when one of them is.';
+      return { s: 'A triangular matrix is regular exactly when none of its diagonal entries is ' + M('0') + '.', why, steps: [why],
+        checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = R.chance(0.5) ? rUp(R, rN(R)) : rLo(R, rN(R)); return (inv(A) !== null) === A.every((r, i) => !r[i].isZero()); })]] };
+    } },
+    ...[true, false].map((t) => ({ k: t ? 'antiRight' : 'antiWrong', t, make(R) {
+    const n = R.pick([3, 4]), A = mapM(rM(R, n, n, -3, 4, 0.1), (x, i, j) => (i + j < n - 1 ? F0 : i + j === n - 1 && x.isZero() ? F(R.nz(-3, 3)) : x));
+    const p = range(n).reduce((s, i) => s.mul(A[i][n - 1 - i]), F1), sw = Math.floor(n / 2), sign = sw % 2 ? -1 : 1, d = det(A);
+    // the claim: the product of the anti-diagonal (true when n = 4) or, for n = 3, its negative (true); the other is false
+    const claimed = t ? p.mul(F(sign)) : p.mul(F(-sign));
+    if (claimed.eq(d) !== t || p.isZero()) return null;
+    const why = 'Reversing the order of the rows makes it triangular; that takes ' + M(sw) + ' switch' + (sw === 1 ? '' : 'es') + ', so ' + M('|A| = ' + (sign < 0 ? '-' : '') + '(\\text{product of that diagonal})') + '.';
+    return { s: M(texDet(A) + ' = ' + tex(claimed)) + '.', why,
+      steps: ['The entries above the diagonal from top right to bottom left are ' + M('0') + '. ' + why, M('|A| = ' + (sign < 0 ? '-(' : '') + range(n).map((i) => texP(A[i][n - 1 - i])).join('\\cdot ') + (sign < 0 ? ')' : '') + ' = ' + tex(d)) + (t ? '.' : ', not ' + M(tex(claimed)) + '.')],
+      checks: [['the claimed value ' + (t ? 'is' : 'is not') + ' the determinant', claimed.eq(d) === t && LA.detCofactor(A).eq(d)]] };
+    } }))
+  ];
+})());
+
+fam('det', 'scalar', 'A multiple of a matrix', (() => {
+  const kOf = (R) => R.pick([F(2), F(3), F(-1), F(-2), F(1, 2), F(-3)]);
+  const fA = (f) => coef(f) + '|A|';
+  return [
+    { k: 'general', t: false, make(R) {
+      const c = R.pick([2, 3, -2]), n = R.int(2, 3), why = 'Each of the ' + M('n') + ' rows of ' + M('cA') + ' gives a factor ' + M('c') + ': ' + M('|cA| = c^{n}|A|') + '.';
+      return { s: 'For every square matrix ' + M('A') + ' and every number ' + M('c') + ', ' + M('|cA| = c|A|') + '.', why,
+        steps: ['Take ' + M('A = I') + ' (' + M(nx(n)) + ') and ' + M('c = ' + c) + ': ' + M('|' + c + 'I| = ' + texP(F(c)) + '^{' + n + '} = ' + tex(F(c).pow(n))) + ', but ' + M(c + '|I| = ' + c) + '.', why],
+        checks: [['|cI| ≠ c|I|', !det(scale(F(c), eye(n))).eq(F(c)) && det(scale(F(c), eye(n))).eq(F(c).pow(n))]] };
+    } },
+    { k: 'power', t: true, make(R) {
+      const why = 'Each of the ' + M('n') + ' rows of ' + M('cA') + ' gives a factor ' + M('c') + '.';
+      return { s: 'For every ' + M(nx('n')) + ' matrix ' + M('A') + ' and every number ' + M('c') + ', ' + M('|cA| = c^{n}|A|') + '.', why, steps: [why],
+        checks: [['holds on ' + K + ' random matrices', every(K, () => { const n = rN(R), A = rM(R, n), c = kOf(R); return det(scale(c, A)).eq(c.pow(n).mul(det(A))); })]] };
+    } },
+    ...[true, false].map((t) => ({ k: t ? 'numRight' : 'numWrong', t, make(R) {
+      const n = R.int(2, 4), k = kOf(R), right = k.pow(n);
+      let f = right;
+      if (!t) { const opts = [k, k.mul(F(n)), right.neg()].filter((x) => !x.eq(right)); if (!opts.length) return null; f = R.pick(opts); }
+      const kA = coef(k) + 'A', why = 'Each of the ' + M(n) + ' rows gives a factor ' + M(tex(k)) + ': ' + M('|' + kA + '| = ' + pw(k, n) + '|A| = ' + fA(right)) + '.';
+      return { s: 'If ' + M('A') + ' is a ' + M(nx(n)) + ' matrix, then ' + M('|' + kA + '| = ' + fA(f)) + '.', why, steps: [why],
+        checks: [['|kA| = kⁿ|A| on ' + K + ' random matrices, and the claimed factor ' + (t ? 'is' : 'is not') + ' kⁿ', every(K, () => { const A = rM(R, n); return det(scale(k, A)).eq(right.mul(det(A))); }) && f.eq(right) === t]] };
+    } }))
+  ];
+})());
+
+fam('det', 'sum', 'Determinants of sums', (() => {
+  return [
+    { k: 'sum', t: false, make(R) {
+      const n = R.int(2, 3), why = 'The determinant does not split over sums.';
+      return { s: 'For all square matrices ' + M('A') + ' and ' + M('B') + ' of the same size, ' + M('|A + B| = |A| + |B|') + '.', why,
+        steps: ['Take ' + M('A = B = I') + ' (' + M(nx(n)) + '): ' + M('|A + B| = |2I| = ' + Math.pow(2, n)) + ', but ' + M('|A| + |B| = 2') + '.', why],
+        checks: [['|2I| ≠ 2', det(scale(F(2), eye(n))).eq(F(Math.pow(2, n))) && Math.pow(2, n) !== 2]] };
+    } },
+    { k: 'eqdet', t: false, make(R) {
+      const n = R.int(2, 3), A = eye(n), B = dg(range(n).map((i) => (i < 2 ? -1 : 1))), S = add(A, B), why = 'Equal determinants say nothing about the sum: here ' + M('|A + B| = 0') + '.';
+      return { s: 'If ' + M('A') + ' and ' + M('B') + ' are square matrices of the same size with ' + M('|A| = |B|') + ', then ' + M('|A + B| = 2|A|') + '.', why,
+        steps: [pair('A', A, 'B', B) + 'have ' + M('|A| = |B| = 1') + ', but ' + D('A + B = ' + texMat(S) + ',\\qquad |A + B| = 0 \\ne 2.')],
+        checks: [['|A| = |B| = 1 and |A + B| = 0', det(A).eq(F1) && det(B).eq(F1) && det(S).isZero()]] };
+    } },
+    ...[true, false].map((t) => ({ k: t ? 'double' : 'doubleWrong', t, make(R) {
+      const n = R.int(2, 4), f = t ? Math.pow(2, n) : 2, why = M('A + A = 2A') + ', and each of the ' + M(n) + ' rows gives a factor ' + M('2') + ': ' + M('|2A| = 2^{' + n + '}|A| = ' + Math.pow(2, n) + '|A|') + '.';
+      return { s: 'If ' + M('A') + ' is a ' + M(nx(n)) + ' matrix, then ' + M('|A + A| = ' + f + '|A|') + '.', why, steps: [why],
+        checks: [['|A + A| = 2ⁿ|A| on ' + K + ' random matrices, and the claimed factor ' + (t ? 'is' : 'is not') + ' 2ⁿ', every(K, () => { const A = rM(R, n); return det(add(A, A)).eq(F(Math.pow(2, n)).mul(det(A))); }) && (f === Math.pow(2, n)) === t]] };
+    } })),
+    { k: 'diff', t: false, make(R) {
+      const n = R.int(2, 3), A = scale(F(2), eye(n)), B = eye(n), why = 'The determinant does not split over differences either.';
+      return { s: 'For all square matrices ' + M('A') + ' and ' + M('B') + ' of the same size, ' + M('|A - B| = |A| - |B|') + '.', why,
+        steps: ['Take ' + M('A = 2I') + ' and ' + M('B = I') + ' (' + M(nx(n)) + '): ' + M('|A - B| = |I| = 1') + ', but ' + M('|A| - |B| = ' + Math.pow(2, n) + ' - 1 = ' + (Math.pow(2, n) - 1)) + '.'],
+        checks: [['|A − B| ≠ |A| − |B|', !det(sub(A, B)).eq(det(A).sub(det(B)))]] };
+    } },
+    { k: 'idPlus', t: false, make(R) {
+      const n = R.int(2, 3), why = M('|I + A|') + ' is not ' + M('1 + |A|') + ' in general.';
+      return { s: 'If ' + M('A') + ' is a square matrix and ' + M('I') + ' is the identity matrix of the same size, then ' + M('|I + A| = 1 + |A|') + '.', why,
+        steps: ['Take ' + M('A = I') + ' (' + M(nx(n)) + '): ' + M('|I + A| = |2I| = ' + Math.pow(2, n)) + ', but ' + M('1 + |A| = 2') + '.'],
+        checks: [['|2I| ≠ 1 + |I|', !det(add(eye(n), eye(n))).eq(F(2))]] };
+    } },
+    { k: 'idPlus2', t: true, make(R) {
+      const why = 'Expand: ' + M('(1 + a)(1 + d) - bc = 1 + (a + d) + (ad - bc)') + '.';
+      return { s: 'For every ' + M(nx(2)) + ' matrix ' + M('A') + ', ' + M('|I + A| = 1 + \\operatorname{tr}(A) + |A|') + '.', why, steps: [why],
+        checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rM(R, 2); return det(add(eye(2), A)).eq(F1.add(trace(A)).add(det(A))); })]] };
+    } },
+    { k: 'idPlus3', t: false, make(R) {
+      const why = 'For ' + M(nx(3)) + ' matrices a middle term is missing: the sum of the three ' + M(nx(2)) + ' minors on the diagonal.';
+      return { s: 'For every ' + M(nx(3)) + ' matrix ' + M('A') + ', ' + M('|I + A| = 1 + \\operatorname{tr}(A) + |A|') + '.', why,
+        steps: ['Take ' + M('A = I') + ': ' + M('|I + A| = |2I| = 8') + ', but ' + M('1 + \\operatorname{tr}(I) + |I| = 1 + 3 + 1 = 5') + '.', why],
+        checks: [['|2I₃| = 8 ≠ 5', det(add(eye(3), eye(3))).eq(F(8))]] };
+    } }
+  ];
+})());
+
+fam('det', 'product', 'Products, powers and inverses', (() => [
+  { k: 'pow', t: true, make(R) {
+    const k = R.pick([2, 3, 4, 5]), why = M('|A^{' + k + '}| = |A|\\cdots|A|') + ' (' + M(k) + ' times), because ' + M('|AB| = |A|\\,|B|') + '.';
+    return { s: 'For every square matrix ' + M('A') + ', ' + M('|A^{' + k + '}| = |A|^{' + k + '}') + '.', why, steps: [why],
+      checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rM(R, R.int(2, 3), undefined, -2, 3); return det(pow(A, k)).eq(det(A).pow(k)); })]] };
+  } },
+  { k: 'powWrong', t: false, make(R) {
+    const k = R.pick([2, 3]), A = scale(F(2), eye(2)), why = M('|A^{' + k + '}| = |A|^{' + k + '}') + ', not ' + M(k + '|A|') + '.';
+    return { s: 'For every square matrix ' + M('A') + ', ' + M('|A^{' + k + '}| = ' + k + '|A|') + '.', why,
+      steps: ['Take ' + M('A = 2I') + ' (' + M(nx(2)) + ', ' + M('|A| = 4') + '): ' + M('|A^{' + k + '}| = 4^{' + k + '} = ' + Math.pow(4, k)) + ', but ' + M(k + '|A| = ' + 4 * k) + '.', why],
+      checks: [['|A^k| ≠ k|A|', det(pow(A, k)).eq(F(Math.pow(4, k))) && Math.pow(4, k) !== 4 * k]] };
+  } },
+  { k: 'abc', t: true, make(R) {
+    const n = rN(R), why = 'Apply ' + M('|XY| = |X|\\,|Y|') + ' twice: ' + M('|ABC| = |AB|\\,|C| = |A|\\,|B|\\,|C|') + '.';
+    return { s: 'If ' + M('A') + ', ' + M('B') + ' and ' + M('C') + ' are ' + M(nx(n)) + ' matrices, then ' + M('|ABC| = |A|\\,|B|\\,|C|') + '.', why, steps: [why],
+      checks: [['holds on ' + K + ' random triples', every(K, () => { const A = rM(R, n), B = rM(R, n), C = rM(R, n); return det(mul(mul(A, B), C)).eq(det(A).mul(det(B)).mul(det(C))); })]] };
+  } },
+  { k: 'abba', t: true, make(R) {
+    const n = rN(R), why = 'Both equal ' + M('|A|\\,|B|') + ', even when ' + M('AB \\ne BA') + '.';
+    return { s: 'If ' + M('A') + ' and ' + M('B') + ' are ' + M(nx(n)) + ' matrices, then ' + M('|AB| = |BA|') + '.', why, steps: [why],
+      checks: [['holds on ' + K + ' random pairs', every(K, () => { const A = rM(R, n), B = rM(R, n); return det(mul(A, B)).eq(det(mul(B, A))); })]] };
+  } },
+  ...[true, false].map((t) => ({ k: t ? 'negOdd' : 'negEven', t, make(R) {
+    const n = t ? R.pick([3, 5]) : R.pick([2, 4]), why = M('|-AB| = (-1)^{' + n + '}|A|\\,|B|') + ', which is ' + M((n % 2 ? '-' : '+') + '|A|\\,|B|') + ': each of the ' + M(n) + ' rows gives a factor ' + M('-1') + '.';
+    return { s: 'If ' + M('A') + ' and ' + M('B') + ' are ' + M(nx(n)) + ' matrices, then ' + M('|-AB| = -|A|\\,|B|') + '.', why,
+      steps: t ? [why] : ['Take ' + M('A = B = I') + ' (' + M(nx(n)) + '): ' + M('|-I| = (-1)^{' + n + '} = 1') + ', but ' + M('-|I|\\,|I| = -1') + '.', why],
+      checks: [['|−AB| = (−1)ⁿ|A||B| on ' + K + ' random pairs, and the claim ' + (t ? 'holds (n odd)' : 'fails at A = B = I (n even)'), every(K, () => { const A = rM(R, n, n, -2, 3), B = rM(R, n, n, -2, 3); return det(neg(mul(A, B))).eq(F(n % 2 ? -1 : 1).mul(det(A)).mul(det(B))); }) && (det(neg(eye(n))).eq(F(-1))) === t]] };
+  } })),
+  { k: 'negAny', t: false, make() {
+    const why = M('|-AB| = (-1)^{n}|A|\\,|B|') + ' for ' + M(nx('n')) + ' matrices: the sign is ' + M('+') + ' when ' + M('n') + ' is even.';
+    return { s: 'If ' + M('A') + ' and ' + M('B') + ' are square matrices of the same size, then ' + M('|-AB| = -|A|\\,|B|') + '.', why,
+      steps: ['Take ' + M('A = B = I') + ' (' + M(nx(2)) + '): ' + M('|-I| = (-1)^{2} = 1') + ', but ' + M('-|I|\\,|I| = -1') + '.', why],
+      checks: [['|−I₂| = 1 ≠ −1', det(neg(eye(2))).eq(F1)]] };
+  } },
+  { k: 'inv', t: true, make(R) {
+    const n = rN(R), why = M('|A|\\,|A^{-1}| = |AA^{-1}| = |I| = 1') + '.';
+    return { s: 'If ' + M('A') + ' is a regular ' + M(nx(n)) + ' matrix, then ' + M('|A^{-1}| = \\frac{1}{|A|}') + '.', why, steps: [why],
+      checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rReg(R, n); return det(inv(A)).eq(F1.div(det(A))); })]] };
+  } },
+  { k: 'invNeg', t: false, make(R) {
+    const d = R.pick([2, 3, -2]), A = dg([d, 1]), why = M('|A^{-1}| = \\frac{1}{|A|}') + ': the reciprocal, not the negative.';
+    return { s: 'If ' + M('A') + ' is a regular matrix, then ' + M('|A^{-1}| = -|A|') + '.', why,
+      steps: [D('A = ' + texMat(A) + ',\\qquad A^{-1} = ' + texMat(inv(A))) + 'give ' + M('|A^{-1}| = ' + tex(det(inv(A)))) + ', but ' + M('-|A| = ' + tex(det(A).neg())) + '.', why],
+      checks: [['|A⁻¹| ≠ −|A|', !det(inv(A)).eq(det(A).neg())]] };
+  } },
+  { k: 'conj', t: true, make(R) {
+    const n = rN(R), why = M('|A^{-1}BA| = \\frac{1}{|A|}\\,|B|\\,|A| = |B|') + '.';
+    return { s: 'If ' + M('A') + ' and ' + M('B') + ' are ' + M(nx(n)) + ' matrices and ' + M('A') + ' is regular, then ' + M('|A^{-1}BA| = |B|') + '.', why, steps: [why],
+      checks: [['holds on ' + K + ' random pairs', every(K, () => { const A = rReg(R, n), B = rM(R, n); return det(mul(mul(inv(A), B), A)).eq(det(B)); })]] };
+  } },
+  { k: 'plus', t: false, make(R) {
+    const n = R.int(2, 3), why = 'Determinants multiply: ' + M('|AB| = |A|\\,|B|') + '.';
+    return { s: 'If ' + M('A') + ' and ' + M('B') + ' are square matrices of the same size, then ' + M('|AB| = |A| + |B|') + '.', why,
+      steps: ['Take ' + M('A = B = I') + ' (' + M(nx(n)) + '): ' + M('|AB| = 1') + ', but ' + M('|A| + |B| = 2') + '.', why],
+      checks: [['|I·I| ≠ |I| + |I|', !det(mul(eye(n), eye(n))).eq(F(2))]] };
+  } },
+  { k: 'atb', t: true, make(R) {
+    const n = rN(R), why = M('|A^{T}B| = |A^{T}|\\,|B| = |A|\\,|B|') + '.';
+    return { s: 'If ' + M('A') + ' and ' + M('B') + ' are ' + M(nx(n)) + ' matrices, then ' + M('|A^{T}B| = |A|\\,|B|') + '.', why, steps: [why],
+      checks: [['holds on ' + K + ' random pairs', every(K, () => { const A = rM(R, n), B = rM(R, n); return det(mul(T(A), B)).eq(det(A).mul(det(B))); })]] };
+  } }
+])());
+
+fam('det', 'swaps', 'Switching rows or columns', (() => {
+  const apply = (A, sw, cols) => { let B = cols ? T(A) : A.map((r) => r.slice()); for (const [i, j] of sw) { const t = B[i]; B[i] = B[j]; B[j] = t; } return cols ? T(B) : B; };
+  const words = (sw, what) => sw.map(([i, j], k) => (k ? (k === sw.length - 1 ? (sw.length > 2 ? ', and then ' : ' and then ') : ', then ') : '') + 'switching ' + what + ' ' + M(i + 1) + ' and ' + M(j + 1)).join('');
+  const make = (t) => (R) => {
+    const n = R.int(3, 5), cols = R.chance(0.3), s = R.int(1, 3), sw = [];
+    while (sw.length < s) { const i = R.int(0, n - 1); let j; do j = R.int(0, n - 1); while (j === i); const pr = i < j ? [i, j] : [j, i]; if (!sw.some((x) => x[0] === pr[0] && x[1] === pr[1])) sw.push(pr); }
+    const sign = s % 2 ? -1 : 1, claim = t ? sign : -sign, what = cols ? 'columns' : 'rows';
+    const why = 'Each switch of two ' + what + ' changes the sign of the determinant: ' + M(s) + ' switch' + (s === 1 ? ' gives ' : 'es give ') + M('|B| = (-1)^{' + s + '}|A| = ' + (sign < 0 ? '-' : '') + '|A|') + '.';
+    const A = rReg(R, n, -2, 3), B = apply(A, sw, cols);
+    return { s: 'If ' + M('A') + ' is a ' + M(nx(n)) + ' matrix and ' + M('B') + ' is obtained from ' + M('A') + ' by ' + words(sw, what) + ', then ' + M('|B| = ' + (claim < 0 ? '-' : '') + '|A|') + '.', why, steps: [why],
+      checks: [['on a random regular matrix, |B| = (−1)^s |A|, and the claimed sign ' + (t ? 'is' : 'is not') + ' that', det(B).eq(F(sign).mul(det(A))) && (claim === sign) === t]] };
+  };
+  const reverse = (t) => (R) => {
+    const n = R.int(3, 5), sw = Math.floor(n / 2), sign = sw % 2 ? -1 : 1, claim = t ? sign : -sign;
+    const A = rReg(R, n, -2, 3), B = A.slice().reverse();
+    const why = 'Reversing ' + M(n) + ' rows takes ' + M(sw) + ' switch' + (sw === 1 ? '' : 'es') + ' (the first with the last, the second with the second last, …), so ' + M('|B| = (-1)^{' + sw + '}|A| = ' + (sign < 0 ? '-' : '') + '|A|') + '.';
+    return { s: 'If ' + M('A') + ' is a ' + M(nx(n)) + ' matrix and ' + M('B') + ' is ' + M('A') + ' with its rows in reverse order, then ' + M('|B| = ' + (claim < 0 ? '-' : '') + '|A|') + '.', why, steps: [why],
+      checks: [['on a random regular matrix, |B| = (−1)^⌊n/2⌋|A|, and the claimed sign ' + (t ? 'is' : 'is not') + ' that', det(B).eq(F(sign).mul(det(A))) && (claim === sign) === t]] };
+  };
+  return [{ k: 'switch', t: true, make: make(true) }, { k: 'switchWrong', t: false, make: make(false) }, { k: 'reverse', t: true, make: reverse(true) }, { k: 'reverseWrong', t: false, make: reverse(false) }];
+})());
+
+fam('det', 'scaling', 'Multiplying a row or a column', (() => {
+  const facts = [1, 1, 2, 6, 24, 120];
+  const kOf = (R) => R.pick([F(2), F(3), F(4), F(5), F(-2), F(1, 2), F(3, 4), F(1, 3), F(2, 3)]);
+  const two = (t) => (R) => {
+    const n = R.int(3, 4), cols = R.chance(0.5), what = cols ? 'column' : 'row', i = R.int(0, n - 2), j = R.int(i + 1, n - 1), p = kOf(R), q = kOf(R), right = p.mul(q);
+    let f = right;
+    if (!t) { const opts = [p.add(q), p, q].filter((x) => !x.eq(right)); if (!opts.length) return null; f = R.pick(opts); }
+    const A = rReg(R, n, -2, 3), B = mapM(A, (x, r, c) => { const at = cols ? c : r; return at === i ? x.mul(p) : at === j ? x.mul(q) : x; });
+    const why = 'Each factor on a ' + what + ' comes out of the determinant: ' + M('|B| = ' + texP(p) + '\\cdot' + texP(q) + '|A| = ' + coef(right) + '|A|') + '.';
+    return { s: 'If ' + M('A') + ' is a ' + M(nx(n)) + ' matrix and ' + M('B') + ' is obtained from ' + M('A') + ' by multiplying ' + what + ' ' + M(i + 1) + ' by ' + M(tex(p)) + ' and ' + what + ' ' + M(j + 1) + ' by ' + M(tex(q)) + ', then ' + M('|B| = ' + coef(f) + '|A|') + '.', why, steps: [why],
+      checks: [['on a random regular matrix |B| = pq|A|, and the claimed factor ' + (t ? 'is' : 'is not') + ' pq', det(B).eq(right.mul(det(A))) && f.eq(right) === t]] };
+  };
+  const rownum = (t) => (R) => {
+    const n = R.int(2, 5), right = F(facts[n]);
+    let f = right;
+    if (!t) { const opts = [F(n * (n + 1) / 2), F(n)].filter((x) => !x.eq(right)); if (!opts.length) return null; f = R.pick(opts); }
+    const A = rReg(R, n, -2, 3), B = A.map((r, i) => r.map((x) => x.mul(F(i + 1))));
+    const why = 'Row ' + M('i') + ' gives a factor ' + M('i') + ': ' + M('|B| = ' + range(n).map((i) => i + 1).join('\\cdot ') + '\\,|A| = ' + facts[n] + '|A|') + '.';
+    return { s: 'If ' + M('A') + ' is a ' + M(nx(n)) + ' matrix and ' + M('B') + ' is obtained from ' + M('A') + ' by multiplying each row by its row number, then ' + M('|B| = ' + coef(f) + '|A|') + '.', why, steps: [why],
+      checks: [['on a random regular matrix |B| = n!|A|, and the claimed factor ' + (t ? 'is' : 'is not') + ' n!', det(B).eq(right.mul(det(A))) && f.eq(right) === t]] };
+  };
+  const one = (t) => (R) => {
+    const n = R.int(2, 4), i = R.int(0, n - 1), k = R.pick([F(2), F(3), F(-2), F(5), F(1, 2)]), right = k, f = t ? k : k.pow(n);
+    if (!t && f.eq(right)) return null;
+    const A = rReg(R, n, -2, 3), B = A.map((r, r0) => (r0 === i ? r.map((x) => x.mul(k)) : r));
+    const why = 'Only one row is multiplied, so only one factor ' + M(tex(k)) + ' comes out: ' + M('|B| = ' + coef(k) + '|A|') + '. (' + M(pw(k, n)) + ' is for ' + M('|' + coef(k) + 'A|') + ', where every row is multiplied.)';
+    return { s: 'If ' + M('A') + ' is a ' + M(nx(n)) + ' matrix and ' + M('B') + ' is obtained from ' + M('A') + ' by multiplying row ' + M(i + 1) + ' by ' + M(tex(k)) + ', then ' + M('|B| = ' + coef(f) + '|A|') + '.', why, steps: [why],
+      checks: [['on a random regular matrix |B| = k|A|, and the claimed factor ' + (t ? 'is' : 'is not') + ' k', det(B).eq(right.mul(det(A))) && f.eq(right) === t]] };
+  };
+  const gen = (t) => (R) => {
+    const why = 'Row ' + M('i') + ' gives a factor ' + M('i') + ': ' + M('|B| = 1\\cdot 2\\cdots n\\,|A| = n!\\,|A|') + '.';
+    return { s: 'If ' + M('A') + ' is an ' + M(nx('n')) + ' matrix and ' + M('B') + ' is obtained from ' + M('A') + ' by multiplying each row by its row number, then ' + M('|B| = ' + (t ? 'n!\\,|A|' : '\\frac{n(n+1)}{2}|A|')) + '.', why,
+      steps: t ? [why] : ['For ' + M('n = 4') + ' the factor is ' + M('1\\cdot 2\\cdot 3\\cdot 4 = 24') + ', but ' + M('\\frac{4\\cdot 5}{2} = 10') + ': the factors multiply, they do not add.', why],
+      checks: [['|B| = n!|A| on random regular matrices for n = 2 to 5' + (t ? '' : ', and n! ≠ n(n + 1)/2 at n = 4'), [2, 3, 4, 5].every((n) => { const A = rReg(R, n, -2, 3); return det(A.map((r, i) => r.map((x) => x.mul(F(i + 1))))).eq(F(facts[n]).mul(det(A))); }) && (t || facts[4] !== (4 * 5) / 2)]] };
+  };
+  return [{ k: 'two', t: true, make: two(true) }, { k: 'twoWrong', t: false, make: two(false) }, { k: 'rownum', t: true, make: rownum(true) }, { k: 'rownumWrong', t: false, make: rownum(false) },
+    { k: 'rownumGen', t: true, make: gen(true) }, { k: 'rownumGenWrong', t: false, make: gen(false) }, { k: 'one', t: true, make: one(true) }, { k: 'oneWrong', t: false, make: one(false) }];
+})());
+
+fam('det', 'addrow', 'Adding a multiple of a row', (() => {
+  const kOf = (R) => R.pick([2, 3, 4, 5, -2, -3]);
+  const twoRows = (t) => (R) => {
+    const n = R.int(3, 4), k = kOf(R), i = R.int(0, n - 1), others = R.shuffle(range(n).filter((x) => x !== i)).slice(0, 2).sort((a, b) => a - b);
+    const f = t ? F1 : R.pick([F(k * k), F(k), F((1 + k) * (1 + k))].filter((x) => !x.eq(F1)));
+    const A = rReg(R, n, -2, 3), B = A.map((r, r0) => (others.includes(r0) ? r.map((x, c) => x.add(F(k).mul(A[i][c]))) : r));
+    const why = 'Adding a multiple of one row to another row does not change the determinant, however many times it is done.';
+    return { s: 'If ' + M('A') + ' is a ' + M(nx(n)) + ' matrix and ' + M('B') + ' is obtained from ' + M('A') + ' by adding ' + M(k) + ' times row ' + M(i + 1) + ' to each of rows ' + M(others[0] + 1) + ' and ' + M(others[1] + 1) + ', then ' + M('|B| = ' + coef(f) + '|A|') + '.', why, steps: [why],
+      checks: [['on a random regular matrix |B| = |A|, and the claimed factor ' + (t ? 'is' : 'is not') + ' 1', det(B).eq(det(A)) && f.isOne() === t]] };
+  };
+  const replace = (t) => (R) => {
+    const n = R.int(2, 4), k = kOf(R), i = R.int(0, n - 1); let j; do j = R.int(0, n - 1); while (j === i);
+    const f = t ? F(k) : F1;
+    const A = rReg(R, n, -2, 3), B = A.map((r, r0) => (r0 === j ? r.map((x, c) => F(k).mul(x).add(A[i][c])) : r));
+    const why = 'Row ' + M(j + 1) + ' is multiplied by ' + M(k) + ' (a factor ' + M(k) + ') and then row ' + M(i + 1) + ' is added to it (no change): ' + M('|B| = ' + k + '|A|') + '.';
+    return { s: 'If ' + M('A') + ' is a ' + M(nx(n)) + ' matrix and ' + M('B') + ' is obtained from ' + M('A') + ' by replacing row ' + M(j + 1) + ' with ' + M(k) + ' times row ' + M(j + 1) + ' plus row ' + M(i + 1) + ', then ' + M('|B| = ' + coef(f) + '|A|') + '.', why, steps: [why],
+      checks: [['on a random regular matrix |B| = k|A|, and the claimed factor ' + (t ? 'is' : 'is not') + ' k', det(B).eq(F(k).mul(det(A))) && f.eq(F(k)) === t]] };
+  };
+  return [{ k: 'two', t: true, make: twoRows(true) }, { k: 'twoWrong', t: false, make: twoRows(false) }, { k: 'replaceRight', t: true, make: replace(true) }, { k: 'replaceWrong', t: false, make: replace(false) },
+    { k: 'col', t: true, make(R) {
+      const n = R.int(2, 4), k = kOf(R), i = R.int(0, n - 1); let j; do j = R.int(0, n - 1); while (j === i);
+      const A = rReg(R, n, -2, 3), B = mapM(A, (x, r, c) => (c === j ? x.add(F(k).mul(A[r][i])) : x)), why = 'Column operations act on the determinant as row operations do: adding a multiple of one column to another changes nothing.';
+      return { s: 'If ' + M('A') + ' is a ' + M(nx(n)) + ' matrix and ' + M('B') + ' is obtained from ' + M('A') + ' by adding ' + M(k) + ' times column ' + M(i + 1) + ' to column ' + M(j + 1) + ', then ' + M('|B| = |A|') + '.', why, steps: [why],
+        checks: [['on a random regular matrix |B| = |A|', det(B).eq(det(A))]] };
+    } }];
+})());
+
+fam('det', 'dependent', 'Rows that depend on each other', (() => [
+  { k: 'eqcols', t: true, make(R) {
+    const why = 'Switching the two equal columns changes the sign of ' + M('|A|') + ' but not the matrix, so ' + M('|A| = -|A|') + ' and ' + M('|A| = 0') + '.';
+    return { s: 'If ' + M('A') + ' is a square matrix with two identical columns, then ' + M('|A| = 0') + '.', why, steps: [why],
+      checks: [['holds on ' + K + ' random matrices', every(K, () => { const n = rN(R), A = rM(R, n), i = R.int(0, n - 1); let j; do j = R.int(0, n - 1); while (j === i); return det(mapM(A, (x, r, c) => (c === j ? A[r][i] : x))).isZero(); })]] };
+  } },
+  { k: 'sumrow', t: true, make(R) {
+    const n = R.int(3, 6), [i0, j0, k] = R.shuffle(range(n)).slice(0, 3), i = Math.min(i0, j0), j = Math.max(i0, j0), why = 'Subtracting rows ' + M(i + 1) + ' and ' + M(j + 1) + ' from row ' + M(k + 1) + ' leaves a row of zeros, without changing the determinant.';
+    return { s: 'If the sum of rows ' + M(i + 1) + ' and ' + M(j + 1) + ' of a ' + M(nx(n)) + ' matrix ' + M('A') + ' is equal to row ' + M(k + 1) + ', then ' + M('|A| = 0') + '.', why, steps: [why],
+      checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rM(R, n, n, -2, 3); A[k] = A[i].map((x, c) => x.add(A[j][c])); return det(A).isZero(); })]] };
+  } },
+  { k: 'multrow', t: true, make(R) {
+    const n = R.int(2, 5), c = R.pick([2, 3, -1, -2, 5]), [i, j] = R.shuffle(range(n)).slice(0, 2), why = 'Subtracting ' + M(c) + ' times row ' + M(j + 1) + ' from row ' + M(i + 1) + ' leaves a row of zeros.';
+    return { s: 'If row ' + M(i + 1) + ' of a ' + M(nx(n)) + ' matrix ' + M('A') + ' is ' + M(c) + ' times row ' + M(j + 1) + ', then ' + M('|A| = 0') + '.', why, steps: [why],
+      checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rM(R, n); A[i] = A[j].map((x) => x.mul(F(c))); return det(A).isZero(); })]] };
+  } },
+  { k: 'prop', t: false, make(R) {
+    const A = find(() => { const P = rM(R, 3, 3, -3, 4, 0); P[2] = P[0].map((x, c) => x.add(P[1][c])); return proportional(P[0], P[1]) || proportional(P[0], P[2]) || proportional(P[1], P[2]) ? null : P; }); if (!A) return null;
+    const why = 'A row can be a combination of two others without being a multiple of either one.';
+    return { s: 'If ' + M('|A| = 0') + ', then two rows of ' + M('A') + ' are proportional.', why,
+      steps: [D('A = ' + texMat(A)) + 'has ' + M('|A| = 0') + ', because row 3 is row 1 plus row 2, but no two of its rows are proportional.'],
+      checks: [['|A| = 0 and no two rows are proportional', det(A).isZero() && !proportional(A[0], A[1]) && !proportional(A[0], A[2]) && !proportional(A[1], A[2])]] };
+  } },
+  { k: 'zerorow', t: false, make(R) {
+    const p = R.nz(-3, 3), q = R.nz(-3, 3), k = R.pick([2, 3, -1, -2]), A = [[F(p), F(q)], [F(k * p), F(k * q)]], why = 'A matrix with proportional rows has ' + M('|A| = 0') + ' without a row of zeros.';
+    return { s: 'If ' + M('|A| = 0') + ', then ' + M('A') + ' has a row of zeros.', why, steps: [D('A = ' + texMat(A)) + 'has ' + M('|A| = 0') + ' (row 2 is ' + M(k) + ' times row 1), but no row of zeros.'],
+      checks: [['|A| = 0 and no row is zero', det(A).isZero() && A.every((r) => r.some((x) => !x.isZero()))]] };
+  } },
+  { k: 'zero', t: true, make(R) {
+    const why = 'Expand along the row of zeros: every term is ' + M('0') + '.';
+    return { s: 'If a square matrix ' + M('A') + ' has a row of zeros, then ' + M('|A| = 0') + '.', why, steps: [why],
+      checks: [['holds on ' + K + ' random matrices', every(K, () => { const n = rN(R), A = rM(R, n); A[R.int(0, n - 1)] = range(n).map(() => F0); return det(A).isZero(); })]] };
+  } },
+  { k: 'sumzero', t: true, make(R) {
+    const why = 'Adding every other row to the first row does not change ' + M('|A|') + ' and makes the first row zero.';
+    return { s: 'If the rows of a square matrix ' + M('A') + ' add up to the zero row, then ' + M('|A| = 0') + '.', why, steps: [why],
+      checks: [['holds on ' + K + ' random matrices', every(K, () => { const n = rN(R), A = rM(R, n); A[n - 1] = range(n).map((c) => A.slice(0, n - 1).reduce((s, r) => s.sub(r[c]), F0)); return det(A).isZero(); })]] };
+  } }
+])());
+
+fam('det', 'regular', 'Regular matrices and the determinant', (() => [
+  { k: 'eq0', t: false, make(R) {
+    const n = R.int(2, 3), why = 'It is the other way round: ' + M('A') + ' is regular exactly when ' + M('|A| \\ne 0') + '.';
+    return { s: 'A square matrix ' + M('A') + ' is regular if and only if ' + M('|A| = 0') + '.', why, steps: ['The ' + M(nx(n)) + ' identity matrix is regular, but ' + M('|I| = 1 \\ne 0') + '.', why],
+      checks: [['I is regular with |I| = 1', inv(eye(n)) !== null && det(eye(n)).eq(F1)]] };
+  } },
+  { k: 'ne0', t: true, make(R) {
+    const why = 'If ' + M('|A| \\ne 0') + ', the adjugate gives ' + M('A^{-1} = \\frac{1}{|A|}\\operatorname{adj}A') + '; if ' + M('A^{-1}') + ' exists, ' + M('|A|\\,|A^{-1}| = 1') + ' so ' + M('|A| \\ne 0') + '.';
+    return { s: 'A square matrix ' + M('A') + ' is regular if and only if ' + M('|A| \\ne 0') + '.', why, steps: [why],
+      checks: [['regular exactly when |A| ≠ 0 (' + 3 * K + ' random matrices, some singular)', every(3 * K, () => { const n = rN(R), A = rM(R, n, n, -1, 1, 0.3); return (inv(A) !== null) === !det(A).isZero(); })]] };
+  } },
+  { k: 'noZeros', t: false, make(R) {
+    const A = find(() => { const P = rM(R, 3, 3, -2, 3, 0.35); return !det(P).isZero() && P.flat().some((x) => x.isZero()) ? P : null; }); if (!A) return null;
+    const why = 'Zero entries are allowed in a regular matrix; what matters is the determinant.';
+    return { s: 'If ' + M('|A| \\ne 0') + ', then no entry of ' + M('A') + ' is ' + M('0') + '.', why, steps: [D('A = ' + texMat(A)) + 'has zero entries, but ' + M('|A| = ' + tex(det(A)) + ' \\ne 0') + '.'],
+      checks: [['|A| ≠ 0 and A has a zero entry', !det(A).isZero() && A.flat().some((x) => x.isZero())]] };
+  } },
+  { k: 'prodReg', t: true, make(R) {
+    const n = rN(R), why = M('|A|\\,|B| = |AB| \\ne 0') + ', so neither ' + M('|A|') + ' nor ' + M('|B|') + ' is ' + M('0') + '.';
+    return { s: 'If ' + M('A') + ' and ' + M('B') + ' are ' + M(nx(n)) + ' matrices and ' + M('AB') + ' is regular, then ' + M('A') + ' and ' + M('B') + ' are both regular.', why, steps: [why],
+      checks: [['|AB| ≠ 0 forces |A| ≠ 0 and |B| ≠ 0 (' + 3 * K + ' random pairs)', every(3 * K, () => { const A = rM(R, n, n, -1, 1, 0.3), B = rM(R, n, n, -1, 1, 0.3); return det(mul(A, B)).isZero() || (!det(A).isZero() && !det(B).isZero()); })]] };
+  } },
+  { k: 'prodSing', t: false, make(R) {
+    const n = R.int(2, 3), B = find(() => { const P = rM(R, n, n, -2, 3); return det(P).isZero() && !isZeroM(P) ? P : null; }); if (!B) return null;
+    const why = 'One singular factor is enough to make ' + M('AB') + ' singular.';
+    return { s: 'If ' + M('A') + ' and ' + M('B') + ' are square matrices of the same size and ' + M('AB') + ' is not regular, then neither ' + M('A') + ' nor ' + M('B') + ' is regular.', why,
+      steps: ['Take ' + M('A = I') + ' (regular) and ' + D('B = ' + texMat(B)) + '(' + M('|B| = 0') + '): ' + M('AB = B') + ' is not regular, but ' + M('A') + ' is.'],
+      checks: [['A = I is regular and AB = B is not', inv(eye(n)) !== null && det(mul(eye(n), B)).isZero()]] };
+  } }
+])());
+
+fam('det', 'block', 'Block determinants', (() => {
+  const blk = (A, B, C, Dm) => A.map((r, i) => r.concat(B[i])).concat(C.map((r, i) => r.concat(Dm[i])));
+  const Z = (m, n = m) => range(m).map(() => range(n).map(() => F0));
+  const b2 = (R) => rM(R, 2, 2, -2, 3, 0.15);
+  const BL = (a, b, c, d) => '\\begin{vmatrix} ' + a + ' & ' + b + '\\\\ ' + c + ' & ' + d + '\\end{vmatrix}';
+  const show4 = (Mx) => D(texDet(Mx) + ' = ' + tex(det(Mx)));
+  return [
+    { k: 'adbc', t: false, make(R) {
+      const q = find(() => { const A = b2(R), B = b2(R), C = b2(R), Dm = b2(R); return det(blk(A, B, C, Dm)).eq(det(sub(mul(A, Dm), mul(B, C)))) ? null : [A, B, C, Dm]; }); if (!q) return null;
+      const [A, B, C, Dm] = q, Mx = blk(A, B, C, Dm), why = 'The ' + M(nx(2)) + ' formula does not carry over to blocks, because the blocks do not commute.';
+      return { s: 'If ' + M('A') + ', ' + M('B') + ', ' + M('C') + ' and ' + M('D') + ' are square blocks of the same size, then ' + M(BL('A', 'B', 'C', 'D') + ' = |AD - BC|') + '.', why,
+        steps: ['Take the ' + M(nx(2)) + ' blocks of ' + show4(Mx), D('AD - BC = ' + texMat(sub(mul(A, Dm), mul(B, C))) + ',\\qquad |AD - BC| = ' + tex(det(sub(mul(A, Dm), mul(B, C))))), why],
+        checks: [['|AD − BC| ≠ the 4×4 determinant for the counterexample', !det(Mx).eq(det(sub(mul(A, Dm), mul(B, C))))]] };
+    } },
+    { k: 'detdet', t: false, make(R) {
+      const q = find(() => { const A = b2(R), B = b2(R), C = b2(R), Dm = b2(R); return det(blk(A, B, C, Dm)).eq(det(A).mul(det(Dm)).sub(det(B).mul(det(C)))) ? null : [A, B, C, Dm]; }); if (!q) return null;
+      const [A, B, C, Dm] = q, Mx = blk(A, B, C, Dm), v = det(A).mul(det(Dm)).sub(det(B).mul(det(C))), why = 'Only a block triangular matrix splits into ' + M('|A|\\,|D|') + '; in general the blocks cannot be treated as numbers.';
+      return { s: 'If ' + M('A') + ', ' + M('B') + ', ' + M('C') + ' and ' + M('D') + ' are square blocks of the same size, then ' + M(BL('A', 'B', 'C', 'D') + ' = |A|\\,|D| - |B|\\,|C|') + '.', why,
+        steps: ['Take the ' + M(nx(2)) + ' blocks of ' + show4(Mx), M('|A|\\,|D| - |B|\\,|C| = ' + texP(det(A)) + '\\cdot' + texP(det(Dm)) + ' - ' + texP(det(B)) + '\\cdot' + texP(det(C)) + ' = ' + tex(v)) + '.', why],
+        checks: [['|A||D| − |B||C| ≠ the 4×4 determinant for the counterexample', !det(Mx).eq(v)]] };
+    } },
+    { k: 'upper', t: true, make(R) {
+      const why = 'Reduce ' + M('A') + ' and ' + M('D') + ' to triangular form by row operations inside each block: the whole matrix becomes triangular, with the diagonals of both.';
+      return { s: 'If ' + M('A') + ' and ' + M('D') + ' are square blocks (of any sizes), then ' + M(BL('A', 'B', 'O', 'D') + ' = |A|\\,|D|') + '.', why, steps: [why],
+        checks: [['holds on ' + K + ' random block matrices', every(K, () => { const p = R.int(1, 3), q = R.int(1, 3), A = rM(R, p), Dm = rM(R, q), B = rM(R, p, q); return det(blk(A, B, Z(q, p), Dm)).eq(det(A).mul(det(Dm))); })]] };
+    } },
+    { k: 'lower', t: true, make(R) {
+      const why = 'Transpose it: it becomes block upper triangular, and transposing keeps the determinant.';
+      return { s: 'If ' + M('A') + ' and ' + M('D') + ' are square blocks (of any sizes), then ' + M(BL('A', 'O', 'C', 'D') + ' = |A|\\,|D|') + '.', why, steps: [why],
+        checks: [['holds on ' + K + ' random block matrices', every(K, () => { const p = R.int(1, 3), q = R.int(1, 3), A = rM(R, p), Dm = rM(R, q), C = rM(R, q, p); return det(blk(A, Z(p, q), C, Dm)).eq(det(A).mul(det(Dm))); })]] };
+    } },
+    { k: 'abba', t: true, make(R) {
+      const why = 'Add the second block row to the first, then subtract the first block column from the second: ' + M(BL('A + B', 'O', 'B', 'A - B')) + '.';
+      return { s: 'If ' + M('A') + ' and ' + M('B') + ' are square blocks of the same size, then ' + M(BL('A', 'B', 'B', 'A') + ' = |A + B|\\,|A - B|') + '.', why, steps: [why],
+        checks: [['holds on ' + K + ' random pairs', every(K, () => { const n = R.int(1, 3), A = rM(R, n), B = rM(R, n); return det(blk(A, B, B, A)).eq(det(add(A, B)).mul(det(sub(A, B)))); })]] };
+    } },
+    { k: 'abbaWrong', t: false, make(R) {
+      const q = find(() => { const A = b2(R), B = b2(R); return det(blk(A, B, B, A)).eq(det(A).pow(2).sub(det(B).pow(2))) ? null : [A, B]; }); if (!q) return null;
+      const [A, B] = q, Mx = blk(A, B, B, A), v = det(A).pow(2).sub(det(B).pow(2)), why = 'The right formula is ' + M(BL('A', 'B', 'B', 'A') + ' = |A + B|\\,|A - B|') + ', and ' + M('|A + B| \\ne |A| + |B|') + '.';
+      return { s: 'If ' + M('A') + ' and ' + M('B') + ' are square blocks of the same size, then ' + M(BL('A', 'B', 'B', 'A') + ' = |A|^{2} - |B|^{2}') + '.', why,
+        steps: ['Take the ' + M(nx(2)) + ' blocks of ' + show4(Mx), M('|A|^{2} - |B|^{2} = ' + texP(det(A)) + '^{2} - ' + texP(det(B)) + '^{2} = ' + tex(v)) + '.', why],
+        checks: [['|A|² − |B|² ≠ the 4×4 determinant, which is |A + B||A − B|', !det(Mx).eq(v) && det(Mx).eq(det(add(A, B)).mul(det(sub(A, B))))]] };
+    } },
+    ...[true, false].map((t) => ({ k: t ? 'antiOdd' : 'antiEven', t, make(R) {
+      const n = t ? R.pick([1, 3]) : 2, sign = n % 2 ? -1 : 1;
+      const why = 'Moving the last ' + M(n) + ' columns in front of the first ' + M(n) + ' takes ' + M(n + '\\cdot' + n + ' = ' + n * n) + ' switches of neighbouring columns, so ' + M(BL('O', 'B', 'C', 'O') + ' = (-1)^{' + n * n + '}|B|\\,|C| = ' + (sign < 0 ? '-' : '') + '|B|\\,|C|') + '.';
+      return { s: 'If ' + M('B') + ' and ' + M('C') + ' are ' + M(nx(n)) + ' blocks, then ' + M(BL('O', 'B', 'C', 'O') + ' = -|B|\\,|C|') + '.', why,
+        steps: t ? [why] : [why, 'For example, with ' + M('B = C = I') + ' (' + M(nx(2)) + ') the matrix has determinant ' + M(tex(det(blk(Z(2), eye(2), eye(2), Z(2))))) + ', not ' + M('-1') + '.'],
+        checks: [['holds with the sign (−1)ⁿ on ' + K + ' random pairs, and the claimed sign ' + (t ? 'is' : 'is not') + ' that', every(K, () => { const B = rM(R, n), C = rM(R, n); return det(blk(Z(n), B, C, Z(n))).eq(F(sign).mul(det(B)).mul(det(C))); }) && (sign === -1) === t]] };
+    } }))
+  ];
+})());
+
+/* ===================================================================
+   Complex matrices: A*, Hermitian and unitary matrices (for "all topics")
+   =================================================================== */
+const DI = dg(['i', 1]);
+fam('cx', 'star', 'The Hermitian conjugate', (() => {
+  const cx2 = (R) => rCx(R, 2);
+  return [
+    { k: 'twice', t: true, make(R) {
+      const why = 'Conjugating and transposing twice gives back every entry in its place.';
+      return { s: 'For every complex matrix ' + M('A') + ', ' + M('(A^{*})^{*} = A') + '.', why, steps: [why], checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rCx(R, R.int(1, 3), R.int(1, 3)); return eqM(HS(HS(A)), A); })]] };
+    } },
+    { k: 'prodWrong', t: false, make(R) {
+      const pr = find(() => { const A = cx2(R), B = cx2(R); return eqM(HS(mul(A, B)), mul(HS(A), HS(B))) ? null : [A, B]; }); if (!pr) return null;
+      const [A, B] = pr, why = 'The order reverses: ' + M('(AB)^{*} = B^{*}A^{*}') + '.';
+      return { s: 'If ' + M('A') + ' and ' + M('B') + ' are complex square matrices of the same size, then ' + M('(AB)^{*} = A^{*}B^{*}') + '.', why,
+        steps: [pair('A', A, 'B', B), pair('(AB)^{*}', HS(mul(A, B)), 'A^{*}B^{*}', mul(HS(A), HS(B))), why],
+        checks: [['(AB)* ≠ A*B* for the counterexample', !eqM(HS(mul(A, B)), mul(HS(A), HS(B)))]] };
+    } },
+    { k: 'prod', t: true, make(R) {
+      const n = R.int(2, 3), why = M('(AB)^{*} = \\overline{(AB)}^{T} = (\\bar{A}\\bar{B})^{T} = \\bar{B}^{T}\\bar{A}^{T} = B^{*}A^{*}') + '.';
+      return { s: 'If ' + M('A') + ' and ' + M('B') + ' are complex ' + M(nx(n)) + ' matrices, then ' + M('(AB)^{*} = B^{*}A^{*}') + '.', why, steps: [why],
+        checks: [['holds on ' + K + ' random pairs', every(K, () => { const A = rCx(R, n), B = rCx(R, n); return eqM(HS(mul(A, B)), mul(HS(B), HS(A))); })]] };
+    } },
+    { k: 'scalarWrong', t: false, make(R) {
+      const k = R.pick([IU, new Cx(F1, F1), new Cx(F(2), F(-1))]), A = eye(2), why = 'The number is conjugated too: ' + M('(kA)^{*} = \\bar{k}A^{*}') + '.';
+      return { s: 'For every complex matrix ' + M('A') + ' and every complex number ' + M('k') + ', ' + M('(kA)^{*} = kA^{*}') + '.', why,
+        steps: ['Take ' + M('A = I') + ' and ' + M('k = ' + tex(k)) + ': ' + M('(kI)^{*} = ' + texP(k.conj()) + 'I') + ', but ' + M('kI^{*} = ' + texP(k) + 'I') + '.', why],
+        checks: [['(kI)* ≠ kI*', !eqM(HS(scale(k, A)), scale(k, HS(A)))]] };
+    } },
+    { k: 'scalar', t: true, make(R) {
+      const why = 'Each entry ' + M('ka_{ij}') + ' is conjugated to ' + M('\\bar{k}\\,\\bar{a}_{ij}') + '.';
+      return { s: 'For every complex matrix ' + M('A') + ' and every complex number ' + M('k') + ', ' + M('(kA)^{*} = \\bar{k}A^{*}') + '.', why, steps: [why],
+        checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rCx(R, 2, 3), k = simp(new Cx(F(R.int(-3, 3)), F(R.nz(-3, 3)))); return eqM(HS(scale(k, A)), scale(k.conj(), HS(A))); })]] };
+    } },
+    { k: 'detWrong', t: false, make() {
+      const why = 'Conjugating every entry conjugates the determinant: ' + M('|A^{*}| = \\overline{|A|}') + '.';
+      return { s: 'For every complex square matrix ' + M('A') + ', ' + M('|A^{*}| = |A|') + '.', why,
+        steps: ['For ' + M('A = ' + texMat(DI)) + ', ' + M('|A| = i') + ' but ' + M('|A^{*}| = -i') + '.', why],
+        checks: [['|A*| ≠ |A| for diag(i, 1)', det(DI).eq(IU) && det(HS(DI)).eq(IU.neg())]] };
+    } },
+    { k: 'det', t: true, make(R) {
+      const why = M('|A^{T}| = |A|') + ', and conjugating every entry conjugates every product in the determinant.';
+      return { s: 'For every complex square matrix ' + M('A') + ', ' + M('|A^{*}| = \\overline{|A|}') + '.', why, steps: [why],
+        checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rCx(R, R.int(2, 3)); return det(HS(A)).eq(det(A).conj()); })]] };
+    } }
+  ];
+})());
+
+fam('cx', 'hermitian', 'Hermitian matrices', (() => [
+  { k: 'diagReal', t: true, make(R) {
+    const why = 'On the diagonal, ' + M('H = H^{*}') + ' says ' + M('h_{ii} = \\overline{h_{ii}}') + ', so each diagonal entry is real.';
+    return { s: 'The diagonal entries of a Hermitian matrix are real.', why, steps: [why], checks: [['holds on ' + K + ' random matrices', every(K, () => { const Hm = rHerm(R, R.int(2, 3)); return isHermitian(Hm) && Hm.every((r, i) => r[i].isReal()); })]] };
+  } },
+  { k: 'real', t: false, make(R) {
+    const Hm = find(() => { const P = rHerm(R, 2); return P.flat().some((x) => !x.isReal()) ? P : null; }); if (!Hm) return null;
+    const why = 'Off the diagonal a Hermitian matrix can have non-real entries, in conjugate pairs.';
+    return { s: 'Every Hermitian matrix is a real matrix.', why, steps: [D('H = ' + texMat(Hm)) + 'is Hermitian (' + M('H^{*} = H') + '), but not real.'],
+      checks: [['H is Hermitian and not real', isHermitian(Hm) && Hm.flat().some((x) => !x.isReal())]] };
+  } },
+  { k: 'iH', t: false, make() {
+    const why = M('(iH)^{*} = \\bar{i}H^{*} = -iH') + ': it is skew-Hermitian, not Hermitian (unless ' + M('H = O') + ').';
+    return { s: 'If ' + M('H') + ' is a Hermitian matrix, then ' + M('iH') + ' is Hermitian.', why, steps: ['Take ' + M('H = I') + ': ' + M('(iI)^{*} = -iI \\ne iI') + '.', why],
+      checks: [['I is Hermitian and iI is not', isHermitian(eye(2)) && !isHermitian(scale(IU, eye(2)))]] };
+  } },
+  { k: 'realSym', t: true, make(R) {
+    const why = 'For a real matrix, ' + M('A^{*} = A^{T}') + ', so ' + M('A^{T} = A') + ' is ' + M('A^{*} = A') + '.';
+    return { s: 'Every real symmetric matrix is Hermitian.', why, steps: [why], checks: [['holds on ' + K + ' random matrices', every(K, () => isHermitian(rSym(R, rN(R))))]] };
+  } },
+  { k: 'plus', t: true, make(R) {
+    const why = M('(A + A^{*})^{*} = A^{*} + A') + '.';
+    return { s: 'For every complex square matrix ' + M('A') + ', ' + M('A + A^{*}') + ' is Hermitian.', why, steps: [why], checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rCx(R, R.int(2, 3)); return isHermitian(add(A, HS(A))); })]] };
+  } },
+  { k: 'minus', t: false, make(R) {
+    const A = find(() => { const P = rCx(R, 2); return isHermitian(P) ? null : P; }); if (!A) return null;
+    const S = sub(A, HS(A)), why = M('(A - A^{*})^{*} = A^{*} - A = -(A - A^{*})') + ': it is skew-Hermitian.';
+    return { s: 'For every complex square matrix ' + M('A') + ', ' + M('A - A^{*}') + ' is Hermitian.', why, steps: [pair('A', A, 'A - A^{*}', S) + M('A - A^{*}') + ' is not Hermitian.', why],
+      checks: [['A − A* is not Hermitian', !isHermitian(S)]] };
+  } },
+  { k: 'aaStar', t: true, make(R) {
+    const why = M('(AA^{*})^{*} = (A^{*})^{*}A^{*} = AA^{*}') + '.';
+    return { s: 'For every complex matrix ' + M('A') + ', ' + M('AA^{*}') + ' is Hermitian.', why, steps: [why], checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rCx(R, R.int(1, 3), R.int(1, 3)); return isHermitian(mul(A, HS(A))); })]] };
+  } },
+  { k: 'detReal', t: true, make(R) {
+    const why = M('|H| = |H^{*}| = \\overline{|H|}') + ', and a number equal to its conjugate is real.';
+    return { s: 'The determinant of a Hermitian matrix is real.', why, steps: [why], checks: [['holds on ' + K + ' random matrices', every(K, () => { const Hm = rHerm(R, R.int(2, 3)); return isHermitian(Hm) && Cx.from(det(Hm)).isReal(); })]] };
+  } }
+])());
+
+fam('cx', 'unitary', 'Unitary and orthogonal matrices', (() => [
+  { k: 'inv', t: true, make(R) {
+    const why = 'Unitary means ' + M('U^{*}U = I') + ', and for square matrices that makes ' + M('U^{*}') + ' the inverse.';
+    return { s: 'If ' + M('U') + ' is a unitary matrix, then ' + M('U^{-1} = U^{*}') + '.', why, steps: [why], checks: [['holds on ' + K + ' random unitary matrices', every(K, () => { const U = rUnit(R, R.int(2, 3)); return isUnitary(U) && eqM(inv(U), HS(U)); })]] };
+  } },
+  { k: 'det1', t: false, make() {
+    const why = 'Only the modulus of ' + M('|U|') + ' is ' + M('1') + ': ' + M('|U|') + ' can be ' + M('-1') + ', ' + M('i') + ' and so on.';
+    return { s: 'If ' + M('U') + ' is a unitary matrix, then ' + M('|U| = 1') + '.', why, steps: [M('U = ' + texMat(DI)) + ' is unitary, but ' + M('|U| = i') + '.', why],
+      checks: [['diag(i, 1) is unitary with |U| = i', isUnitary(DI) && det(DI).eq(IU)]] };
+  } },
+  { k: 'mod1', t: true, make(R) {
+    const why = M('1 = |I| = |U^{*}U| = \\overline{|U|}\\,|U|') + ', the square of the modulus of ' + M('|U|') + '.';
+    return { s: 'If ' + M('U') + ' is a unitary matrix, then ' + M('|U|') + ' has modulus ' + M('1') + '.', why, steps: [why],
+      checks: [['holds on ' + K + ' random unitary matrices', every(K, () => { const U = rUnit(R, R.int(2, 3)); return isUnitary(U) && Cx.from(det(U)).abs2().eq(F1); })]] };
+  } },
+  { k: 'prod', t: true, make(R) {
+    const why = M('(UV)^{*}(UV) = V^{*}U^{*}UV = V^{*}V = I') + '.';
+    return { s: 'The product of two unitary matrices of the same size is unitary.', why, steps: [why],
+      checks: [['holds on ' + K + ' random pairs', every(K, () => { const n = R.int(2, 3); return isUnitary(mul(rUnit(R, n), rUnit(R, n))); })]] };
+  } },
+  { k: 'sum', t: false, make() {
+    const why = 'Take ' + M('U = V = I') + ': ' + M('(2I)^{*}(2I) = 4I \\ne I') + '.';
+    return { s: 'The sum of two unitary matrices of the same size is unitary.', why, steps: [why], checks: [['I is unitary and 2I is not', isUnitary(eye(2)) && !isUnitary(add(eye(2), eye(2)))]] };
+  } },
+  { k: 'herm', t: false, make() {
+    const why = 'Unitary (' + M('U^{*}U = I') + ') and Hermitian (' + M('U^{*} = U') + ') are different conditions.';
+    return { s: 'Every unitary matrix is Hermitian.', why, steps: [M('U = ' + texMat(DI)) + ' is unitary, but not Hermitian: its diagonal entry ' + M('i') + ' is not real.', why],
+      checks: [['diag(i, 1) is unitary and not Hermitian', isUnitary(DI) && !isHermitian(DI)]] };
+  } },
+  { k: 'realOrth', t: true, make(R) {
+    const why = 'For a real matrix ' + M('U^{*} = U^{T}') + ', so ' + M('U^{*}U = I') + ' says ' + M('U^{T}U = I') + '.';
+    return { s: 'A real unitary matrix is an orthogonal matrix.', why, steps: [why],
+      checks: [['real signed permutation matrices are unitary and orthogonal (' + K + ' random)', every(K, () => { const n = R.int(2, 3), p = R.shuffle(range(n)), U = range(n).map((i) => range(n).map((j) => (j === p[i] ? F(R.pick([1, -1])) : F0))); return isUnitary(U) && isOrthogonal(U); })]] };
+  } },
+  { k: 'orthDet1', t: false, make() {
+    const A = dg([1, -1]), why = 'A reflection is orthogonal with determinant ' + M('-1') + '.';
+    return { s: 'Every orthogonal matrix has determinant ' + M('1') + '.', why, steps: [M('A = ' + texMat(A)) + ' is orthogonal (' + M('A^{T}A = I') + '), but ' + M('|A| = -1') + '.'],
+      checks: [['diag(1, −1) is orthogonal with |A| = −1', isOrthogonal(A) && det(A).eq(F(-1))]] };
+  } },
+  { k: 'orthDet', t: true, make(R) {
+    const why = M('|A|^{2} = |A^{T}|\\,|A| = |A^{T}A| = |I| = 1') + '.';
+    return { s: 'Every orthogonal matrix has determinant ' + M('1') + ' or ' + M('-1') + '.', why, steps: [why],
+      checks: [['holds on ' + K + ' random orthogonal matrices', every(K, () => { const n = R.int(2, 3), p = R.shuffle(range(n)), A = range(n).map((i) => range(n).map((j) => (j === p[i] ? F(R.pick([1, -1])) : F0))); return isOrthogonal(A) && det(A).abs().eq(F1); })]] };
+  } }
+])());
+
+/* ---------- A set of claims: distinct families, about half of them true ---------- */
+TF.families = (topic) => TF.fams.filter((f) => topic === 'all' || f.topic === topic);
+TF.set = (R, topics, count) => { // topics: [[topic, how many], …]; returns claims in a shuffled order, or null
+  const plan = [];
+  for (const [topic, n] of topics) for (const f of R.shuffle(TF.families(topic)).slice(0, n)) plan.push(f);
+  if (plan.length !== count) return null;
+  const nt = Math.floor(count / 2) + R.int(-1, 1), truths = R.shuffle(range(count).map((i) => i < nt));
+  const out = [];
+  for (let i = 0; i < plan.length; i++) { // a claim that fails its own check is drawn again (the tests make sure none does)
+    let c = null;
+    for (let k = 0; k < 10 && !(c && c.check.ok); k++) c = TF.claim(plan[i], R, k < 8 ? truths[i] : null);
+    if (!c || !c.check.ok) return null;
+    out.push(c);
+  }
+  return R.shuffle(out);
+};
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<!-- ===================================================================
      la-quiz: the quizzes (no DOM; tests.mjs runs it): kinds of question, the common-mistakes kinds,
      templates, answer boxes (reading and marking typed answers), the markup of the retyped sheets, and opening them.
      =================================================================== -->
@@ -7546,6 +8950,29 @@ Q.kinds['x.dets'] = {
 };
 
 /* ===================================================================
+   True or false: one claim of the bank (la-tf) per question, with True and False to choose from. The answer
+   gives the verdict and its reason; the steps hold the working (a counterexample, an example), if there is any.
+   =================================================================== */
+Q.kinds['tf'] = {
+  module: 'tf', label: 'True or false', tag: (c) => 'True or false · ' + c.title,
+  make: (R, like) => like || LA.TF.claim(R.pick(LA.TF.fams), R, null),
+  build(c) {
+    return {
+      prompt: '<p>' + c.s + '</p>',
+      keys: [{ label: 'True or false?', type: 'choice', options: ['True', 'False'], value: c.t ? 0 : 1 }],
+      answer: '<p><strong>' + (c.t ? 'True' : 'False') + '.</strong> ' + c.why + '</p>',
+      steps: c.steps.filter((x) => x !== c.why), check: c.check
+    };
+  }
+};
+/* What a true-or-false quiz draws from: the families of one topic (or all), one claim each */
+Q.tfTopics = [
+  { id: 'mat', label: 'Matrices', count: 10, plan: [['mat', 10]], sub: 'Like the exercises for Introduction to Matrices: sizes, products, transposes, the trace, inverses, triangular and symmetric matrices' },
+  { id: 'det', label: 'Determinants', count: 10, plan: [['det', 10]], sub: 'Like the exercises for Determinants: the 2 × 2 formula, cofactors, row operations, |cA|, sums, products and blocks' },
+  { id: 'all', label: 'All topics', count: 12, plan: [['mat', 5], ['det', 5], ['cx', 2]], sub: 'Both lists, and complex matrices: A*, Hermitian, unitary and orthogonal matrices' }
+];
+
+/* ===================================================================
    Templates and quizzes
    =================================================================== */
 Q.sheet = (no) => Q.sheets.find((s) => s.no === String(no)) || null;
@@ -7553,7 +8980,8 @@ Q.templates = () => Q.sheets.map((s) => ({ id: 'like:' + s.no, label: 'Like Quiz
   .concat([{ id: 'mixed', label: 'Mixed', sub: 'Three questions from ' + Q.coveredText },
     { id: 'mistakes', label: 'Common mistakes', sub: 'Five questions built around the usual slips: AB and BA, the order in (AB)ᵀ, undefined products, cofactor signs, |2A| and more' },
     { id: 'xmas', label: 'Christmas exam', sub: 'Four problems for 60 minutes, laid out like the last two Christmas exams: four matrices (true or false, products, A*, determinants, inverses), a linear map and a rotation, four equations, and two determinants' },
-    { id: 'review', label: 'Review of Quizzes 11–16', sub: 'Ten questions: one of each kind Quizzes 11–16 asked, Cramer’s rule, and two topics of the class posts (the trace and vector products, A² = O, alternating matrices, the definition by permutations, a homogeneous system)' }]);
+    { id: 'review', label: 'Review of Quizzes 11–16', sub: 'Ten questions: one of each kind Quizzes 11–16 asked, Cramer’s rule, and two topics of the class posts (the trace and vector products, A² = O, alternating matrices, the definition by permutations, a homogeneous system)' },
+    { id: 'tf', label: 'True or false', sub: 'Claims like those on the class’s true–false exercises, new every time: matrices, determinants, or all topics. Each answer gives a reason or a worked counterexample' }]);
 const MODNO = (id) => 'Module ' + String(id).replace(/^m/, '');
 function draw(R, sp) {
   for (let t = 0; t < 80; t++) {
@@ -7566,7 +8994,7 @@ function draw(R, sp) {
       } else {
         const k = Q.kinds[sp.kind], params = k.make(R, sp.like);
         if (!params) continue;
-        q = Object.assign(k.build(params), { tag: k.tag || (k.mistake ? 'Common mistake · ' : MODNO(k.module) + ' · ') + k.label, src: sp.kind, params });
+        q = Object.assign(k.build(params), { tag: (typeof k.tag === 'function' ? k.tag(params) : k.tag) || (k.mistake ? 'Common mistake · ' : MODNO(k.module) + ' · ') + k.label, src: sp.kind, params });
       }
     } catch (e) { continue; }
     withKeys(q);
@@ -7616,6 +9044,12 @@ Q.make = function (tpl, seed) {
       one([sh(16, 0), sh(16, 1)]), sh(16, 2), { gen: 'm5.cramer' }].concat(R.shuffle(['q.trace', 'q.sqzero', 'q.altpart', 'q.permsign', 'q.homog']).slice(0, 2).map((kind) => ({ kind })));
     if (specs.some((x) => !x)) return null;
     title = 'Review of Quizzes 11–16'; sub = 'The kinds of question Quizzes 11–16 asked, Cramer’s rule and the class posts’ topics';
+  } else if (tpl === 'tf' || tpl.startsWith('tf:')) { // true or false: one claim from each of `count` families, about half of them true
+    const t = Q.tfTopics.find((x) => x.id === (tpl.split(':')[1] || 'all'));
+    const claims = t && LA.TF.set(R, t.plan, t.count);
+    if (!claims) return null;
+    specs = claims.map((c) => ({ kind: 'tf', like: c }));
+    title = 'True or false: ' + t.label.toLowerCase(); sub = 'Decide whether each claim is true or false. The answer gives a reason, or a counterexample worked out with matrices';
   } else return null;
   const questions = [];
   for (const sp of specs) { const q = draw(R, sp); if (!q) return null; questions.push(q); }
@@ -10326,10 +11760,12 @@ const st = {
   tpl: tplIds().includes(QS.prefs.tpl) ? QS.prefs.tpl : tplIds()[0],
   mode: QS.prefs.mode === 'test' ? 'test' : 'practice',
   timer: TIMERS.includes(QS.prefs.timer) ? QS.prefs.timer : 20,
+  tfTopic: Q.tfTopics.some((t) => t.id === QS.prefs.tf) ? QS.prefs.tf : 'all', // what "True or false" draws from
   quiz: null, mode0: 'practice', inputs: [], marks: null, self: {}, running: false, finished: false, timeUp: false,
   startAt: 0, endAt: 0, timer0: 0, usedSecs: 0, histId: 0, armed: false, showAll: false, clearArmed: false, scrollTo: ''
 };
-const savePrefs = () => { QS.prefs = { tpl: st.tpl, mode: st.mode, timer: st.timer }; U.save(); };
+const savePrefs = () => { QS.prefs = { tpl: st.tpl, mode: st.mode, timer: st.timer, tf: st.tfTopic }; U.save(); };
+const tplFor = () => (st.tpl === 'tf' ? 'tf:' + st.tfTopic : st.tpl); // the template a new quiz is made from
 
 /* ---------- The sealed sheets open with the study site's password. The key is kept like the site keeps it
    (cla1-unlock-key: this tab, or this device with "Remember"), and it is the same key, so one unlock opens both. ---------- */
@@ -10367,7 +11803,7 @@ const pill = (t, cls) => '<span class="inline-flex items-center rounded-full px-
 function answerHTML(q, open) {
   const o = open ? ' open' : '';
   return '<details class="mt-3 rounded-xl tint overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-indigo-800 dark:text-indigo-300">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + q.answer + '</div></details>' +
-    '<details class="mt-2 rounded-xl inset overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold">' + chev + 'Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3 prose-la min-w-0"><ol class="steps">' + q.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>';
+    (q.steps.length ? '<details class="mt-2 rounded-xl inset overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold">' + chev + 'Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3 prose-la min-w-0"><ol class="steps">' + q.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' : ''); // a true-or-false claim whose reason is all in the answer has no steps
 }
 function qHead(q) {
   return '<div class="flex flex-wrap items-center gap-2"><h2 class="m-0 text-lg font-semibold tracking-[-0.02em]">' + (q.label || 'Question') + '</h2>' + (q.tag ? pill(esc(q.tag), 'bg-rose-500/10 text-rose-700 dark:text-rose-300') : '') + '</div>';
@@ -10436,7 +11872,9 @@ function setupHTML() {
   const sel = 'inset rounded-full pl-3 pr-7 py-1.5 text-sm font-medium';
   const modeBtn = (k, t, sub) => '<button type="button" data-qz="mode" data-v="' + k + '" aria-pressed="' + (st.mode === k) + '" class="opt glass"><span class="block font-semibold">' + t + '</span><span class="block text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">' + sub + '</span></button>';
   const cont = st.quiz && !st.finished ? '<a href="#/quizzes/run" class="' + U.btnGlass + '">Back to the current quiz' + (st.running ? ' (running)' : '') + '</a>' : '';
+  const tfBtn = (t) => '<button type="button" data-qz="tftopic" data-v="' + t.id + '" aria-pressed="' + (st.tfTopic === t.id) + '" class="opt glass"><span class="block font-semibold">' + esc(t.label) + ' <span class="font-normal text-zinc-600 dark:text-zinc-400">· ' + t.count + ' claims</span></span><span class="block text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">' + esc(t.sub) + '</span></button>';
   return '<p class="m-0 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Template</p><div class="grid sm:grid-cols-3 gap-2">' + Q.templates().map(templateBtn).join('') + '</div>' +
+    (st.tpl === 'tf' ? '<p class="m-0 mt-3 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Claims about</p><div id="qz-tf" class="grid sm:grid-cols-3 gap-2">' + Q.tfTopics.map(tfBtn).join('') + '</div>' : '') +
     '<p class="m-0 mt-3 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Mode</p><div class="grid sm:grid-cols-2 gap-2">' +
       modeBtn('practice', 'Practice', 'A step-by-step solution under each question') + modeBtn('test', 'Test', 'Type each final answer; it is marked when you finish') + '</div>' +
     (st.mode === 'test' ? '<label class="block mt-3 text-sm"><span class="block mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Timer</span><select data-qz="timer" class="' + sel + '">' +
@@ -10622,8 +12060,9 @@ LA.QUIZUI = {
       const a = b.dataset.qz, i = +b.dataset.q, j = +b.dataset.k;
       if (a === 'tpl') { st.tpl = b.dataset.v; if (st.tpl === 'xmas') st.timer = 60; savePrefs(); drawSetup(); root.querySelector('[data-qz="tpl"][data-v="' + st.tpl + '"]').focus({ preventScroll: true }); }
       else if (a === 'mode') { st.mode = b.dataset.v; savePrefs(); drawSetup(); root.querySelector('[data-qz="mode"][data-v="' + st.mode + '"]').focus({ preventScroll: true }); }
+      else if (a === 'tftopic') { st.tfTopic = b.dataset.v; savePrefs(); drawSetup(); root.querySelector('[data-qz="tftopic"][data-v="' + st.tfTopic + '"]').focus({ preventScroll: true }); }
       else if (a === 'new' || a === 'again') {
-        const tpl = a === 'again' ? (st.quiz.real ? 'like:' + st.quiz.tpl.split(':')[1] : st.quiz.tpl) : st.tpl;
+        const tpl = a === 'again' ? (st.quiz.real ? 'like:' + st.quiz.tpl.split(':')[1] : st.quiz.tpl) : tplFor();
         const mode = a === 'again' ? st.mode0 : st.mode, timer = a === 'again' ? st.timer0 : st.timer;
         const z = makeQuiz(tpl);
         if (!z) { const m = root.querySelector('#qz-msg') || root.querySelector('#qz-setup'); if (m) m.insertAdjacentHTML('beforeend', '<p class="text-sm text-rose-700 dark:text-rose-400">Could not make a quiz just now. Press the button again.</p>'); return; }

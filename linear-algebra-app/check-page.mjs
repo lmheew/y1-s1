@@ -374,9 +374,12 @@ try {
       if ((await page.$$('#qz-run .cell-bad')).length) bad(tag + ' ' + z.title + ': a right entry is marked wrong');
       if ((await page.$$('#qz-run details:not([open])')).length) bad(tag + ' ' + z.title + ': the solutions are not open after marking');
     }
-    const start = async (page, tpl, mode, timer) => {
+    const start = async (page, tpl, mode, timer) => { // "tf:det": True or false, about determinants
       await page.goto(BASE + '#/quizzes'); await settle(page);
-      await page.click('[data-qz="tpl"][data-v="' + tpl + '"]'); await page.click('[data-qz="mode"][data-v="' + mode + '"]');
+      const tf = /^tf(:|$)/.test(tpl);
+      await page.click('[data-qz="tpl"][data-v="' + (tf ? 'tf' : tpl) + '"]');
+      if (tf) await page.click('[data-qz="tftopic"][data-v="' + (tpl.split(':')[1] || 'all') + '"]');
+      await page.click('[data-qz="mode"][data-v="' + mode + '"]');
       if (mode === 'test') await page.selectOption('[data-qz="timer"]', String(timer));
       await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await page.waitForTimeout(150);
     };
@@ -397,7 +400,7 @@ try {
       await page.goto(BASE + '#/quizzes/12'); await settle(page);
       if (RAW ? !(await page.$('#sq-2')) : !(await page.$('#qz-unlock'))) bad(label + ' Quiz 12 page: the sheet should be ' + (RAW ? 'open' : 'locked'));
       await audit(page, label + ' Quiz 12 page, every answer open');
-      for (const tpl of ['like:11', 'like:12', 'mixed', 'mistakes']) {
+      for (const tpl of ['like:11', 'like:12', 'mixed', 'mistakes', 'tf:det', 'tf']) {
         await start(page, tpl, 'practice');
         if ((await page.$$('#qz-run input.qz-in')).length) bad(label + ' ' + tpl + ': practice mode shows answer boxes');
         await audit(page, label + ' ' + tpl + ' practice, every solution open');
@@ -420,7 +423,7 @@ try {
     // every template and every real sheet through the boxes, then slips, the timer, storage (phone 390)
     const { ctx, page } = await newPage(browser, { width: 390, height: 844 }, { unlockKey: RAW });
     if (page.clock) await page.clock.install();
-    const TPLS = ['like:11', 'like:12', 'like:12', 'mistakes', 'mistakes', 'mixed', 'mixed', 'mixed', 'mixed'];
+    const TPLS = ['like:11', 'like:12', 'like:12', 'mistakes', 'mistakes', 'mixed', 'mixed', 'mixed', 'mixed', 'tf:mat', 'tf:det', 'tf'];
     for (const tpl of TPLS) {
       await start(page, tpl, 'test', 0);
       if (!/so far/.test(await page.$eval('#qz-bar', (e) => e.textContent))) bad(tpl + ': with the timer off the clock should count up');
@@ -483,6 +486,48 @@ try {
     if ((await page.$eval('[data-qz="tpl"][aria-pressed="true"]', (b) => b.dataset.v)) !== 'like:11') bad('"New quiz like it" does not pick Like Quiz 11');
     await audit(page, 'quizzes after interactions');
     await ctx.close();
+
+    // True or false: its topics (kept with the other choices), a quiz of one topic with a verdict for every claim and a steps box only
+    // where there is working, one True/False choice per claim, marked when the test is finished
+    for (const [label, vp, dark] of [['phone 390', { width: 390, height: 844 }, false], ['phone 360 dark', { width: 360, height: 760 }, true], ['desktop', { width: 1280, height: 900 }, false]]) {
+      const { ctx, page } = await newPage(browser, vp, { dark });
+      await page.goto(BASE + '#/quizzes'); await settle(page);
+      if (await page.$('#qz-tf')) bad(label + ': the true-or-false topics show before True or false is chosen');
+      await page.click('[data-qz="tpl"][data-v="tf"]');
+      const tps = await page.$$eval('#qz-tf [data-qz="tftopic"]', (b) => b.map((x) => x.dataset.v + ':' + x.getAttribute('aria-pressed')));
+      if (tps.join() !== 'mat:false,det:false,all:true') bad(label + ': the topics and the default (all topics): ' + tps.join());
+      await page.click('[data-qz="tftopic"][data-v="det"]');
+      if ((await page.$eval('#qz-tf [aria-pressed="true"]', (b) => b.dataset.v)) !== 'det') bad(label + ': choosing Determinants');
+      if ((await page.evaluate(() => document.activeElement && document.activeElement.dataset.v)) !== 'det') bad(label + ': the focus should stay on the topic chosen');
+      await audit(page, label + ' true or false, its topics');
+      await page.reload(); await settle(page);
+      if ((await page.$eval('[data-qz="tpl"][aria-pressed="true"]', (b) => b.dataset.v)) !== 'tf' || (await page.$eval('#qz-tf [aria-pressed="true"]', (b) => b.dataset.v)) !== 'det') bad(label + ': True or false and its topic not kept after a reload');
+      await page.click('[data-qz="tpl"][data-v="mixed"]');
+      if (await page.$('#qz-tf')) bad(label + ': the topics stay after another template is chosen');
+      await page.click('[data-qz="tpl"][data-v="tf"]');
+      await page.click('[data-qz="mode"][data-v="practice"]'); await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await settle(page);
+      const pz = await page.evaluate(() => {
+        const z = LA.QUIZUI.state().quiz, det = new Set(LA.TF.families('det').map((f) => 'True or false · ' + f.title));
+        return { title: z.title, n: z.questions.length, tags: z.questions.every((q) => det.has(q.tag)), withSteps: z.questions.filter((q) => q.steps.length).length, verdicts: z.questions.every((q) => /^<p><strong>(True|False)\.<\/strong>/.test(q.answer)) };
+      });
+      const dom = await page.evaluate(() => ({ answers: document.querySelectorAll('#qz-run details.tint').length, steps: [...document.querySelectorAll('#qz-run summary')].filter((x) => /Step-by-step/.test(x.textContent)).length }));
+      if (pz.title !== 'True or false: determinants' || pz.n !== 10 || !pz.tags || !pz.verdicts) bad(label + ': a true-or-false quiz about determinants: ' + JSON.stringify(pz));
+      if (dom.answers !== 10 || dom.steps !== pz.withSteps) bad(label + ': an answer for every claim and a steps box only where there is working: ' + JSON.stringify(dom) + ', ' + pz.withSteps + ' with steps');
+      await audit(page, label + ' true or false practice, every answer open');
+      await start(page, 'tf:mat', 'test', 0);
+      const keys = await page.evaluate(() => LA.QUIZUI.state().quiz.questions.map((q) => q.keys.map((k) => k.type + ':' + (k.options || []).join('/')).join()));
+      if (keys.length !== 10 || keys.some((k) => k !== 'choice:True/False')) bad(label + ': each claim should have one True/False choice: ' + keys.join(' '));
+      const plan = await answerAll(page), w = 1 - plan[0].want;
+      await page.click('[data-q="0"][data-k="0"][data-qz="choice"][data-v="' + w + '"]');
+      if ((await page.$eval('[data-q="0"][data-k="0"][data-qz="choice"][data-v="' + w + '"]', (b) => b.getAttribute('aria-pressed'))) !== 'true') bad(label + ': the tapped choice is not shown pressed');
+      await page.click('#qz-bar [data-qz="finish"]'); await page.waitForTimeout(300);
+      const st = await page.$eval('#qz-state', (e) => e.textContent);
+      if (st !== 'Marked: 9 of 10 right') bad(label + ': one wrong claim of ten: "' + st + '"');
+      const k0 = await page.$eval('#kw-0-0', (e) => e.textContent);
+      if (!/Not right/.test(k0) || !k0.includes('Answer: ' + (plan[0].want === 0 ? 'True' : 'False'))) bad(label + ': the wrong claim should say so and give the answer: ' + k0);
+      await audit(page, label + ' true or false test, marked');
+      await ctx.close();
+    }
   }
 
   console.log('The sealed sheets: the password panel' + (PW ? ', unlocking, the key shared with the study site, Lock again' : ' (SITE_PASSWORD not set: unlocking not tested)'));
@@ -1968,10 +2013,11 @@ try {
         await page.goto(BASE + '#/' + k); await page.reload(); await settle(page); // a reload seeds Math.random again
         await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(300);
         // The Quizzes page grows with every quiz (its sheet's card and its "Like Quiz N" template): it is measured as it was with the
-        // Quizzes 11-14 that main and the budgets had, so a new quiz never counts against them
+        // Quizzes 11-14 that main and the budgets had, so a new quiz never counts against them; the same for a template added after
+        // the budget (True or false, 19 Dec 2026)
         if (k === 'quizzes') await page.evaluate(() => {
           document.querySelectorAll('#main a[href^="#/quizzes/"]').forEach((a) => { const m = /^#\/quizzes\/(\d+)$/.exec(a.getAttribute('href')); if (m && +m[1] > 14) a.remove(); });
-          document.querySelectorAll('#main [data-qz="tpl"]').forEach((b) => { const m = /^like:(\d+)$/.exec(b.dataset.v || ''); if (m && +m[1] > 14) b.remove(); });
+          document.querySelectorAll('#main [data-qz="tpl"]').forEach((b) => { const m = /^like:(\d+)$/.exec(b.dataset.v || ''); if ((m && +m[1] > 14) || b.dataset.v === 'tf') b.remove(); });
         });
         const H = await page.evaluate(() => document.documentElement.scrollHeight);
         (seen[w] = seen[w] || {})[k] = H;
