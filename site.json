@@ -60,6 +60,13 @@
   ],
   "news": [
     {
+      "date": "2026-12-19",
+      "subject": "math",
+      "link": "linear-algebra-app/",
+      "title": "Study app: true or false quizzes",
+      "text": "Quizzes in the Linear Algebra study app has a True or false template: claims like those on the class's true–false exercises, about matrices (Introduction to Matrices), about determinants, or about all topics with complex matrices (Hermitian, unitary and orthogonal ones). Each quiz draws new claims, about half of them true. Every answer gives its reason, and a false claim gets a counterexample worked out with matrices. In Test mode each claim is answered with a tap on True or False, and marked at the end."
+    },
+    {
       "date": "2026-12-18",
       "subject": "math",
       "link": "math/linear-algebra/#exams",

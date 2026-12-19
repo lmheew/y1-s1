@@ -780,6 +780,70 @@ test('Quizzes: Quiz 16\'s kinds: Mixed reaches Module 6 (the sweeping-out method
   ok(QZ.mark(al.keys[1], '6').msg.includes('each of the 3 rows'), '|3A| typed as 3|A| is named');
 });
 
+/* ---------- True or false (la-tf): the bank, and the Quizzes template that draws from it ---------- */
+const TFB = LA.TF;
+// every claim of the class's two true–false exercise sheets, as the family and variant of the bank that ask it (with new numbers)
+const SHEETS_TF = {
+  matrices: ['size.swapped', 'commute.any', 'transpose.tt', 'trace.prod', 'transpose.abT', 'trace.tT', 'sizes.bRight', 'trace.scalar', 'cancel.add', 'cancel.right',
+    'sizes.abba', 'inverse.zeroDef', 'binomial.sqWrong', 'binomial.diffWrong', 'inverse.prodWrong', 'reg2.iff', 'transpose.lin', 'diagonal.diagT', 'diagonal.upT',
+    'diagonal.invLoUp', 'diagonal.diagPos', 'diagonal.diagPlusLo', 'symmetric.symUp', 'symmetric.sqSym', 'symmetric.kSym'],
+  determinants: ['det2.plus', 'samedet.size', 'cofactor.sym', 'expansion.indep', 'expansion.allMinors', 'triangular.sum', 'scalar.general', 'sum.sum', 'product.pow',
+    'swaps.switch', 'scaling.two', 'addrow.twoWrong', 'scaling.rownumGenWrong', 'dependent.eqcols', 'dependent.sumrow', 'scalar.numWrong', 'sum.eqdet', 'product.conj',
+    'regular.eq0', 'sum.idPlus', 'product.abc', 'product.abba', 'product.negAny', 'block.adbc', 'block.detdet']
+};
+test('True or false: families in three topics, each with true and false variants, covering every claim of the two sheets', () => {
+  ok(new Set(TFB.fams.map((f) => f.id)).size === TFB.fams.length, 'family ids are unique');
+  ok(TFB.families('mat').length === 11 && TFB.families('det').length === 14 && TFB.families('cx').length === 3, 'families: ' + ['mat', 'det', 'cx'].map((t) => TFB.families(t).length).join(', '));
+  for (const f of TFB.fams) {
+    ok(f.variants.some((v) => v.t === true) && f.variants.some((v) => v.t === false), f.id + ': a true and a false variant');
+    ok(new Set(f.variants.map((v) => v.k)).size === f.variants.length, f.id + ': variant keys are unique');
+  }
+  for (const [sheet, keys] of Object.entries(SHEETS_TF)) {
+    ok(keys.length === 25 && new Set(keys).size === 25, sheet + ': 25 claims');
+    for (const key of keys) { const [fid, vk] = key.split('.'), f = TFB.byId[fid]; ok(f && f.variants.some((v) => v.k === vk), sheet + ': ' + key + ' is in the bank'); }
+  }
+});
+for (const f of TFB.fams) {
+  test('True or false · ' + f.topic + '/' + f.id + ': every variant, 80 draws, checks itself (a true claim on random matrices, a false one on its counterexample), renders and parses', () => {
+    for (const v of f.variants) {
+      let made = 0;
+      for (let seed = 1; seed <= 80; seed++) {
+        let c;
+        try { c = v.make(LA.rng(seed * 7919 + 101)); } catch (e) { throw new Error(v.k + ' seed ' + seed + ' threw ' + e.message); }
+        if (!c) continue;
+        made++;
+        const ch = LA.H_.check(c.checks), where = f.id + '.' + v.k + ' seed ' + seed;
+        ok(ch.ok, where + ': ' + ch.failed.join('; '));
+        checkMarkup(c.s, where + ' claim'); checkMarkup(c.why, where + ' reason'); c.steps.forEach((x, i) => checkMarkup(x, where + ' step ' + (i + 1)));
+      }
+      ok(made >= 64, f.id + '.' + v.k + ': only ' + made + ' of 80 draws made a claim');
+    }
+  });
+}
+test('True or false: a quiz takes one claim from each of its families, about half of them true, and marks True and False', () => {
+  for (const t of QZ.tfTopics) for (let seed = 1; seed <= 150; seed++) {
+    const z = QZ.make('tf:' + t.id, seed * 7907);
+    ok(z && z.questions.length === t.count, t.id + ' seed ' + seed + ': ' + (z && z.questions.length) + ' claims');
+    const ps = z.questions.map((q) => q.params);
+    ok(new Set(ps.map((p) => p.fam)).size === t.count, t.id + ': one claim per family');
+    for (const [topic, n] of t.plan) ok(ps.filter((p) => p.topic === topic).length === n, t.id + ': ' + n + ' about ' + topic);
+    const nt = ps.filter((p) => p.t).length;
+    ok(Math.abs(nt - t.count / 2) <= 1, t.id + ': ' + nt + ' true of ' + t.count);
+    z.questions.forEach((q) => {
+      ok(q.tag === 'True or false · ' + q.params.title && q.keys.length === 1 && q.keys[0].type === 'choice' && q.keys[0].options.join() === 'True,False', 'one True/False choice, tagged with its family');
+      ok(QZ.mark(q.keys[0], q.params.t ? 0 : 1).ok && !QZ.mark(q.keys[0], q.params.t ? 1 : 0).ok, 'True and False are marked');
+      ok(q.answer.startsWith('<p><strong>' + (q.params.t ? 'True' : 'False') + '.</strong> '), 'the answer gives the verdict first');
+      ok(!q.steps.includes(q.params.why), 'the steps do not repeat the reason');
+    });
+  }
+  ok(QZ.make('tf', 3).questions.length === 12 && QZ.make('tf:nope', 3) === null, '"tf" is all topics; an unknown topic makes nothing');
+  ok(QZ.templates().some((x) => x.id === 'tf'), 'the template is listed');
+  const seen = new Set();
+  for (let seed = 1; seed <= 200; seed++) for (const tpl of ['tf:mat', 'tf:det', 'tf:all']) QZ.make(tpl, seed).questions.forEach((q) => seen.add(q.params.fam + '.' + q.params.key));
+  const all = TFB.fams.flatMap((f) => f.variants.map((v) => f.id + '.' + v.k));
+  ok(all.every((k) => seen.has(k)), 'every variant is drawn: missing ' + all.filter((k) => !seen.has(k)).join(', '));
+});
+
 /* ---------- The Overview (la-overview): routes and deep links, the study map, plain text, the search ---------- */
 /* ---------- The 80/20 layer on the module pages: Core 20%, Exam shortcuts, Fast checks ---------- */
 const LAYER = Object.keys(LA.CONTENT).filter((k) => /^m\d$/.test(k) && (LA.CONTENT[k].core || LA.CONTENT[k].checks));
