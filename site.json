@@ -63,6 +63,20 @@
       "date": "2026-12-20",
       "subject": "math",
       "link": "math/linear-algebra/#quizzes",
+      "title": "Linear Algebra: older quizzes, class exercises and 100 determinants",
+      "text": "The Quizzes tab of Linear Algebra now has the AY2024 and AY2025 quizzes on the earlier classes too: Classes 35 & 36 (AY2024 Quiz 7), Classes 37–39 (AY2025 Quiz 12, AY2024 Quiz 8), Classes 40–44 (AY2025 Quiz 13, AY2024 Quiz 9), and AY2024 Quiz 12 on the January classes (block matrices, Vandermonde, LU and LDU, and a plane). Under Class materials are the class's exercises in advance to Classes 40, 46 and 52, and its 100 determinants, each with its value and the quickest way to it. Everything is retyped with worked answers and locked with the same password. Each part now counts the earlier quizzes that ask it."
+    },
+    {
+      "date": "2026-12-20",
+      "subject": "math",
+      "link": "linear-algebra-app/",
+      "title": "Study app: the past exams, and older quizzes",
+      "text": "Exam-style practice in the Linear Algebra study app now has the five past papers (the AY2024 and AY2025 Christmas exams, the AY2022 and AY2023 finals and the AY2023 retake). They open with the site password and are timed and self-marked, with worked answers. Quizzes lists the six older quizzes too, and Like an earlier year's quiz makes new quizzes of their kinds: orthogonal 3 × 3 matrices with unknowns, a map and a rotation, Hermitian unknowns, short proofs about determinants, block inverses, Vandermonde determinants, LU and LDU, and planes. Core 20% counts the earlier quizzes too."
+    },
+    {
+      "date": "2026-12-20",
+      "subject": "math",
+      "link": "math/linear-algebra/#quizzes",
       "title": "Linear Algebra: earlier years' quizzes on Classes 45–52",
       "text": "The Quizzes tab of Linear Algebra ends with the AY2024 and AY2025 quizzes on Classes 45–52, the last classes before the Christmas exam. On Classes 45–48 (AY2025 Quiz 14, AY2024 Quiz 10): block and 4 × 4 determinants, determinants from |A| and |B|, a general (n + 1) × (n + 1) determinant, Cramer's rule and the sweeping-out method. On Classes 49–52 (AY2025 Quiz 15, AY2024 Quiz 11): inverses by cofactors and by sweeping, a system with unknown numbers a and b, three equations in four unknowns, and a short proof. Each is retyped with worked answers and locked with the same password as the in-class sheets. Follow-ups 15-A and 16-A now fit a narrow phone too."
     },

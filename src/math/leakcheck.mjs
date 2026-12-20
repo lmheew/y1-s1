@@ -71,8 +71,9 @@ for (const x of privateQs) {
     if (app.includes(t) || app.includes(esc(t))) { appLeaks++; console.log('text in the Linear Algebra study app:', t); }
   }
 }
-// the in-class sheets' (rq11-q1), the past papers' (p2025-q1) and the earlier years' quizzes' (pq-p25-14-q1) question ids
-const ids = (pub.match(/id="(rq\d+|p\d{4}\w*|pq-p\d\d-\d\d)-q\d+"/g) || []).length + (index.match(/"id":"(rq\d+|p\d{4}\w*|pq-p\d\d-\d\d)-q\d+"/g) || []).length;
+// the in-class sheets' (rq11-q1), the past papers' (p2025-q1), the earlier years' quizzes' (pq-p25-14-q1) and the class
+// materials' (pq-c40-q1, pq-d100-q1) question ids
+const ids = (pub.match(/id="(rq\d+|p\d{4}\w*|pq-[a-z]+\d*(-\d\d)?)-q\d+"/g) || []).length + (index.match(/"id":"(rq\d+|p\d{4}\w*|pq-[a-z]+\d*(-\d\d)?)-q\d+"/g) || []).length;
 console.log(`checked ${checked} private formulas and sentences (${quizzes.length + intQuizzes.length} in-class sheets in inclass.mjs, ${inclassFiles.join(', ')}, and ${past.length} past papers in ${pastFiles.join(', ')}) against ${exams.length + 1} pages: ${leaks} in public; private question ids: ${ids}`);
 console.log(`and against the Linear Algebra study app (linear-algebra-app/index.html, its sealed box left out): ${appLeaks} in it`);
 process.exit(leaks || ids || appLeaks ? 1 : 0);

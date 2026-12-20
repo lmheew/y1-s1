@@ -6,7 +6,10 @@
 // the earlier years' `pastQuizzes`, by id) with its kinds and numbers from src/math/private/app-quizzes.mjs (by quiz number
 // or id, then by question label), and seals nothing if a sheet's answers don't check against its own
 // numbers, if the public shapes in la-quiz-data aren't the sheet's, or if any of the sheet is readable elsewhere in
-// index.html. It leaves index.html as it is when the sealed sheets haven't changed. Run it again after a `rekey`.
+// index.html. The past papers (src/math/private/past-linear-algebra.mjs, the site's pastFile) go in too, each with its
+// note and questions, as Q.papers lists them (their titles, minutes and points are public, as on the site), and none of
+// them may be readable outside the box either. It leaves index.html as it is when the sealed sheets haven't changed.
+// Run it again after a `rekey`.
 // Never commit src/math/private/ or the password.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import vm from 'node:vm';
@@ -30,6 +33,9 @@ const PRIV = path.join(root, 'src/math/private'), inclassF = path.join(PRIV, 'in
 if (!existsSync(inclassF) || !existsSync(appF)) fail('src/math/private/ is not open (or has no app-quizzes.mjs): run `SITE_PASSWORD=… node src/math/build.mjs open` first.');
 const { quizzes, pastQuizzes = [] } = await import(pathToFileURL(inclassF).href);
 const { appQuizzes } = await import(pathToFileURL(appF).href);
+const pastF = path.join(PRIV, 'past-linear-algebra.mjs');
+if (!existsSync(pastF)) fail('src/math/private/past-linear-algebra.mjs is missing: open src/math/private/ first.');
+const { past: papers } = await import(pathToFileURL(pastF).href);
 
 const FILE = path.join(here, 'index.html');
 let html = readFileSync(FILE, 'utf8');
@@ -37,7 +43,7 @@ const ctx = vm.createContext({ console });
 for (const [, id, code] of html.matchAll(/<script id="(la-[\w-]+)">([\s\S]*?)<\/script>/g)) if (!id.startsWith('la-app')) vm.runInContext(code, ctx, { filename: id + '.js' });
 const Q = ctx.LA.QUIZ;
 
-const data = { quizzes: {}, past: {} }, problems = [];
+const data = { quizzes: {}, past: {}, papers: {} }, problems = [];
 // this year's sheets by number, then the earlier years' by id (Q.past: their public entries in la-quiz-data)
 const all = Q.sheets.map((s) => [s, quizzes.find((x) => x.no === s.no), appQuizzes[s.no], 'Quiz ' + s.no, data.quizzes, s.no])
   .concat((Q.past || []).map((s) => [s, pastQuizzes.find((x) => x.id === s.id), appQuizzes[s.id], s.name, data.past, s.id]));
@@ -56,12 +62,22 @@ for (const [s, sq, aq, where, into, key] of all) {
   into[key] = qs;
 }
 
+// the past papers, as Q.papers lists them: the same title, minutes and points as the private file
+for (const s of Q.papers || []) {
+  const pp = papers.find((x) => x.id === s.id);
+  if (!pp) { problems.push('past paper ' + s.id + ': not in past-linear-algebra.mjs'); continue; }
+  const pts = pp.qs.reduce((t, q) => t + q.pts.reduce((a, b) => a + b, 0), 0);
+  if (pp.title !== s.title || pp.minutes !== s.minutes || pts !== s.points || (pp.group === 'midterm' ? 'xmas' : 'final') !== s.group) problems.push('past paper ' + s.id + ': its public title, minutes, points or group differ from the private file');
+  data.papers[s.id] = { focus: pp.focus || '', qs: pp.qs.map((q) => ({ label: q.label, topic: q.topic || '', stem: q.stem, labels: q.labels || null, parts: q.parts || [], pts: q.pts, answer: q.answer, sol: q.sol, params: {} })) };
+}
+if ((Q.papers || []).length !== papers.length) problems.push('Q.papers lists ' + (Q.papers || []).length + ' past papers, the private file ' + papers.length);
+
 // nothing of a sheet may be readable outside the sealed box: its stems, its solutions, its matrices, its numbers
 const SEAL = /(\/\* SEALED:BEGIN \*\/\n)Q\.box = (.*);(\n\/\* SEALED:END \*\/)/;
 if (!SEAL.test(html)) fail('index.html has no SEALED:BEGIN … SEALED:END slot in la-quiz-data.');
 const squash = (t) => String(t).replace(/\s+/g, '');
 const open = squash(html.replace(SEAL, ''));
-for (const [no, qs] of [...Object.entries(data.quizzes), ...Object.entries(data.past)]) for (const q of qs) {
+for (const [no, qs] of [...Object.entries(data.quizzes), ...Object.entries(data.past), ...Object.entries(data.papers).map(([k, v]) => [k, v.qs])]) for (const q of qs) {
   const text = [q.stem, ...(q.parts || []), ...q.answer, q.sol].join(' ');
   // a matrix with at least 4 entries, and a list of at least 4 numbers: smaller ones (a point such as (1,3)) are too common to tell
   // (and with a digit in it: a matrix of letters such as (a b; c d) is the course's notation); a stem with no maths in
@@ -70,7 +86,7 @@ for (const [no, qs] of [...Object.entries(data.quizzes), ...Object.entries(data.
   const nums = (v) => { const f = [v].flat(Infinity); return f.length >= 4 && f.every((x) => typeof x === 'number'); };
   const bits = [...(/\$/.test(q.stem) ? [['the stem', q.stem]] : []), ['the solution', q.sol], ...[...text.matchAll(/\\begin\{[pv]matrix\}[\s\S]*?\\end\{[pv]matrix\}/g)].filter((m) => big(m[0])).map((m) => ['a matrix', m[0]]),
     ...Object.entries(q.params).flatMap(([k, v]) => (k === 'mats' ? v.map((x) => [k, x]) : [[k, v]])).filter(([k, v]) => k !== 'parts' && k !== 'hide' && Array.isArray(v) && nums(v)).map(([, v]) => ['its numbers', JSON.stringify(v)])];
-  for (const [what, b] of bits) if (open.includes(squash(b))) problems.push('Quiz ' + no + ' ' + q.label + ': ' + what + ' is readable in index.html outside the sealed box: ' + b.slice(0, 60));
+  for (const [what, b] of bits) if (open.includes(squash(b))) problems.push((/^p\d{4}/.test(no) ? 'Past paper ' : 'Quiz ') + no + ' ' + q.label + ': ' + what + ' is readable in index.html outside the sealed box: ' + b.slice(0, 60));
 }
 if (problems.length) fail('nothing sealed:\n  ' + problems.join('\n  '));
 
@@ -79,7 +95,7 @@ if (cur !== 'null') {
   try {
     const box = JSON.parse(cur);
     if (box.salt === site.salt && box.iter === site.iter && JSON.stringify(await openBox(ring.key, box)) === JSON.stringify(data)) {
-      console.log('The sealed sheets in index.html are up to date (Quiz ' + Object.keys(data.quizzes).join(', ') + ', and ' + Object.keys(data.past).join(', ') + ').');
+      console.log('The sealed sheets in index.html are up to date (Quiz ' + Object.keys(data.quizzes).join(', ') + ', ' + Object.keys(data.past).join(', ') + ', and the past papers ' + Object.keys(data.papers).join(', ') + ').');
       process.exit(0);
     }
   } catch { /* another key or salt: seal again */ }
@@ -87,4 +103,4 @@ if (cur !== 'null') {
 const box = await sealBox(ring, data);
 html = html.replace(SEAL, (m, a, b, c) => a + 'Q.box = ' + JSON.stringify(box) + ';' + c);
 writeFileSync(FILE, html);
-console.log('Sealed Quiz ' + Object.keys(data.quizzes).join(', ') + ' and the earlier years\' ' + Object.keys(data.past).join(', ') + ' into linear-algebra-app/index.html, every answer checked.');
+console.log('Sealed Quiz ' + Object.keys(data.quizzes).join(', ') + ', the earlier years\' ' + Object.keys(data.past).join(', ') + ' and the past papers ' + Object.keys(data.papers).join(', ') + ' into linear-algebra-app/index.html, every answer checked.');

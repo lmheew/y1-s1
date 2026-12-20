@@ -72,7 +72,7 @@ const EXAMS = [
   { id: 'integrals', page: 'integrals', exam: 'Calculus midterm 2 (integrals)', kicker: 'Calculus midterm 2', title: 'Integrals',
     text: 'Riemann sums and definite integrals, primitive functions, integration by parts and substitution, applications, parametric and polar curves, improper integrals and orthogonal functions.' },
   { id: 'linear-algebra', page: 'linear-algebra', exam: 'Linear Algebra midterm', kicker: 'Linear Algebra', title: 'Linear algebra',
-    text: 'Matrices, determinants, simultaneous linear equations and their applications, added after each class, with past exams: the AY2024 and AY2025 Christmas exams, the AY2022 and AY2023 finals with the AY2023 retake, and earlier years’ quizzes.' },
+    text: 'Matrices, determinants, simultaneous linear equations and their applications, added after each class, with past exams: the AY2024 and AY2025 Christmas exams, the AY2022 and AY2023 finals with the AY2023 retake, earlier years’ quizzes, and the class’s exercises and 100 determinants with answers.' },
   { id: 'calculus-final', page: 'calculus-final', exam: 'Calculus final', kicker: 'Calculus final', title: 'Derivatives, integrals and series',
     text: 'The Calculus part of the AY2022 and AY2023 finals, with worked answers and their MATLAB problems. Notes for the final follow after the midterms.' },
 ];
@@ -230,10 +230,21 @@ const LINEAR_ALGEBRA = {
     16: { days: 'Classes 46 & 47', title: 'Determinant rules, an n × n pattern and the sweeping-out method' },
   },
   // earlier years' quizzes on the same classes (`pastQuizzes` in the quizFile, locked like the in-class sheets), after this
-  // year's quizzes in the Quizzes tab: one group per span of lectures, newest year first
+  // year's quizzes in the Quizzes tab: one group per span of lectures, newest year first; then the class's own materials
+  // (a group with a `kicker`): its exercises in advance and its practice set of 100 determinants, with worked answers
   pastQuizGroups: [
+    { id: 'l35', days: 'Classes 35 & 36', title: 'Matrices, a volume and products' },
+    { id: 'l37', days: 'Classes 37–39', title: 'Inverses, complex matrices and a linear map' },
+    { id: 'l40', days: 'Classes 40–44', title: 'Determinants' },
     { id: 'l45', days: 'Classes 45–48', title: 'Determinants, Cramer’s rule and the sweeping-out method' },
     { id: 'l49', days: 'Classes 49–52', title: 'Inverses and systems with a parameter' },
+    { id: 'l54', days: 'Classes 54–58', title: 'Block matrices, Vandermonde, LU and LDU decompositions, and a plane' },
+    { id: 'cx', kicker: 'Class materials', days: 'Classes 40, 46 and 52', title: 'Exercises in advance', stat: (n) => `${n} class exercise sheets`,
+      focus: 'The class’s exercises in advance to this class, retyped with worked answers (the sheet prints none).',
+      lock: 'The class’s materials are locked with the same password as the in-class sheets.', search: 'class exercises in advance supplementary materials' },
+    { id: 'd100', kicker: 'Class materials', days: 'Practice set', title: '100 determinants by hand', stat: () => '100 determinants with answers',
+      focus: 'The class’s 100 determinants to practise by hand, with each answer and the quickest way to it. Work a group of ten before you open its answers.',
+      lock: 'The class’s materials are locked with the same password as the in-class sheets.', search: 'class practice set 100 determinants answer key' },
   ],
   // two groups: the exam before the winter break (this year's Linear Algebra midterm) and the finals
   pastText: [
@@ -414,7 +425,7 @@ function render(P, { quizzes, past, pastQuizzes = null, locked, lockedNos = [], 
       return `${part}
     <div class="rq" id="${id}">
       <div class="stem">${blocks(withPts(x.stem, x.pts)).replace(/^<p>/, x.label ? `<p><b class="ql">${x.label}</b> ` : '<p>')}</div>
-      ${partsList(x.parts)}
+      ${partsList(x.parts, x.labels)}
       <div class="reveal">${solToggle('Show answer', 'Hide answer', answerBox(x.answer) + `<div class="steps">${blocks(x.sol)}</div>`)}</div>
     </div>`;
     }).join('')}
@@ -460,9 +471,10 @@ function render(P, { quizzes, past, pastQuizzes = null, locked, lockedNos = [], 
   ${group}
 </section>`;
   }).join('');
-  // earlier years' quizzes on the same classes (Linear Algebra): each group's sheets behind a switcher, locked like the
-  // in-class sheets; their titles, dates and groups stay readable in the locked file (`pastQuizzes`)
-  const pqMeta = (q) => ({ id: `pq-${q.id}`, group: q.group, seg: `${q.year} Quiz ${q.no}`, title: `${q.year} Quiz ${q.no}`, sub: q.date, added: q.added || '' });
+  // earlier years' quizzes on the same classes (Linear Algebra), then the class's own materials: each group's sheets
+  // behind a switcher, locked like the in-class sheets; their titles, dates and groups stay readable in the locked file
+  // (`pastQuizzes`). A quiz is named by its year and number; a class sheet carries its own title, switcher label and line.
+  const pqMeta = (q) => ({ id: `pq-${q.id}`, group: q.group, seg: q.seg || `${q.year} Quiz ${q.no}`, title: q.title || `${q.year} Quiz ${q.no}`, sub: q.sub || q.date, added: q.added || '' });
   const PQG = P.pastQuizGroups || [];
   const pqList = PQG.length ? (pastQuizzes ? pastQuizzes.map(pqMeta) : lockedPQ) : [];
   for (const q of pqList) if (!PQG.some((G) => G.id === q.group)) throw new Error(`${P.name}: the earlier quiz ${q.id} is in no group of pastQuizGroups`);
@@ -477,24 +489,28 @@ function render(P, { quizzes, past, pastQuizzes = null, locked, lockedNos = [], 
       const panel = `
   <article class="sheet lock" id="${m.id}" data-seg="${i}"${i ? ' hidden' : ''}${addedAttr(m)}>
     <header class="sheet-head"><div><h3 class="sheet-title">${esc(m.title)}</h3><p class="sheet-sub">${meta([m.sub])}</p></div></header>
-    ${unlockForm(m.id, 'Earlier years’ quizzes are locked with the same password as the in-class sheets.')}
+    ${unlockForm(m.id, G.lock || 'Earlier years’ quizzes are locked with the same password as the in-class sheets.')}
   </article>`;
       if (full) {
-        const sh = sheetHTML(m.id, String(i), i === 0, esc(m.title), m.sub, PQ_FOCUS, full.qs, m.title, 'earlier year past quiz in-class previous', locked ? PRIV : INDEX, m.added);
+        const sh = sheetHTML(m.id, String(i), i === 0, esc(m.title), m.sub, G.focus || PQ_FOCUS, full.qs, m.title, G.search || 'earlier year past quiz in-class previous', locked ? PRIV : INDEX, m.added);
         if (locked) { sheets[m.id] = sh.trim(); html += panel; } else html += sh;
       } else html += panel;
     });
     return `
 <section class="qgroup" id="qg-${G.id}">
-  <header class="qg-head"><p class="kicker">${meta(['Earlier years', G.days])}</p><h2>${esc(G.title)}</h2></header>
+  <header class="qg-head"><p class="kicker">${meta([G.kicker || 'Earlier years', G.days])}</p><h2>${esc(G.title)}</h2></header>
   <div class="seg" role="tablist" aria-label="${esc(G.title)}">${list.map((m, i) =>
     `<button type="button" class="seg-btn" role="tab" data-seg="${i}" aria-controls="${m.id}" aria-selected="${i === 0}">${esc(m.seg)}${pqLock ? `<span class="seg-lock">${UI_ICONS.lock}</span>` : ''}</button>`).join('')}</div>
   ${html}
 </section>`;
   }).join('');
-  const pqFirst = PQG.find((G) => pqList.some((q) => q.group === G.id));
+  // the jump row: a chip for each quiz, then one for the first group of each kind (Earlier years, Class materials)
+  const pqFirsts = [];
+  for (const G of PQG) if (pqList.some((q) => q.group === G.id) && !pqFirsts.some((F) => (F.kicker || '') === (G.kicker || ''))) pqFirsts.push(G);
   const quizJump = nos.map((no) => `<button type="button" class="chip" data-goto="quizzes" data-target="qg${no}">Quiz ${no}</button>`).join('')
-    + (pqFirst ? `<button type="button" class="chip" data-goto="quizzes" data-target="qg-${pqFirst.id}">Earlier years</button>` : '');
+    + pqFirsts.map((G) => `<button type="button" class="chip" data-goto="quizzes" data-target="qg-${G.id}">${esc(G.kicker || 'Earlier years')}</button>`).join('');
+  const pqQuizzes = pqList.filter((q) => !(PQG.find((G) => G.id === q.group) || {}).kicker);
+  const pqClass = pqList.length - pqQuizzes.length;
   const quizUnits = units.filter((u) => u.quiz);
   const qnum = (u) => u.quiz.replace(/^Quiz /, '');
   const span = P.mockSpan || (quizUnits.length > 1 ? `Quizzes ${qnum(quizUnits[0])}–${qnum(quizUnits[quizUnits.length - 1])}` : quizUnits.length ? quizUnits[0].quiz : '');
@@ -739,7 +755,7 @@ ${SB_FOOT}
 
   <section id="view-quizzes" class="view" role="tabpanel" aria-labelledby="tab-quizzes" hidden>
     ${band('Quizzes', '小テスト', !nos.length ? P.lede.quizzes : hasLocks
-    ? `Each quiz has the in-class sheet (password needed) and two open follow-ups: A uses the same skills with new numbers, and B targets common mistakes.${pqList.length ? ' Below them are earlier years’ quizzes on the same classes, with worked answers (password needed).' : ''} Start the timer and work without notes.`
+    ? `Each quiz has the in-class sheet (password needed) and two open follow-ups: A uses the same skills with new numbers, and B targets common mistakes.${pqQuizzes.length ? ' Below them are earlier years’ quizzes on the same classes, with worked answers (password needed).' : ''}${pqClass ? ' Last come the class’s own exercises and its 100 determinants, with answers (password needed).' : ''} Start the timer and work without notes.`
     : 'Each quiz has the in-class sheet and two follow-ups: A uses the same skills with new numbers, and B targets common mistakes. Start the timer and work without notes.')}
     ${lazyBox('quizzes')}
   </section>
@@ -963,10 +979,13 @@ function statsOf(P, r) {
   // every lesson has notes: say so, and still list only the parts it has (no "0 mocks"); an exam still being taught:
   // the lessons so far, and only the parts it already has
   const noun = P.unitNoun || 'lessons';
-  // (earlier years' quizzes on the same classes count apart from this year's: "4 past quizzes")
-  const pq = r.pqList.length;
+  // (earlier years' quizzes on the same classes count apart from this year's: "10 past quizzes"; the class's own materials
+  // by their group's `stat`: "3 class exercise sheets")
+  const PQG = P.pastQuizGroups || [];
+  const pq = r.pqList.filter((q) => !(PQG.find((G) => G.id === q.group) || {}).kicker).length;
+  const cls = PQG.filter((G) => G.stat && r.pqList.some((q) => q.group === G.id)).map((G) => G.stat(r.pqList.filter((q) => q.group === G.id).length));
   return [ready === all ? `${all} ${noun}` : `${ready} of ${all} ${noun}`, `${r.total} practice problems`, r.nos.length ? `${r.nos.length} ${r.nos.length === 1 ? 'quiz' : 'quizzes'}` : '',
-    pq ? `${pq} past ${pq === 1 ? 'quiz' : 'quizzes'}` : '', P.mocks.length ? `${P.mocks.length} mocks` : '', ...past];
+    pq ? `${pq} past ${pq === 1 ? 'quiz' : 'quizzes'}` : '', ...cls, P.mocks.length ? `${P.mocks.length} mocks` : '', ...past];
 }
 
 // ---------- the exam picker (math/index.html) ----------
