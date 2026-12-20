@@ -7688,7 +7688,35 @@ Q.kinds['q.allprod'] = {
    `parts` lists which of them a question asks ('inv', 'T', 'herm', 'orth'). */
 const sqrtOf = (n) => { const r = surd(F(n)); return r.m === 1n ? r.c : new Sq(F0, r.c, r.m); };
 const cell = (x) => (typeof x === 'string' ? x : tex(x));
-const SHORT = { inv: M('A^{-1}'), T: M('B^{T}'), herm: M('B^{*}'), orth: M('a,\\ b') };
+const SHORT = { inv: M('A^{-1}'), T: M('B^{T}'), herm: M('B^{*}'), orth: M('a,\\ b'), orth3: M('a,\\ b,\\ c') };
+/* C = (1/a)M with one unknown b: `pos` '21' (the default: M = (p q; b s)) or '12' (M = (p b; q s)); s = ±p, so that
+   both columns have the same length */
+const cSym = (C) => (C.pos === '12' ? [[F(C.p), 'b'], [F(C.q), F(C.s)]] : [[F(C.p), F(C.q)], ['b', F(C.s)]]);
+/* C = (1/k)M, M a whole-number matrix with MᵀM = k²I, with one unknown in each row (a, b and c, top to bottom): the
+   three dot products of pairs of columns are then linear in them. `N` holds the true entries, `hide` the places. */
+const ORTH3 = [[3, [[1, 2, 2], [2, 1, -2], [2, -2, 1]]], [7, [[2, 3, 6], [3, -6, 2], [6, 2, -3]]], [9, [[1, 4, 8], [4, 7, -4], [8, -4, 1]]],
+  [9, [[4, 4, 7], [1, -8, 4], [8, -1, -4]]], [11, [[2, 6, 9], [6, 7, -6], [9, -6, 2]]]];
+function orth3Eqs(C3) { // the three column dot products, each as [coefficients of a, b, c] and a constant: coef·(a, b, c) + const = 0
+  const L = ['a', 'b', 'c'], at = (r, c) => C3.hide.findIndex((h) => h[0] === r && h[1] === c), eqs = [];
+  for (const [i, j] of [[0, 1], [0, 2], [1, 2]]) {
+    const co = [F0, F0, F0]; let k0 = F0; const terms = [];
+    for (let r = 0; r < 3; r++) {
+      const u = at(r, i), v = at(r, j), x = F(C3.N[r][i]), y = F(C3.N[r][j]);
+      if (u >= 0) { co[u] = co[u].add(y); terms.push(texTerm(y, L[u], !terms.length)); } else if (v >= 0) { co[v] = co[v].add(x); terms.push(texTerm(x, L[v], !terms.length)); } else { k0 = k0.add(x.mul(y)); terms.push(texTerm(x.mul(y), '', !terms.length)); }
+    }
+    eqs.push({ i, j, co, k0, lhs: terms.join('') || '0' });
+  }
+  return eqs;
+}
+function makeOrth3(R) {
+  const [k, N0] = R.pick(ORTH3), pr = R.shuffle([0, 1, 2]), pc = R.shuffle([0, 1, 2]), sr = [0, 1, 2].map(() => R.pick([1, -1])), sg = [0, 1, 2].map(() => R.pick([1, -1]));
+  const N = pr.map((i, a) => pc.map((j, b) => N0[i][j] * sr[a] * sg[b])), cs = [R.int(0, 2), R.int(0, 2), R.int(0, 2)];
+  if (new Set(cs).size < 2) return null;
+  const C3 = { k, N, hide: cs.map((c, r) => [r, c]) };
+  if (k === 3 && JSON.stringify(N) === '[[1,2,2],[2,1,-2],[2,-2,1]]' && JSON.stringify(C3.hide) === '[[0,1],[1,2],[2,1]]') return null; // an earlier sheet's own
+  const eqs = orth3Eqs(C3);
+  return det(eqs.map((e) => e.co)).isZero() ? null : C3;
+}
 const gauss = (R) => simp(new Cx(F(R.int(-3, 3)), F(R.chance(0.6) ? R.nz(-3, 3) : 0)));
 Q.kinds['q.invhermorth'] = {
   module: 'm2', label: 'Inverse, Hermitian conjugate, orthogonal matrix',
@@ -7711,7 +7739,9 @@ Q.kinds['q.invhermorth'] = {
       if (a === b) return null;
       const form = like && like.form ? like.form : R.pick(['minus', 'plus']);
       p.C = { p: a, q: b, s: form === 'minus' ? -a : a };
+      if (like && like.pos === '12') p.C.pos = '12';
     }
+    if (parts.includes('orth3')) { const C3 = makeOrth3(R); if (!C3) return null; p.C3 = C3; }
     return p;
   },
   build(P) {
@@ -7719,11 +7749,16 @@ Q.kinds['q.invhermorth'] = {
     const show = [], keys = [], steps = [], ans = [], ask = [];
     if (A) show.push('A = ' + texMat(A));
     if (B) show.push('B = ' + texMat(B));
-    let C = null;
+    let C = null, C3 = null;
     if (P.C) {
-      const { p, q, s: sC } = P.C, b = F(-p * q).div(F(sC)), a2 = F(q * q + sC * sC);
-      C = { p, q, s: sC, b, a2, a: sqrtOf(q * q + sC * sC), Msym: [[F(p), F(q)], ['b', F(sC)]], Mn: mat([[p, q], [b, sC]]) };
+      const { p, q, s: sC } = P.C, pos12 = P.C.pos === '12', b = pos12 ? F(-q * sC).div(F(p)) : F(-p * q).div(F(sC)), n2 = pos12 ? p * p + q * q : q * q + sC * sC;
+      C = { p, q, s: sC, b, a2: F(n2), a: sqrtOf(n2), pos12, Msym: cSym(P.C), Mn: pos12 ? mat([[p, b], [q, sC]]) : mat([[p, q], [b, sC]]) };
       show.push('C = \\frac{1}{a}' + texMat(C.Msym, { cell }));
+    }
+    if (P.C3) {
+      const N = mat(P.C3.N), sym = N.map((r, i) => r.map((x, j) => { const h = P.C3.hide.findIndex((t) => t[0] === i && t[1] === j); return h >= 0 ? 'abc'[h] : x; }));
+      C3 = { k: P.C3.k, N, sym, eqs: orth3Eqs(P.C3), vals: P.C3.hide.map(([r, c]) => N[r][c]) };
+      show.push('C = \\frac{1}{' + C3.k + '}' + texMat(sym, { cell }));
     }
     const one = parts.length === 1;
     parts.forEach((kind, i) => {
@@ -7755,15 +7790,26 @@ Q.kinds['q.invhermorth'] = {
         steps.push('The Hermitian conjugate is the transpose with every entry conjugated, ' + M('B^{*} = \\overline{B}^{\\,T}') + ': the rows of ' + M('B') + ' become the columns, and each ' + M('i') + ' changes sign. ' +
           M('B') + ' is ' + M(dims(B).join('\\times ')) + ', so ' + M('B^{*}') + ' is ' + M(dims(Bs).join('\\times ')) + ':' + D('B^{*} = ' + texMat(Bs)));
         ans.push(D('B^{*} = ' + texMat(Bs)));
+      } else if (kind === 'orth3') {
+        const { k, sym, eqs, vals } = C3, k2 = k * k, sol = LA.solve(eqs.map((e) => e.co), eqs.map((e) => e.k0.neg())), names = ['a', 'b', 'c'];
+        ask.push(head + 'Find the real numbers ' + M('a') + ', ' + M('b') + ' and ' + M('c') + ' that make ' + M('C') + ' an orthogonal matrix (use ' + M('C^{T}C = I') + ').');
+        keys.push({ label: lab, type: 'nums', names, value: vals, traps: [] });
+        steps.push(M('C') + ' is orthogonal when ' + M('C^{T}C = I') + '. With ' + M('C = \\frac{1}{' + k + '}M') + ', ' + M('C^{T}C = \\frac{1}{' + k2 + '}M^{T}M') + ', and the entries of ' + M('M^{T}M') + ' are the dot products of the columns of ' + M('M') + ': ' + M(k2) + ' on the diagonal, ' + M('0') + ' off it. Each row of ' + M('M') + ' holds one unknown, so the three dot products of two different columns are linear in them:<ul>' +
+          eqs.map((e) => '<li>' + M('\\mathbf m_' + (e.i + 1) + '\\cdot\\mathbf m_' + (e.j + 1) + ' = ' + e.lhs + ' = 0') + '</li>').join('') + '</ul>');
+        const N2 = mat(C3.N.map((r) => r.map(Number)));
+        steps.push('Solve them: ' + names.map((x, t) => M(x + ' = ' + tex(vals[t]))).join(', ') + '. Then every column has length ' + M(k) + ': ' + [0, 1, 2].map((j) => M('\\mathbf m_' + (j + 1) + '\\cdot\\mathbf m_' + (j + 1) + ' = ' + N2.map((r) => texP(r[j]) + '^{2}').join(' + ') + ' = ' + k2)).join(', ') + ', so' +
+          D('C = \\frac{1}{' + k + '}' + texMat(N2)) + 'is orthogonal ✓');
+        ans.push('<p>' + names.map((x, t) => M(x + ' = ' + tex(vals[t]))).join(', ') + '</p>');
+        C3.ok = sol.type === 'unique' && sol.x.every((v, t) => v.eq(vals[t])) && eqM(mul(T(N2), N2), scale(F(k2), LA.eye(3)));
       } else {
-        const { p, q, s: sC, b, a2, a } = C, traps = [];
-        const off = texLin([[F(sC), 'b']], F(p * q)), d11 = (p * p) + ' + b^{2}';
+        const { p, q, s: sC, b, a2, a, pos12 } = C, traps = [];
+        const off = pos12 ? texLin([[F(p), 'b']], F(q * sC)) : texLin([[F(sC), 'b']], F(p * q)), d11 = pos12 ? String(p * p + q * q) : (p * p) + ' + b^{2}', d22 = pos12 ? 'b^{2} + ' + (sC * sC) : String(q * q + sC * sC);
         if (!a2.eq(a)) traps.push({ value: [a2, b], msg: 'That is ' + M('a^{2}') + ': ' + M('a') + ' is its square root.' });
         traps.push({ value: [a.neg(), b], msg: 'The question asks for ' + M('a > 0') + '.' });
         ask.push(head + M('C') + ' is orthogonal and ' + M('a > 0') + '. Find the real numbers ' + M('a') + ' and ' + M('b') + ' (use ' + M('C^{T}C = I') + ').');
         keys.push({ label: lab, type: 'nums', names: ['a', 'b'], value: [a, b], traps });
         steps.push(M('C') + ' is orthogonal when ' + M('C^{T}C = I') + '. With ' + M('C = \\frac{1}{a}M') + ':' +
-          D('\\begin{aligned}C^{T}C &= \\frac{1}{a^{2}}' + texMat(T(C.Msym), { cell }) + texMat(C.Msym, { cell }) + ' \\\\ &= \\frac{1}{a^{2}}' + texMat([[d11, off], [off, String(q * q + sC * sC)]], { cell: (x) => x }) + '\\end{aligned}'));
+          D('\\begin{aligned}C^{T}C &= \\frac{1}{a^{2}}' + texMat(T(C.Msym), { cell }) + texMat(C.Msym, { cell }) + ' \\\\ &= \\frac{1}{a^{2}}' + texMat([[d11, off], [off, d22]], { cell: (x) => x }) + '\\end{aligned}'));
         steps.push('The entries off the diagonal must be ' + M('0') + ': ' + M(off + ' = 0') + ', so ' + M('b = ' + tex(b)) + '. The two diagonal entries must equal ' + M('1') + ': ' + M('\\frac{' + tex(a2) + '}{a^{2}} = 1') + ', so ' + M('a^{2} = ' + tex(a2)) + ', and ' + M('a > 0') + ' gives ' + M('a = ' + tex(a)) + '.');
         ans.push('<p>' + M('a = ' + tex(a)) + ', ' + M('b = ' + tex(b)) + '</p>');
       }
@@ -7774,6 +7820,7 @@ Q.kinds['q.invhermorth'] = {
     if (A) { const Ai = LA.inv2(A); checks.push(['A·A⁻¹ = A⁻¹·A = I, and the formula agrees with Gauss–Jordan', LA.isIdentity(mul(A, Ai)) && LA.isIdentity(mul(Ai, A)) && eqM(Ai, inv(A))]); }
     if (B) checks.push(['B* is the conjugate of Bᵀ, and (B*)* = B', eqM(HC(B), conjM(T(B))) && eqM(HC(HC(B)), B)]);
     if (C) checks.push(['With these a and b, CᵀC = I (a² = ' + C.a2 + ')', eqM(mul(T(C.Mn), C.Mn), scale(C.a2, LA.eye(2))) && same(C.a.mul(C.a), C.a2) && C.a.sign() > 0]);
+    if (C3) checks.push(['the three column equations have exactly one solution, the hidden entries, and then MᵀM = k²I', !!C3.ok]);
     return { prompt, keys, answer: ans.join(''), steps, check: X.check(checks) };
   }
 };
@@ -7794,7 +7841,10 @@ Q.kinds['q.linmap'] = {
     const im = [X.apply(A, vec(P)), X.apply(A, vec(Q2)), Sp, X.apply(A, vec([P[0] + Q2[0], P[1] + Q2[1]]))];
     if (im.flat().some((x) => Math.abs(x.toNumber()) > 14)) return null;
     const hide = (like ? like.hide : [['P', R.int(0, 1)], ['Q', R.int(0, 1)]]).map((h, i) => [h[0], h[1], 'ab'[i]]);
-    return { P, Q: Q2, A, hide, Sp: Sp.map((x) => Number(x.n)), parts };
+    const out = { P, Q: Q2, A, hide, Sp: Sp.map((x) => Number(x.n)), parts };
+    if (parts.includes('img')) { const Rp = [R.int(-3, 3), R.nz(-3, 3)]; if (X.apply(A, vec(Rp)).some((x) => Math.abs(x.toNumber()) > 14)) return null; out.Rpt = Rp; }
+    if (parts.includes('rot')) out.deg = R.pick([30, 60, 120, 150, 45, 135]);
+    return out;
   },
   build(p) {
     const A = mat(p.A), P = vec(p.P), Qv = vec(p.Q), Pp = X.apply(A, P), Qp = X.apply(A, Qv), Rv = LA.vadd(P, Qv), Rp = X.apply(A, Rv);
@@ -7826,6 +7876,20 @@ Q.kinds['q.linmap'] = {
           D("M = " + texMat(Mm) + ",\\qquad M' = " + texMat(Mp)) + M('|M| = ' + tex(det(Mm))) + ', so' + D('M^{-1} = ' + X.factored(inv(Mm))));
         steps.push(D("A = M'M^{-1} = " + texMat(A)) + 'Check: ' + M('A') + ' sends ' + M(LA.texTuple(P)) + ' to ' + M(LA.texTuple(Pp)) + ' and ' + M(LA.texTuple(Qv)) + ' to ' + M(LA.texTuple(Qp)) + ' ✓');
         ans.push(D('A = ' + texMat(A)));
+      } else if (kind === 'img') {
+        const Rv2 = vec(p.Rpt), Rimg = X.apply(A, Rv2);
+        ask.push(head + 'Calculate the coordinate of the point ' + M("\\mathrm R'") + ' that the point ' + M(RM(pt('R', Rv2))) + ' moves to by ' + M('f') + '.');
+        keys.push({ label: lab + M("\\mathrm R'"), type: 'vec', value: Rimg });
+        steps.push(M('\\mathrm R') + ' goes to ' + M('A' + LA.texCol(Rv2) + ' = ' + LA.texCol(Rimg)) + ', so ' + M(RM(pt("R'", Rimg))) + '.');
+        ans.push('<p>' + M(RM(pt("R'", Rimg))) + '</p>');
+      } else if (kind === 'rot') {
+        const Rt = X.rot(p.deg), S2 = X.apply(Rt, Sp).map(simp), back = X.apply(X.rot(-p.deg), Sp).map(simp), { cos, sin } = LA.trigExact(p.deg), t4 = [];
+        if (!sameV(back, S2)) t4.push({ value: back, msg: 'That turns clockwise: counter-clockwise uses ' + M('\\begin{pmatrix}\\cos\\theta&-\\sin\\theta\\\\\\sin\\theta&\\cos\\theta\\end{pmatrix}') + '.' });
+        ask.push(head + 'Calculate the coordinate of the point ' + M("\\mathrm T''") + ' that ' + M(RM(pt("S'", Sp))) + ' moves to by a rotation of ' + M(p.deg + '^{\\circ}') + ' counter-clockwise about the origin.');
+        keys.push({ label: lab + M("\\mathrm T''"), type: 'vec', value: S2, traps: t4 });
+        steps.push('The rotation through ' + M('\\theta = ' + p.deg + '^{\\circ}') + ' counter-clockwise is ' + M('\\begin{pmatrix}\\cos\\theta&-\\sin\\theta\\\\\\sin\\theta&\\cos\\theta\\end{pmatrix}') + ', with ' + M('\\cos\\theta = ' + tex(cos)) + ' and ' + M('\\sin\\theta = ' + tex(sin)) + ':' +
+          D("\\begin{aligned}&" + texMat(Rt) + LA.texCol(Sp) + ' \\\\ &= ' + LA.texCol(S2) + '\\end{aligned}') + 'Check: a rotation keeps length, ' + M('\\|' + LA.texTuple(S2) + '\\|^{2} = ' + tex(simp(LA.norm2(S2))) + ' = ' + tex(LA.norm2(Sp))) + ' ✓');
+        ans.push('<p>' + M("\\mathrm T''" + LA.texTuple(S2)) + '</p>');
       } else {
         const traps = [];
         const fS = X.apply(A, Sp);
@@ -7848,22 +7912,40 @@ Q.kinds['q.linmap'] = {
 
 /* Quiz 12 [3]: the unknowns that make a 3×3 matrix Hermitian, in the two cases a = 0 and a ≠ 0. The matrix is
    ( a−p, b+ci, kai ; d−abi, qc+ei, ad+bi ; ci, b+m−di, c+rd ): Hermitian when e = 0, d = b, c = ab, c = −ka and ad = b + m. */
-const hEntries = ({ p, q, k, m, r }) => [
+const hEntries = ({ t, p, q, k, m, r }) => (t === 'C' ? [
+  [texLin([[1, 'a']], F(-p)), 'b - (c' + texTerm(F(-m), '', false) + ')i', texTerm(F(k), 'ai', true)],
+  ['ac + bi', texLin([[1, 'c']], F(-q)), 'b' + texTerm(F(m), '', false) + ' + di'],
+  ['-di', 'c - abi', 'd - ei']]
+  : t === 'B' ? [
+  [texLin([[1, 'a']], F(-p)), 'b + ci', 'ad + bi'],
+  ['d - abi', texTerm(F(q), 'c', true) + ' + ei', texTerm(F(k), 'ai', true)],
+  ['b' + texTerm(F(m), '', false) + ' - di', 'ci', 'b' + (r > 0 ? ' + c' : ' - c')]]
+  : [
   [texLin([[1, 'a']], F(-p)), 'b + ci', texTerm(F(k), 'ai', true)],
   ['d - abi', texTerm(F(q), 'c', true) + ' + ei', 'ad + bi'],
-  ['ci', 'b' + texTerm(F(m), '', false) + ' - di', 'c' + (r > 0 ? ' + d' : ' - d')]];
-const hMatrix = ({ p, q, k, m, r }, a, b, c, d, e) => [
+  ['ci', 'b' + texTerm(F(m), '', false) + ' - di', 'c' + (r > 0 ? ' + d' : ' - d')]]);
+const hMatrix = ({ t, p, q, k, m, r }, a, b, c, d, e) => (t === 'C' ? [
+  [simp(a.sub(F(p))), simp(new Cx(b, c.sub(F(m)).neg())), simp(new Cx(F0, F(k).mul(a)))],
+  [simp(new Cx(a.mul(c), b)), simp(c.sub(F(q))), simp(new Cx(b.add(F(m)), d))],
+  [simp(new Cx(F0, d.neg())), simp(new Cx(c, a.mul(b).neg())), simp(new Cx(d, e.neg()))]]
+  : t === 'B' ? [
+  [simp(a.sub(F(p))), simp(new Cx(b, c)), simp(new Cx(a.mul(d), b))],
+  [simp(new Cx(d, a.mul(b).neg())), simp(new Cx(F(q).mul(c), e)), simp(new Cx(F0, F(k).mul(a)))],
+  [simp(new Cx(b.add(F(m)), d.neg())), simp(new Cx(F0, c)), simp(b.add(F(r).mul(c)))]]
+  : [
   [simp(a.sub(F(p))), simp(new Cx(b, c)), simp(new Cx(F0, F(k).mul(a)))],
   [simp(new Cx(d, a.mul(b).neg())), simp(new Cx(F(q).mul(c), e)), simp(new Cx(a.mul(d), b))],
-  [simp(new Cx(F0, c)), simp(new Cx(b.add(F(m)), d.neg())), simp(c.add(F(r).mul(d)))]];
+  [simp(new Cx(F0, c)), simp(new Cx(b.add(F(m)), d.neg())), simp(c.add(F(r).mul(d)))]]);
 Q.kinds['q.hermparams'] = {
   module: 'm2', label: 'Unknowns that make a matrix Hermitian',
   make(R, like) {
-    const k = R.pick([1, -1, 2, -2, 3, -3, 4]), m = R.pick([1, -1, 2, -2, 3, -3]);
-    if (m === k) return null;
-    return { p: R.pick([1, -1, 2, -2, 3]), q: R.pick([2, 3, -1]), k, m, r: like && like.r ? like.r : R.pick([1, -1]) };
+    const t = like && like.t ? like.t : 'A', k = R.pick([1, -1, 2, -2, 3, -3, 4]), m = R.pick([1, -1, 2, -2, 3, -3]);
+    if (m === k || (t === 'C' && (k + m === 0 || k === 0))) return null;
+    if (t === 'C') { const P = { t, p: R.pick([1, -1, 2, -2, 3]), q: R.pick([2, 3, -1, 1]), k, m }; return k === -2 && m === 1 && P.p === -2 && P.q === 3 ? null : P; } // never an earlier sheet's own
+    return Object.assign({ p: R.pick([1, -1, 2, -2, 3]), q: R.pick([2, 3, -1]), k, m, r: like && like.r ? like.r : R.pick([1, -1]) }, t === 'B' ? { t } : {});
   },
   build(P) {
+    if (P.t === 'C') return hermC(P);
     const { k, m } = P, E = hEntries(P);
     const z = [F0, F(-m), F0, F(-m), F0], a2 = F(k - m).div(F(k)), w = [a2, F(-k), F(m - k), F(-k), F0];
     const cv = (k2, v) => '\\overline{' + k2 + '}', c12 = M('d - abi = \\overline{b + ci} = b - ci'), kai = texTerm(F(k), 'ai', true), nkai = texTerm(F(-k), 'ai', true);
@@ -7877,8 +7959,11 @@ Q.kinds['q.hermparams'] = {
       M('H') + ' is Hermitian when ' + M('H^{*} = H') + ': the diagonal entries are real, and each entry below the diagonal is the conjugate of its mirror image above it.<ul>' +
         '<li>' + M('(2,2)') + ': ' + M(E[1][1]) + ' is real, so ' + M('e = 0') + '</li>' +
         '<li>' + M('(1,2)') + ' and ' + M('(2,1)') + ': ' + c12 + ', so ' + M('d = b') + ' and ' + M('ab = c') + '</li>' +
-        '<li>' + M('(1,3)') + ' and ' + M('(3,1)') + ': ' + M('ci = ' + cv(kai) + ' = ' + nkai) + ', so ' + M('c = ' + texTerm(F(-k), 'a', true)) + '</li>' +
-        '<li>' + M('(2,3)') + ' and ' + M('(3,2)') + ': ' + M(E[2][1] + ' = \\overline{ad + bi} = ad - bi') + ', so ' + M('b' + texTerm(F(m), '', false) + ' = ad') + ' and ' + M('d = b') + '</li></ul>',
+        (P.t === 'B'
+          ? '<li>' + M('(1,3)') + ' and ' + M('(3,1)') + ': ' + M(E[2][0] + ' = \\overline{ad + bi} = ad - bi') + ', so ' + M('b' + texTerm(F(m), '', false) + ' = ad') + ' and ' + M('d = b') + '</li>' +
+            '<li>' + M('(2,3)') + ' and ' + M('(3,2)') + ': ' + M('ci = ' + cv(kai) + ' = ' + nkai) + ', so ' + M('c = ' + texTerm(F(-k), 'a', true)) + '</li></ul>'
+          : '<li>' + M('(1,3)') + ' and ' + M('(3,1)') + ': ' + M('ci = ' + cv(kai) + ' = ' + nkai) + ', so ' + M('c = ' + texTerm(F(-k), 'a', true)) + '</li>' +
+            '<li>' + M('(2,3)') + ' and ' + M('(3,2)') + ': ' + M(E[2][1] + ' = \\overline{ad + bi} = ad - bi') + ', so ' + M('b' + texTerm(F(m), '', false) + ' = ad') + ' and ' + M('d = b') + '</li></ul>'),
       'When ' + M('a = 0') + ': ' + M('c = ' + texTerm(F(-k), 'a', true) + ' = 0') + ' (and ' + M('c = ab = 0') + ' agrees), and ' + M('b' + texTerm(F(m), '', false) + ' = ad = 0') + ' gives ' + M('b = ' + tex(F(-m))) + ', so ' + M('d = ' + tex(F(-m))) + '. So ' + list(z.slice(1), ['b', 'c', 'd', 'e']) + '.',
       'When ' + M('a \\ne 0') + ': ' + M('ab = c = ' + texTerm(F(-k), 'a', true)) + ', and dividing by ' + M('a') + ' gives ' + M('b = ' + tex(F(-k))) + ', so ' + M('d = ' + tex(F(-k))) + '. Then ' + M('b' + texTerm(F(m), '', false) + ' = ad') + ' reads ' + M(tex(F(m - k)) + ' = ' + texTerm(F(-k), 'a', true)) + ', so ' + M('a = ' + tex(a2)) + ', and ' + M('c = ' + tex(F(m - k))) + '. So ' + list(w, ['a', 'b', 'c', 'd', 'e']) + '.',
       'Check: with these values' + D('H = ' + texMat(hMatrix(P, ...w))) + 'The diagonal is real, and every entry below it is the conjugate of the entry mirrored above it.'
@@ -7897,6 +7982,35 @@ Q.kinds['q.hermparams'] = {
     return { prompt, keys, answer, steps, check };
   }
 };
+
+/* Layout 'C': ( a−p, b−(c−m)i, kai ; ac+bi, c−q, b+m+di ; −di, c−abi, d−ei ) is Hermitian when e = 0, ac = b, c = b + m,
+   d = ka and ab = d: a = 0 gives b = 0, c = m, d = 0; a ≠ 0 gives b = k, c = k + m, a = k/(k + m), d = k²/(k + m). */
+function hermC(P) {
+  const { k, m } = P, E = hEntries(P), kk = F(k), mm = F(m);
+  const z = [F0, F0, mm, F0, F0], a2 = kk.div(kk.add(mm)), w = [a2, kk, kk.add(mm), kk.mul(a2), F0];
+  const list = (v, n) => n.map((x, i) => M(x + ' = ' + tex(v[i]))).join(', ');
+  const prompt = '<p>A Hermitian matrix ' + M('H') + ' is given by</p>' + D('H = ' + texMat(E, { cell: (x) => x })) + '<p>Find the sets of real numbers ' + M('a') + ', ' + M('b') + ', ' + M('c') + ', ' + M('d') + ' and ' + M('e') + ' (there are two).</p>';
+  const keys = [
+    { label: 'The set with ' + M('a = 0') + ': ' + M('b, c, d, e'), type: 'nums', names: ['b', 'c', 'd', 'e'], value: z.slice(1) },
+    { label: 'The set with ' + M('a \\ne 0') + ': ' + M('a, b, c, d, e'), type: 'nums', names: ['a', 'b', 'c', 'd', 'e'], value: w }];
+  const steps = [
+    M('H') + ' is Hermitian when ' + M('H^{*} = H') + ': the diagonal entries are real, and each entry below the diagonal is the conjugate of its mirror image above it.<ul>' +
+      '<li>' + M('(3,3)') + ': ' + M('d - ei') + ' is real, so ' + M('e = 0') + '</li>' +
+      '<li>' + M('(1,2)') + ' and ' + M('(2,1)') + ': ' + M('ac + bi = \\overline{' + E[0][1] + '} = b + (c' + texTerm(F(-m), '', false) + ')i') + ', so ' + M('ac = b') + ' and ' + M('b = c' + texTerm(F(-m), '', false)) + '</li>' +
+      '<li>' + M('(1,3)') + ' and ' + M('(3,1)') + ': ' + M('-di = \\overline{' + E[0][2] + '} = ' + texTerm(F(-k), 'ai', true)) + ', so ' + M('d = ' + texTerm(kk, 'a', true)) + '</li>' +
+      '<li>' + M('(2,3)') + ' and ' + M('(3,2)') + ': ' + M('c - abi = \\overline{' + E[1][2] + '} = b' + texTerm(mm, '', false) + ' - di') + ', so ' + M('c = b' + texTerm(mm, '', false)) + ' and ' + M('ab = d') + '</li></ul>',
+    'If ' + M('a = 0') + ': ' + M('b = ac = 0') + ', ' + M('c = b' + texTerm(mm, '', false) + ' = ' + tex(mm)) + ' and ' + M('d = ' + texTerm(kk, 'a', true) + ' = 0') + '. One set is ' + M('a = 0') + ', ' + list(z.slice(1), ['b', 'c', 'd', 'e']) + '.',
+    'If ' + M('a \\ne 0') + ': ' + M('ab = d = ' + texTerm(kk, 'a', true)) + ', and dividing by ' + M('a') + ' gives ' + M('b = ' + tex(kk)) + ', so ' + M('c = ' + tex(kk.add(mm))) + '. Then ' + M('ac = b') + ' gives ' + M('a = ' + tex(a2)) + ', and ' + M('d = ' + tex(w[3])) + '. The other set is ' + list(w, ['a', 'b', 'c', 'd', 'e']) + '.',
+    'Check: with the second set' + D('H = ' + texMat(hMatrix(P, ...w))) + 'The diagonal is real, and every entry below it is the conjugate of the entry mirrored above it.'
+  ];
+  let only = true;
+  const grid = [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((x) => F(x));
+  for (const a of [F0, a2, F(1), F(-1), F(2)]) for (const b of grid) for (const c of grid) for (const d of grid) {
+    if (isHermitian(hMatrix(P, a, b, c, d, F0)) && !((a.isZero() && b.isZero() && c.eq(mm) && d.isZero()) || (a.eq(a2) && b.eq(w[1]) && c.eq(w[2]) && d.eq(w[3])))) only = false;
+  }
+  const check = X.check([['Both sets make H Hermitian', isHermitian(hMatrix(P, ...z)) && isHermitian(hMatrix(P, ...w))], ['a ≠ 0 in the second set', !a2.isZero()], ['A search over small values finds no other set', only]]);
+  return { prompt, keys, answer: '<p>' + M('a = 0') + ', ' + list(z.slice(1), ['b', 'c', 'd', 'e']) + '; and ' + list(w, ['a', 'b', 'c', 'd', 'e']) + '</p>', steps, check };
+}
 
 /* ===================================================================
    Quizzes 13 and 14: determinants (of a product, by expansion, by row
@@ -8782,15 +8896,216 @@ const PROOFS = {
     test(R) { const A = regM(R, 2); if (!A) return false; let P = A, Pi = inv(A); for (let n = 2; n <= 4; n++) { P = mul(P, A); Pi = mul(Pi, inv(A)); if (!eqM(inv(P), Pi)) return false; } return true; } }
 };
 Q.proofs = PROOFS;
+/* Proofs about determinants (`pool` 'det'; the proofs above are 'inv'): a sheet's own pool is drawn for a new quiz like it.
+   hermDet is an earlier sheet's own question (the definition of a Hermitian matrix, and why its determinant is real), in
+   two parts, so it has two keys; it is never drawn for a new quiz. */
+const cxR = (R) => simp(new Cx(F(R.int(-3, 3)), F(R.int(-3, 3))));
+Object.assign(PROOFS, {
+  hermDet: { sheet: true, pool: 'det', claim: '\\det A\\in\\mathbb R',
+    keys: [['(1) the definition', 'A^*=A'], ['(2) the proof', '|A^*|=\\overline{|A|}']],
+    prompt: 'A matrix ' + M('A') + ' is Hermitian. (1) State the definition of a Hermitian matrix as an equation in ' + M('A') + '. (2) Prove that ' + M('\\det A') + ' is a real number.',
+    answer: '<p>(1) ' + M('A^{*} = A') + ', where ' + M('A^{*}') + ' is ' + M('A') + ' transposed with every entry conjugated.</p><p>(2) ' + M('\\det A^{*} = \\overline{\\det A}') + ', and ' + M('A^{*} = A') + ', so ' + M('\\det A') + ' is its own conjugate: real.</p>',
+    steps: ['Hermitian means ' + M('A^{*} = A') + ': transposing ' + M('A') + ' and conjugating every entry gives ' + M('A') + ' back, so ' + M('a_{ji} = \\overline{a_{ij}}') + ' for every ' + M('i') + ' and ' + M('j') + ' (and the diagonal is real).',
+      M('\\det A') + ' is a sum of products of entries with signs ' + M('\\pm1') + ', so conjugating every entry conjugates the sum: ' + M('\\det\\overline{A} = \\overline{\\det A}') + '. A transpose has the same determinant, so ' + M('\\det A^{*} = \\det\\overline{A}^{T} = \\overline{\\det A}') + '.',
+      'With ' + M('A^{*} = A') + ' that reads ' + M('\\det A = \\overline{\\det A}') + ': writing ' + M('\\det A = x + yi') + ', ' + M('x + yi = x - yi') + ' forces ' + M('y = 0') + '.'],
+    test(R) { const B = [[cxR(R), cxR(R), cxR(R)], [cxR(R), cxR(R), cxR(R)], [cxR(R), cxR(R), cxR(R)]], H = add(B, HC(B)), d = simp(det(H)); return isHermitian(H) && (!(d instanceof Cx) || d.im.isZero()) && eqM([[simp(det(HC(B)))]], [[simp(det(B).conj())]]); } },
+  detUnit: { pool: 'det', claim: '|\\det U|=1',
+    prompt: 'A unitary matrix ' + M('U') + ' has ' + M('U^{*}U = I') + '. Show that ' + M('|\\det U| = 1') + '.',
+    after: ': a unitary matrix has a determinant of absolute value 1.',
+    steps: ['Take determinants: ' + M('\\det(U^{*}U) = \\det U^{*}\\,\\det U = \\det I = 1') + '.', 'Conjugating every entry conjugates the determinant and a transpose keeps it, so ' + M('\\det U^{*} = \\overline{\\det U}') + '. Then ' + M('\\overline{\\det U}\\,\\det U = |\\det U|^{2} = 1') + ', so ' + M('|\\det U| = 1') + '.'],
+    test(R) { const [a, b, k] = R.pick([[[1, 2], [2, 0], 3], [[2, 1], [2, 4], 5], [[3, 4], [0, 0], 5], [[1, 1], [1, 1], 2]]), A = new Cx(F(a[0]), F(a[1])), B = new Cx(F(b[0]), F(b[1]));
+      const U = [[A, B.conj().mul(F(-1))], [B, A.conj()]].map((r) => r.map((x) => simp(x.div(F(k))))), d = det(U), dd = d instanceof Cx ? d.mul(d.conj()) : d.mul(d);
+      return isIdentity(mul(HC(U), U)) && simp(dd).eq(F1); } },
+  detSkew: { pool: 'det', claim: '\\det A=0',
+    prompt: 'A real alternating matrix ' + M('A') + ' has ' + M('A^{T} = -A') + '. Show that ' + M('\\det A = 0') + ' when its size ' + M('n') + ' is odd.',
+    after: ' for an alternating matrix of odd size.',
+    steps: ['A transpose keeps the determinant, and ' + M('-A') + ' takes ' + M('-1') + ' out of each of the ' + M('n') + ' rows: ' + M('\\det A = \\det A^{T} = \\det(-A) = (-1)^{n}\\det A') + '.', 'For odd ' + M('n') + ', ' + M('(-1)^{n} = -1') + ', so ' + M('\\det A = -\\det A') + ', that is ' + M('2\\det A = 0') + ': ' + M('\\det A = 0') + '.'],
+    test(R) { const u = () => F(R.int(-4, 4)), [p, q, r] = [u(), u(), u()]; return det([[F0, p, q], [p.neg(), F0, r], [q.neg(), r.neg(), F0]]).isZero(); } },
+  detAdj: { pool: 'det', claim: '\\det(\\operatorname{adj}A)=(\\det A)^{n-1}',
+    prompt: 'For a regular ' + M('n\\times n') + ' matrix ' + M('A') + ', the adjugate (the transposed matrix of cofactors) has ' + M('A\\operatorname{adj}A = (\\det A)I') + '. Show that ' + M('\\det(\\operatorname{adj}A) = (\\det A)^{n-1}') + '.',
+    after: ' for a regular ' + M('n\\times n') + ' matrix.',
+    steps: ['Take determinants of ' + M('A\\operatorname{adj}A = (\\det A)I') + '. A number ' + M('c') + ' times ' + M('I') + ' has ' + M('\\det(cI) = c^{n}') + ':' + D('\\det A\\;\\det(\\operatorname{adj}A) = (\\det A)^{n}'), M('A') + ' is regular, so ' + M('\\det A \\ne 0') + ': divide by it, ' + M('\\det(\\operatorname{adj}A) = (\\det A)^{n-1}') + '.'],
+    test(R) { const A = regM(R, 3); return !!A && det(adj(A)).eq(det(A).mul(det(A))); } },
+  detNil: { pool: 'det', claim: '\\det A=0',
+    prompt: 'A square matrix ' + M('A') + ' has ' + M('A^{k} = O') + ' for some whole number ' + M('k \\ge 1') + '. Show that ' + M('\\det A = 0') + ', so ' + M('A') + ' has no inverse.',
+    after: ': such a matrix is never regular.',
+    steps: ['The determinant of a product is the product of the determinants, so ' + M('\\det(A^{k}) = (\\det A)^{k}') + '.', 'And ' + M('\\det(A^{k}) = \\det O = 0') + ', so ' + M('(\\det A)^{k} = 0') + ', which only ' + M('\\det A = 0') + ' gives.'],
+    test(R) { const u = () => F(R.int(-4, 4)), S = [[F0, u(), u()], [F0, F0, u()], [F0, F0, F0]], P = regM(R, 3); if (!P) return false; const N = mul(mul(P, S), inv(P)); return isZeroM(mul(mul(N, N), N)) && det(N).isZero(); } }
+});
+for (const k of Object.keys(PROOFS)) if (!PROOFS[k].pool) PROOFS[k].pool = 'inv';
+
+/* AY2024 Quiz 12 [1]: the determinant and the inverse of a block diagonal matrix, its blocks 1 × 1 or 2 × 2 (`sizes`) */
+const blockDiag = (bl) => {
+  const n = bl.reduce((s, b) => s + b.length, 0), A = Array.from({ length: n }, () => Array.from({ length: n }, () => F0));
+  let o = 0;
+  for (const b of bl) { b.forEach((r, i) => r.forEach((x, j) => { A[o + i][o + j] = x; })); o += b.length; }
+  return A;
+};
+Q.kinds['q.blockinv'] = {
+  module: 'm3', label: 'A block diagonal matrix: its determinant and inverse',
+  make(R, like) {
+    const sizes = like && like.sizes ? like.sizes.slice() : R.pick([[1, 2, 1, 2], [2, 1, 2], [2, 2, 1], [1, 2, 2]]), blocks = [];
+    for (const s of sizes) {
+      if (s === 1) { blocks.push([[R.pick([2, 3, 4, 5, 6, -2, -3, 8])]]); continue; }
+      let B = null;
+      for (let t = 0; t < 40 && !B; t++) { const C = X.randDetMatrix(R, 2, R.pick([1, -1]), 7); if (C && !LA.isUpper(C) && !LA.isLower(C) && !C.flat().some((x) => x.isZero())) B = C; }
+      if (!B) return null;
+      blocks.push(ints(B));
+    }
+    return JSON.stringify(blocks) === '[[[2]],[[1,3],[1,4]],[[6]],[[2,3],[5,7]]]' ? null : { blocks }; // never an earlier sheet's own
+  },
+  build(P) {
+    const bl = P.blocks.map((b) => mat(b)), A = blockDiag(bl), bd = bl.map((b) => det(b)), d = bd.reduce((s, x) => s.mul(x), F1);
+    const Ai = blockDiag(bl.map((b) => inv(b))), dg = A.map((r, i) => r[i]).reduce((s, x) => s.mul(x), F1), traps = [];
+    trapN(traps, dg, d, 'That is the product of the diagonal entries, but the ' + M('2\\times2') + ' blocks aren’t triangular: take each block’s determinant.');
+    const show = (B) => (B.length === 1 ? texP(B[0][0]) : texDet(B)), twos = bl.filter((B) => B.length === 2);
+    return {
+      prompt: '<p>Calculate the determinant ' + M('|A|') + ' and the inverse matrix ' + M('A^{-1}') + ' of</p>' + D('A = ' + texMat(A)),
+      keys: [{ label: M('|A|'), type: 'num', value: d, traps }, { label: M('A^{-1}'), type: 'mat', value: Ai, fixed: true }],
+      answer: '<p>' + M('|A| = ' + tex(d)) + '</p>' + D('A^{-1} = ' + texMat(Ai)),
+      steps: [
+        M('A') + ' is block diagonal: blocks of sizes ' + bl.map((B) => B.length).join(', ') + ' sit along its diagonal, and every entry outside them is ' + M('0') + '. Its determinant is the product of the blocks’ determinants:' + D('|A| = ' + bl.map(show).join('\\cdot ') + ' = ' + bd.map(texP).join('\\cdot ') + ' = ' + tex(d)),
+        'Its inverse is block diagonal too, with each block replaced by its inverse: multiplying block by block then gives ' + M('I') + '. A ' + M('1\\times1') + ' block ' + M('(c)') + ' becomes ' + M('\\left(\\frac{1}{c}\\right)') + ', and the ' + M('2\\times2') + ' ones:' +
+          twos.map((B) => D(texMat(B) + '^{-1} = ' + X.factored(inv(B)))).join('') + D('A^{-1} = ' + texMat(Ai))
+      ],
+      check: X.check([['A·A⁻¹ = I, and |A| is both the product of the blocks’ determinants and the determinant of A', isIdentity(mul(A, Ai)) && isIdentity(mul(Ai, A)) && d.eq(det(A))]])
+    };
+  }
+};
+
+/* AY2024 Quiz 12 [2]: a 3 × 3 Vandermonde matrix with x₁ given, x₁ < x₂ < x₃ and |V₃| given, for two values of x₂ */
+const vMat = (x1, x2, x3) => mat([[1, x1, x1 * x1], [1, x2, x2 * x2], [1, x3, x3 * x3]]);
+const vX3 = (x1, x2, d) => { for (let x3 = x2 + 1; x3 <= x2 + 60; x3++) if ((x2 - x1) * (x3 - x1) * (x3 - x2) === d) return x3; return null; };
+const VSYM = '\\begin{pmatrix} 1 & x_1 & x_1^{2} \\\\ 1 & x_2 & x_2^{2} \\\\ 1 & x_3 & x_3^{2} \\end{pmatrix}';
+Q.kinds['q.vander'] = {
+  module: 'm5', label: 'A Vandermonde matrix from its determinant',
+  make(R) {
+    const x1 = R.int(-3, 3), by = {};
+    for (let x2 = x1 + 1; x2 <= x1 + 6; x2++) for (let x3 = x2 + 1; x3 <= x1 + 12; x3++) { const d = (x2 - x1) * (x3 - x1) * (x3 - x2); (by[d] = by[d] || new Set()).add(x2); }
+    const ds = Object.keys(by).map(Number).filter((d) => by[d].size >= 2 && d <= 240 && !(x1 === 2 && d === 30)); // never an earlier sheet's own
+    if (!ds.length) return null;
+    const d = R.pick(ds), x2s = R.shuffle([...by[d]]).slice(0, 2).sort((a, b) => a - b);
+    return { x1, d, x2s };
+  },
+  build(P) {
+    const { x1, d, x2s } = P, x3s = x2s.map((x2) => vX3(x1, x2, d)), Vs = x2s.map((x2, i) => vMat(x1, x2, x3s[i])), x = 'x_3';
+    const quad = (x2, i) => {
+      const q = d / (x2 - x1), r2 = x1 + x2 - x3s[i];
+      return D('\\begin{aligned}(' + tex(F(x2 - x1)) + ')(' + x + texTerm(F(-x1), '', false) + ')(' + x + texTerm(F(-x2), '', false) + ') &= ' + d + ' \\\\ ' +
+        texLin([[1, x + '^{2}'], [-(x1 + x2), x]], F(x1 * x2 - q)) + ' &= 0 \\\\ (' + x + texTerm(F(-x3s[i]), '', false) + ')(' + x + texTerm(F(-r2), '', false) + ') &= 0\\end{aligned}') +
+        M(x + ' > x_2 = ' + x2) + ', so ' + M(x + ' = ' + x3s[i]) + ' (the other root, ' + M(String(r2)) + ', is below ' + M('x_1') + '):' + D('V_3 = ' + texMat(Vs[i]));
+    };
+    return {
+      prompt: '<p>The ' + M('3\\times 3') + ' Vandermonde matrix is ' + M('V_3 = ' + VSYM) + '. Let ' + M('x_1 = ' + x1) + ', ' + M('x_1 < x_2 < x_3') + ' and ' + M('|V_3| = ' + d) + '.</p>' +
+        x2s.map((x2, i) => part(i + 1, 'Find ' + M('V_3') + ' when ' + M('x_2 = ' + x2) + '.')).join(''),
+      keys: Vs.map((V, i) => ({ label: '(' + (i + 1) + ') ' + M('V_3'), type: 'mat', value: V, fixed: true })),
+      answer: Vs.map((V, i) => '<p>(' + (i + 1) + ') ' + M('V_3 = ' + texMat(V)) + ' (' + M('x_3 = ' + x3s[i]) + ')</p>').join(''),
+      steps: ['A Vandermonde determinant is the product of the differences, each later ' + M('x') + ' minus an earlier one: ' + M('|V_3| = (x_2 - x_1)(x_3 - x_1)(x_3 - x_2)') + '. (Subtract row 1 from rows 2 and 3, take out ' + M('x_2 - x_1') + ' and ' + M('x_3 - x_1') + ', and the ' + M('2\\times2') + ' left is ' + M('x_3 - x_2') + '.)']
+        .concat(x2s.map((x2, i) => '<strong>(' + (i + 1) + ')</strong> With ' + M('x_2 = ' + x2) + ':' + quad(x2, i))),
+      check: X.check([['each V₃ has determinant d, with x₁ < x₂ < x₃, and the formula agrees', Vs.every((V, i) => det(V).eq(F(d)) && x1 < x2s[i] && x2s[i] < x3s[i] && (x2s[i] - x1) * (x3s[i] - x1) * (x3s[i] - x2s[i]) === d)]])
+    };
+  }
+};
+
+/* AY2024 Quiz 12 [3] and [5]: an LU decomposition (`form` 'lu': L with 1s on its diagonal, U upper), or an LDU one and
+   the inverse from it (`form` 'ldu': A⁻¹ = U⁻¹D⁻¹L⁻¹; `sym` for a symmetric A, where U = Lᵀ) */
+Q.kinds['q.lu'] = {
+  module: 'm7', label: 'LU and LDU decompositions, and an inverse from them',
+  make(R, like) {
+    const form = like && like.form ? like.form : R.pick(['lu', 'ldu']), sym = form === 'ldu' && (!like || like.sym !== false);
+    for (let t = 0; t < 120; t++) {
+      const l = () => F(R.int(-3, 3)), L = [[F1, F0, F0], [l(), F1, F0], [l(), l(), F1]];
+      let A;
+      if (form === 'lu') A = mul(L, [[F(R.pick([1, -1, 2])), l(), l()], [F0, F(R.pick([1, -1, 2, -2, 3])), l()], [F0, F0, F(R.pick([1, -1, 2, -3, 3]))]]);
+      else {
+        const Dm = [[F(R.pick([1, 2, -1, 3])), F0, F0], [F0, F(R.pick([1, -1, 2])), F0], [F0, F0, F(R.pick([1, -1, 2, -2]))]];
+        A = mul(mul(L, Dm), sym ? T(L) : [[F1, l(), l()], [F0, F1, l()], [F0, F0, F1]]);
+      }
+      if (LA.maxAbs(A) > 14 || A.flat().filter((x) => x.isZero()).length > 2 || LA.isLower(A) || LA.isUpper(A)) continue;
+      if (form === 'ldu' && LA.maxAbs(inv(A)) > 40) continue;
+      const out = { form, A: ints(A) };
+      const own = JSON.stringify(out.A);
+      if (own === '[[1,3,-1],[-3,-7,-1],[2,0,7]]' || own === '[[2,-4,-2],[-4,9,7],[-2,7,10]]') continue; // never an earlier sheet's own
+      return out;
+    }
+    return null;
+  },
+  build(P) {
+    const A = mat(P.A), r = LA.ldu(A), n = A.length, Lm = r.L, Dm = r.D, Um = r.U, Up = r.Up;
+    const elim = 'Eliminate below the diagonal with "row ' + M('i') + ' minus ' + M('l_{ij}') + ' times row ' + M('j') + '" only, and keep each multiplier ' + M('l_{ij}') + ': they are the entries of ' + M('L') + ' below its diagonal of ' + M('1') + 's.' +
+      '<ol class="list-none pl-0 m-0">' + r.steps.map((st) => '<li class="my-1.5"><p class="m-0">' + M(st.ops.join(',\\ \\ ')) + '</p>' + D(texMat(st.M)) + '</li>').join('') + '</ol>';
+    const okLU = r.ok && eqM(mul(Lm, Up), A) && LA.isLower(Lm) && LA.isUpper(Up) && Lm.every((row, i) => row[i].eq(F1));
+    if (P.form === 'lu') {
+      return {
+        prompt: '<p>Find the LU decomposition ' + M('A = LU') + ' of the matrix below, with every diagonal entry of ' + M('L') + ' equal to ' + M('1') + '.</p>' + D('A = ' + texMat(A)),
+        keys: [{ label: M('L'), type: 'mat', value: Lm, fixed: true }, { label: M('U'), type: 'mat', value: Up, fixed: true }],
+        answer: D('L = ' + texMat(Lm) + ',\\qquad U = ' + texMat(Up)),
+        steps: [elim, 'The last matrix is ' + M('U') + ', and the multipliers fill ' + M('L') + ':' + D('L = ' + texMat(Lm) + ',\\qquad U = ' + texMat(Up)) + 'Check: ' + M('LU = ' + texMat(mul(Lm, Up))) + ' = ' + M('A') + ' ✓'],
+        check: X.check([['LU = A, L lower with 1s on its diagonal, U upper', okLU]])
+      };
+    }
+    const Li = inv(Lm), Ui = inv(Um), Di = Dm.map((row, i) => row.map((x, j) => (i === j ? x.inv() : F0))), Ai = mul(mul(Ui, Di), Li), sym = LA.isSymmetric(A);
+    return {
+      prompt: '<p>A ' + M('3\\times3') + ' matrix is given by</p>' + D('A = ' + texMat(A)) + part(1, 'Find the LDU decomposition ' + M('A = LDU') + ', with every diagonal entry of ' + M('L') + ' and ' + M('U') + ' equal to ' + M('1') + '.') +
+        part(2, 'Find ' + M('A^{-1}') + ' as a product of ' + M('L^{-1}') + ', ' + M('U^{-1}') + ' and ' + M('D^{-1}') + '.'),
+      keys: [{ label: '(1) ' + M('L'), type: 'mat', value: Lm, fixed: true }, { label: '(1) ' + M('D'), type: 'mat', value: Dm, fixed: true }, { label: '(1) ' + M('U'), type: 'mat', value: Um, fixed: true },
+        { label: '(2) ' + M('A^{-1}'), type: 'mat', value: Ai, fixed: true }],
+      answer: '<p>(1)</p>' + D('L = ' + texMat(Lm) + ',\\quad D = ' + texMat(Dm) + ',\\quad U = ' + texMat(Um)) + '<p>(2)</p>' + D('A^{-1} = ' + texMat(Ai)),
+      steps: [elim,
+        'The pivots go into ' + M('D') + ', and dividing each row of the last matrix by its pivot gives ' + M('U') + ':' + D('L = ' + texMat(Lm) + ',\\quad D = ' + texMat(Dm) + ',\\quad U = ' + texMat(Um)) + (sym ? M('A') + ' is symmetric, so ' + M('U = L^{T}') + '.' : ''),
+        M('A = LDU') + ' gives ' + M('A^{-1} = U^{-1}D^{-1}L^{-1}') + ', the order reversed:' + D('L^{-1} = ' + texMat(Li) + ',\\quad U^{-1} = ' + texMat(Ui) + ',\\quad D^{-1} = ' + texMat(Di)),
+        'Multiply:' + D('A^{-1} = U^{-1}D^{-1}L^{-1} = ' + texMat(Ai)) + 'Check: ' + M('AA^{-1} = I') + ', and ' + M('|A|') + ' is the product of the pivots, ' + M(tex(det(A))) + '.'],
+      check: X.check([['LDU = A with L and U unit triangular; A⁻¹ from them is the inverse', r.ok && eqM(mul(mul(Lm, Dm), Um), A) && Lm.every((row, i) => row[i].eq(F1)) && Um.every((row, i) => row[i].eq(F1)) && isIdentity(mul(A, Ai)) && eqM(Ai, inv(A))]])
+    };
+  }
+};
+
+/* AY2024 Quiz 12 [4]: the plane that contains one line and is parallel to another, the lines in symmetric form */
+const lineTeX = (P0, d) => ['x', 'y', 'z'].map((v, i) => { const top = P0[i] === 0 ? v : v + (P0[i] > 0 ? '-' + P0[i] : '+' + -P0[i]); return d[i] === 1 ? top : '\\frac{' + top + '}{' + d[i] + '}'; }).join('=');
+const crossI = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+const dotI = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+function planeOf(P) { // the normal, in lowest terms with its first entry that isn't 0 positive, and the constant
+  const n0 = crossI(P.d1, P.d2), g = n0.reduce((a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a; }, 0), s = Math.sign(n0.find((x) => x !== 0));
+  const n = n0.map((x) => x / (g * s));
+  return { n0, n, c: dotI(n, P.P1) };
+}
+Q.kinds['q.plane'] = {
+  module: 'm4', label: 'A plane through one line, parallel to another',
+  make(R) {
+    for (let t = 0; t < 80; t++) {
+      const P1 = [R.int(-3, 3), R.int(-3, 3), R.int(-3, 3)], d1 = [R.nz(-4, 4), R.nz(-4, 4), R.nz(-3, 3)], d2 = [R.nz(-4, 4), R.nz(-4, 4), R.nz(-3, 3)], P2 = [R.int(-3, 3), R.int(-3, 3), R.int(-3, 3)];
+      const n0 = crossI(d1, d2);
+      if (n0.every((x) => x === 0) || n0.some((x) => Math.abs(x) > 24)) continue;
+      const p = { P1, d1, P2, d2 }, { n, c } = planeOf(p);
+      if (dotI(n, P2) === c) continue;
+      if (JSON.stringify(p) === '{"P1":[2,0,1],"d1":[2,3,1],"P2":[0,-1,-2],"d2":[-4,2,3]}') continue; // never an earlier sheet's own
+      return p;
+    }
+    return null;
+  },
+  build(P) {
+    const { n0, n, c } = planeOf(P), eq = texLin([[n[0], 'x'], [n[1], 'y'], [n[2], 'z']]) + ' = ' + c;
+    return {
+      prompt: '<p>Two lines in space are given by</p>' + D('\\ell_1:\\ ' + lineTeX(P.P1, P.d1) + ',\\qquad \\ell_2:\\ ' + lineTeX(P.P2, P.d2)) + '<p>Find the equation of the plane that contains ' + M('\\ell_1') + ' and is parallel to ' + M('\\ell_2') + '.</p>',
+      keys: [{ label: 'The plane', type: 'self', shown: eq }],
+      answer: '<p>' + M(eq) + ' (or any multiple of it)</p>',
+      steps: ['The bottoms of each symmetric form give the line’s direction and the tops a point: ' + M('\\ell_1') + ' passes through ' + M(LA.texTuple(P.P1.map((x) => F(x)))) + ' with the direction ' + M('\\mathbf d_1 = ' + LA.texTuple(P.d1.map((x) => F(x)))) + ', and ' + M('\\ell_2') + ' has ' + M('\\mathbf d_2 = ' + LA.texTuple(P.d2.map((x) => F(x)))) + ' (a bottom of ' + M('1') + ' isn’t written).',
+        'A normal of the plane is orthogonal to both directions: ' + M('\\mathbf d_1\\times\\mathbf d_2 = ' + LA.texTuple(n0.map((x) => F(x)))) + (n0.some((x, i) => x !== n[i]) ? ', or, in lowest terms, ' + M(LA.texTuple(n.map((x) => F(x)))) : '') + '. Check: its dot products with ' + M('\\mathbf d_1') + ' and ' + M('\\mathbf d_2') + ' are ' + M(dotI(n, P.d1) + '') + ' and ' + M(dotI(n, P.d2) + '') + '.',
+        'Through the point of ' + M('\\ell_1') + ': ' + M(texLin(['x', 'y', 'z'].map((v, i) => [n[i], P.P1[i] === 0 ? v : '(' + v + texTerm(F(-P.P1[i]), '', false) + ')'])) + ' = 0') + ', that is ' + M(eq) + '. The point of ' + M('\\ell_2') + ' gives ' + M(String(dotI(n, P.P2))) + ', not ' + M(String(c)) + ', so ' + M('\\ell_2') + ' is parallel to the plane and not in it.'],
+      check: X.check([['the normal is orthogonal to both directions; ℓ₁ lies in the plane and ℓ₂ is parallel to it, outside it', dotI(n, P.d1) === 0 && dotI(n, P.d2) === 0 && [-2, 0, 3].every((t) => dotI(n, P.P1.map((x, i) => x + t * P.d1[i])) === c) && dotI(n, P.P2) !== c]])
+    };
+  }
+};
+
 Q.kinds['q.prove'] = {
-  module: 'm3', label: 'A short proof about inverses',
-  make(R) { return { id: R.pick(Object.keys(PROOFS).filter((k) => !PROOFS[k].sheet)) }; },
+  module: 'm3', label: 'A short proof about inverses', tag: (P) => (PROOFS[P.id].pool === 'det' ? 'A short proof about determinants' : 'A short proof about inverses'),
+  make(R, like) { const pool = like && like.pool ? like.pool : 'inv'; return { id: R.pick(Object.keys(PROOFS).filter((k) => !PROOFS[k].sheet && PROOFS[k].pool === pool)) }; },
   build(P) {
     const pr = PROOFS[P.id];
     return {
       prompt: '<p>' + pr.prompt + '</p>',
-      keys: [{ label: 'The proof', type: 'self', shown: pr.claim }],
-      answer: '<p>' + M(pr.claim) + pr.after + '</p>',
+      keys: pr.keys ? pr.keys.map(([label, shown]) => ({ label, type: 'self', shown })) : [{ label: 'The proof', type: 'self', shown: pr.claim }],
+      answer: pr.answer || '<p>' + M(pr.claim) + pr.after + '</p>',
       steps: pr.steps.slice(),
       check: X.check([['the claim holds on random exact matrices', [1, 2, 3].every((s) => pr.test(LA.rng(s * 7919)))]])
     };
@@ -9086,9 +9401,9 @@ MK('mk.square', '(A + B)² is not A² + 2AB + B²', 'm1', false, (R) => {
 Q.shapeOf = (kind, p) => (kind === 'q.lincomb'
   ? { size: dims(p.A), parts: p.parts.slice(), form: p.comb[0] === 1 && p.comb[1] === 1 && p.comb[2] === 0 ? 'minus' : 'brackets', names: (p.names || ['A', 'B']).slice() }
   : kind === 'q.allprod' ? { sizes: p.mats.map(dims), names: p.names.slice() }
-  : kind === 'q.invhermorth' ? { parts: p.parts.slice(), sizeB: p.B ? dims(p.B) : null, form: p.C ? (p.C.s === -p.C.p ? 'minus' : 'plus') : null }
+  : kind === 'q.invhermorth' ? Object.assign({ parts: p.parts.slice(), sizeB: p.B ? dims(p.B) : null, form: p.C ? (p.C.s === -p.C.p ? 'minus' : 'plus') : null }, p.C && p.C.pos ? { pos: p.C.pos } : {})
   : kind === 'q.linmap' ? { parts: p.parts.slice(), hide: p.hide.map((h) => [h[0], h[1]]) }
-  : kind === 'q.hermparams' ? { r: p.r }
+  : kind === 'q.hermparams' ? (p.t ? Object.assign({ t: p.t }, p.r != null ? { r: p.r } : {}) : { r: p.r })
   : kind === 'q.cayley' ? { parts: p.parts.slice(), deg: p.p.length - 1 }
   : kind === 'q.dets' ? { kinds: p.kinds.slice() }
   : kind === 'q.detops' ? { n: p.n, ops: p.ops.map((o) => o[0]) }
@@ -9098,7 +9413,10 @@ Q.shapeOf = (kind, p) => (kind === 'q.lincomb'
   : kind === 'q.sweep' ? Object.assign({ types: p.sys.map((x) => LA.solve(mat(x.A), x.b.map((v) => F(v))).type) },
     p.sys.some((x) => x.A[0].length !== 3) ? { cols: p.sys.map((x) => x.A[0].length) } : {}, p.xs ? { xs: true } : {})
   : kind === 'q.cramer' ? { n: p.A.length }
-  : kind === 'q.inv' || kind === 'q.detsx' ? { kinds: p.kinds.slice() } : {});
+  : kind === 'q.inv' || kind === 'q.detsx' ? { kinds: p.kinds.slice() }
+  : kind === 'q.prove' ? (PROOFS[p.id] && PROOFS[p.id].pool === 'det' ? { pool: 'det' } : {})
+  : kind === 'q.blockinv' ? { sizes: p.blocks.map((b) => b.length) }
+  : kind === 'q.lu' ? (p.form === 'ldu' ? { form: 'ldu', sym: LA.isSymmetric(mat(p.A)) } : { form: 'lu' }) : {});
 
 /* ===================================================================
    The sealed sheets (Q.box, written by seal-quizzes.mjs): AES-GCM over gzip'd JSON, the key from PBKDF2-SHA256
@@ -9717,18 +10035,20 @@ Q.verifyReal = (q) => {
     const p = q.params;
     if (p.A) out.push(['the stem shows A', stem.includes(norm(texMat(mat(p.A))))]);
     if (p.B) out.push(['the stem shows B', stem.includes(norm(texMat(mat(p.B))))]);
-    if (p.C) out.push(['the stem shows C', stem.includes(norm('\\frac{1}{a}' + texMat([[F(p.C.p), F(p.C.q)], ['b', F(p.C.s)]], { cell })))]);
+    if (p.C) out.push(['the stem shows C', stem.includes(norm('\\frac{1}{a}' + texMat(cSym(p.C), { cell })))]);
+    if (p.C3) out.push(['the stem shows C with a, b and c', stem.includes(norm('\\frac{1}{' + p.C3.k + '}' + texMat(mat(p.C3.N).map((r, i) => r.map((x, j) => { const h = p.C3.hide.findIndex((t) => t[0] === i && t[1] === j); return h >= 0 ? 'abc'[h] : x; })), { cell })))]);
     out.push(['the parts are the ones listed', (q.parts || []).length === (p.parts.length === 1 ? 0 : p.parts.length)]);
   } else if (q.kind === 'q.linmap') {
     const p = q.params, A = mat(p.A), P = vec(p.P), Qv = vec(p.Q), hid = { P: [null, null], Q: [null, null] };
     for (const [w, i, l] of p.hide) hid[w][i] = l;
     const st = stem.replace(/\\mathrm\{?([A-Za-z]+)\}?/g, '$1');
     const want = [pt('P', P), pt('Q', Qv), pt("P'", X.apply(A, P), hid.P), pt("Q'", X.apply(A, Qv), hid.Q), pt("S'", vec(p.Sp))]
-      .concat(p.parts.includes('ab') ? [pt("R'", X.apply(A, LA.vadd(P, Qv)))] : []);
+      .concat(p.parts.includes('ab') ? [pt("R'", X.apply(A, LA.vadd(P, Qv)))] : []).concat(p.parts.includes('img') ? [pt('R', vec(p.Rpt))] : []);
     out.push(['the stem shows ' + want.join(', '), want.every((w) => st.includes(norm(w)))]);
     out.push(['the parts are the ones listed', (q.parts || []).length === p.parts.length]);
   } else if (q.kind === 'q.hermparams') {
-    out.push(['the stem shows H', stem.includes(norm(texMat(hEntries(q.params), { cell: (x) => x })))]);
+    const E = hEntries(q.params); // as one matrix, or (too wide for a phone) entry by entry: h_{11}=…
+    out.push(['the stem shows H', stem.includes(norm(texMat(E, { cell: (x) => x }))) || E.every((r, i) => r.every((x, j) => stem.includes(norm('h_{' + (i + 1) + (j + 1) + '}=' + x))))]);
   } else if (q.kind === 'q.detprod') {
     out.push(['the stem shows A and B', stem.includes(norm(texMat(mat(q.params.A)))) && stem.includes(norm(texMat(mat(q.params.B))))]);
   } else if (q.kind === 'q.cayley') {
@@ -9761,6 +10081,15 @@ Q.verifyReal = (q) => {
     const ps = q.parts || [];
     out.push(['each part shows its determinant, the last one the general pattern', ps.length === q.params.mats.length + 1 && q.params.mats.every((A, i) => norm(ps[i]).includes(norm(texDet(mat(A)))))
       && norm(ps[ps.length - 1]).includes(norm(patTeX(q.params.pat)))]);
+  } else if (q.kind === 'q.blockinv') {
+    out.push(['the stem shows A', stem.includes(norm(texMat(blockDiag(q.params.blocks.map((b) => mat(b))))))]);
+  } else if (q.kind === 'q.vander') {
+    const p = q.params, ps = q.parts || [];
+    out.push(['the stem gives x₁ and |V₃|, and the parts the values of x₂', stem.includes(norm('x_1=' + p.x1)) && stem.includes(norm('|V_3|=' + p.d)) && ps.length === p.x2s.length && p.x2s.every((x2, i) => norm(ps[i]).includes(norm('x_2=' + x2)))]);
+  } else if (q.kind === 'q.lu') {
+    out.push(['the stem shows A', stem.includes(norm(texMat(mat(q.params.A))))]);
+  } else if (q.kind === 'q.plane') {
+    out.push(['the stem shows both lines', stem.includes(norm(lineTeX(q.params.P1, q.params.d1))) && stem.includes(norm(lineTeX(q.params.P2, q.params.d2)))]);
   } else if (q.kind === 'q.allprod') {
     out.push(['the stem shows the three matrices', q.params.mats.every((A) => stem.includes(norm(texMat(mat(A)))))]);
     const nulls = b.keys.filter((x) => x.value === null), words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
