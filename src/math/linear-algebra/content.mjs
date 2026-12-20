@@ -27,9 +27,9 @@ const DEC18 = '2026-12-18';
 
 export const units = [
   {
-    id: 'u1', days: 'Part 1', tested: 'Quiz 11 · 4 past papers', added: DEC18,
+    id: 'u1', days: 'Part 1', tested: 'Quiz 11 · 4 past papers · 1 earlier quiz', added: DEC18,
     title: 'Matrices and products',
-    intro: R`**On the tests:** Quiz 11 (a size, a transpose, a combination, every product of two of three matrices), the Christmas exams AY2024 and AY2025 (every product of two of four matrices) and both finals (products with complex matrices, a system as $A\mathbf x=\mathbf b$). **Master:** the size of each matrix first, then every product that is defined, in both orders. From Classes 35 and 36 (24 and 26 Nov), with the trace, the zero matrix, the outer product and the zero product of Classes 36, 38 and 40.`,
+    intro: R`**On the tests:** Quiz 11 (a size, a transpose, a combination, every product of two of three matrices), the Christmas exams AY2024 and AY2025 (every product of two of four matrices) and both finals (products with complex matrices, a system as $A\mathbf x=\mathbf b$). Of the earlier years' quizzes, AY2024 Quiz 7 asks the same as Quiz 11. **Master:** the size of each matrix first, then every product that is defined, in both orders. From Classes 35 and 36 (24 and 26 Nov), with the trace, the zero matrix, the outer product and the zero product of Classes 36, 38 and 40.`,
     ideas: R`
 - **A matrix** is a rectangular array of numbers. An $m\times n$ matrix has $m$ rows and $n$ columns, and $a_{ij}$ is its entry in row $i$ and column $j$ (row first). We write $A=(a_{ij})$:
 $$A=\begin{pmatrix}a_{11}&a_{12}&a_{13}\\a_{21}&a_{22}&a_{23}\end{pmatrix}\quad(2\times3)$$
@@ -86,9 +86,9 @@ So a factor can't be cancelled: $AB=AC$ doesn't give $B=C$. And since the order 
 - $\mathbf u^T\mathbf v$ is a number and $\mathbf u\mathbf v^T$ a matrix: check the sizes, $(1\times n)(n\times1)$ or $(n\times1)(1\times n)$.`,
   },
   {
-    id: 'u5', days: 'Part 2', tested: 'Quiz 12 · all 5 past papers', added: DEC18,
+    id: 'u5', days: 'Part 2', tested: 'Quiz 12 · all 5 past papers · 3 earlier quizzes', added: DEC18,
     title: 'Complex matrices: Hermitian, orthogonal, unitary',
-    intro: R`**On the tests:** Quiz 12 (a Hermitian conjugate, an orthogonal matrix with two unknowns, a Hermitian matrix's unknowns in two cases) and all five past papers (Hermitian conjugates, $A^TA$ and $A^*A$, a Hermitian matrix's unknowns and determinant, orthogonal and unitary matrices; the Christmas exam AY2025 also asks true or false: is a complex $2\times2$ regular, Hermitian, unitary?). **Master:** $A^*$ (conjugate, then transpose), and the entry-by-entry equations that make a matrix Hermitian or orthogonal. From Class 38 (30 Nov: symmetric, alternating, orthogonal and Hermitian matrices, as its word list names them), the quizzes, the past papers and the textbook.`,
+    intro: R`**On the tests:** Quiz 12 (a Hermitian conjugate, an orthogonal matrix with two unknowns, a Hermitian matrix's unknowns in two cases) and all five past papers (Hermitian conjugates, $A^TA$ and $A^*A$, a Hermitian matrix's unknowns and determinant, orthogonal and unitary matrices; the Christmas exam AY2025 also asks true or false: is a complex $2\times2$ regular, Hermitian, unitary?). Three earlier years' quizzes ask it too: AY2025 Quiz 12 and AY2024 Quiz 8 (a Hermitian conjugate, an orthogonal $2\times2$ or $3\times3$ with unknowns, and a Hermitian matrix's unknowns) and AY2024 Quiz 9 (why a Hermitian matrix's determinant is real). **Master:** $A^*$ (conjugate, then transpose), and the entry-by-entry equations that make a matrix Hermitian or orthogonal. From Class 38 (30 Nov: symmetric, alternating, orthogonal and Hermitian matrices, as its word list names them), the quizzes, the past papers and the textbook.`,
     ideas: R`
 - **The conjugate** of $z=a+bi$ is $\bar z=a-bi$: only the sign of the imaginary part changes, so $\overline{2-3i}=2+3i$, $\bar i=-i$ and $\bar 5=5$. And $z\bar z=a^2+b^2=|z|^2$, a real number. $\bar A$ conjugates every entry of $A$.
 - **The Hermitian conjugate** $A^*$: conjugate every entry and transpose (in either order), $A^*=\bar A^{\,T}$, so $(A^*)_{ij}=\overline{a_{ji}}$. An $m\times n$ matrix gives an $n\times m$ one, and for a real matrix $A^*=A^T$.
@@ -134,9 +134,9 @@ the columns give $\frac{1+4+4}{9}=1$ and $\frac{2+2-4}{9}=0$ and so on, so $Q^{-
 - "Adjoint" can mean $A^*$ or $\operatorname{adj}A$: go by the definition the question gives.`,
   },
   {
-    id: 'u2', days: 'Part 3', tested: 'Quizzes 13–16 · all 5 past papers', added: DEC18,
+    id: 'u2', days: 'Part 3', tested: 'Quizzes 13–16 · all 5 past papers · 5 earlier quizzes', added: DEC18,
     title: 'Determinants',
-    intro: R`**On every test:** Quizzes 13, 14, 15 and 16 and all five past papers (every determinant of a set of matrices, one of them complex; $|kA|$, $|AB|$, $|A^{-1}|$ and $|A^T|$ from $|A|$ and $|B|$ alone; $4\times4$, $5\times5$, $6\times6$ and $n\times n$ determinants, some with a constant or a letter, three times a $6\times6$ with a cyclic pattern; a block triangle, and the block trick once two rows and the same two columns are switched; a Vandermonde determinant), and Quiz 11 finds a volume. **Master:** look for a zero, a triangle or blocks first, then expand along the line with the most zeros, or row reduce. From Classes 41–46 (4–14 Dec), with the class's tricks: triangles, block triangles, the block trick and swaps, and the definition by permutations of Classes 41 and 43.`,
+    intro: R`**On every test:** Quizzes 13, 14, 15 and 16 and all five past papers (every determinant of a set of matrices, one of them complex; $|kA|$, $|AB|$, $|A^{-1}|$ and $|A^T|$ from $|A|$ and $|B|$ alone; $4\times4$, $5\times5$, $6\times6$ and $n\times n$ determinants, some with a constant or a letter, three times a $6\times6$ with a cyclic pattern; a block triangle, and the block trick once two rows and the same two columns are switched; a Vandermonde determinant), and Quiz 11 finds a volume. Five earlier years' quizzes ask determinants too: six of them in each of AY2025 Quiz 13 and AY2024 Quiz 9; a block triangle and a $4\times4$ in AY2025 Quiz 14 and AY2024 Quiz 10, with rules from $|A|$ and $|B|$ in the first and a pattern of any size in the second; a block diagonal matrix and Vandermonde in AY2024 Quiz 12. AY2024 Quiz 7 finds a volume, as Quiz 11 does. **Master:** look for a zero, a triangle or blocks first, then expand along the line with the most zeros, or row reduce. From Classes 41–46 (4–14 Dec), with the class's tricks: triangles, block triangles, the block trick and swaps, and the definition by permutations of Classes 41 and 43.`,
     ideas: R`
 - **The determinant** of a square matrix $A$, written $|A|$ or $\det A$, is one number; a matrix that isn't square has none. For a $2\times2$ matrix it is $ad-bc$. For a $3\times3$ matrix, expand along row 1 with the signs $+,-,+$, each entry times the $2\times2$ determinant left when its row and column are crossed out:
 $$\begin{aligned}|A|&=a_{11}\begin{vmatrix}a_{22}&a_{23}\\a_{32}&a_{33}\end{vmatrix}-a_{12}\begin{vmatrix}a_{21}&a_{23}\\a_{31}&a_{33}\end{vmatrix}\\&\quad+a_{13}\begin{vmatrix}a_{21}&a_{22}\\a_{31}&a_{32}\end{vmatrix}\end{aligned}$$
@@ -196,9 +196,9 @@ $$V=|\mathbf a\cdot(\mathbf b\times\mathbf c)|$$
 - A $4\times4$ determinant has $4!=24$ terms in the definition, not $16$.`,
   },
   {
-    id: 'u6', days: 'Part 4', tested: 'Quizzes 12 & 13 · all 5 past papers', added: DEC18,
+    id: 'u6', days: 'Part 4', tested: 'Quizzes 12 & 13 · all 5 past papers · 5 earlier quizzes', added: DEC18,
     title: 'Inverses',
-    intro: R`**On the tests:** Quizzes 12 and 13 (a $2\times2$ inverse) and all five past papers (every inverse of a set of matrices: a $3\times3$ by hand, a complex $2\times2$, once through $LDU$, Part 8). Part 6 needs an inverse too. **Master:** which inverses exist, the $2\times2$ formula, one $3\times3$ method, and the check $AA^{-1}=I$. The $2\times2$ inverse is from Class 38 (30 Nov); the $3\times3$ methods use the cofactors of Part 3. Classes 49 and 50 (18 and 21 Dec) teach the cofactor matrix and the adjugate, and elementary matrices (the textbook's 2.3 and 1.5).`,
+    intro: R`**On the tests:** Quizzes 12 and 13 (a $2\times2$ inverse) and all five past papers (every inverse of a set of matrices: a $3\times3$ by hand, a complex $2\times2$, once through $LDU$, Part 8). Part 6 needs an inverse too. Five earlier years' quizzes ask inverses: a $2\times2$ in AY2025 Quiz 12 and AY2024 Quiz 8, a $3\times3$ by cofactors and a triangular $4\times4$ in AY2025 Quiz 15 and AY2024 Quiz 11, and a block diagonal one and one through $LDU$ in AY2024 Quiz 12. **Master:** which inverses exist, the $2\times2$ formula, one $3\times3$ method, and the check $AA^{-1}=I$. The $2\times2$ inverse is from Class 38 (30 Nov); the $3\times3$ methods use the cofactors of Part 3. Classes 49 and 50 (18 and 21 Dec) teach the cofactor matrix and the adjugate, and elementary matrices (the textbook's 2.3 and 1.5).`,
     ideas: R`
 - **Which inverses exist:** a square matrix $A$ is **invertible** (nonsingular) when some matrix $B$ of its size has $AB=BA=I$. There is only one such $B$, written $A^{-1}$, and it exists exactly when $|A|\ne0$:
 $$AA^{-1}=A^{-1}A=I$$
@@ -247,7 +247,7 @@ Use rows only or columns only in one calculation, never both.`,
   {
     id: 'u7', days: 'Part 5', tested: 'Quiz 13', added: DEC18,
     title: 'The Cayley–Hamilton theorem',
-    intro: R`**On the tests:** Quiz 13 (an inverse, the Cayley–Hamilton equation, and a polynomial in $A$ reduced with it); no past paper asks it. **Master:** the equation's two numbers, the sum of the diagonal and $|A|$, and the remainder of a division. From Class 40 (3 Dec).`,
+    intro: R`**On the tests:** Quiz 13 (an inverse, the Cayley–Hamilton equation, and a polynomial in $A$ reduced with it); no past paper or earlier year's quiz asks it, though the class's exercises in advance to Class 40 reduce a polynomial with it. **Master:** the equation's two numbers, the sum of the diagonal and $|A|$, and the remainder of a division. From Class 40 (3 Dec).`,
     ideas: R`
 - **Polynomials in a matrix:** for $p(x)=a_0+a_1x+\dots+a_mx^m$ and a square $A$,
 $$p(A)=a_0I+a_1A+\dots+a_mA^m$$
@@ -269,9 +269,9 @@ the $2\times2$ formula again.
 - $A^2=O$ doesn't mean $A=O$: for a $2\times2$ it means $a+d=0$ and $ad-bc=0$.`,
   },
   {
-    id: 'u8', days: 'Part 6', tested: 'Quiz 12 · 3 past papers', added: DEC18,
+    id: 'u8', days: 'Part 6', tested: 'Quiz 12 · 3 past papers · 2 earlier quizzes', added: DEC18,
     title: 'Linear transformations',
-    intro: R`**On the tests:** Quiz 12 (a map of the plane from two points, with unknown coordinates), the Christmas exams AY2024 and AY2025 (the same, the point that moves to a given one, and a rotation; on AY2025 also the area of the triangle on the two points) and the AY2022 final (a map of space from three points, orthogonal). **Master:** linearity on combinations of points, $A=M'M^{-1}$, and the rotation matrix. From Class 39 (1 Dec), with its rotation by a complex number and the addition theorem.`,
+    intro: R`**On the tests:** Quiz 12 (a map of the plane from two points, with unknown coordinates), the Christmas exams AY2024 and AY2025 (the same, the point that moves to a given one, and a rotation; on AY2025 also the area of the triangle on the two points) and the AY2022 final (a map of space from three points, orthogonal). Two earlier years' quizzes ask it: AY2025 Quiz 12, as Quiz 12, and AY2024 Quiz 8 (the matrix, the image of a point, a preimage, and a rotation through $30^\circ$). **Master:** linearity on combinations of points, $A=M'M^{-1}$, and the rotation matrix. From Class 39 (1 Dec), with its rotation by a complex number and the addition theorem.`,
     ideas: R`
 - **Linear transformations:** $f$ is **linear** when, for all vectors $\mathbf u$, $\mathbf v$ and numbers $k$,
 $$\begin{aligned}f(\mathbf u+\mathbf v)&=f(\mathbf u)+f(\mathbf v)\\f(k\mathbf u)&=kf(\mathbf u)\end{aligned}$$
@@ -311,9 +311,9 @@ So $R_\theta^{\,n}=R_{n\theta}$: for example $R_{120^\circ}^{\,3}=R_{360^\circ}=
 - $R_\theta^{\,n}=R_{n\theta}$: the angles add; don't raise each entry to the power $n$.`,
   },
   {
-    id: 'u3', days: 'Part 7', tested: 'Quiz 16 · all 5 past papers', added: DEC18,
+    id: 'u3', days: 'Part 7', tested: 'Quiz 16 · all 5 past papers · 4 earlier quizzes', added: DEC18,
     title: 'Simultaneous linear equations',
-    intro: R`**On every test:** Quiz 16 and all five past papers (three equations in three unknowns by the sweeping-out method, with a parameter if the roots are indeterminate (Quiz 16); four equations in four unknowns whose roots need two parameters (the Christmas exams AY2024 and AY2025); and in every final a system with a constant $a$: its matrix form, when the roots are unique or indeterminate (with a row echelon form), and the rank). **Master:** row reduce $(A\mid\mathbf b)$, read the answer off the row echelon form, and split a constant into cases. From the class posts of Classes 47, 48 and 51 (the sweeping-out method, Cramer's rule, indeterminate roots), the past papers and the textbook (Anton, Elementary Linear Algebra, 1.1, 1.2 and 2.3); Quiz 16 shows that Class 47 calls Gauss–Jordan elimination the sweeping-out method.`,
+    intro: R`**On every test:** Quiz 16 and all five past papers (three equations in three unknowns by the sweeping-out method, with a parameter if the roots are indeterminate (Quiz 16); four equations in four unknowns whose roots need two parameters (the Christmas exams AY2024 and AY2025); and in every final a system with a constant $a$: its matrix form, when the roots are unique or indeterminate (with a row echelon form), and the rank). Four earlier years' quizzes ask it: one system by Cramer's rule and again by the sweeping-out method in AY2025 Quiz 14 and AY2024 Quiz 10, and a system with unknown numbers $a$ and $b$ and three equations in four unknowns in AY2025 Quiz 15 and AY2024 Quiz 11. **Master:** row reduce $(A\mid\mathbf b)$, read the answer off the row echelon form, and split a constant into cases. From the class posts of Classes 47, 48 and 51 (the sweeping-out method, Cramer's rule, indeterminate roots), the past papers and the textbook (Anton, Elementary Linear Algebra, 1.1, 1.2 and 2.3); Quiz 16 shows that Class 47 calls Gauss–Jordan elimination the sweeping-out method.`,
     ideas: R`
 - **Matrix form:** $m$ equations in $n$ unknowns are $A\mathbf x=\mathbf b$, with the $m\times n$ **coefficient matrix** $A$, the unknowns as a column $\mathbf x$ and the constants as a column $\mathbf b$. The **augmented matrix** $(A\mid\mathbf b)$ holds all of it. For example,
 $$\begin{cases}x+y+z=2\\x+2y+3z=5\\2x+3y+4z=7\end{cases}$$
@@ -347,9 +347,9 @@ When $|A|=0$ the rule doesn't apply: row reduce instead.
 - A homogeneous system always has the root $\mathbf 0$: the question is whether it has others.`,
   },
   {
-    id: 'u9', days: 'Part 8', tested: '3 past finals', added: DEC14,
+    id: 'u9', days: 'Part 8', tested: '3 past finals · 1 earlier quiz', added: DEC14,
     title: 'LDU decomposition',
-    intro: R`**On the finals:** all three past finals ask for the $LDU$ decomposition of a $3\times3$, and two of them for the inverse from it; the Christmas exams AY2024 and AY2025 don't. **Master:** elimination without swaps, with each multiplier written down. Written before its class from the past papers and the textbook. Classes 47–51 don't teach it: it is on the Christmas exam only if Class 52 (24 Dec) does.`,
+    intro: R`**On the finals:** all three past finals ask for the $LDU$ decomposition of a $3\times3$, and two of them for the inverse from it; the Christmas exams AY2024 and AY2025 don't. AY2024 Quiz 12, from the January classes, asks an $LU$ and an $LDU$ decomposition and the inverse from them. **Master:** elimination without swaps, with each multiplier written down. Written before its class from the past papers and the textbook. Classes 47–51 don't teach it: it is on the Christmas exam only if Class 52 (24 Dec) does.`,
     ideas: R`
 - **Diagonal and triangular matrices:** a diagonal $D=\operatorname{diag}(d_1,\dots,d_n)$ is invertible exactly when no $d_i$ is $0$, and then $D^{-1}=\operatorname{diag}(\frac{1}{d_1},\dots,\frac{1}{d_n})$. A product of lower (upper) triangular matrices is lower (upper) triangular, and so is the inverse of one with no $0$ on its diagonal.
 - **The decomposition:** $A=LDU$, with $L$ lower triangular with $1$s on its diagonal, $D$ diagonal, and $U$ upper triangular with $1$s on its diagonal. It exists when Gaussian elimination needs no row swaps, every pivot not $0$, and then it is unique.

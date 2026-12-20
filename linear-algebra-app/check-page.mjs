@@ -331,13 +331,41 @@ try {
       await page.click('#exq-0 details summary'); await page.waitForTimeout(150);
       if (!(await page.$eval('#exq-0 details', (d) => d.open))) bad(tag + ' answers locked after the time ran out');
     }
+    // the past papers (20 Dec 2026): five, in two lists, locked behind the study site's password until it is given here or on the
+    // Quizzes page; with SITE_PASSWORD, unlock here and take one against its own clock: its title and points in the bar, the
+    // answers locked until Finish, marked by hand out of its points
+    const rows = await page.$$eval('#ex-past .sec-row', (r) => r.map((x) => x.textContent));
+    if (rows.length !== 5 || !/Christmas exam AY2025/.test(rows[0]) || !/Remedial exam AY2023/.test(rows[4])) bad(tag + ' past papers: ' + rows.length + ' rows');
+    if (!(await page.$('#ex-unlock')) || (await page.$$('[data-ex="past"]')).length) bad(tag + ' past papers should be locked, with a password form');
+    if (PW) {
+      try {
+        await page.fill('#ex-pw', PW); await page.click('#ex-unlock [type="submit"]');
+        await page.waitForSelector('[data-ex="past"]', { timeout: 20000 });
+      } catch (e) { bad(tag + ' past papers: unlocking failed'); }
+      if ((await page.$$('[data-ex="past"]')).length !== 5 || await page.$('#ex-unlock')) bad(tag + ' past papers: not every paper opened');
+      await page.click('[data-ex="past"][data-id="p2025"]'); await page.waitForTimeout(600);
+      const bar = await page.$eval('#ex-bar', (e) => e.textContent);
+      if (!/Christmas exam AY2025/.test(bar) || !/4 questions · 100 pt/.test(bar) || !(await page.$('#ex-clock'))) bad(tag + ' past paper bar: ' + bar.slice(0, 80));
+      await page.click('#exq-0 details summary'); await page.waitForTimeout(150);
+      if (await page.$eval('#exq-0 details', (d) => d.open)) bad(tag + ' past paper: an answer opened during the timer');
+      await page.click('[data-ex="finish"]'); await page.waitForTimeout(200);
+      await page.click('#exq-0 details summary'); await page.waitForTimeout(150);
+      if (!(await page.$eval('#exq-0 details', (d) => d.open))) bad(tag + ' past paper: answer still locked after Finish');
+      await page.click('[data-ex="mark"][data-q="0"][data-v="1"]'); await page.waitForTimeout(100);
+      const pts0 = await page.$eval('#exq-0 h2 + span', (e) => e.textContent);
+      if (!(await page.$eval('#ex-score', (e, p0) => new RegExp('Self-marked: ' + parseInt(p0, 10) + ' / 100').test(e.textContent), pts0))) bad(tag + ' past paper: the score');
+      await audit(page, tag + ' past paper after Finish');
+      await page.goto(BASE + '#/m1'); await settle(page); await page.goto(BASE + '#/exam'); await settle(page);
+      if ((await page.$$('[data-ex="past"]')).length !== 5) bad(tag + ' past papers locked again after a change of page');
+    }
     // the bank: one question of each type
     const types = await page.$$eval('[data-ex="bank"]', (b) => b.map((x) => x.dataset.t));
     if (types.length < 11) bad(tag + ' bank has ' + types.length + ' types');
     for (const t of types) { await page.click('[data-ex="bank"][data-t="' + t + '"]'); await page.waitForTimeout(250); await audit(page, tag + ' bank ' + t); }
-    // leaving and coming back keeps the paper
+    // leaving and coming back keeps the paper: the last one taken (with SITE_PASSWORD, the AY2025 paper's four questions)
     await page.goto(BASE + '#/m1'); await settle(page); await page.goto(BASE + '#/exam'); await settle(page);
-    if ((await page.$$eval('#ex-paper section', (s) => s.length)) !== 6) bad(tag + ' paper lost after leaving the page');
+    const kept = await page.$$eval('#ex-paper section', (s) => s.length);
+    if (kept !== (PW ? 4 : 6) || (PW && !/Christmas exam AY2025/.test(await page.$eval('#ex-bar', (e) => e.textContent)))) bad(tag + ' paper lost after leaving the page (' + kept + ' questions)');
     await audit(page, tag + ' exam page again');
     await ctx.close();
   }
@@ -430,13 +458,14 @@ try {
     // every template and every real sheet through the boxes, then slips, the timer, storage (phone 390)
     const { ctx, page } = await newPage(browser, { width: 390, height: 844 }, { unlockKey: RAW });
     if (page.clock) await page.clock.install();
-    const TPLS = ['like:11', 'like:12', 'like:12', 'mistakes', 'mistakes', 'mixed', 'mixed', 'mixed', 'mixed', 'tf:mat', 'tf:det', 'tf:sys', 'tf', 'past:p25-14', 'past:p24-10', 'past:p25-15', 'past:p24-11'];
+    const TPLS = ['like:11', 'like:12', 'like:12', 'mistakes', 'mistakes', 'mixed', 'mixed', 'mixed', 'mixed', 'tf:mat', 'tf:det', 'tf:sys', 'tf', 'past:p25-14', 'past:p24-10', 'past:p25-15', 'past:p24-11',
+      'past:p24-07', 'past:p25-12', 'past:p24-08', 'past:p25-13', 'past:p24-09', 'past:p24-12'];
     for (const tpl of TPLS) {
       await start(page, tpl, 'test', 0);
       if (!/so far/.test(await page.$eval('#qz-bar', (e) => e.textContent))) bad(tpl + ': with the timer off the clock should count up');
       await finishAndCheck(page, 'phone 390', await answerAll(page));
     }
-    const REAL = (RAW ? ['sheet:11', 'sheet:12', 'sheet:p25-14', 'sheet:p24-10', 'sheet:p25-15', 'sheet:p24-11'] : []).concat(['fu:11:A', 'fu:11:B', 'fu:12:A', 'fu:12:B']);
+    const REAL = (RAW ? ['sheet:11', 'sheet:12', 'sheet:p25-14', 'sheet:p24-10', 'sheet:p25-15', 'sheet:p24-11', 'sheet:p24-07', 'sheet:p25-12', 'sheet:p24-08', 'sheet:p25-13', 'sheet:p24-09', 'sheet:p24-12'] : []).concat(['fu:11:A', 'fu:11:B', 'fu:12:A', 'fu:12:B']);
     for (const v of REAL) {
       await page.goto(BASE + '#/quizzes/' + v.split(':')[1]); await settle(page);
       await page.click('[data-qz="take"][data-v="' + v + '"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await page.waitForTimeout(150);
@@ -2027,6 +2056,7 @@ try {
           document.querySelectorAll('#main [data-qz="tpl"]').forEach((b) => { const m = /^like:(\d+)$/.exec(b.dataset.v || ''); if ((m && +m[1] > 14) || b.dataset.v === 'tf' || b.dataset.v === 'past') b.remove(); });
           const past = document.getElementById('qz-past'); if (past) past.remove(); // the earlier years' quizzes (20 Dec 2026), like a later quiz
         });
+        if (k === 'exam') await page.evaluate(() => { const g = document.getElementById('ex-past'); if (g) g.remove(); }); // the past papers (20 Dec 2026), added after the budget
         const H = await page.evaluate(() => document.documentElement.scrollHeight);
         (seen[w] = seen[w] || {})[k] = H;
         if (H > BUDGET[w][k]) bad(w + 'px #/' + k + ': ' + H + ' px tall, over its budget of ' + BUDGET[w][k]);

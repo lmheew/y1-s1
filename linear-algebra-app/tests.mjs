@@ -599,6 +599,7 @@ test('Quizzes: the sealed sheets' + (PW ? ' open with SITE_PASSWORD' : ' (SITE_P
   const b = QZ.box;
   ok(b && b.v === 1 && b.kdf === 'PBKDF2-SHA256' && b.iter >= 100000 && b.salt && b.iv && b.zip === 'gzip' && b.ct, 'the sealed box is missing or malformed');
   ok(QZ.sheets.concat(QZ.past).every((s) => PW ? !!s.qs : !s.qs), PW ? 'a sheet did not open' : 'a sheet is readable without the password');
+  ok(QZ.papers.every((s) => PW ? !!s.qs && s.qs.length > 0 : !s.qs), PW ? 'a past paper did not open' : 'a past paper is readable without the password');
   if (PW) ok(opened, 'SITE_PASSWORD does not open the sealed sheets: ' + openErr);
   const site = JSON.parse(readFileSync(new URL('../math/linear-algebra/locked.json', here), 'utf8'));
   ok(b.salt === site.salt && b.iter === site.iter, "sealed with another salt than the study site's: a key the site remembered would not open it (run seal-quizzes.mjs)");
@@ -606,21 +607,38 @@ test('Quizzes: the sealed sheets' + (PW ? ' open with SITE_PASSWORD' : ' (SITE_P
 });
 if (opened) test('Quizzes: nothing of a sealed sheet is readable in index.html', () => {
   const open = html.replace(/\/\* SEALED:BEGIN \*\/[\s\S]*?\/\* SEALED:END \*\//, '').replace(/\s+/g, '');
-  for (const s of QZ.sheets.concat(QZ.past)) for (const q of s.qs) {
+  for (const s of QZ.sheets.concat(QZ.past, QZ.papers)) for (const q of s.qs) {
     const text = [q.stem, ...(q.parts || []), ...q.answer, q.sol].join(' ');
     const big = (m) => (m.match(/&|\\\\/g) || []).length >= 3 && /\d/.test(m), nums = (v) => { const f = [v].flat(Infinity); return f.length >= 4 && f.every((x) => typeof x === 'number'); };
     const bits = [...(/\$/.test(q.stem) ? [q.stem] : []), q.sol, ...[...text.matchAll(/\\begin\{[pv]matrix\}[\s\S]*?\\end\{[pv]matrix\}/g)].map((m) => m[0]).filter(big),
-      ...Object.entries(q.params).flatMap(([k, v]) => (k === 'mats' ? v.map((x) => [k, x]) : [[k, v]])).filter(([k, v]) => k !== 'parts' && k !== 'hide' && Array.isArray(v) && nums(v)).map(([, v]) => JSON.stringify(v))];
-    for (const bit of bits) ok(!open.includes(bit.replace(/\s+/g, '')), QZ.nameOf(s) + ' ' + q.label + ' is readable outside the sealed box: ' + bit.slice(0, 60));
+      ...Object.entries(q.params || {}).flatMap(([k, v]) => (k === 'mats' ? v.map((x) => [k, x]) : [[k, v]])).filter(([k, v]) => k !== 'parts' && k !== 'hide' && Array.isArray(v) && nums(v)).map(([, v]) => JSON.stringify(v))];
+    for (const bit of bits) ok(!open.includes(bit.replace(/\s+/g, '')), (s.title || QZ.nameOf(s)) + ' ' + q.label + ' is readable outside the sealed box: ' + bit.slice(0, 60));
   }
 });
 test('Quizzes: each sheet\'s public entry (when, what, shapes, follow-ups)', () => {
-  ok(QZ.past.length === 4 && new Set(QZ.past.map((s) => s.id)).size === 4 && QZ.past.every((s) => /^p\d\d-\d\d$/.test(s.id) && s.name === s.year + ' Quiz ' + s.no && s.date && s.covers && s.topics && !s.followups),
-    'the earlier years\' quizzes: four, each with an id, a name from its year and number, when, what, and no follow-ups');
-  ok(QZ.sheet('p25-14') === QZ.past[0] && QZ.sheet('14') === QZ.sheets.find((s) => s.no === '14'), 'QZ.sheet finds a number or an earlier id');
+  ok(QZ.past.length === 10 && new Set(QZ.past.map((s) => s.id)).size === 10 && QZ.past.every((s) => /^p\d\d-\d\d$/.test(s.id) && s.name === s.year + ' Quiz ' + s.no && s.date && s.covers && s.topics && !s.followups),
+    'the earlier years\' quizzes: ten, each with an id, a name from its year and number, when, what, and no follow-ups');
+  ok(QZ.past.map((s) => s.id).join() === 'p24-07,p25-12,p24-08,p25-13,p24-09,p25-14,p24-10,p25-15,p24-11,p24-12', 'the earlier years\' quizzes in class order, each span newest year first');
+  ok(QZ.sheet('p25-14') === QZ.past.find((s) => s.id === 'p25-14') && QZ.sheet('14') === QZ.sheets.find((s) => s.no === '14'), 'QZ.sheet finds a number or an earlier id');
   for (const s of QZ.sheets.concat(QZ.past)) {
     ok(Array.isArray(s.shape) && s.shape.length && s.shape.every((x) => typeof x.label === 'string' && (x.label || s.shape.length === 1) && QZ.kinds[x.kind] && x.like && typeof x.like === 'object'), QZ.nameOf(s) + ': shapes');
     if (opened) s.shape.forEach((x, i) => ok(x.label === s.qs[i].label && x.kind === s.qs[i].kind && JSON.stringify(x.like) === JSON.stringify(QZ.shapeOf(s.qs[i].kind, s.qs[i].params)), QZ.nameOf(s) + ' ' + x.label + ': the public shape is not the sheet\'s'));
+  }
+});
+test('Past papers: the public list, and with SITE_PASSWORD each paper as the exam page shows it', () => {
+  ok(QZ.papers.map((s) => s.id).join() === 'p2025,p2024,p2022,p2023,p2023r' && QZ.papers.every((s) => s.title && s.sub && [60, 90].includes(s.minutes) && s.points === 100 && ['xmas', 'final'].includes(s.group)),
+    'five past papers, each with a title, a line, its minutes, its points and its group');
+  ok(QZ.papers.every((s) => !s.qs || (s.qs.length && s.qs.every((q) => q.stem && q.answer.length && q.sol))), 'every question of an opened paper has a stem, an answer and a solution');
+  if (!opened) return;
+  for (const s of QZ.papers) {
+    ok(s.qs.reduce((t, q) => t + q.pts.reduce((a, b) => a + b, 0), 0) === s.points, s.title + ': the points add up to ' + s.points);
+    for (const q of s.qs) {
+      const v = QZ.paperQuestion(q), html = v.prompt + v.answer + v.steps.join('');
+      ok(v.prompt && v.answer && v.steps.length && !/\*\*|undefined/.test(html), s.title + ' ' + q.label + ': it renders');
+      for (const m of html.matchAll(/\$\$([\s\S]+?)\$\$|\$([^$]+)\$/g)) {
+        try { katex.renderToString(m[1] || m[2], { throwOnError: true, displayMode: !!m[1], strict: 'ignore' }); } catch (e) { ok(false, s.title + ' ' + q.label + ': KaTeX ' + e.message.slice(0, 80)); }
+      }
+    }
   }
 });
 const asTyped = (k, v) => QZ.solved(Object.assign({}, k, { value: v })); // what typing the value v into k's boxes gives
@@ -734,6 +752,14 @@ for (const tpl of QZ.templates().map((t) => t.id).concat(realTpls)) {
           checkMarkup(k.label, where + ' key label'); checkMarkup(QZ.keyHTML(k), where + ' key');
           ok(QZ.mark(k, QZ.solved(k)).ok, where + ': typing ' + k.label + ' right is not marked right');
           ok(!QZ.mark(k, QZ.blank(k)).ok, where + ': an empty box is marked right');
+          // a matrix's last entry is marked too (a 6 × 6 inverse was once compared only in its top-left 4 × 4)
+          const M0 = k.type === 'mat' ? QZ.solved(k) : k.type === 'prod' && k.value ? QZ.solved(k).mat : null;
+          if (M0) {
+            ok(M0.r <= QZ.MAXDIM && M0.c <= QZ.MAXDIM && M0.cells.length >= M0.r && M0.cells.every((row) => row.length >= M0.c), where + ': ' + M0.r + ' × ' + M0.c + ' is beyond the box grid');
+            const S = QZ.solved(k), G = k.type === 'mat' ? S : S.mat;
+            G.cells[G.r - 1][G.c - 1] = String(G.cells[G.r - 1][G.c - 1]) + '+1';
+            ok(!QZ.mark(k, S).ok, where + ': a wrong last entry of ' + k.label + ' is marked right');
+          }
           if (k.why) checkMarkup(k.why, where + ' why');
           for (const t of k.traps || []) {
             checkMarkup(t.msg, where + ' slip note');
@@ -766,6 +792,7 @@ test('Quizzes: the earlier years\' quizzes: "Like an earlier year\'s quiz" draws
     for (const q of z.questions) {
       if (q.src === 'q.detsx') ok(!(q.params.pat.pos === 'last' && q.params.pat.v === 'x' && q.params.pat.c === 'a'), 'an earlier sheet\'s own (n + 1) × (n + 1) pattern was drawn');
       if (q.src === 'q.prove') ok(!QZ.proofs[q.params.id].sheet, 'an earlier sheet\'s own proof was drawn');
+      if (opened) for (const s of QZ.sheets.concat(QZ.past)) for (const r of s.qs) if (r.kind === q.src) { const js = (v) => JSON.stringify(v, (k, x) => (typeof x === 'bigint' ? String(x) : x)); ok(js(r.params) !== js(q.params), 'a new quiz repeats ' + QZ.nameOf(s) + ' ' + r.label); }
     }
   }
   ok(QZ.past.every((s) => titles.has('Like ' + s.name)), 'not every earlier quiz was drawn: ' + [...titles].join(', '));

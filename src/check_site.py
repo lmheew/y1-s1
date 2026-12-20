@@ -36,6 +36,9 @@ class Server(http.server.ThreadingHTTPServer):
 server = Server(('127.0.0.1', 0), functools.partial(Quiet, directory=ROOT))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 BASE = f'http://localhost:{server.server_address[1]}'
+# Linear Algebra's earlier years' quizzes and the class's materials (locked), with their number of questions once opened
+PQ_SHEETS = {'pq-p24-07': 3, 'pq-p25-12': 3, 'pq-p24-08': 3, 'pq-p25-13': 1, 'pq-p24-09': 2, 'pq-p25-14': 4, 'pq-p24-10': 3, 'pq-p25-15': 3,
+             'pq-p24-11': 4, 'pq-p24-12': 5, 'pq-c40': 5, 'pq-c46': 5, 'pq-c52': 5, 'pq-d100': 10}
 
 
 def overflow(page):
@@ -98,7 +101,7 @@ with sync_playwright() as p:
               and page.locator('.exam.soon').count() == 0)
         # Linear Algebra has notes since 24 Nov 2026 and keeps its past papers in two groups; the Calculus final has only past papers
         check(f'{label}: the Linear Algebra and Calculus final cards say what they hold', page.locator('#exam-linear-algebra .e-stats').inner_text().replace('\n', ' ')
-              == '8 parts · 68 practice problems · 6 quizzes · 4 past quizzes · 4 mocks · 2 past midterms · 3 past finals'
+              == '8 parts · 68 practice problems · 6 quizzes · 10 past quizzes · 3 class exercise sheets · 100 determinants with answers · 4 mocks · 2 past midterms · 3 past finals'
               and 'Classes 35–59' in page.locator('#exam-linear-algebra .kicker').inner_text()
               and page.locator('#exam-calculus-final .e-stats').inner_text() == '3 past finals', page.locator('#exam-linear-algebra .e-stats').inner_text())
         check(f'{label}: exam picker has no sideways scroll', overflow(page) <= 0, overflow(page))
@@ -511,8 +514,9 @@ with sync_playwright() as p:
                       and order == ['su-u1', 'su-u5', 'su-u2', 'su-u6', 'su-u7', 'su-u8', 'su-u3', 'su-u9', 'su-habits']
                       and page.locator('#view-summary .tile.upcoming').count() == 0 and page.locator('#view-summary .unit').count() == 8
                       and page.locator('#view-summary .tile[data-target="su-u1"] .tile-k').inner_text() == 'Part 1'
-                      and page.locator('#view-summary .tile[data-target="su-u2"] .tile-q').inner_text() == 'Quizzes 13–16 · all 5 past papers'
+                      and page.locator('#view-summary .tile[data-target="su-u2"] .tile-q').inner_text() == 'Quizzes 13–16 · all 5 past papers · 5 earlier quizzes'
                       and page.locator('#su-u1 .unit-head .kicker').inner_text().startswith('Part 1 · Quiz 11 · 4 past papers')
+                      and "earlier years' quizzes" in page.locator('#su-u2 .unit-note').inner_text()
                       and 'Matrices and products' in page.locator('#su-u1 h2').inner_text() and 'On the tests:' in page.locator('#su-u1 .unit-note').inner_text()
                       and 'Hermitian' in page.locator('#su-u5 h2').inner_text(), order)
                 check(f'{label}: {brand} Summary has no sideways scroll', overflow(page) <= 0, overflow(page))
@@ -543,18 +547,23 @@ with sync_playwright() as p:
                       and page.locator('#rq11.sheet.lock').count() == 1 and page.locator('#rq11a .rq').count() == 3 and page.locator('#rq11b .rq').count() == 3
                       and 'pt' not in ' '.join(page.locator('#qg11 .sheet-sub').all_inner_texts()) and page.locator('#view-quizzes .soon-box').count() == 0,
                       page.locator('#qg11 .sheet-sub').all_inner_texts())
-                # earlier years' quizzes on the same classes (20 Dec 2026): two groups after this year's, newest year first, each
-                # sheet locked with its date, and a jump chip to them
-                check(f'{label}: {brand} Quizzes ends with the earlier years\' quizzes on Classes 45–48 and 49–52, locked',
-                      [g.get_attribute('id') for g in page.locator('#view-quizzes .qgroup').all()] == ['qg11', 'qg12', 'qg13', 'qg14', 'qg15', 'qg16', 'qg-l45', 'qg-l49']
-                      and page.locator('#qg-l45 .qg-head .kicker').inner_text() == 'Earlier years · Classes 45–48'
-                      and page.locator('#qg-l49 .qg-head .kicker').inner_text() == 'Earlier years · Classes 49–52'
-                      and [b.inner_text().strip() for b in page.locator('#qg-l45 .seg-btn').all()] == ['AY2025 Quiz 14', 'AY2024 Quiz 10']
-                      and [b.inner_text().strip() for b in page.locator('#qg-l49 .seg-btn').all()] == ['AY2025 Quiz 15', 'AY2024 Quiz 11']
-                      and all(page.locator(f'#{s}.sheet.lock form.unlock').count() == 1 for s in ('pq-p25-14', 'pq-p24-10', 'pq-p25-15', 'pq-p24-11'))
+                # earlier years' quizzes on the same classes (20 Dec 2026): a group per span of classes after this year's, newest
+                # year first, each sheet locked with its date; then the class's own materials (its exercises in advance and its 100
+                # determinants); a jump chip to each kind
+                PQ_GROUPS = {'qg-l35': ('Earlier years · Classes 35 & 36', ['AY2024 Quiz 7']), 'qg-l37': ('Earlier years · Classes 37–39', ['AY2025 Quiz 12', 'AY2024 Quiz 8']),
+                             'qg-l40': ('Earlier years · Classes 40–44', ['AY2025 Quiz 13', 'AY2024 Quiz 9']), 'qg-l45': ('Earlier years · Classes 45–48', ['AY2025 Quiz 14', 'AY2024 Quiz 10']),
+                             'qg-l49': ('Earlier years · Classes 49–52', ['AY2025 Quiz 15', 'AY2024 Quiz 11']), 'qg-l54': ('Earlier years · Classes 54–58', ['AY2024 Quiz 12']),
+                             'qg-cx': ('Class materials · Classes 40, 46 and 52', ['Class 40', 'Class 46', 'Class 52']), 'qg-d100': ('Class materials · Practice set', ['100 determinants'])}
+                found = {g: (page.locator(f'#{g} .qg-head .kicker').inner_text(), [b.inner_text().strip() for b in page.locator(f'#{g} .seg-btn').all()]) for g in PQ_GROUPS}
+                check(f'{label}: {brand} Quizzes ends with the earlier years\' quizzes and the class\'s materials, locked',
+                      [g.get_attribute('id') for g in page.locator('#view-quizzes .qgroup').all()] == ['qg11', 'qg12', 'qg13', 'qg14', 'qg15', 'qg16', *PQ_GROUPS]
+                      and found == PQ_GROUPS
+                      and all(page.locator(f'#{s}.sheet.lock form.unlock').count() == 1 for s in PQ_SHEETS)
                       and page.locator('#pq-p25-14 .sheet-sub').inner_text() == '15 Dec 2025' and page.locator('#pq-p24-10').is_hidden()
-                      and page.locator('.qjump .chip[data-target="qg-l45"]').inner_text() == 'Earlier years'
-                      and 'earlier years’ quizzes' in page.locator('#view-quizzes .band').inner_text())
+                      and page.locator('#pq-c40 .sheet-sub').inner_text() == 'Exercises in advance · Class 40 · 3 Dec'
+                      and [(c.get_attribute('data-target'), c.inner_text()) for c in page.locator('.qjump .chip').all()][-2:] == [('qg-l35', 'Earlier years'), ('qg-cx', 'Class materials')]
+                      and 'earlier years’ quizzes' in page.locator('#view-quizzes .band').inner_text()
+                      and 'its 100 determinants' in page.locator('#view-quizzes .band').inner_text(), found)
                 page.click('#qg-l45 .seg-btn[data-seg="1"]')
                 check(f'{label}: {brand}: the switcher shows the AY2024 sheet', page.locator('#pq-p24-10').is_visible() and page.locator('#pq-p25-14').is_hidden())
                 check(f'{label}: {brand} Quizzes has no sideways scroll', overflow(page) <= 0, overflow(page))
@@ -607,12 +616,14 @@ with sync_playwright() as p:
                     page.wait_for_selector('#rq11 .rq')
                     check(f'{label}: {brand}: the same unlock opens Quiz 11, with its three questions', page.locator('#rq11 .rq').count() == 3
                           and page.locator('#view-quizzes .sheet.lock').count() == 0)
-                    pq = {s: page.locator(f'#{s} .rq').count() for s in ('pq-p25-14', 'pq-p24-10', 'pq-p25-15', 'pq-p24-11')}
-                    check(f'{label}: {brand}: and the earlier years\' quizzes, with their questions, a timer and New labels', pq == {'pq-p25-14': 4, 'pq-p24-10': 3, 'pq-p25-15': 3, 'pq-p24-11': 4}
-                          and page.locator('#pq-p25-14 .t-go').count() == 1 and page.locator('#pq-p25-14 .focus').count() == 1, pq)
+                    pq = {s: page.locator(f'#{s} .rq').count() for s in PQ_SHEETS}
+                    check(f'{label}: {brand}: and the earlier years\' quizzes and the class\'s materials, with their questions, a timer and a note', pq == PQ_SHEETS
+                          and all(page.locator(f'#{s} .t-go').count() == 1 and page.locator(f'#{s} .focus').count() == 1 for s in PQ_SHEETS), pq)
                     check(f'{label}: {brand} unlocked Quizzes has no sideways scroll', overflow(page) <= 0, overflow(page))
                     hits = search(page, 'Cramer AY2025')
                     check(f'{label}: {brand} search finds the earlier years\' quizzes after unlocking', any(t.startswith('AY2025 Quiz 14 · [') for t in hits), hits[:4])
+                    hits = search(page, 'Vandermonde AY2024')
+                    check(f'{label}: {brand} search finds the older ones too', any(t.startswith('AY2024 Quiz 12 · [') for t in hits), hits[:4])
             check(f'{label}: {brand} has no console errors', not errors, errors[:3])
             ctx.close()
 
