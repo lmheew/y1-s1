@@ -326,7 +326,7 @@ $$\begin{vmatrix}-2&-2&2&3\\3&2&2&-2\\0&-2&0&-2\\2&-2&3&1\end{vmatrix}$$`,
 $$\begin{aligned}&-(-2)\begin{vmatrix}-2&2&3\\3&2&-2\\2&3&1\end{vmatrix}\\&\quad-(-2)\begin{vmatrix}-2&-2&2\\3&2&2\\2&-2&3\end{vmatrix}\end{aligned}$$
 
 **(2)** The two minors, along row 1:
-$$\begin{aligned}&-2(2+6)-2(3+4)+3(9-4)=-15\\&-2(6+4)+2(9-4)+2(-6-4)=-30\end{aligned}$$
+$$\begin{aligned}&-2(2+6)-2(3+4)+3(9-4)\\&\qquad=-15\\[4pt]&-2(6+4)+2(9-4)+2(-6-4)\\&\qquad=-30\end{aligned}$$
 
 **(3)** So the determinant is $2\cdot(-15)+2\cdot(-30)=-30-60=-90$.` },
       { label: '[2]', pts: '', stem: R`Calculate the following determinants. Include the calculation process as necessary.`,
@@ -341,14 +341,14 @@ $$\begin{aligned}&\begin{vmatrix}5&2\\3&1\end{vmatrix}\cdot2\cdot\begin{vmatrix}
 $$\begin{vmatrix}0&8&5&-7\\1&-1&-1&3\\0&6&8&-7\\0&8&2&-4\end{vmatrix}$$
 
 **(3)** Column 1 has only the $1$ in place $(2,1)$, sign $-$. Along row 1 of the $3\times3$ that is left:
-$$\begin{aligned}&-\begin{vmatrix}8&5&-7\\6&8&-7\\8&2&-4\end{vmatrix}\\&=-\bigl(8(-32+14)-5(-24+56)-7(12-64)\bigr)\\&=-(-144-160+364)=-60\end{aligned}$$` },
+$$\begin{aligned}&-\begin{vmatrix}8&5&-7\\6&8&-7\\8&2&-4\end{vmatrix}\\&=-\bigl(8(-32+14)-5(-24+56)\\&\qquad-7(12-64)\bigr)\\&=-(-144-160+364)=-60\end{aligned}$$` },
       { label: '[3]', pts: '', stem: R`Calculate the following determinant. Switch rows and columns first.
 $$\begin{vmatrix}1&-2&1&-1&2&0\\2&3&0&3&0&1\\-1&1&2&1&-1&2\\2&-1&1&2&1&-1\\1&0&3&0&3&2\\0&2&-1&1&-2&1\end{vmatrix}$$`,
         parts: [],
         answer: [R`$-9$`],
         sol: R`
 **(1)** Swap rows 1 and 3, then columns 1 and 3: the two sign changes cancel. The matrix becomes
-$$\begin{vmatrix}2&1&-1&1&-1&2\\0&3&2&3&0&1\\1&-2&1&-1&2&0\\1&-1&2&2&1&-1\\3&0&1&0&3&2\\-1&2&0&1&-2&1\end{vmatrix}=\begin{vmatrix}A&B\\B&A\end{vmatrix}$$
+$$\begin{aligned}&\begin{vmatrix}2&1&-1&1&-1&2\\0&3&2&3&0&1\\1&-2&1&-1&2&0\\1&-1&2&2&1&-1\\3&0&1&0&3&2\\-1&2&0&1&-2&1\end{vmatrix}\\&=\begin{vmatrix}A&B\\B&A\end{vmatrix}\end{aligned}$$
 with
 $$\begin{gathered}A=\begin{pmatrix}2&1&-1\\0&3&2\\1&-2&1\end{pmatrix}\\B=\begin{pmatrix}1&-1&2\\3&0&1\\-1&2&0\end{pmatrix}\end{gathered}$$
 
@@ -403,7 +403,7 @@ $$|3A|=3^3|A|=27\cdot2=54$$
 $$\begin{aligned}|-A^2B|&=(-1)^3\,|A|^2\,|B|\\&=-1\cdot4\cdot(-5)=20\end{aligned}$$
 
 **(3)** $\sqrt{3}$ comes out of each row, $|A^T|=|A|$ and $|B^{-1}|=\frac{1}{|B|}$:
-$$\begin{aligned}|\sqrt{3}A^TB^{-1}|&=(\sqrt{3})^3\,|A|\,\frac{1}{|B|}\\&=3\sqrt{3}\cdot2\cdot\left(-\frac{1}{5}\right)=-\frac{6\sqrt{3}}{5}\end{aligned}$$` },
+$$\begin{aligned}|\sqrt{3}A^TB^{-1}|&=(\sqrt{3})^3\,|A|\,\frac{1}{|B|}\\&=3\sqrt{3}\cdot2\cdot\left(-\frac{1}{5}\right)\\&=-\frac{6\sqrt{3}}{5}\end{aligned}$$` },
       { label: '[2]', pts: '', stem: R`An $n$th-order determinant is given by
 $$|A|=\begin{vmatrix}x&3&4&\cdots&n&1\\2&x&4&\cdots&n&1\\2&3&x&\cdots&n&1\\\vdots&\vdots&\vdots&\ddots&\vdots&\vdots\\2&3&4&\cdots&x&1\\2&3&4&\cdots&n&1\end{vmatrix}$$
 Switch its 1st and $n$th columns, then subtract row 1 from every other row, and give a formula for $|A|$.`,
@@ -417,7 +417,7 @@ $$\begin{vmatrix}1&3&4&\cdots&n&x\\1&x&4&\cdots&n&2\\1&3&x&\cdots&n&2\\\vdots&\v
 $$\begin{vmatrix}1&3&4&\cdots&n&x\\0&x-3&0&\cdots&0&2-x\\0&0&x-4&\cdots&0&2-x\\\vdots&\vdots&\vdots&\ddots&\vdots&\vdots\\0&0&0&\cdots&x-n&2-x\\0&0&0&\cdots&0&2-x\end{vmatrix}$$
 
 **(3)** It is upper triangular. With the $-1$ of the switch:
-$$\begin{aligned}|A|&=-(x-3)(x-4)\cdots(x-n)(2-x)\\&=(x-2)(x-3)\cdots(x-n)\end{aligned}$$
+$$\begin{aligned}|A|&=-(x-3)\cdots(x-n)\,(2-x)\\&=(x-2)(x-3)\cdots(x-n)\end{aligned}$$
 For $n=2$ it is $x-2$, and for $n=3$ it is $(x-2)(x-3)$.` },
       { label: '[3]', pts: '', stem: R`Use the sweeping-out method to solve the system below; if its roots are indeterminate, give them with a parameter.
 $$\begin{cases}2x+y-z=-1\\x-y+2z=-1\\-x+3y+z=8\end{cases}$$`,

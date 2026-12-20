@@ -60,6 +60,20 @@
   ],
   "news": [
     {
+      "date": "2026-12-20",
+      "subject": "math",
+      "link": "math/linear-algebra/#quizzes",
+      "title": "Linear Algebra: earlier years' quizzes on Classes 45–52",
+      "text": "The Quizzes tab of Linear Algebra ends with the AY2024 and AY2025 quizzes on Classes 45–52, the last classes before the Christmas exam. On Classes 45–48 (AY2025 Quiz 14, AY2024 Quiz 10): block and 4 × 4 determinants, determinants from |A| and |B|, a general (n + 1) × (n + 1) determinant, Cramer's rule and the sweeping-out method. On Classes 49–52 (AY2025 Quiz 15, AY2024 Quiz 11): inverses by cofactors and by sweeping, a system with unknown numbers a and b, three equations in four unknowns, and a short proof. Each is retyped with worked answers and locked with the same password as the in-class sheets. Follow-ups 15-A and 16-A now fit a narrow phone too."
+    },
+    {
+      "date": "2026-12-20",
+      "subject": "math",
+      "link": "linear-algebra-app/",
+      "title": "Study app: earlier years' quizzes, and true or false on equations",
+      "text": "Quizzes in the Linear Algebra study app lists the same four earlier quizzes (they open with the site password), and a new template, Like an earlier year's quiz, makes new quizzes of their kinds: Cramer's rule, inverses by cofactors and by sweeping, a system with unknown numbers a and b, short proofs about inverses, and a general (n + 1) × (n + 1) determinant. True or false has a new choice, Simultaneous equations, like the class's third true–false sheet: how many roots a system can have, echelon forms, elementary matrices, regular matrices and the adjugate."
+    },
+    {
       "date": "2026-12-19",
       "subject": "math",
       "link": "linear-algebra-app/",

@@ -374,11 +374,12 @@ try {
       if ((await page.$$('#qz-run .cell-bad')).length) bad(tag + ' ' + z.title + ': a right entry is marked wrong');
       if ((await page.$$('#qz-run details:not([open])')).length) bad(tag + ' ' + z.title + ': the solutions are not open after marking');
     }
-    const start = async (page, tpl, mode, timer) => { // "tf:det": True or false, about determinants
+    const start = async (page, tpl, mode, timer) => { // "tf:det": True or false, about determinants; "past:p25-14": like that earlier year's quiz
       await page.goto(BASE + '#/quizzes'); await settle(page);
-      const tf = /^tf(:|$)/.test(tpl);
-      await page.click('[data-qz="tpl"][data-v="' + (tf ? 'tf' : tpl) + '"]');
+      const tf = /^tf(:|$)/.test(tpl), past = /^past:/.test(tpl);
+      await page.click('[data-qz="tpl"][data-v="' + (tf ? 'tf' : past ? 'past' : tpl) + '"]');
       if (tf) await page.click('[data-qz="tftopic"][data-v="' + (tpl.split(':')[1] || 'all') + '"]');
+      if (past) await page.click('[data-qz="pastpick"][data-v="' + tpl.split(':')[1] + '"]');
       await page.click('[data-qz="mode"][data-v="' + mode + '"]');
       if (mode === 'test') await page.selectOption('[data-qz="timer"]', String(timer));
       await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await page.waitForTimeout(150);
@@ -400,6 +401,12 @@ try {
       await page.goto(BASE + '#/quizzes/12'); await settle(page);
       if (RAW ? !(await page.$('#sq-2')) : !(await page.$('#qz-unlock'))) bad(label + ' Quiz 12 page: the sheet should be ' + (RAW ? 'open' : 'locked'));
       await audit(page, label + ' Quiz 12 page, every answer open');
+      // an earlier year's quiz (20 Dec 2026): its sheet open or locked, no follow-ups, its own name and template
+      await page.goto(BASE + '#/quizzes/p25-15'); await settle(page);
+      if (RAW ? !(await page.$('#sq-2')) || (await page.$('#qz-unlock')) : !(await page.$('#qz-unlock')) || (await page.$('#sq-0'))) bad(label + ' AY2025 Quiz 15 page: the sheet should be ' + (RAW ? 'open' : 'locked'));
+      if ((await page.$('#fu-A')) || !/AY2025 Quiz 15/.test(await page.$eval('#main h1', (e) => e.textContent)) || !(await page.$('[data-qz="like"][data-v="like:p25-15"]'))) bad(label + ' AY2025 Quiz 15 page: its name, no follow-ups, and New quiz like it');
+      if (!(await page.$('#sidebar [data-nav="#/quizzes"][aria-current="page"]'))) bad(label + ': Quizzes not marked on the AY2025 Quiz 15 page');
+      await audit(page, label + ' AY2025 Quiz 15 page, every answer open');
       for (const tpl of ['like:11', 'like:12', 'mixed', 'mistakes', 'tf:det', 'tf']) {
         await start(page, tpl, 'practice');
         if ((await page.$$('#qz-run input.qz-in')).length) bad(label + ' ' + tpl + ': practice mode shows answer boxes');
@@ -423,13 +430,13 @@ try {
     // every template and every real sheet through the boxes, then slips, the timer, storage (phone 390)
     const { ctx, page } = await newPage(browser, { width: 390, height: 844 }, { unlockKey: RAW });
     if (page.clock) await page.clock.install();
-    const TPLS = ['like:11', 'like:12', 'like:12', 'mistakes', 'mistakes', 'mixed', 'mixed', 'mixed', 'mixed', 'tf:mat', 'tf:det', 'tf'];
+    const TPLS = ['like:11', 'like:12', 'like:12', 'mistakes', 'mistakes', 'mixed', 'mixed', 'mixed', 'mixed', 'tf:mat', 'tf:det', 'tf:sys', 'tf', 'past:p25-14', 'past:p24-10', 'past:p25-15', 'past:p24-11'];
     for (const tpl of TPLS) {
       await start(page, tpl, 'test', 0);
       if (!/so far/.test(await page.$eval('#qz-bar', (e) => e.textContent))) bad(tpl + ': with the timer off the clock should count up');
       await finishAndCheck(page, 'phone 390', await answerAll(page));
     }
-    const REAL = (RAW ? ['sheet:11', 'sheet:12'] : []).concat(['fu:11:A', 'fu:11:B', 'fu:12:A', 'fu:12:B']);
+    const REAL = (RAW ? ['sheet:11', 'sheet:12', 'sheet:p25-14', 'sheet:p24-10', 'sheet:p25-15', 'sheet:p24-11'] : []).concat(['fu:11:A', 'fu:11:B', 'fu:12:A', 'fu:12:B']);
     for (const v of REAL) {
       await page.goto(BASE + '#/quizzes/' + v.split(':')[1]); await settle(page);
       await page.click('[data-qz="take"][data-v="' + v + '"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await page.waitForTimeout(150);
@@ -495,7 +502,7 @@ try {
       if (await page.$('#qz-tf')) bad(label + ': the true-or-false topics show before True or false is chosen');
       await page.click('[data-qz="tpl"][data-v="tf"]');
       const tps = await page.$$eval('#qz-tf [data-qz="tftopic"]', (b) => b.map((x) => x.dataset.v + ':' + x.getAttribute('aria-pressed')));
-      if (tps.join() !== 'mat:false,det:false,all:true') bad(label + ': the topics and the default (all topics): ' + tps.join());
+      if (tps.join() !== 'mat:false,det:false,sys:false,all:true') bad(label + ': the topics and the default (all topics): ' + tps.join());
       await page.click('[data-qz="tftopic"][data-v="det"]');
       if ((await page.$eval('#qz-tf [aria-pressed="true"]', (b) => b.dataset.v)) !== 'det') bad(label + ': choosing Determinants');
       if ((await page.evaluate(() => document.activeElement && document.activeElement.dataset.v)) !== 'det') bad(label + ': the focus should stay on the topic chosen');
@@ -2014,10 +2021,11 @@ try {
         await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(300);
         // The Quizzes page grows with every quiz (its sheet's card and its "Like Quiz N" template): it is measured as it was with the
         // Quizzes 11-14 that main and the budgets had, so a new quiz never counts against them; the same for a template added after
-        // the budget (True or false, 19 Dec 2026)
+        // the budget (True or false, 19 Dec 2026), and for the earlier years' quizzes and their template (20 Dec 2026)
         if (k === 'quizzes') await page.evaluate(() => {
           document.querySelectorAll('#main a[href^="#/quizzes/"]').forEach((a) => { const m = /^#\/quizzes\/(\d+)$/.exec(a.getAttribute('href')); if (m && +m[1] > 14) a.remove(); });
-          document.querySelectorAll('#main [data-qz="tpl"]').forEach((b) => { const m = /^like:(\d+)$/.exec(b.dataset.v || ''); if ((m && +m[1] > 14) || b.dataset.v === 'tf') b.remove(); });
+          document.querySelectorAll('#main [data-qz="tpl"]').forEach((b) => { const m = /^like:(\d+)$/.exec(b.dataset.v || ''); if ((m && +m[1] > 14) || b.dataset.v === 'tf' || b.dataset.v === 'past') b.remove(); });
+          const past = document.getElementById('qz-past'); if (past) past.remove(); // the earlier years' quizzes (20 Dec 2026), like a later quiz
         });
         const H = await page.evaluate(() => document.documentElement.scrollHeight);
         (seen[w] = seen[w] || {})[k] = H;

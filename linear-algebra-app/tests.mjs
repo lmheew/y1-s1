@@ -598,7 +598,7 @@ if (PW) { try { await QZ.openWith(await QZ.keyFromPassword(PW)); opened = true; 
 test('Quizzes: the sealed sheets' + (PW ? ' open with SITE_PASSWORD' : ' (SITE_PASSWORD not set: not opened)'), () => {
   const b = QZ.box;
   ok(b && b.v === 1 && b.kdf === 'PBKDF2-SHA256' && b.iter >= 100000 && b.salt && b.iv && b.zip === 'gzip' && b.ct, 'the sealed box is missing or malformed');
-  ok(QZ.sheets.every((s) => PW ? !!s.qs : !s.qs), PW ? 'a sheet did not open' : 'a sheet is readable without the password');
+  ok(QZ.sheets.concat(QZ.past).every((s) => PW ? !!s.qs : !s.qs), PW ? 'a sheet did not open' : 'a sheet is readable without the password');
   if (PW) ok(opened, 'SITE_PASSWORD does not open the sealed sheets: ' + openErr);
   const site = JSON.parse(readFileSync(new URL('../math/linear-algebra/locked.json', here), 'utf8'));
   ok(b.salt === site.salt && b.iter === site.iter, "sealed with another salt than the study site's: a key the site remembered would not open it (run seal-quizzes.mjs)");
@@ -606,18 +606,21 @@ test('Quizzes: the sealed sheets' + (PW ? ' open with SITE_PASSWORD' : ' (SITE_P
 });
 if (opened) test('Quizzes: nothing of a sealed sheet is readable in index.html', () => {
   const open = html.replace(/\/\* SEALED:BEGIN \*\/[\s\S]*?\/\* SEALED:END \*\//, '').replace(/\s+/g, '');
-  for (const s of QZ.sheets) for (const q of s.qs) {
+  for (const s of QZ.sheets.concat(QZ.past)) for (const q of s.qs) {
     const text = [q.stem, ...(q.parts || []), ...q.answer, q.sol].join(' ');
     const big = (m) => (m.match(/&|\\\\/g) || []).length >= 3 && /\d/.test(m), nums = (v) => { const f = [v].flat(Infinity); return f.length >= 4 && f.every((x) => typeof x === 'number'); };
     const bits = [...(/\$/.test(q.stem) ? [q.stem] : []), q.sol, ...[...text.matchAll(/\\begin\{[pv]matrix\}[\s\S]*?\\end\{[pv]matrix\}/g)].map((m) => m[0]).filter(big),
       ...Object.entries(q.params).flatMap(([k, v]) => (k === 'mats' ? v.map((x) => [k, x]) : [[k, v]])).filter(([k, v]) => k !== 'parts' && k !== 'hide' && Array.isArray(v) && nums(v)).map(([, v]) => JSON.stringify(v))];
-    for (const bit of bits) ok(!open.includes(bit.replace(/\s+/g, '')), 'Quiz ' + s.no + ' ' + q.label + ' is readable outside the sealed box: ' + bit.slice(0, 60));
+    for (const bit of bits) ok(!open.includes(bit.replace(/\s+/g, '')), QZ.nameOf(s) + ' ' + q.label + ' is readable outside the sealed box: ' + bit.slice(0, 60));
   }
 });
 test('Quizzes: each sheet\'s public entry (when, what, shapes, follow-ups)', () => {
-  for (const s of QZ.sheets) {
-    ok(Array.isArray(s.shape) && s.shape.length && s.shape.every((x) => typeof x.label === 'string' && (x.label || s.shape.length === 1) && QZ.kinds[x.kind] && x.like && typeof x.like === 'object'), 'Quiz ' + s.no + ': shapes');
-    if (opened) s.shape.forEach((x, i) => ok(x.label === s.qs[i].label && x.kind === s.qs[i].kind && JSON.stringify(x.like) === JSON.stringify(QZ.shapeOf(s.qs[i].kind, s.qs[i].params)), 'Quiz ' + s.no + ' ' + x.label + ': the public shape is not the sheet\'s'));
+  ok(QZ.past.length === 4 && new Set(QZ.past.map((s) => s.id)).size === 4 && QZ.past.every((s) => /^p\d\d-\d\d$/.test(s.id) && s.name === s.year + ' Quiz ' + s.no && s.date && s.covers && s.topics && !s.followups),
+    'the earlier years\' quizzes: four, each with an id, a name from its year and number, when, what, and no follow-ups');
+  ok(QZ.sheet('p25-14') === QZ.past[0] && QZ.sheet('14') === QZ.sheets.find((s) => s.no === '14'), 'QZ.sheet finds a number or an earlier id');
+  for (const s of QZ.sheets.concat(QZ.past)) {
+    ok(Array.isArray(s.shape) && s.shape.length && s.shape.every((x) => typeof x.label === 'string' && (x.label || s.shape.length === 1) && QZ.kinds[x.kind] && x.like && typeof x.like === 'object'), QZ.nameOf(s) + ': shapes');
+    if (opened) s.shape.forEach((x, i) => ok(x.label === s.qs[i].label && x.kind === s.qs[i].kind && JSON.stringify(x.like) === JSON.stringify(QZ.shapeOf(s.qs[i].kind, s.qs[i].params)), QZ.nameOf(s) + ' ' + x.label + ': the public shape is not the sheet\'s'));
   }
 });
 const asTyped = (k, v) => QZ.solved(Object.assign({}, k, { value: v })); // what typing the value v into k's boxes gives
@@ -690,6 +693,16 @@ test('Quizzes: every retyped ' + (opened ? 'in-class sheet and ' : '') + 'follow
       for (const k of rq.keys) { checkMarkup(k.label, where + ' key'); ok(QZ.mark(k, QZ.solved(k)).ok, where + ': its own answer is not marked right'); }
     }
   }
+  for (const s of opened ? QZ.past : []) for (const q of s.qs) { // the earlier years' sheets: no follow-ups
+    const where = s.name + ' ' + q.label;
+    ok(QZ.kinds[q.kind], where + ': unknown kind ' + q.kind);
+    const bad = QZ.verifyReal(q).filter((r) => !r[1]).map((r) => r[0]);
+    ok(!bad.length, where + ': ' + bad.join('; '));
+    const rq = QZ.realQuestion(q);
+    checkMarkup(rq.prompt, where + ' prompt'); checkMarkup(rq.answer, where + ' answer'); rq.steps.forEach((x, i) => checkMarkup(x, where + ' step ' + (i + 1)));
+    ok(rq.steps.length >= 2, where + ': steps');
+    for (const k of rq.keys) { checkMarkup(k.label, where + ' key'); ok(QZ.mark(k, QZ.solved(k)).ok, where + ': its own answer is not marked right'); }
+  }
 });
 test('Quizzes: a wrong retyped answer or a wrong number in a stem is caught', () => {
   const q = QZ.sheets[0].followups.A.qs[0];
@@ -700,7 +713,8 @@ test('Quizzes: a wrong retyped answer or a wrong number in a stem is caught', ()
   const v = QZ.sheets[0].followups.B.qs[1], t3 = Object.assign({}, v, { answer: ['$-3$ (the volume)'] });
   ok(QZ.verifyReal(t3).some((r) => !r[1]), 'a negative volume');
 });
-const realTpls = QZ.sheets.flatMap((s) => (s.qs ? ['sheet:' + s.no] : []).concat(Object.keys(s.followups || {}).map((w) => 'fu:' + s.no + ':' + w)));
+const realTpls = QZ.sheets.flatMap((s) => (s.qs ? ['sheet:' + s.no] : []).concat(Object.keys(s.followups || {}).map((w) => 'fu:' + s.no + ':' + w)))
+  .concat(QZ.past.flatMap((s) => (s.qs ? ['sheet:' + s.id] : [])));
 for (const tpl of QZ.templates().map((t) => t.id).concat(realTpls)) {
   const real = /^(sheet|fu):/.test(tpl);
   test('Quiz template ' + tpl + ': ' + (real ? 'its questions' : '300 quizzes') + ' check themselves, render, and mark typed answers', () => {
@@ -732,8 +746,8 @@ for (const tpl of QZ.templates().map((t) => t.id).concat(realTpls)) {
   });
 }
 test('Quizzes: "Like Quiz N" keeps the kinds, matrix sizes and parts of the sheet, sealed or not', () => {
-  for (const s of QZ.sheets) for (let seed = 1; seed <= 60; seed++) {
-    const z = QZ.make('like:' + s.no, seed);
+  for (const s of QZ.sheets.concat(QZ.past)) for (let seed = 1; seed <= 60; seed++) {
+    const z = QZ.make('like:' + (s.id || s.no), seed);
     s.shape.forEach((x, i) => {
       const g = z.questions[i], got = QZ.shapeOf(g.src, g.params);
       ok(g.src === x.kind, 'kind');
@@ -741,7 +755,26 @@ test('Quizzes: "Like Quiz N" keeps the kinds, matrix sizes and parts of the shee
       else ok(JSON.stringify(got) === JSON.stringify(x.like), 'shape ' + JSON.stringify(got));
     });
   }
-  ok(QZ.sheets.every((s) => !!QZ.make('sheet:' + s.no, 0) === !!s.qs), 'a sheet can be taken as a test exactly when it is open');
+  ok(QZ.sheets.every((s) => !!QZ.make('sheet:' + s.no, 0) === !!s.qs) && QZ.past.every((s) => !!QZ.make('sheet:' + s.id, 0) === !!s.qs), 'a sheet can be taken as a test exactly when it is open');
+});
+test('Quizzes: the earlier years\' quizzes: "Like an earlier year\'s quiz" draws each of them, and never a sheet\'s own pattern or proof', () => {
+  const titles = new Set();
+  for (let seed = 1; seed <= 120; seed++) {
+    const z = QZ.make('past', seed);
+    ok(z && z.questions.length, 'past seed ' + seed + ': no quiz');
+    titles.add(z.title);
+    for (const q of z.questions) {
+      if (q.src === 'q.detsx') ok(!(q.params.pat.pos === 'last' && q.params.pat.v === 'x' && q.params.pat.c === 'a'), 'an earlier sheet\'s own (n + 1) × (n + 1) pattern was drawn');
+      if (q.src === 'q.prove') ok(!QZ.proofs[q.params.id].sheet, 'an earlier sheet\'s own proof was drawn');
+    }
+  }
+  ok(QZ.past.every((s) => titles.has('Like ' + s.name)), 'not every earlier quiz was drawn: ' + [...titles].join(', '));
+  ok(QZ.templates().some((t) => t.id === 'past') && QZ.make('like:p25-14', 5).title === 'Like AY2025 Quiz 14', 'the template is listed, and a new quiz is named after its sheet');
+  // the kinds' slips: Cramer upside down; the cofactors not transposed, the adjugate not divided
+  const c = QZ.kinds['q.cramer'].build({ A: [[1, 2, 0], [0, 1, 3], [2, 0, 1]], b: [5, 11, 5] }), ck = c.keys[0];
+  ok(ck.traps.length === 1 && QZ.mark(ck, QZ.solved(Object.assign({}, ck, { value: ck.traps[0].value }))).msg === ck.traps[0].msg, 'Cramer upside down is named');
+  const iv = QZ.kinds['q.inv'].build({ kinds: ['cof3', 'tri4'], mats: [[[1, 2, 0], [0, 1, 3], [2, 0, 1]], [[1, 2, 0, 1], [0, -1, 3, 2], [0, 0, 2, 5], [0, 0, 0, 1]]] });
+  ok(iv.keys[0].traps.length === 2 && iv.keys[0].shown && iv.check.ok, 'inverse by cofactors: two slips named, the answer as a fraction times the adjugate');
 });
 test('Quizzes: Mixed uses only the modules taught so far; Common mistakes mixes its slips', () => {
   const modOf = (q) => (QZ.kinds[q.src] ? QZ.kinds[q.src].module : LA.GEN[q.src].module);
@@ -789,17 +822,22 @@ const SHEETS_TF = {
     'diagonal.invLoUp', 'diagonal.diagPos', 'diagonal.diagPlusLo', 'symmetric.symUp', 'symmetric.sqSym', 'symmetric.kSym'],
   determinants: ['det2.plus', 'samedet.size', 'cofactor.sym', 'expansion.indep', 'expansion.allMinors', 'triangular.sum', 'scalar.general', 'sum.sum', 'product.pow',
     'swaps.switch', 'scaling.two', 'addrow.twoWrong', 'scaling.rownumGenWrong', 'dependent.eqcols', 'dependent.sumrow', 'scalar.numWrong', 'sum.eqdet', 'product.conj',
-    'regular.eq0', 'sum.idPlus', 'product.abc', 'product.abba', 'product.negAny', 'block.adbc', 'block.detdet']
+    'regular.eq0', 'sum.idPlus', 'product.abc', 'product.abba', 'product.negAny', 'block.adbc', 'block.detdet'],
+  // the third sheet (Simultaneous linear equations, 20 Dec 2026): 24 claims, the last one a transpose rule the matrices list already has
+  equations: ['pair.never', 'single.inf', 'shape.moreEq', 'echelon.opKeeps', 'echelon.refUnique', 'zerorow.zeroInf', 'shape.moreUnk', 'elemprod.prodElem', 'elem.regular',
+    'elem.swapSelf', 'singular.homInf', 'singular.swapSing', 'regops.addReg', 'elemprod.unique', 'howmany.two', 'unique.uniqueC', 'oneside.square', 'unique.eig',
+    'adjugate.cofIsAdj', 'singular.multDet', 'elem.trivial', 'adjugate.adjReg', 'adjugate.adjZeroRow', 'inverse.tInv']
 };
-test('True or false: families in three topics, each with true and false variants, covering every claim of the two sheets', () => {
+const SHEET_SIZE = { matrices: 25, determinants: 25, equations: 24 };
+test('True or false: families in four topics, each with true and false variants, covering every claim of the three sheets', () => {
   ok(new Set(TFB.fams.map((f) => f.id)).size === TFB.fams.length, 'family ids are unique');
-  ok(TFB.families('mat').length === 11 && TFB.families('det').length === 14 && TFB.families('cx').length === 3, 'families: ' + ['mat', 'det', 'cx'].map((t) => TFB.families(t).length).join(', '));
+  ok(TFB.families('mat').length === 11 && TFB.families('det').length === 14 && TFB.families('sys').length === 13 && TFB.families('cx').length === 3, 'families: ' + ['mat', 'det', 'sys', 'cx'].map((t) => TFB.families(t).length).join(', '));
   for (const f of TFB.fams) {
     ok(f.variants.some((v) => v.t === true) && f.variants.some((v) => v.t === false), f.id + ': a true and a false variant');
     ok(new Set(f.variants.map((v) => v.k)).size === f.variants.length, f.id + ': variant keys are unique');
   }
   for (const [sheet, keys] of Object.entries(SHEETS_TF)) {
-    ok(keys.length === 25 && new Set(keys).size === 25, sheet + ': 25 claims');
+    ok(keys.length === SHEET_SIZE[sheet] && new Set(keys).size === keys.length, sheet + ': ' + SHEET_SIZE[sheet] + ' claims');
     for (const key of keys) { const [fid, vk] = key.split('.'), f = TFB.byId[fid]; ok(f && f.variants.some((v) => v.k === vk), sheet + ': ' + key + ' is in the bank'); }
   }
 });
@@ -839,7 +877,7 @@ test('True or false: a quiz takes one claim from each of its families, about hal
   ok(QZ.make('tf', 3).questions.length === 12 && QZ.make('tf:nope', 3) === null, '"tf" is all topics; an unknown topic makes nothing');
   ok(QZ.templates().some((x) => x.id === 'tf'), 'the template is listed');
   const seen = new Set();
-  for (let seed = 1; seed <= 200; seed++) for (const tpl of ['tf:mat', 'tf:det', 'tf:all']) QZ.make(tpl, seed).questions.forEach((q) => seen.add(q.params.fam + '.' + q.params.key));
+  for (let seed = 1; seed <= 200; seed++) for (const tpl of ['tf:mat', 'tf:det', 'tf:sys', 'tf:all']) QZ.make(tpl, seed).questions.forEach((q) => seen.add(q.params.fam + '.' + q.params.key));
   const all = TFB.fams.flatMap((f) => f.variants.map((v) => f.id + '.' + v.k));
   ok(all.every((k) => seen.has(k)), 'every variant is drawn: missing ' + all.filter((k) => !seen.has(k)).join(', '));
 });

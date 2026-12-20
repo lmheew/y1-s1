@@ -2,8 +2,9 @@
 // password and salt, so the site's password opens them, and so does a key the site remembered on a device.
 //   SITE_PASSWORD='…' node src/math/build.mjs open            (once: decrypts src/math/private/)
 //   SITE_PASSWORD='…' node linear-algebra-app/seal-quizzes.mjs
-// It joins each sheet retyped in src/math/private/inclass-linear-algebra.mjs (the site's copy) with its kinds and
-// numbers from src/math/private/app-quizzes.mjs, and seals nothing if a sheet's answers don't check against its own
+// It joins each sheet retyped in src/math/private/inclass-linear-algebra.mjs (the site's copy: this year's `quizzes`, and
+// the earlier years' `pastQuizzes`, by id) with its kinds and numbers from src/math/private/app-quizzes.mjs (by quiz number
+// or id, then by question label), and seals nothing if a sheet's answers don't check against its own
 // numbers, if the public shapes in la-quiz-data aren't the sheet's, or if any of the sheet is readable elsewhere in
 // index.html. It leaves index.html as it is when the sealed sheets haven't changed. Run it again after a `rekey`.
 // Never commit src/math/private/ or the password.
@@ -27,7 +28,7 @@ try { await openBox(ring.key, site); } catch { fail("that password does not open
 
 const PRIV = path.join(root, 'src/math/private'), inclassF = path.join(PRIV, 'inclass-linear-algebra.mjs'), appF = path.join(PRIV, 'app-quizzes.mjs');
 if (!existsSync(inclassF) || !existsSync(appF)) fail('src/math/private/ is not open (or has no app-quizzes.mjs): run `SITE_PASSWORD=… node src/math/build.mjs open` first.');
-const { quizzes } = await import(pathToFileURL(inclassF).href);
+const { quizzes, pastQuizzes = [] } = await import(pathToFileURL(inclassF).href);
 const { appQuizzes } = await import(pathToFileURL(appF).href);
 
 const FILE = path.join(here, 'index.html');
@@ -36,9 +37,11 @@ const ctx = vm.createContext({ console });
 for (const [, id, code] of html.matchAll(/<script id="(la-[\w-]+)">([\s\S]*?)<\/script>/g)) if (!id.startsWith('la-app')) vm.runInContext(code, ctx, { filename: id + '.js' });
 const Q = ctx.LA.QUIZ;
 
-const data = { quizzes: {} }, problems = [];
-for (const s of Q.sheets) {
-  const sq = quizzes.find((x) => x.no === s.no), aq = appQuizzes[s.no], where = 'Quiz ' + s.no;
+const data = { quizzes: {}, past: {} }, problems = [];
+// this year's sheets by number, then the earlier years' by id (Q.past: their public entries in la-quiz-data)
+const all = Q.sheets.map((s) => [s, quizzes.find((x) => x.no === s.no), appQuizzes[s.no], 'Quiz ' + s.no, data.quizzes, s.no])
+  .concat((Q.past || []).map((s) => [s, pastQuizzes.find((x) => x.id === s.id), appQuizzes[s.id], s.name, data.past, s.id]));
+for (const [s, sq, aq, where, into, key] of all) {
   if (!sq) { problems.push(where + ': not retyped in inclass-linear-algebra.mjs'); continue; }
   if (!aq) { problems.push(where + ': no kinds and numbers in app-quizzes.mjs'); continue; }
   const qs = sq.qs.map((q) => (aq[q.label] ? { label: q.label, kind: aq[q.label].kind, params: aq[q.label].params, stem: q.stem, parts: q.parts || [], answer: q.answer, sol: q.sol } : null));
@@ -50,7 +53,7 @@ for (const s of Q.sheets) {
     else if (got !== JSON.stringify(sh.like)) problems.push(where + ' ' + q.label + ': the public shape should be ' + got);
     for (const [what, ok] of Q.verifyReal(q)) if (!ok) problems.push(where + ' ' + q.label + ': ' + what);
   });
-  data.quizzes[s.no] = qs;
+  into[key] = qs;
 }
 
 // nothing of a sheet may be readable outside the sealed box: its stems, its solutions, its matrices, its numbers
@@ -58,7 +61,7 @@ const SEAL = /(\/\* SEALED:BEGIN \*\/\n)Q\.box = (.*);(\n\/\* SEALED:END \*\/)/;
 if (!SEAL.test(html)) fail('index.html has no SEALED:BEGIN … SEALED:END slot in la-quiz-data.');
 const squash = (t) => String(t).replace(/\s+/g, '');
 const open = squash(html.replace(SEAL, ''));
-for (const [no, qs] of Object.entries(data.quizzes)) for (const q of qs) {
+for (const [no, qs] of [...Object.entries(data.quizzes), ...Object.entries(data.past)]) for (const q of qs) {
   const text = [q.stem, ...(q.parts || []), ...q.answer, q.sol].join(' ');
   // a matrix with at least 4 entries, and a list of at least 4 numbers: smaller ones (a point such as (1,3)) are too common to tell
   // (and with a digit in it: a matrix of letters such as (a b; c d) is the course's notation); a stem with no maths in
@@ -76,7 +79,7 @@ if (cur !== 'null') {
   try {
     const box = JSON.parse(cur);
     if (box.salt === site.salt && box.iter === site.iter && JSON.stringify(await openBox(ring.key, box)) === JSON.stringify(data)) {
-      console.log('The sealed sheets in index.html are up to date (Quiz ' + Object.keys(data.quizzes).join(', ') + ').');
+      console.log('The sealed sheets in index.html are up to date (Quiz ' + Object.keys(data.quizzes).join(', ') + ', and ' + Object.keys(data.past).join(', ') + ').');
       process.exit(0);
     }
   } catch { /* another key or salt: seal again */ }
@@ -84,4 +87,4 @@ if (cur !== 'null') {
 const box = await sealBox(ring, data);
 html = html.replace(SEAL, (m, a, b, c) => a + 'Q.box = ' + JSON.stringify(box) + ';' + c);
 writeFileSync(FILE, html);
-console.log('Sealed Quiz ' + Object.keys(data.quizzes).join(', ') + ' into linear-algebra-app/index.html, every answer checked.');
+console.log('Sealed Quiz ' + Object.keys(data.quizzes).join(', ') + ' and the earlier years\' ' + Object.keys(data.past).join(', ') + ' into linear-algebra-app/index.html, every answer checked.');
