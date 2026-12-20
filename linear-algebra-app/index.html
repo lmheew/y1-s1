@@ -5576,7 +5576,7 @@ const IU = LA.I; // the complex unit i
 /* The bank: families of claims, each with true and false variants. A variant's make(R) returns
    { s (the claim), why (one sentence), steps, checks: [[what, true/false], …] } or null for a draw it rejects.
    A true claim is tested on random exact matrices; a false one carries a counterexample, computed, that breaks it. */
-const TF = LA.TF = { fams: [], byId: {}, topics: { mat: 'Matrices', det: 'Determinants', cx: 'Complex matrices' } };
+const TF = LA.TF = { fams: [], byId: {}, topics: { mat: 'Matrices', det: 'Determinants', sys: 'Simultaneous equations', cx: 'Complex matrices' } };
 function fam(topic, id, title, variants) { const f = { topic, id, title, variants }; TF.fams.push(f); TF.byId[id] = f; return f; }
 TF.claim = (f, R, truth) => {
   const vs = f.variants.filter((v) => truth == null || v.t === truth);
@@ -6943,6 +6943,313 @@ fam('cx', 'unitary', 'Unitary and orthogonal matrices', (() => [
   } }
 ])());
 
+/* ===================================================================
+   Simultaneous equations (the kinds of claims on the true–false sheet for Simultaneous linear equations, added 20 Dec 2026):
+   how many roots a system can have, echelon forms, elementary matrices, matrices that are or aren't regular, the adjugate
+   =================================================================== */
+const VX = ['x', 'y', 'z', 'w'];
+const sysD = (A, b, vars = VX) => D(X.sysTeX(A, b.map((v) => num(v)), vars));
+const augT = (A, b) => texMat(A.map((r, i) => r.concat([num(b[i])])), { aug: A[0].length });
+const rref = (Mx) => LA.rowReduce(Mx).R;
+const kindOf = (A, b) => LA.solve(A, b.map((v) => num(v))).type; // 'unique', 'indeterminate' or 'none'
+const zeros = (n) => range(n).map(() => F0);
+const apply = (A, x) => A.map((r) => r.reduce((s, a, j) => s.add(a.mul(x[j])), F0));
+const rootTeX = (x, vars = VX) => x.map((v, i) => vars[i] + ' = ' + tex(v)).join(',\\ ');
+const isREF = (Mx) => { // the textbook's row echelon form: zero rows at the bottom, each other row led by a 1, further right in each lower row
+  let last = -1, zero = false;
+  for (const r of Mx) {
+    const j = r.findIndex((x) => !x.isZero());
+    if (j < 0) { zero = true; continue; }
+    if (zero || j <= last || !r[j].eq(F1)) return false;
+    last = j;
+  }
+  return true;
+};
+function elem(R, n, kind) { // a random elementary n×n matrix: 'swap' two rows, 'scale' a row by c (not 0 or 1), 'add' c times one row to another
+  const E = eye(n), i = R.int(0, n - 1); let j = R.int(0, n - 2); if (j >= i) j++;
+  if (kind === 'swap') { const t = E[i]; E[i] = E[j]; E[j] = t; } else if (kind === 'scale') E[i][i] = F(R.pick([2, 3, -2, -3, 4, 5, -1])); else E[i][j] = F(R.nz(-4, 4));
+  return E;
+}
+const rElem = (R, n) => elem(R, n, R.pick(['swap', 'scale', 'add']));
+const isElem = (Mx) => { // the identity after exactly one elementary row operation
+  const n = Mx.length, I = eye(n), off = [];
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (!Mx[i][j].eq(I[i][j])) off.push([i, j]);
+  if (off.length === 1) { const [i, j] = off[0]; return i !== j || !Mx[i][i].isZero(); }
+  if (off.length !== 4) return false;
+  const rows = [...new Set(off.map(([i]) => i))];
+  if (rows.length !== 2) return false;
+  const S = eye(n); S[rows[0]] = I[rows[1]]; S[rows[1]] = I[rows[0]];
+  return eqM(Mx, S);
+};
+const opName = (E) => { // what an elementary matrix does, in words
+  const n = E.length, I = eye(n);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (!E[i][j].eq(I[i][j])) {
+    if (i === j) return 'multiplies row ' + (i + 1) + ' by ' + M(tex(E[i][i]));
+    if (E[i][j].isZero()) return 'switches rows ' + (i + 1) + ' and ' + (j + 1);
+    return 'adds ' + M(tex(E[i][j])) + ' times row ' + (j + 1) + ' to row ' + (i + 1);
+  }
+  return 'does nothing';
+};
+const rSing = (R, n) => { const A = rM(R, n), p = R.nz(-2, 2), q = R.int(-2, 2), i = R.int(0, n - 1); let j = R.int(0, n - 2); if (j >= i) j++; // one row a combination of two others
+  const k = range(n).find((t) => t !== i && t !== j); if (k == null) { A[j] = A[i].map((x) => x.mul(F(p))); return A; }
+  A[k] = A[i].map((x, c) => x.mul(F(p)).add(A[j][c].mul(F(q)))); return A; };
+const swapRows = (A, i, j) => A.map((r, k) => (k === i ? A[j] : k === j ? A[i] : r));
+const cofM = (A) => A.map((r, i) => r.map((_, j) => cofactor(A, i, j)));
+
+fam('sys', 'pair', 'Proportional equations', (() => {
+  const mk = (R) => ({ a: R.nz(-4, 4), b: R.nz(-4, 4), c: R.int(-6, 6), k: R.pick([2, 3, -2, -1, 4]) });
+  const A = (p) => [[F(p.a), F(p.b)], [F(p.k * p.a), F(p.k * p.b)]];
+  const S = (p) => D('\\left\\{\\begin{aligned} ' + LA.texLin([[p.a, 'x'], [p.b, 'y']]) + ' &= ' + p.c + ' \\\\ ' + LA.texLin([[p.k * p.a, 'x'], [p.k * p.b, 'y']]) + ' &= d \\end{aligned}\\right.');
+  const steps = (p) => ['The second left-hand side is ' + M(tex(F(p.k))) + ' times the first, so the determinant of the coefficients is ' + M('0') + '. For ' + M('d = ' + p.k * p.c) + ' the second equation is ' + M(tex(F(p.k))) + ' times the first: infinitely many roots. For any other ' + M('d') + ' the two contradict each other: no roots.'];
+  const checks = (p) => [['det = 0, and d = kc gives infinitely many roots, other d none', det(A(p)).isZero() && kindOf(A(p), [p.c, p.k * p.c]) === 'indeterminate' && [1, -1, 3, 7].every((e) => kindOf(A(p), [p.c, p.k * p.c + e]) === 'none')]];
+  return [
+    { k: 'never', t: true, make(R) { const p = mk(R), why = 'Its coefficients have determinant ' + M('0') + ', so it has either no roots or infinitely many, depending on ' + M('d') + '.'; return { s: 'Whatever the number ' + M('d') + ' is, the system below cannot have exactly one set of roots.' + S(p), why, steps: steps(p), checks: checks(p) }; } },
+    { k: 'some', t: false, make(R) { const p = mk(R), why = 'Its coefficients have determinant ' + M('0') + ', so whatever ' + M('d') + ' is it has no roots or infinitely many, never exactly one.'; return { s: 'For a suitable number ' + M('d') + ', the system below has exactly one set of roots.' + S(p), why, steps: steps(p), checks: checks(p) }; } }
+  ];
+})());
+
+fam('sys', 'single', 'One equation', (() => {
+  const mk = (R) => { const n = R.pick([2, 2, 3]), a = range(n).map(() => F(R.nz(-5, 5))); return { n, a, b: F(R.int(-6, 9)) }; };
+  const eqT = (p) => M(LA.texLin(p.a.map((x, i) => [x, VX[i]])) + ' = ' + tex(p.b));
+  const roots = (p, R) => { // two different roots: the other unknowns chosen, the last one solved for
+    const one = (fr) => { const x = fr.concat([F0]); x[p.n - 1] = p.b.sub(fr.reduce((s, v, i) => s.add(p.a[i].mul(v)), F0)).div(p.a[p.n - 1]); return x; };
+    const u = one(range(p.n - 1).map(() => F(R.int(-3, 3)))); let v; do v = one(range(p.n - 1).map(() => F(R.int(-3, 3)))); while (eqM([u], [v]));
+    return [u, v];
+  };
+  const ok = (p, xs) => xs.every((x) => x.reduce((s, v, i) => s.add(p.a[i].mul(v)), F0).eq(p.b));
+  return [
+    { k: 'inf', t: true, make(R) {
+      const p = mk(R), [u, v] = roots(p, R), why = 'Choose every unknown but one freely; the last, whose coefficient isn’t ' + M('0') + ', is then fixed by the equation. Each choice gives a set of roots.';
+      return { s: 'The equation ' + eqT(p) + ' has infinitely many sets of roots.', why, steps: [why, 'For example, ' + M(rootTeX(u)) + ' and ' + M(rootTeX(v)) + ' both satisfy it.'], checks: [['the two examples satisfy it and differ', ok(p, [u, v]) && !eqM([u], [v])], ['so do ' + K + ' more', every(K, () => ok(p, roots(p, R)))]] };
+    } },
+    { k: 'one', t: false, make(R) {
+      const p = mk(R), [u, v] = roots(p, R), why = 'One equation in two or more unknowns leaves all but one of them free, so it has infinitely many sets of roots.';
+      return { s: 'The equation ' + eqT(p) + ' has exactly one set of roots.', why, steps: [M(rootTeX(u)) + ' and ' + M(rootTeX(v)) + ' are two different sets of roots.'], checks: [['the two roots satisfy it and differ', ok(p, [u, v]) && !eqM([u], [v])]] };
+    } }
+  ];
+})());
+
+fam('sys', 'howmany', 'How many sets of roots', (() => {
+  const two = (R) => find(() => { // an indeterminate system and two of its roots
+    const r = X.fromRREF(R, R.int(2, 3), 3, 2, true); if (!r) return null;
+    const s = LA.solve(r.A, r.b); if (s.type !== 'indeterminate') return null;
+    const c = F(R.nz(-3, 3)), u = s.x, v = s.x.map((x, i) => x.add(s.basis[0][i].mul(c)));
+    return { A: r.A, b: r.b, u, v };
+  });
+  const line = (e) => [F(1, 2), F(3), F(-2)].every((t) => eqM([apply(e.A, e.u.map((x, i) => x.add(e.v[i].sub(x).mul(t))))], [e.b]));
+  const why = 'If ' + M('\\mathbf u') + ' and ' + M('\\mathbf v') + ' are two different roots, so is ' + M('\\mathbf u + t(\\mathbf v - \\mathbf u)') + ' for every number ' + M('t') + ': ' + M('A\\mathbf u + t(A\\mathbf v - A\\mathbf u) = \\mathbf b + t(\\mathbf b - \\mathbf b) = \\mathbf b') + '.';
+  const ex = (e) => 'For example, ' + sysD(e.A, e.b) + 'has the roots ' + M(rootTeX(e.u)) + ' and ' + M(rootTeX(e.v)) + ', and so also, half way between them, ' + M(rootTeX(e.u.map((x, i) => x.add(e.v[i]).div(F(2))))) + '.';
+  return [
+    { k: 'two', t: true, make(R) { const e = two(R); return e && { s: 'No system of linear equations has exactly two sets of roots.', why, steps: [why, ex(e)], checks: [['every point of the line through two roots is a root (' + K + ' random systems)', line(e) && every(K, () => { const f = two(R); return !f || line(f); })]] }; } },
+    { k: 'twoWrong', t: false, make(R) { const e = two(R); return e && { s: 'Some system of linear equations has exactly two sets of roots.', why, steps: [ex(e)], checks: [['the points between two roots are roots too', line(e)]] }; } },
+    { k: 'kinds', t: true, make(R) {
+      const w = 'Its roots form one of three kinds: none, exactly one set, or infinitely many (as soon as there are two, the whole line through them is roots).';
+      return { s: 'A system of linear equations has no roots, exactly one set of roots, or infinitely many.', why: w, steps: [w],
+        checks: [['random systems are of the three kinds, and an indeterminate one has more than two roots', every(K, () => { const r = X.fromRREF(R, 3, 3, R.int(1, 3), R.chance(0.7)); if (!r) return true; const t = kindOf(r.A, r.b); return ['none', 'unique', 'indeterminate'].includes(t); }) && every(4, () => { const e = two(R); return !e || line(e); })]] };
+    } }
+  ];
+})());
+
+fam('sys', 'shape', 'More equations or more unknowns', (() => [
+  { k: 'moreEq', t: false, make(R) {
+    const A = rM(R, 3, 2, -3, 4, 0), x = [F(R.int(-3, 3)), F(R.int(-3, 3))], b = apply(A, x), why = 'Extra equations need not contradict the others: they can follow from them.';
+    return { s: 'A system with more equations than unknowns has no roots.', why, steps: ['For example, ' + sysD(A, b) + 'has three equations in two unknowns, and ' + M(rootTeX(x)) + ' satisfies all three.'], checks: [['the root satisfies all three', eqM([apply(A, x)], [b])]] };
+  } },
+  { k: 'moreEqOne', t: true, make(R) {
+    const e = find(() => { const A = rM(R, 3, 2, -3, 4, 0), x = [F(R.int(-3, 3)), F(R.int(-3, 3))], b = apply(A, x); return kindOf(A, b) === 'unique' ? { A, x, b } : null; });
+    const why = 'Extra equations need not contradict the others, and two of them can already fix every unknown.';
+    return e && { s: 'A system with more equations than unknowns can still have exactly one set of roots.', why, steps: [why, 'For example, ' + sysD(e.A, e.b) + 'has three equations in two unknowns and exactly one set of roots, ' + M(rootTeX(e.x)) + '.'], checks: [['the example has exactly one set of roots', kindOf(e.A, e.b) === 'unique' && eqM([apply(e.A, e.x)], [e.b])]] };
+  } },
+  { k: 'moreUnk', t: false, make(R) {
+    const r = range(3).map(() => F(R.int(-3, 4))); if (r.every((x) => x.isZero())) return null;
+    const c = F(R.int(-5, 5)), A = [r, r.map((x) => x.mul(F(2)))], b = [c, c.mul(F(2)).add(F(R.nz(-3, 3)))], why = 'More unknowns than equations means there is no room for exactly one set of roots, but the equations can still contradict each other.';
+    return { s: 'A system with more unknowns than equations has infinitely many sets of roots.', why, steps: ['For example, ' + sysD(A, b) + 'has two equations in three unknowns. Twice the first equation says ' + M(LA.texLin(A[1].map((a, i) => [a, VX[i]])) + ' = ' + tex(c.mul(F(2)))) + ', which contradicts the second: there are no roots.'], checks: [['the example has no roots', kindOf(A, b) === 'none']] };
+  } },
+  { k: 'moreUnkHom', t: true, make(R) {
+    const m = R.int(1, 3), n = m + R.int(1, 2), why = M('\\mathbf x = \\mathbf 0') + ' is always a root, and with fewer pivots than unknowns at least one unknown is free.';
+    return { s: 'A homogeneous system with more unknowns than equations has infinitely many sets of roots.', why, steps: [why], checks: [['holds on ' + K + ' random systems', every(K, () => kindOf(rM(R, m, n), zeros(m)) === 'indeterminate')]] };
+  } }
+])());
+
+fam('sys', 'echelon', 'Row echelon forms', (() => {
+  const ref = (R) => { const a = F(R.int(-4, 4)), b = F(R.int(-4, 4)), c = F(R.int(-4, 4)); return [[F1, a, b], [F0, F1, c]]; }; // a 2 × 3 in row echelon form
+  return [
+    { k: 'opKeeps', t: false, make(R) {
+      const A = ref(R), B = swapRows(A, 0, 1), why = 'Switching two rows, for one, can put a row with its leading 1 further right above another.';
+      return { s: 'An elementary row operation applied to a matrix in row echelon form always gives a matrix in row echelon form.', why, steps: [D('A = ' + texMat(A)) + 'is in row echelon form. Switching its rows gives ' + D(texMat(B)) + 'whose first row starts further right than its second: not in row echelon form.'],
+        checks: [['A is in row echelon form and the switched matrix is not', isREF(A) && !isREF(B)]] };
+    } },
+    { k: 'refUnique', t: false, make(R) {
+      const A = ref(R), k = F(R.nz(-3, 3)), B = [A[0].map((x, j) => x.add(k.mul(A[1][j]))), A[1]], why = 'A row echelon form is not unique: adding a multiple of a lower row to a higher one keeps the form. Only the reduced row echelon form is unique.';
+      return { s: 'Every matrix has exactly one row echelon form.', why, steps: [D('A = ' + texMat(A)) + 'is in row echelon form. Adding ' + M(tex(k)) + ' times row 2 to row 1 gives ' + D(texMat(B)) + 'which is in row echelon form too, and row equivalent to ' + M('A') + '.'],
+        checks: [['both are in row echelon form, they differ, and they are row equivalent (the same reduced form)', isREF(A) && isREF(B) && !eqM(A, B) && eqM(rref(A), rref(B))]] };
+    } },
+    { k: 'rrefUnique', t: true, make(R) {
+      const why = 'However the row operations are chosen, the pivot columns and what the other columns are in terms of them stay the same, so every reduction ends at the same reduced row echelon form.';
+      return { s: 'Every matrix has exactly one reduced row echelon form.', why, steps: [why], checks: [['a random matrix and the same matrix after random row operations reduce to one form (' + K + ' tries)', every(K, () => { const A = rM(R, 3, R.int(2, 4)); return eqM(rref(A), rref(mul(rUni(R, 3), A))); })]] };
+    } }
+  ];
+})());
+
+fam('sys', 'zerorow', 'A row of zeros in the reduced form', (() => [
+  { k: 'zeroInf', t: false, make(R) {
+    const e = find(() => { const A = rM(R, 3, 2, -3, 4, 0), x = [F(R.int(-3, 3)), F(R.int(-3, 3))], b = apply(A, x); return kindOf(A, b) === 'unique' ? { A, x, b } : null; });
+    if (!e) return null;
+    const Rd = rref(e.A.map((r, i) => r.concat([e.b[i]]))), why = 'A row of zeros only says that one equation followed from the others. What decides is whether there is a free unknown.';
+    return { s: 'If the reduced row echelon form of a system’s augmented matrix has a row of zeros, the system has infinitely many sets of roots.', why,
+      steps: ['For example, ' + sysD(e.A, e.b) + 'reduces to ' + D(texMat(Rd, { aug: 2 })) + 'with a row of zeros, but there is no free unknown: exactly one set of roots, ' + M(rootTeX(e.x)) + '.'],
+      checks: [['the reduced form has a row of zeros and the system exactly one set of roots', Rd[2].every((x) => x.isZero()) && kindOf(e.A, e.b) === 'unique']] };
+  } },
+  { k: 'lastOne', t: true, make(R) {
+    const why = 'That row reads ' + M('0x_1 + \\cdots + 0x_n = 1') + ', which no set of numbers satisfies.';
+    return { s: 'If the reduced row echelon form of a system’s augmented matrix has a row ' + M('(0\\ \\cdots\\ 0 \\mid 1)') + ', the system has no roots.', why, steps: [why],
+      checks: [['every random system whose reduced form has such a row has no roots (' + K + ' systems)', every(K, () => { const r = X.fromRREF(R, 3, 3, 2, false); if (!r) return true; const Rd = rref(r.A.map((x, i) => x.concat([r.b[i]]))), has = Rd.some((x) => x.slice(0, 3).every((y) => y.isZero()) && x[3].eq(F1)); return has && kindOf(r.A, r.b) === 'none'; })]] };
+  } }
+])());
+
+fam('sys', 'elem', 'Elementary matrices', (() => [
+  { k: 'regular', t: true, make(R) {
+    const why = 'Each one is undone by the opposite operation (switch back, divide the row by ' + M('c') + ', subtract the multiple again), so it has an inverse.';
+    return { s: 'Every elementary matrix is regular.', why, steps: [why], checks: [['random elementary matrices have determinants other than 0 (' + K + ')', every(K, () => !det(rElem(R, R.int(2, 4))).isZero())]] };
+  } },
+  { k: 'swapSelf', t: true, make(R) {
+    const n = R.int(2, 4), P = elem(R, n, 'swap'), why = 'Switching the same two rows again puts them back.';
+    return { s: 'If ' + M('P') + ' is an elementary matrix that switches two rows, then ' + M('P^{-1} = P') + '.', why, steps: [why, 'For example, ' + D('P = ' + texMat(P)) + opName(P) + ', and ' + M('PP = I') + '.'], checks: [['PP = I for this and ' + K + ' more', isIdentity(mul(P, P)) && every(K, () => { const Q = elem(R, n, 'swap'); return isIdentity(mul(Q, Q)); })]] };
+  } },
+  { k: 'scaleSelf', t: false, make(R) {
+    const n = R.int(2, 3), c = R.pick([2, 3, -2, 5, 4]), E = eye(n), i = R.int(0, n - 1); E[i][i] = F(c);
+    const why = 'Its inverse multiplies the same row by ' + M('1/c') + ', which is a different matrix unless ' + M('c = \\pm1') + '.';
+    return { s: 'If ' + M('E') + ' is an elementary matrix that multiplies a row by a number ' + M('c \\ne 0') + ', then ' + M('E^{-1} = E') + '.', why, steps: [D('E = ' + texMat(E)) + opName(E) + ', but ' + M('EE = ' + texMat(mul(E, E))) + ' is not ' + M('I') + '.'],
+      checks: [['EE ≠ I', !isIdentity(mul(E, E))]] };
+  } },
+  { k: 'trivial', t: true, make(R) {
+    const why = M('E') + ' is regular, so ' + M('\\mathbf x = E^{-1}\\mathbf 0 = \\mathbf 0') + ' is the only root.';
+    return { s: 'If ' + M('E') + ' is an elementary matrix, the system ' + M('E\\mathbf x = \\mathbf 0') + ' has only the root ' + M('\\mathbf x = \\mathbf 0') + '.', why, steps: [why], checks: [['holds for ' + K + ' random elementary matrices', every(K, () => { const n = R.int(2, 4); return kindOf(rElem(R, n), zeros(n)) === 'unique'; })]] };
+  } }
+])());
+
+fam('sys', 'elemprod', 'Products of elementary matrices', (() => [
+  { k: 'prodElem', t: false, make(R) {
+    const n = R.int(2, 3), E1 = eye(n), E2 = eye(n), i = R.int(0, n - 1); let j = R.int(0, n - 2); if (j >= i) j++;
+    E1[i][i] = F(R.pick([2, 3, -2])); E2[j][j] = F(R.pick([2, 3, -3, 5]));
+    const P = mul(E1, E2), why = 'A product can do two operations at once, and then it is not the identity after a single one.';
+    return { s: 'The product of two elementary matrices of the same size is an elementary matrix.', why, steps: [pair('E_1', E1, 'E_2', E2) + 'are elementary, but ' + M('E_1E_2 = ' + texMat(P)) + ' multiplies two rows: it is not elementary.'],
+      checks: [['E1 and E2 are elementary and E1E2 is not', isElem(E1) && isElem(E2) && !isElem(P)]] };
+  } },
+  { k: 'unique', t: false, make(R) {
+    const n = R.int(2, 3), E1 = elem(R, n, 'add'), E2 = elem(R, n, 'scale'), P = elem(R, n, 'swap'), A = mul(E1, E2), why = 'Any factor can be followed by its own inverse, for one: the product doesn’t change, but the list of factors does.';
+    return { s: 'A regular matrix can be written as a product of elementary matrices in only one way.', why, steps: [D('A = E_1E_2 = ' + texMat(A)) + 'with ' + pair('E_1', E1, 'E_2', E2) + 'But with the switch ' + M('P = ' + texMat(P)) + ', also ' + M('A = E_1E_2PP') + ', since ' + M('PP = I') + '.'],
+      checks: [['E1, E2 and P are elementary and E1E2PP = E1E2', [E1, E2, P].every(isElem) && eqM(mul(mul(A, P), P), A)]] };
+  } },
+  { k: 'invElem', t: true, make(R) {
+    const why = 'The inverse does the opposite operation: switch back, multiply the row by ' + M('1/c') + ', or subtract the multiple. Each of these is one elementary operation.';
+    return { s: 'The inverse of an elementary matrix is an elementary matrix.', why, steps: [why], checks: [['holds for ' + K + ' random elementary matrices', every(K, () => isElem(inv(rElem(R, R.int(2, 4)))))]] };
+  } }
+])());
+
+fam('sys', 'singular', 'Matrices that are not regular', (() => [
+  { k: 'homInf', t: true, make(R) {
+    const n = R.int(2, 4), why = M('|A| = 0') + ', so the reduced form of ' + M('A') + ' has fewer than ' + M(String(n)) + ' pivots: a free unknown, and every value of it gives a root.';
+    return { s: 'If a ' + M(nx(n)) + ' matrix ' + M('A') + ' is not regular, the system ' + M('A\\mathbf x = \\mathbf 0') + ' has infinitely many sets of roots.', why, steps: [why], checks: [['holds on ' + K + ' random matrices with |A| = 0', every(K, () => { const A = rSing(R, n); return det(A).isZero() && kindOf(A, zeros(n)) === 'indeterminate'; })]] };
+  } },
+  { k: 'swapSing', t: true, make(R) {
+    const n = R.int(2, 4), why = 'A switch of two rows only changes the sign of the determinant, and ' + M('-0 = 0') + '.';
+    return { s: 'If a ' + M(nx(n)) + ' matrix ' + M('A') + ' is not regular, neither is the matrix made by switching two of its rows.', why, steps: [why], checks: [['holds on ' + K + ' random matrices with |A| = 0', every(K, () => { const A = rSing(R, n); return det(swapRows(A, 0, n - 1)).isZero(); })]] };
+  } },
+  { k: 'multDet', t: true, make(R) {
+    const n = R.int(2, 4), why = 'If ' + M('|A| \\ne 0') + ', then ' + M('A^{-1}') + ' exists and ' + M('\\mathbf x = A^{-1}\\mathbf 0 = \\mathbf 0') + ' is the only root.';
+    return { s: 'If ' + M('A') + ' is square and ' + M('A\\mathbf x = \\mathbf 0') + ' has more than one set of roots, then ' + M('|A| = 0') + '.', why, steps: [why],
+      checks: [['a regular matrix gives one root, and one with more roots has |A| = 0 (' + K + ' of each)', every(K, () => kindOf(rReg(R, n), zeros(n)) === 'unique') && every(K, () => { const A = rSing(R, n); return kindOf(A, zeros(n)) === 'indeterminate' && det(A).isZero(); })]] };
+  } },
+  { k: 'detInf', t: false, make(R) {
+    const n = R.int(2, 3), A = find(() => { const B = rSing(R, n); return B.some((r) => r.some((x) => !x.isZero())) ? B : null; }); if (!A) return null;
+    const b = find(() => { const c = range(n).map(() => F(R.int(-4, 4))); return kindOf(A, c) === 'none' ? c : null; }); if (!b) return null;
+    const Rd = rref(A.map((r, i) => r.concat([b[i]]))), why = 'With ' + M('|A| = 0') + ' the system has no roots or infinitely many: which one depends on ' + M('\\mathbf b') + '.';
+    return { s: 'If ' + M('A') + ' is square and ' + M('|A| = 0') + ', then ' + M('A\\mathbf x = \\mathbf b') + ' has infinitely many sets of roots for every ' + M('\\mathbf b') + '.', why,
+      steps: ['For example, ' + sysD(A, b) + 'has ' + M('|A| = 0') + ', and its augmented matrix reduces to ' + D(texMat(Rd, { aug: n })) + 'with a row ' + M('(0\\ \\cdots\\ 0 \\mid 1)') + ': no roots.'],
+      checks: [['|A| = 0 and the system has no roots', det(A).isZero() && kindOf(A, b) === 'none']] };
+  } }
+])());
+
+fam('sys', 'regops', 'Row operations on a regular matrix', (() => [
+  { k: 'addReg', t: true, make(R) {
+    const n = R.int(2, 4), why = 'Adding a multiple of one row to another leaves the determinant as it is, so it stays other than ' + M('0') + '.';
+    return { s: 'If ' + M('A') + ' is regular, so is the matrix made by adding a multiple of its row 1 to its row 2.', why, steps: [why], checks: [['holds on ' + K + ' random regular matrices', every(K, () => { const A = rReg(R, n), c = F(R.nz(-4, 4)), B = A.map((r, i) => (i === 1 ? r.map((x, j) => x.add(c.mul(A[0][j]))) : r)); return det(B).eq(det(A)) && !det(B).isZero(); })]] };
+  } },
+  { k: 'swapReg', t: true, make(R) {
+    const n = R.int(2, 4), why = 'Switching two rows only changes the sign of the determinant.';
+    return { s: 'If ' + M('A') + ' is regular, so is the matrix made by switching two of its rows.', why, steps: [why], checks: [['holds on ' + K + ' random regular matrices', every(K, () => { const A = rReg(R, n); return det(swapRows(A, 0, 1)).eq(det(A).neg()); })]] };
+  } },
+  { k: 'zeroReg', t: false, make(R) {
+    const n = R.int(2, 3), A = rReg(R, n), i = R.int(0, n - 1), B = A.map((r, k) => (k === i ? r.map(() => F0) : r)), why = 'Multiplying a row by ' + M('0') + ' is not an elementary row operation: it leaves a row of zeros, and the determinant ' + M('0') + '.';
+    return { s: 'If ' + M('A') + ' is regular, so is the matrix made by multiplying one of its rows by ' + M('0') + '.', why, steps: [pair('A', A, 'B', B) + M('|A| = ' + tex(det(A))) + ', but ' + M('B') + ', with row ' + (i + 1) + ' multiplied by ' + M('0') + ', has ' + M('|B| = 0') + '.'],
+      checks: [['A is regular and B is not', !det(A).isZero() && det(B).isZero()]] };
+  } }
+])());
+
+fam('sys', 'unique', 'Exactly one set of roots', (() => [
+  { k: 'uniqueC', t: true, make(R) {
+    const n = R.int(2, 4), why = 'For a square ' + M('A') + ', exactly one set of roots means no free unknown, so ' + M('A') + ' is regular, and then ' + M('\\mathbf x = A^{-1}\\mathbf c') + ' for every ' + M('\\mathbf c') + '.';
+    return { s: 'If ' + M('A') + ' is square and ' + M('A\\mathbf x = \\mathbf b') + ' has exactly one set of roots, then ' + M('A\\mathbf x = \\mathbf c') + ' has exactly one set of roots for every ' + M('\\mathbf c') + '.', why, steps: [why],
+      checks: [['holds on ' + K + ' random matrices and right-hand sides', every(K, () => { const A = rReg(R, n), b = range(n).map(() => F(R.int(-5, 5))), c = range(n).map(() => F(R.int(-5, 5))); return kindOf(A, b) === 'unique' && kindOf(A, c) === 'unique'; })]] };
+  } },
+  { k: 'rect', t: false, make(R) {
+    const e = find(() => { const A = rM(R, 3, 2, -3, 4, 0), x = [F(R.int(-3, 3)), F(R.int(-3, 3))], b = apply(A, x); if (kindOf(A, b) !== 'unique') return null; const c = find(() => { const v = range(3).map(() => F(R.int(-4, 4))); return kindOf(A, v) === 'none' ? v : null; }, 40); return c && { A, x, b, c }; });
+    if (!e) return null;
+    const why = 'With more equations than unknowns, ' + M('A\\mathbf x = \\mathbf c') + ' can be inconsistent even when ' + M('A\\mathbf x = \\mathbf b') + ' has one set of roots.';
+    return { s: 'If ' + M('A') + ' is a ' + M(nx(3, 2)) + ' matrix and ' + M('A\\mathbf x = \\mathbf b') + ' has exactly one set of roots, then so does ' + M('A\\mathbf x = \\mathbf c') + ' for every ' + M('\\mathbf c') + '.', why,
+      steps: ['For example, ' + sysD(e.A, e.b) + 'has exactly one set of roots, ' + M(rootTeX(e.x)) + ', but with the right-hand sides ' + M(texMat(e.c.map((v) => [v]))) + ' the same left-hand sides have no roots.'],
+      checks: [['b gives one set of roots and c none', kindOf(e.A, e.b) === 'unique' && kindOf(e.A, e.c) === 'none']] };
+  } },
+  { k: 'eig', t: true, make(R) {
+    const n = R.int(2, 3), k = R.pick([2, 3, 4, 5, -2, -3]), AkI = 'A ' + (k < 0 ? '+ ' + -k : '- ' + k) + 'I';
+    const why = M('A\\mathbf x = ' + k + '\\mathbf x') + ' is the homogeneous system ' + M('(' + AkI + ')\\mathbf x = \\mathbf 0') + ', which has only the root ' + M('\\mathbf 0') + ' exactly when ' + M(AkI) + ' is regular.';
+    return { s: 'For a ' + M(nx(n)) + ' matrix ' + M('A') + ', the system ' + M('A\\mathbf x = ' + k + '\\mathbf x') + ' has only the root ' + M('\\mathbf x = \\mathbf 0') + ' exactly when ' + M(AkI) + ' is regular.', why, steps: [why],
+      checks: [['holds on ' + K + ' random matrices, some with ' + k + ' on the diagonal of a triangle (so A − kI is not regular)', every(K, (t) => { const A = t % 2 ? rM(R, n) : mapM(rUp(R, n), (x, i, j) => (i === j && i === 0 ? F(k) : x)), B = sub(A, scale(F(k), eye(n))); return (kindOf(B, zeros(n)) === 'unique') === !det(B).isZero(); })]] };
+  } }
+])());
+
+fam('sys', 'oneside', 'One-sided inverses', (() => [
+  { k: 'square', t: true, make(R) {
+    const n = R.int(2, 4), why = M('|A|\\,|B| = |I| = 1') + ', so ' + M('A') + ' is regular; multiplying ' + M('AB = I') + ' by ' + M('A^{-1}') + ' on the left gives ' + M('B = A^{-1}') + ', and then ' + M('BA = A^{-1}A = I') + '.';
+    return { s: 'If ' + M('A') + ' and ' + M('B') + ' are ' + M(nx(n)) + ' matrices with ' + M('AB = I') + ', then ' + M('BA = I') + '.', why, steps: [why], checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rReg(R, n), B = inv(A); return isIdentity(mul(A, B)) && isIdentity(mul(B, A)); })]] };
+  } },
+  { k: 'rect', t: false, make(R) {
+    const u = [F(R.int(-3, 3)), F(R.int(-3, 3))], A = [[F1, F0, u[0]], [F0, F1, u[1]]], B = [[F1, F0], [F0, F1], [F0, F0]], AB = mul(A, B), BA = mul(B, A);
+    const why = 'It needs square matrices: a ' + M(nx(3, 3)) + ' product ' + M('BA') + ' of a ' + M(nx(3, 2)) + ' and a ' + M(nx(2, 3)) + ' matrix has rank at most ' + M('2') + ', so it can’t be ' + M('I') + '.';
+    return { s: 'If ' + M('A') + ' is a ' + M(nx(2, 3)) + ' matrix and ' + M('B') + ' a ' + M(nx(3, 2)) + ' matrix with ' + M('AB = I') + ', then ' + M('BA = I') + '.', why, steps: [pair('A', A, 'B', B) + 'give ' + M('AB = ' + texMat(AB)) + ', but ' + M('BA = ' + texMat(BA)) + '.'],
+      checks: [['AB = I and BA ≠ I', isIdentity(AB) && !isIdentity(BA)]] };
+  } }
+])());
+
+fam('sys', 'adjugate', 'The adjugate', (() => [
+  { k: 'cofIsAdj', t: false, make(R) {
+    const A = find(() => { const B = rM(R, R.int(2, 3), undefined, -3, 4, 0.1); const C = cofM(B); return eqM(C, T(C)) || det(B).isZero() ? null : B; }); if (!A) return null;
+    const C = cofM(A), why = 'The adjugate is the transpose of the matrix of cofactors; the two agree only when that matrix is symmetric.';
+    return { s: 'The matrix of cofactors of a square matrix ' + M('A') + ' is its adjugate.', why, steps: [D('A = ' + texMat(A)) + 'has the matrix of cofactors ' + D(texMat(C)) + 'and ' + M('A') + ' times it is not ' + M('|A|I = ' + tex(det(A)) + 'I') + '; ' + M('A') + ' times its transpose is.'],
+      checks: [['C is not symmetric, A·Cᵀ = |A|I and A·C ≠ |A|I', !eqM(C, T(C)) && eqM(mul(A, T(C)), scale(det(A), eye(A.length))) && !eqM(mul(A, C), scale(det(A), eye(A.length)))]] };
+  } },
+  { k: 'adjT', t: true, make(R) {
+    const why = 'Row ' + M('i') + ' of ' + M('A') + ' times its own cofactors is ' + M('|A|') + ', and times another row’s cofactors ' + M('0') + ', so the transposed matrix of cofactors gives ' + M('A\\,\\operatorname{adj}A = |A|I') + '.';
+    return { s: 'For every square matrix ' + M('A') + ', ' + M('A\\,\\operatorname{adj}A = |A|I') + ', where ' + M('\\operatorname{adj}A') + ' is the transpose of the matrix of cofactors.', why, steps: [why], checks: [['holds on ' + K + ' random matrices, regular or not', every(K, () => { const A = R.chance(0.5) ? rM(R, R.int(2, 4)) : rSing(R, R.int(2, 4)); return eqM(mul(A, T(cofM(A))), scale(det(A), eye(A.length))); })]] };
+  } },
+  { k: 'adjReg', t: true, make(R) {
+    const n = R.int(2, 4), why = M('\\operatorname{adj}A = |A|A^{-1}') + ', so ' + M('|\\operatorname{adj}A| = |A|^{n}|A^{-1}| = |A|^{n-1} \\ne 0') + '.';
+    return { s: 'If ' + M('A') + ' is regular, so is ' + M('\\operatorname{adj}A') + '.', why, steps: [why], checks: [['|adj A| = |A|^(n−1) on ' + K + ' random regular matrices', every(K, () => { const A = rReg(R, n), d = det(A); return det(T(cofM(A))).eq(d.pow(n - 1)) && !d.isZero(); })]] };
+  } },
+  { k: 'adjZeroRow', t: false, make(R) {
+    const n = R.int(2, 3), A = find(() => { const B = rM(R, n), k = R.int(0, n - 1); B[k] = zeros(n); const J = T(cofM(B)); return J.every((r) => r.some((x) => !x.isZero())) ? B : null; }); if (!A) return null;
+    const J = T(cofM(A)), why = 'A row of zeros in ' + M('A') + ' makes every column of ' + M('\\operatorname{adj}A') + ' but one zero, not its rows.';
+    return { s: 'If a square matrix ' + M('A') + ' has a row of zeros, so does ' + M('\\operatorname{adj}A') + '.', why, steps: [D('A = ' + texMat(A)) + 'has a row of zeros, but ' + D('\\operatorname{adj}A = ' + texMat(J)) + 'has none.'],
+      checks: [['A has a row of zeros and adj A has none', A.some((r) => r.every((x) => x.isZero())) && J.every((r) => r.some((x) => !x.isZero()))]] };
+  } },
+  { k: 'adjZeroCols', t: true, make(R) {
+    const n = R.int(2, 4), why = 'A cofactor away from the zero row keeps that row in its minor, so it is ' + M('0') + '. Only the cofactors of the zero row are left, and in the transpose they fill one column.';
+    return { s: 'If a ' + M(nx(n)) + ' matrix ' + M('A') + ' has a row of zeros, every column of ' + M('\\operatorname{adj}A') + ' but one is zero.', why, steps: [why],
+      checks: [['holds on ' + K + ' random matrices', every(K, () => { const A = rM(R, n), k = R.int(0, n - 1); A[k] = zeros(n); const J = T(cofM(A)); return range(n).every((c) => c === k || J.every((r) => r[c].isZero())); })]] };
+  } }
+])());
+
 /* ---------- A set of claims: distinct families, about half of them true ---------- */
 TF.families = (topic) => TF.fams.filter((f) => topic === 'all' || f.topic === topic);
 TF.set = (R, topics, count) => { // topics: [[topic, how many], …]; returns claims in a shuffled order, or null
@@ -6976,6 +7283,7 @@ const { F, F0, F1, Frac, mat, vec, mul, add, sub, scale, neg, T, eqM, det, detCo
 
 const Q = LA.QUIZ = LA.QUIZ || {};
 Q.sheets = Q.sheets || []; // the real in-class sheets, one entry per quiz (la-quiz-data pushes them; their questions arrive sealed)
+Q.past = Q.past || []; // earlier years' quizzes on the same classes, by id ('p25-14'), sealed the same way
 Q.kinds = {};
 /* The modules taught so far, for the Mixed quiz. Update after each class. */
 Q.covered = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'];
@@ -8173,8 +8481,9 @@ Q.kinds['q.sweep'] = {
   module: 'm6', label: 'Simultaneous equations by the sweeping-out method',
   make(R, like) {
     const types = like && like.types ? like.types : [R.pick(['unique', 'unique', 'indeterminate', 'none'])];
+    const cols = like && like.cols ? like.cols : types.map(() => 3); // unknowns per system: 3, or 4 for three equations in four
     const sys = [];
-    for (const t of types) {
+    for (const [ti, t] of types.entries()) {
       let s = null;
       for (let k = 0; k < 60 && !s; k++) {
         if (t === 'unique') {
@@ -8183,7 +8492,7 @@ Q.kinds['q.sweep'] = {
           if (b.some((v) => Math.abs(v.toNumber()) > 20)) continue;
           s = { A: ints(A), b: b.map((v) => Number(v.toString())) };
         } else {
-          const r = X.fromRREF(R, 3, 3, 2, t === 'indeterminate');
+          const n = cols[ti], r = X.fromRREF(R, 3, n, t === 'indeterminate' && n === 4 ? 3 : 2, t === 'indeterminate');
           if (r) s = { A: ints(r.A), b: r.b.map((v) => Number(v.toString())) };
         }
         if (s && LA.solve(mat(s.A), s.b.map((v) => F(v))).type !== t) s = null;
@@ -8191,13 +8500,13 @@ Q.kinds['q.sweep'] = {
       if (!s) return null;
       sys.push(s);
     }
-    return { sys };
+    return like && like.xs ? { sys, xs: true } : { sys };
   },
   build(P) {
     const one = P.sys.length === 1, keys = [], ans = [], steps = [];
     let ok = true;
     P.sys.forEach((s, i) => {
-      const A = mat(s.A), b = s.b.map((v) => F(v)), n = A[0].length, vars = VARS16.slice(0, n), sol = LA.solve(A, b), lab = one ? '' : '(' + (i + 1) + ') ';
+      const A = mat(s.A), b = s.b.map((v) => F(v)), n = A[0].length, vars = varsOf(P, n), sol = LA.solve(A, b), lab = one ? '' : '(' + (i + 1) + ') ';
       const red = LA.rowReduce(A.map((r, k) => r.concat([b[k]])));
       if (sol.type === 'unique') {
         keys.push({ label: lab + 'the roots', type: 'nums', names: vars, value: sol.x });
@@ -8221,10 +8530,319 @@ Q.kinds['q.sweep'] = {
           : 'Both ranks are ' + M(String(sol.rankA)) + ', fewer than the ' + M(String(n)) + ' unknowns: the roots are indeterminate, with ' + M(String(n - sol.rankA)) + ' parameter' + (n - sol.rankA > 1 ? 's' : '') + ': ' + M(X.paramRoots(sol, vars).lines.join(',\\ ')) + '.'));
     });
     return {
-      prompt: (one ? '<p>Solve the following simultaneous equations by the sweeping-out method. If the roots are indeterminate, write them with a parameter.</p>' + D(casesTeX(P.sys[0].A.map((r) => r.map((v) => F(v))), P.sys[0].b.map((v) => F(v)), VARS16))
-        : '<p>Solve each system by the sweeping-out method, with a parameter if its roots are indeterminate.</p>' + P.sys.map((s, i) => part(i + 1, M(casesTeX(s.A.map((r) => r.map((v) => F(v))), s.b.map((v) => F(v)), VARS16)))).join('')),
+      prompt: (one ? '<p>Solve the following simultaneous equations by the sweeping-out method. If the roots are indeterminate, write them with a parameter.</p>' + D(casesTeX(P.sys[0].A.map((r) => r.map((v) => F(v))), P.sys[0].b.map((v) => F(v)), varsOf(P, P.sys[0].A[0].length)))
+        : '<p>Solve each system by the sweeping-out method, with a parameter if its roots are indeterminate.</p>' + P.sys.map((s, i) => part(i + 1, M(casesTeX(s.A.map((r) => r.map((v) => F(v))), s.b.map((v) => F(v)), varsOf(P, s.A[0].length))))).join('')),
       keys, answer: ans.join(''), steps,
       check: X.check([['the roots solve every equation (and none exist where none are given)', ok]])
+    };
+  }
+};
+
+/* ===================================================================
+   Earlier years' quizzes on Classes 45–52 (AY2024 and AY2025, added 20 Dec 2026): the kinds they ask that this year's
+   sheets don't. Cramer's rule; inverses (a 3 × 3 by cofactors, an upper triangular 4 × 4 by sweeping (B | I) from the
+   bottom up); a system with an unknown coefficient a and an unknown right-hand side b; short proofs about inverses; and
+   determinants whose last part is a general (n + 1) × (n + 1) pattern.
+   =================================================================== */
+const XS = ['x_1', 'x_2', 'x_3', 'x_4'];
+const varsOf = (P, n) => (P.xs ? XS : VARS16).slice(0, n);
+const exp1 = (Mx) => { const e = X.expandLine(Mx, 'row', 0); return e.l2 + ' = ' + tex(e.value); };
+
+/* Cramer's rule: { A, b }, three equations with |A| ≠ 0 and whole-number roots */
+Q.kinds['q.cramer'] = {
+  module: 'm5', label: 'Cramer’s rule',
+  make(R) {
+    for (let t = 0; t < 60; t++) {
+      const A = X.randDetMatrix(R, 3, R.pick([-15, -13, -11, -7, -6, -5, -4, -3, -2, 2, 3, 4, 5, 6, 7, 11, 13, 15]), 5); if (!A) continue;
+      const x0 = [R.int(-5, 5), R.int(-5, 5), R.int(-5, 5)];
+      if (x0.filter((v) => v === 0).length > 1) continue;
+      const b = X.apply(A, x0.map((v) => F(v)));
+      if (b.some((v) => Math.abs(v.toNumber()) > 25)) continue;
+      return { A: ints(A), b: b.map((v) => Number(v.toString())) };
+    }
+    return null;
+  },
+  build(P) {
+    const A = mat(P.A), b = P.b.map((v) => F(v)), n = A.length, vars = VARS16.slice(0, n), dA = det(A);
+    const Ak = vars.map((_, k) => A.map((r, i) => r.map((x, j) => (j === k ? b[i] : x)))), dk = Ak.map((Mx) => det(Mx)), xs = dk.map((d) => d.div(dA));
+    const traps = [];
+    if (dk.every((d) => !d.isZero())) { const up = dk.map((d) => dA.div(d)); if (!sameV(up, xs)) traps.push({ value: up, msg: 'That is Cramer’s rule upside down: ' + M('x_k=\\frac{|A_k|}{|A|}') + ', with ' + M('|A_k|') + ' on top.' }); }
+    const sol = LA.solve(A, b);
+    return {
+      prompt: '<p>Use Cramer’s rule to solve the system below.</p>' + D(casesTeX(A, b, vars)),
+      keys: [{ label: 'the roots', type: 'nums', names: vars, value: xs, traps }],
+      answer: '<p>' + M(vars.map((v, k) => v + '=' + tex(xs[k])).join(',\\ ')) + '</p>',
+      steps: [
+        'Write the coefficients as a matrix ' + M('A') + ' and expand its determinant along row 1:' + D('|A| = ' + texDet(A) + ' = ' + exp1(A)) +
+          'It isn’t ' + M('0') + ', so Cramer’s rule applies: ' + M('x_k=\\frac{|A_k|}{|A|}') + ', where ' + M('A_k') + ' is ' + M('A') + ' with column ' + M('k') + ' replaced by the right-hand sides.',
+        'The three determinants with a column replaced:' + vars.map((v, k) => D('|A_{' + (k + 1) + '}| = ' + texDet(Ak[k]) + ' = ' + exp1(Ak[k]))).join(''),
+        'Divide each by ' + M('|A| = ' + tex(dA)) + ':' + D(vars.map((v, k) => v + ' = \\frac{' + tex(dk[k]) + '}{' + tex(dA) + '} = ' + tex(xs[k])).join(',\\quad ')) +
+          'Check in the first equation: ' + M(texLin(A[0].map((a, j) => [a, '(' + tex(xs[j]) + ')'])) + ' = ' + tex(b[0])) + '.'
+      ],
+      check: X.check([['the roots solve every equation, and elimination gives the same', X.apply(A, xs).every((v, i) => v.eq(b[i])) && sol.type === 'unique' && sol.x.every((v, i) => v.eq(xs[i]))],
+        ['|A| is not 0', !dA.isZero()]])
+    };
+  }
+};
+
+/* Inverses: `kinds` 'cof3' (a 3 × 3: the transposed matrix of cofactors over |A|) and 'tri4' (an upper triangular 4 × 4:
+   sweep (B | I) from the bottom row up, so nothing below the diagonal ever changes) */
+function sweepUp(B) { // the recorded steps of sweeping (B | I) from the bottom row up, and the inverse they leave on the right
+  const n = B.length, I = LA.eye(n), Mx = B.map((r, i) => r.concat(I[i])), steps = [];
+  for (let k = n - 1; k >= 0; k--) {
+    const ops = [], p = Mx[k][k];
+    if (!p.eq(F1)) { Mx[k] = Mx[k].map((x) => x.div(p)); ops.push('R_{' + (k + 1) + '}\\div' + texP(p)); }
+    for (let i = 0; i < k; i++) {
+      const c = Mx[i][k];
+      if (c.isZero()) continue;
+      Mx[i] = Mx[i].map((x, j) => x.sub(c.mul(Mx[k][j])));
+      ops.push('R_{' + (i + 1) + '}' + (c.sign() > 0 ? '-' : '+') + (c.abs().eq(F1) ? '' : tex(c.abs())) + 'R_{' + (k + 1) + '}');
+    }
+    if (ops.length) steps.push({ ops, M: Mx.map((r) => r.slice()) });
+  }
+  return { steps, inv: Mx.map((r) => r.slice(n)) };
+}
+function makeInv(R, k) {
+  if (k === 'cof3') {
+    const A = X.randDetMatrix(R, 3, R.pick([1, -1, 2, -2, 3, -3, 4]), 4);
+    return A && !LA.isUpper(A) && !LA.isLower(A) && A.flat().filter((x) => x.isZero()).length <= 2 ? A : null;
+  }
+  if (k === 'tri4') {
+    const dg = R.shuffle([1, R.pick([1, -1]), R.pick([2, -2]), R.pick([1, -1, 3])]);
+    const A = Array.from({ length: 4 }, (_, i) => Array.from({ length: 4 }, (_, j) => (i === j ? F(dg[i]) : j > i ? F(R.int(-6, 7)) : F0)));
+    return LA.maxAbs(inv(A)) > 60 || A.flat().filter((x, t) => t % 5 && !x.isZero()).length < 4 ? null : A;
+  }
+  return null;
+}
+Q.kinds['q.inv'] = {
+  module: 'm3', label: 'Inverses by cofactors and by sweeping',
+  make(R, like) {
+    const kinds = like && like.kinds ? like.kinds.slice() : ['cof3', 'tri4'], mats = [];
+    for (const k of kinds) { const A = makeInv(R, k); if (!A) return null; mats.push(ints(A)); }
+    return { kinds, mats };
+  },
+  build(P) {
+    const names = ['A', 'B', 'C'], As = P.mats.map((A) => mat(A)), Is = As.map((A) => inv(A)), keys = [], steps = [];
+    let ok = true;
+    As.forEach((A, i) => {
+      const nm = names[i], Ai = Is[i], d = det(A), n = A.length, lab = '(' + (i + 1) + ')';
+      ok = ok && isIdentity(mul(A, Ai)) && isIdentity(mul(Ai, A));
+      if (P.kinds[i] === 'cof3') {
+        const C = A.map((r, a) => r.map((_, c) => cofactor(A, a, c))), Adj = T(C), traps = [];
+        trapM(traps, scale(d.inv(), C), Ai, 'That is the matrix of cofactors over ' + M('|' + nm + '|') + ', not transposed: the inverse is ' + M('\\frac{1}{|' + nm + '|}\\tilde{' + nm + '}^{T}') + '.');
+        if (!d.eq(F1)) trapM(traps, Adj, Ai, 'That is the transposed matrix of cofactors itself: divide it by ' + M('|' + nm + '| = ' + tex(d)) + '.');
+        const one = d.eq(F1) || d.eq(F1.neg()), shown = one ? null : nm + '^{-1}=' + (d.sign() < 0 ? '-' : '') + '\\frac{1}{' + tex(d.abs()) + '}' + texMat(Adj);
+        ok = ok && eqM(scale(d.inv(), Adj), Ai) && d.eq(A[0].reduce((s, a, c) => s.add(a.mul(C[0][c])), F0));
+        keys.push(Object.assign({ label: lab + ' ' + M(nm + '^{-1}'), type: 'mat', value: Ai, fixed: true, traps }, shown ? { shown: shown.replace(/^[A-Z]\^\{-1\}=/, '') } : {}));
+        steps.push('<strong>' + lab + '</strong> Each cofactor is ' + M('\\tilde a_{ij}=(-1)^{i+j}M_{ij}') + ', where ' + M('M_{ij}') + ' is the minor left when row ' + M('i') + ' and column ' + M('j') + ' are struck out. The nine of ' + M(nm) + ' as a matrix:' +
+          D('\\tilde{' + nm + '} = ' + texMat(C)) + 'Row 1 of ' + M(nm) + ' times its own cofactors gives the determinant: ' + M('|' + nm + '| = ' + A[0].map((a, c) => texP(a) + '\\cdot ' + texP(C[0][c])).join('+') + ' = ' + tex(d)) + '.');
+        steps.push('Transpose the matrix of cofactors and divide by ' + M('|' + nm + '|') + ':' + D(nm + '^{-1} = \\frac{1}{' + tex(d) + '}' + texMat(Adj) + ' = ' + texMat(Ai)) + 'Check: ' + M(nm + nm + '^{-1} = I') + '.');
+      } else {
+        const sw = sweepUp(A);
+        ok = ok && eqM(sw.inv, Ai);
+        keys.push({ label: lab + ' ' + M(nm + '^{-1}'), type: 'mat', value: Ai, fixed: true, traps: [] });
+        steps.push('<strong>' + lab + '</strong> ' + M(nm) + ' is upper triangular, so sweep ' + M('(' + nm + '\\mid I)') + ' from the bottom row up: each row in turn clears the column above its pivot, and nothing below the diagonal ever changes.' +
+          D(texMat(A.map((r, a) => r.concat(LA.eye(n)[a])), { aug: n })));
+        steps.push('<ol class="list-none pl-0 m-0">' + sw.steps.map((st) => '<li class="my-1.5"><p class="m-0">' + M(st.ops.join(',\\ \\ ')) + '</p>' + D(texMat(st.M, { aug: n })) + '</li>').join('') + '</ol>' +
+          'The left half is now ' + M('I') + ', so the right half is ' + M(nm + '^{-1}') + ':' + D(nm + '^{-1} = ' + texMat(Ai)) + 'It is upper triangular too, and its diagonal holds the reciprocals of the diagonal of ' + M(nm) + '.');
+      }
+    });
+    return {
+      prompt: '<p>Find the inverse of each matrix.</p>' + As.map((A, i) => part(i + 1, M(names[i] + ' = ' + texMat(A)))).join(''),
+      keys,
+      answer: As.map((A, i) => '<p>(' + (i + 1) + ') ' + M(names[i] + '^{-1} = ' + (keys[i].shown || texMat(Is[i]))) + (keys[i].shown ? ', that is ' + M(texMat(Is[i])) : '') + '</p>').join(''),
+      steps,
+      check: X.check([['each inverse times its matrix is I, both ways; the cofactors and the sweep give the same inverse; |A| along row 1', ok]])
+    };
+  }
+};
+
+/* A system with one unknown coefficient a and one unknown right-hand side b: { A, pa: [row, col], b, pb: row }, where A
+   holds the a that makes |A| = 0 and b the b that makes the system consistent. (1) a, (2) b, (3) the roots with a parameter. */
+function sysabTeX(P) {
+  const vars = VARS16.slice(0, 3);
+  return '\\begin{cases}' + P.A.map((r, i) => {
+    let s = '';
+    r.forEach((c, j) => { s += i === P.pa[0] && j === P.pa[1] ? (s ? '+' : '') + 'a' + vars[j] : texTerm(F(c), vars[j], s === ''); });
+    return (s || '0') + '=' + (i === P.pb ? 'b' : tex(F(P.b[i])));
+  }).join('\\\\') + '\\end{cases}';
+}
+const affB = (c0, c1) => (c1.isZero() ? tex(c0) : texTerm(c1, 'b', true) + texTerm(c0, '', false)); // c1·b + c0
+Q.kinds['q.sysab'] = {
+  module: 'm6', label: 'A system with unknown numbers a and b',
+  make(R) {
+    for (let t = 0; t < 300; t++) {
+      const r1 = [R.int(-3, 3), R.int(-3, 4), R.int(-3, 4)], r2 = [R.int(-3, 4), R.int(-3, 3), R.int(-3, 4)];
+      const p = R.pick([1, -1, 2, -2]), q = R.pick([1, -1, 2, 3, -2]), rows = R.shuffle([r1, r2, r1.map((x, j) => p * x + q * r2[j])]);
+      if (rows.flat().some((x) => Math.abs(x) > 8) || rows.flat().filter((x) => x === 0).length > 2) continue;
+      const A0 = mat(rows), pa = [R.int(0, 2), R.int(0, 2)], a0 = A0[pa[0]][pa[1]];
+      if (a0.isZero() || cofactor(A0, pa[0], pa[1]).isZero() || LA.solve(A0, [F0, F0, F0]).rankA !== 2) continue;
+      const x0 = [R.int(-3, 4), R.int(-3, 4), R.int(-2, 2)].map((v) => F(v)), b = X.apply(A0, x0), pb = R.int(0, 2);
+      const y = LA.solve(T(A0), [F0, F0, F0]).basis[0], sol = LA.solve(A0, b);
+      if (y[pb].isZero() || b.some((v) => Math.abs(v.toNumber()) > 20) || sol.type !== 'indeterminate' || ![...sol.x, ...sol.basis[0]].every((v) => v.isInt())) continue;
+      return { A: ints(A0), pa, b: b.map((v) => Number(v.toString())), pb };
+    }
+    return null;
+  },
+  build(P) {
+    const A0 = mat(P.A), b0 = P.b.map((v) => F(v)), [ra, ca] = P.pa, pb = P.pb, vars = VARS16.slice(0, 3);
+    const a0 = A0[ra][ca], alpha = cofactor(A0, ra, ca), beta = det(A0.map((r, i) => r.map((x, j) => (i === ra && j === ca ? F0 : x))));
+    const y = LA.solve(T(A0), [F0, F0, F0]).basis[0], bb = y.reduce((s, v, i) => (i === pb ? s : s.sub(v.mul(b0[i]))), F0).div(y[pb]);
+    // the sweep with b left as a letter: E·(A0 | I) = (rref A0 | E), so each right-hand side is c0 + c1·b
+    const red = LA.rowReduce(A0.map((r, i) => r.concat(LA.eye(3)[i]))), E = red.R.map((r) => r.slice(3)), L = red.R.map((r) => r.slice(0, 3));
+    const rhs = E.map((r) => [r.reduce((s, e, j) => (j === pb ? s : s.add(e.mul(b0[j]))), F0), r[pb]]);
+    const k3 = rhs[2][1], last = [rhs[2][0].div(k3), F1]; // the row of zeros, scaled so that b has the coefficient 1
+    const augB = (rows) => '\\left(\\begin{array}{ccc|c}' + rows.map(([l, [c0, c1]]) => l.map(tex).join('&') + '&' + affB(c0, c1)).join('\\\\') + '\\end{array}\\right)';
+    const start = A0.map((r, i) => [r, i === pb ? [F0, F1] : [b0[i], F0]]), done = [[L[0], rhs[0]], [L[1], rhs[1]], [L[2], last]];
+    const solb = LA.solve(A0, b0), pr = X.paramRoots(solb, vars), roots = pr.lines.join(',\\ ');
+    const Asym = texMat(A0.map((r, i) => r.map((x, j) => (i === ra && j === ca ? 'a' : tex(x)))), { cell: (s) => s, env: 'vmatrix' });
+    const lin = texTerm(alpha, 'a', true) + texTerm(beta, '', false), fac = (alpha.eq(F1) ? '' : alpha.eq(F1.neg()) ? '-' : tex(alpha)) + '(a' + texTerm(a0.neg(), '', false) + ')';
+    const bAt = (d) => b0.map((v, i) => (i === pb ? bb.add(F(d)) : v));
+    const ok = !alpha.isZero() && det(A0).isZero() && alpha.mul(a0).add(beta).isZero() && bb.eq(b0[pb]) && [F(1), F(-1), F(2)].every((d) => !det(A0.map((r, i) => r.map((x, j) => (i === ra && j === ca ? a0.add(d) : x)))).isZero())
+      && [-2, -1, 1, 2].every((d) => LA.solve(A0, bAt(d)).type === 'none') && solb.type === 'indeterminate'
+      && [F(-2), F(0), F(3)].every((t) => X.apply(A0, solb.x.map((v, i) => v.add(solb.basis[0][i].mul(t)))).every((v, i) => v.eq(b0[i])))
+      && L[2].every((v) => v.isZero()) && !k3.isZero() && last[0].eq(bb.neg());
+    return {
+      prompt: '<p>A system of three equations has two unknown numbers in it, ' + M('a') + ' and ' + M('b') + ':</p>' + D(sysabTeX(P)) +
+        part(1, 'For which ' + M('a') + ' are the roots not unique?') + part(2, 'With that ' + M('a') + ', for which ' + M('b') + ' are the roots indeterminate?') + part(3, 'In the case of (2), give the roots with a parameter.'),
+      keys: [{ label: '(1) ' + M('a'), type: 'num', value: a0 }, { label: '(2) ' + M('b'), type: 'num', value: bb }, { label: '(3) the roots', type: 'self', shown: roots }],
+      answer: '<p>(1) ' + M('a=' + tex(a0)) + '</p><p>(2) ' + M('b=' + tex(bb)) + '</p><p>(3) ' + M(roots) + ' (' + M(pr.ps.join(', ')) + ' any number)</p>',
+      steps: [
+        'The roots are unique exactly when the determinant of the coefficients isn’t ' + M('0') + '. It is linear in ' + M('a') + ' (expand along row ' + (ra + 1) + ', the row with ' + M('a') + ' in it):' +
+          D(Asym + ' = ' + lin + ' = ' + fac) + 'It is ' + M('0') + ' only for ' + M('a=' + tex(a0)) + '; for any other ' + M('a') + ' there is exactly one set of roots.',
+        'With ' + M('a=' + tex(a0)) + ', sweep the augmented matrix and keep ' + M('b') + ' as a letter: the row operations are the ones you would use with a number there.' + D(augB(start)) +
+          'The sweep leaves two pivots, and a third row of zeros on the left:' + D(augB(done)),
+        'The last row says ' + M('0 = ' + affB(last[0], F1)) + '. For ' + M('b\\ne' + tex(bb)) + ' that is impossible: no roots. For ' + M('b=' + tex(bb)) + ' it is ' + M('0=0') + ', and both ranks are ' + M('2') + ', fewer than the ' + M('3') + ' unknowns: the roots are indeterminate.',
+        'With ' + M('b=' + tex(bb)) + ', the two pivot rows give the pivot unknowns in terms of the free one. Call the free one ' + M(pr.ps[0]) + ':' + D(roots) + 'Any ' + M(pr.ps[0]) + ' gives roots: check them in all three equations.'
+      ],
+      check: X.check([['|A| is 0 exactly at a = a0; with it, no roots for b ≠ b0, indeterminate for b = b0; the roots with a parameter solve it; the swept rows are as shown', ok]])
+    };
+  }
+};
+
+/* Short proofs about inverses, with model answers, ticked by hand. `id` names the proof; 'invT' is an earlier sheet's own
+   question, so it is never drawn for a new quiz. Each is checked on random exact matrices. */
+const regM = (R, n) => { for (let t = 0; t < 20; t++) { const A = X.randDetMatrix(R, n, R.pick([1, -1, 2, -2, 3]), 4); if (A) return A; } return null; };
+const PROOFS = {
+  invT: { sheet: true, claim: '(A^{-1})^{T}=(A^{T})^{-1}',
+    prompt: 'Prove that ' + M('(A^{-1})^{T}=(A^{T})^{-1}') + ' for a regular matrix ' + M('A') + ', and that a regular symmetric matrix has a symmetric inverse.',
+    after: ' for a regular ' + M('A') + '; so a regular symmetric matrix has a symmetric inverse.',
+    steps: ['Transpose ' + M('AA^{-1}=I') + ' and ' + M('A^{-1}A=I') + '. A transpose of a product is the product of the transposes in the other order, and ' + M('I^{T}=I') + ':' + D('(A^{-1})^{T}A^{T}=I,\\qquad A^{T}(A^{-1})^{T}=I') + 'So ' + M('(A^{-1})^{T}') + ' is the inverse of ' + M('A^{T}') + '.',
+      'If ' + M('A^{T}=A') + ', then ' + M('(A^{-1})^{T}=(A^{T})^{-1}=A^{-1}') + ': the inverse is its own transpose, so it is symmetric.'],
+    test(R) { const A = regM(R, 3), S = add(A, T(A)); return !!A && eqM(T(inv(A)), inv(T(A))) && (det(S).isZero() || eqM(T(inv(S)), inv(S))); } },
+  invAB: { claim: '(AB)^{-1}=B^{-1}A^{-1}',
+    prompt: 'Let ' + M('A') + ' and ' + M('B') + ' be regular ' + M('n\\times n') + ' matrices. Show that ' + M('AB') + ' is regular with ' + M('(AB)^{-1}=B^{-1}A^{-1}') + ', and deduce ' + M('(A^{2})^{-1}=(A^{-1})^{2}') + '.',
+    after: ': the inverses come in the other order.',
+    steps: ['Multiply ' + M('AB') + ' by ' + M('B^{-1}A^{-1}') + ' on each side, grouping the middle factors first:' + D('(AB)(B^{-1}A^{-1})=A(BB^{-1})A^{-1}=AIA^{-1}=AA^{-1}=I') + D('(B^{-1}A^{-1})(AB)=B^{-1}(A^{-1}A)B=B^{-1}IB=B^{-1}B=I'),
+      'So ' + M('AB') + ' is regular, and since a matrix has only one inverse, ' + M('(AB)^{-1}=B^{-1}A^{-1}') + '. With ' + M('B=A') + ': ' + M('(A^{2})^{-1}=A^{-1}A^{-1}=(A^{-1})^{2}') + '.'],
+    test(R) { const A = regM(R, 3), B = regM(R, 3); return !!A && !!B && eqM(inv(mul(A, B)), mul(inv(B), inv(A))) && eqM(inv(mul(A, A)), mul(inv(A), inv(A))); } },
+  invH: { claim: '(A^{*})^{-1}=(A^{-1})^{*}',
+    prompt: 'Show that ' + M('(A^{*})^{-1}=(A^{-1})^{*}') + ' for a regular complex matrix ' + M('A') + ', and deduce that the inverse of a regular Hermitian matrix is Hermitian.',
+    after: ' for a regular complex ' + M('A') + '; so the inverse of a regular Hermitian matrix is Hermitian.',
+    steps: ['Take ' + M('{}^{*}') + ' (conjugate and transpose) of ' + M('AA^{-1}=I') + ' and ' + M('A^{-1}A=I') + ', with ' + M('(XY)^{*}=Y^{*}X^{*}') + ' and ' + M('I^{*}=I') + ':' + D('(A^{-1})^{*}A^{*}=I,\\qquad A^{*}(A^{-1})^{*}=I') + 'So ' + M('(A^{-1})^{*}') + ' is the inverse of ' + M('A^{*}') + '.',
+      'If ' + M('H^{*}=H') + ', then ' + M('(H^{-1})^{*}=(H^{*})^{-1}=H^{-1}') + ': ' + M('H^{-1}') + ' is Hermitian.'],
+    test(R) {
+      const cx = () => simp(new Cx(F(R.int(-3, 3)), F(R.int(-3, 3)))), A = [[cx(), cx()], [cx(), cx()]];
+      if (det(A).isZero()) return PROOFS.invH.test(R);
+      const H = add(A, HC(A));
+      return eqM(HC(inv(A)), inv(HC(A))) && (det(H).isZero() || eqM(HC(inv(H)), inv(H)));
+    } },
+  invDet: { claim: '|A^{-1}|=\\frac{1}{|A|}',
+    prompt: 'Show that a regular matrix ' + M('A') + ' has ' + M('|A|\\ne0') + ' and ' + M('|A^{-1}|=\\frac{1}{|A|}') + '.',
+    after: ', and ' + M('|A|\\ne0') + '.',
+    steps: ['Determinants multiply, and ' + M('|I|=1') + ':' + D('|A|\\,|A^{-1}|=|AA^{-1}|=|I|=1'),
+      'A product of two numbers that is ' + M('1') + ' has no factor ' + M('0') + ', so ' + M('|A|\\ne0') + ', and dividing by it: ' + M('|A^{-1}|=\\frac{1}{|A|}') + '.'],
+    test(R) { const A = regM(R, 3); return !!A && det(inv(A)).eq(F1.div(det(A))); } },
+  invOrth: { claim: 'Q^{-1}=Q^{T}',
+    prompt: 'An orthogonal matrix ' + M('Q') + ' is a square matrix with ' + M('Q^{T}Q=I') + '. Show that ' + M('Q') + ' is regular with ' + M('Q^{-1}=Q^{T}') + ', and that ' + M('Q^{-1}') + ' is orthogonal too.',
+    after: ', and ' + M('Q^{-1}') + ' is orthogonal too.',
+    steps: [M('Q^{T}Q=I') + ' gives ' + M('|Q|^{2}=|Q^{T}|\\,|Q|=|I|=1') + ', so ' + M('|Q|\\ne0') + ' and ' + M('Q') + ' is regular. Multiply ' + M('Q^{T}Q=I') + ' by ' + M('Q^{-1}') + ' on the right: ' + M('Q^{T}=Q^{-1}') + '.',
+      'Then ' + M('(Q^{-1})^{T}Q^{-1}=(Q^{T})^{T}Q^{T}=QQ^{T}=QQ^{-1}=I') + ': ' + M('Q^{-1}') + ' is orthogonal.'],
+    test(R) {
+      const s = R.pick([[3, 4, 5], [5, 12, 13], [8, 15, 17]]), c = F(s[0], s[2]), d = F(s[1], s[2]), Qm = [[c, d.neg()], [d, c]];
+      const Q3 = mat([[1, 2, 2], [2, 1, -2], [2, -2, 1]]).map((r) => r.map((x) => x.div(F(3))));
+      return [Qm, Q3].every((Q0) => isIdentity(mul(T(Q0), Q0)) && eqM(inv(Q0), T(Q0)) && isIdentity(mul(T(inv(Q0)), inv(Q0))));
+    } },
+  invAlt: { claim: '(A^{-1})^{T}=-A^{-1}',
+    prompt: 'An alternating matrix has ' + M('A^{T}=-A') + '. Show that the inverse of a regular alternating matrix is alternating.',
+    after: ': the inverse is alternating.',
+    steps: ['Transposing and inverting can be done in either order, ' + M('(A^{-1})^{T}=(A^{T})^{-1}') + ', and ' + M('(cA)^{-1}=\\frac{1}{c}A^{-1}') + ' for a number ' + M('c\\ne0') + ':' + D('(A^{-1})^{T}=(A^{T})^{-1}=(-A)^{-1}=-A^{-1}'),
+      'So ' + M('A^{-1}') + ' is alternating. (A regular alternating matrix has an even size: for odd ' + M('n') + ', ' + M('|A|=|A^{T}|=|-A|=(-1)^{n}|A|=-|A|') + ' gives ' + M('|A|=0') + '.)'],
+    test(R) {
+      const a = F(R.pick([1, -1, 2, 3, -2])), A2 = [[F0, a], [a.neg(), F0]];
+      const u = () => F(R.int(-3, 3)), [p, q, r, s, t, w] = [u(), u(), u(), u(), u(), u()];
+      const A4 = [[F0, p, q, r], [p.neg(), F0, s, t], [q.neg(), s.neg(), F0, w], [r.neg(), t.neg(), w.neg(), F0]];
+      return [A2, A4].every((A) => det(A).isZero() || eqM(T(inv(A)), neg(inv(A))));
+    } },
+  invPow: { claim: '(A^{n})^{-1}=(A^{-1})^{n}',
+    prompt: 'Show that ' + M('(A^{n})^{-1}=(A^{-1})^{n}') + ' for a regular matrix ' + M('A') + ' and every whole number ' + M('n\\ge1') + '.',
+    after: ' for every ' + M('n\\ge1') + '.',
+    steps: ['In ' + M('A^{n}(A^{-1})^{n}=A\\cdots A\\,A^{-1}\\cdots A^{-1}') + ' the middle pair ' + M('AA^{-1}=I') + ' drops out, then the next, and so on, ' + M('n') + ' times: the product is ' + M('I') + '. The same happens to ' + M('(A^{-1})^{n}A^{n}') + '.',
+      'So ' + M('(A^{-1})^{n}') + ' is the inverse of ' + M('A^{n}') + ' (and ' + M('A^{n}') + ' is regular).'],
+    test(R) { const A = regM(R, 2); if (!A) return false; let P = A, Pi = inv(A); for (let n = 2; n <= 4; n++) { P = mul(P, A); Pi = mul(Pi, inv(A)); if (!eqM(inv(P), Pi)) return false; } return true; } }
+};
+Q.proofs = PROOFS;
+Q.kinds['q.prove'] = {
+  module: 'm3', label: 'A short proof about inverses',
+  make(R) { return { id: R.pick(Object.keys(PROOFS).filter((k) => !PROOFS[k].sheet)) }; },
+  build(P) {
+    const pr = PROOFS[P.id];
+    return {
+      prompt: '<p>' + pr.prompt + '</p>',
+      keys: [{ label: 'The proof', type: 'self', shown: pr.claim }],
+      answer: '<p>' + M(pr.claim) + pr.after + '</p>',
+      steps: pr.steps.slice(),
+      check: X.check([['the claim holds on random exact matrices', [1, 2, 3].every((s) => pr.test(LA.rng(s * 7919)))]])
+    };
+  }
+};
+
+/* Determinants whose last part is general: `kinds` and `mats` as in q.dets, then an (n + 1) × (n + 1) whose rows differ only
+   on the diagonal (`pat`: its column and row of 1s at the end or at the start, `pos`; `v` on the diagonal; `c` for the
+   other letters). Its value is (v − c_1)(v − c_2)⋯(v − c_n), ticked by hand. New quizzes never draw an earlier sheet's own
+   pattern (at the end, with x and a). */
+const PATS = ['last', 'first'].flatMap((pos) => ['x', 't'].flatMap((v) => ['a', 'b'].map((c) => ({ pos, v, c })))).filter((p) => !(p.pos === 'last' && p.v === 'x' && p.c === 'a'));
+const patC = (p, k) => p.c + '_' + k;
+function patTeX(p) {
+  const v = p.v, a = (k) => patC(p, k), lastRow = [a(1), a(2), a(3), '\\cdots', a('n')];
+  const core = [[v, a(2), a(3), '\\cdots', a('n')], [a(1), v, a(3), '\\cdots', a('n')], [a(1), a(2), v, '\\cdots', a('n')], ['\\vdots', '\\vdots', '\\vdots', '\\ddots', '\\vdots'], [a(1), a(2), a(3), '\\cdots', v]];
+  const rows = p.pos === 'last' ? core.map((r, i) => r.concat(i === 3 ? '\\vdots' : '1')).concat([lastRow.concat('1')]) : [['1'].concat(lastRow)].concat(core.map((r, i) => [i === 3 ? '\\vdots' : '1'].concat(r)));
+  return '\\begin{vmatrix}' + rows.map((r) => r.join('&')).join('\\\\') + '\\end{vmatrix}';
+}
+const patFormula = (p) => '(' + p.v + '-' + patC(p, 1) + ')(' + p.v + '-' + patC(p, 2) + ')\\cdots(' + p.v + '-' + patC(p, 'n') + ')';
+function patMat(pos, cs, x) { // the pattern for given numbers
+  const n = cs.length, rowsK = cs.map((_, k) => cs.map((c, j) => (j === k ? x : c)));
+  return pos === 'last' ? rowsK.map((r) => r.concat([F1])).concat([cs.concat([F1])]) : [[F1].concat(cs)].concat(rowsK.map((r) => [F1].concat(r)));
+}
+Q.kinds['q.detsx'] = {
+  module: 'm5', label: 'Determinants, the last one general',
+  make(R, like) {
+    const base = Q.kinds['q.dets'].make(R, { kinds: like && like.kinds ? like.kinds : ['block5', 'rowops4'] });
+    return base && Object.assign(base, { pat: R.pick(PATS) });
+  },
+  build(P) {
+    const base = Q.kinds['q.dets'].build({ kinds: P.kinds, mats: P.mats }), k = P.mats.length + 1, p = P.pat, f = patFormula(p), v = p.v;
+    let ok = true;
+    const Rr = LA.rng(4099);
+    for (let n = 1; n <= 5; n++) for (let t = 0; t < 4; t++) {
+      const cs = Array.from({ length: n }, () => F(Rr.int(-6, 6))), x = F(Rr.int(-6, 6)), Mx = patMat(p.pos, cs, x);
+      const Rd = p.pos === 'last' ? Mx.map((r, i) => (i < n ? r.map((y, j) => y.sub(Mx[n][j])) : r)) : Mx.map((r, i) => (i ? r.map((y, j) => y.sub(Mx[0][j])) : r));
+      ok = ok && det(Mx).eq(cs.reduce((s, c) => s.mul(x.sub(c)), F1)) && det(Rd).eq(det(Mx)) && (p.pos === 'last' ? LA.isLower(Rd) : LA.isUpper(Rd));
+    }
+    const d = (k2) => v + '-' + patC(p, k2), zeros = (m) => Array(m).fill('0');
+    const red = p.pos === 'last'
+      ? [[d(1), '0', '\\cdots', '0', '0'], ['0', d(2), '\\cdots', '0', '0'], ['\\vdots', '\\vdots', '\\ddots', '\\vdots', '\\vdots'], ['0', '0', '\\cdots', d('n'), '0'], [patC(p, 1), patC(p, 2), '\\cdots', patC(p, 'n'), '1']]
+      : [['1', patC(p, 1), patC(p, 2), '\\cdots', patC(p, 'n')], ['0', d(1)].concat(zeros(1), ['\\cdots', '0']), ['0', '0', d(2), '\\cdots', '0'], ['\\vdots', '\\vdots', '\\vdots', '\\ddots', '\\vdots'], ['0', '0', '0', '\\cdots', d('n')]];
+    const how = p.pos === 'last'
+      ? 'Take the last row away from each of the others: the determinant stays the same. In row ' + M('k') + ' every entry cancels except the one on the diagonal, ' + M(v + '-' + patC(p, 'k')) + ', and the ' + M('1') + ' at its end cancels too. What is left is lower triangular:'
+      : 'Take row 1 away from each of the others: the determinant stays the same. Row ' + M('k+1') + ' keeps only ' + M(v + '-' + patC(p, 'k')) + ', on the diagonal; even its leading ' + M('1') + ' cancels. What is left is upper triangular:';
+    return {
+      prompt: base.prompt + '<p><strong>(' + k + ')</strong> For any ' + M('n') + ', the determinant of order ' + M('n+1') + '</p>' + D(patTeX(p)),
+      keys: base.keys.concat([{ label: '(' + k + ')', type: 'self', shown: f }]),
+      answer: base.answer + '<p>(' + k + ') ' + M(f) + '</p>',
+      steps: base.steps.concat(['<p><strong>(' + k + ')</strong> ' + how + '</p>' + D('\\begin{vmatrix}' + red.map((r) => r.join('&')).join('\\\\') + '\\end{vmatrix}') +
+        '<p>A triangular determinant is the product of its diagonal: ' + M(f) + '. When ' + M(v) + ' equals one of the ' + M(patC(p, 'k')) + ', two rows are the same and the determinant is ' + M('0') + ', as the formula says.</p>']),
+      check: X.check([['the numeric determinants check themselves', base.check.ok], ['the general determinant: the formula and the row steps, n = 1 to 5 at random values', ok]])
     };
   }
 };
@@ -8477,7 +9095,10 @@ Q.shapeOf = (kind, p) => (kind === 'q.lincomb'
   : kind === 'q.detrules' ? { parts: p.parts.slice() }
   : kind === 'q.detalg' ? { exprs: p.exprs.map(kindOf16) }
   : kind === 'q.npattern' ? { general: p.n == null }
-  : kind === 'q.sweep' ? { types: p.sys.map((x) => LA.solve(mat(x.A), x.b.map((v) => F(v))).type) } : {});
+  : kind === 'q.sweep' ? Object.assign({ types: p.sys.map((x) => LA.solve(mat(x.A), x.b.map((v) => F(v))).type) },
+    p.sys.some((x) => x.A[0].length !== 3) ? { cols: p.sys.map((x) => x.A[0].length) } : {}, p.xs ? { xs: true } : {})
+  : kind === 'q.cramer' ? { n: p.A.length }
+  : kind === 'q.inv' || kind === 'q.detsx' ? { kinds: p.kinds.slice() } : {});
 
 /* ===================================================================
    The sealed sheets (Q.box, written by seal-quizzes.mjs): AES-GCM over gzip'd JSON, the key from PBKDF2-SHA256
@@ -8487,7 +9108,7 @@ Q.shapeOf = (kind, p) => (kind === 'q.lincomb'
 const unb64 = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
 Q.normalize = (pw) => String(pw).toLowerCase().replace(/[\s-]+/g, ''); // case, spaces and hyphens don't count
 Q.canOpen = () => !!(Q.box && G.crypto && G.crypto.subtle && typeof DecompressionStream === 'function');
-Q.lockedNos = () => Q.sheets.filter((s) => !s.qs).map((s) => s.no);
+Q.lockedNos = () => Q.sheets.filter((s) => !s.qs).map((s) => s.no).concat(Q.past.filter((s) => !s.qs).map((s) => s.id));
 Q.keyFromPassword = async (pw) => {
   const c = G.crypto.subtle, b = Q.box;
   const base = await c.importKey('raw', new TextEncoder().encode(Q.normalize(pw)), 'PBKDF2', false, ['deriveKey']);
@@ -8500,6 +9121,7 @@ Q.openWith = async (key) => {
   const b = Q.box, zipped = await G.crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(b.iv) }, key, unb64(b.ct));
   const data = JSON.parse(await new Response(new Blob([zipped]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
   for (const s of Q.sheets) if (data.quizzes && data.quizzes[s.no]) s.qs = data.quizzes[s.no];
+  for (const s of Q.past) if (data.past && data.past[s.id]) s.qs = data.past[s.id];
   return data;
 };
 
@@ -8969,19 +9591,22 @@ Q.kinds['tf'] = {
 Q.tfTopics = [
   { id: 'mat', label: 'Matrices', count: 10, plan: [['mat', 10]], sub: 'Like the exercises for Introduction to Matrices: sizes, products, transposes, the trace, inverses, triangular and symmetric matrices' },
   { id: 'det', label: 'Determinants', count: 10, plan: [['det', 10]], sub: 'Like the exercises for Determinants: the 2 × 2 formula, cofactors, row operations, |cA|, sums, products and blocks' },
-  { id: 'all', label: 'All topics', count: 12, plan: [['mat', 5], ['det', 5], ['cx', 2]], sub: 'Both lists, and complex matrices: A*, Hermitian, unitary and orthogonal matrices' }
+  { id: 'sys', label: 'Simultaneous equations', count: 10, plan: [['sys', 10]], sub: 'Like the exercises for Simultaneous linear equations: how many roots, echelon forms, elementary matrices, regular matrices and the adjugate' },
+  { id: 'all', label: 'All topics', count: 12, plan: [['mat', 4], ['det', 3], ['sys', 3], ['cx', 2]], sub: 'All three lists, and complex matrices: A*, Hermitian, unitary and orthogonal matrices' }
 ];
 
 /* ===================================================================
    Templates and quizzes
    =================================================================== */
-Q.sheet = (no) => Q.sheets.find((s) => s.no === String(no)) || null;
+Q.sheet = (no) => Q.sheets.find((s) => s.no === String(no)) || Q.past.find((s) => s.id === String(no)) || null; // a number, or an earlier year's id
+Q.nameOf = (s) => s.name || 'Quiz ' + s.no; // 'Quiz 14', or an earlier year's 'AY2025 Quiz 14'
 Q.templates = () => Q.sheets.map((s) => ({ id: 'like:' + s.no, label: 'Like Quiz ' + s.no, sub: s.shape.length + (s.shape.length === 1 ? ' question' : ' questions') + ' of the kinds Quiz ' + s.no + ' asked (' + s.covers + '), with new numbers' }))
+  .concat(Q.past.length ? [{ id: 'past', label: 'Like an earlier year’s quiz', sub: 'The kinds of question the ' + [...new Set(Q.past.map((s) => s.year))].sort().join(' and ') + ' quizzes on Classes 45–52 asked, with new numbers: choose which below' }] : [])
   .concat([{ id: 'mixed', label: 'Mixed', sub: 'Three questions from ' + Q.coveredText },
     { id: 'mistakes', label: 'Common mistakes', sub: 'Five questions built around the usual slips: AB and BA, the order in (AB)ᵀ, undefined products, cofactor signs, |2A| and more' },
     { id: 'xmas', label: 'Christmas exam', sub: 'Four problems for 60 minutes, laid out like the last two Christmas exams: four matrices (true or false, products, A*, determinants, inverses), a linear map and a rotation, four equations, and two determinants' },
     { id: 'review', label: 'Review of Quizzes 11–16', sub: 'Ten questions: one of each kind Quizzes 11–16 asked, Cramer’s rule, and two topics of the class posts (the trace and vector products, A² = O, alternating matrices, the definition by permutations, a homogeneous system)' },
-    { id: 'tf', label: 'True or false', sub: 'Claims like those on the class’s true–false exercises, new every time: matrices, determinants, or all topics. Each answer gives a reason or a worked counterexample' }]);
+    { id: 'tf', label: 'True or false', sub: 'Claims like those on the class’s true–false exercises, new every time: matrices, determinants, simultaneous equations, or all topics. Each answer gives a reason or a worked counterexample' }]);
 const MODNO = (id) => 'Module ' + String(id).replace(/^m/, '');
 function draw(R, sp) {
   for (let t = 0; t < 80; t++) {
@@ -9019,9 +9644,10 @@ Q.make = function (tpl, seed) {
   if (/^(sheet|fu):/.test(tpl)) return realQuiz(tpl);
   const R = LA.rng(seed || 1);
   let specs, title, sub;
+  if (tpl === 'past' && Q.past.length) tpl = 'like:' + R.pick(Q.past).id; // any earlier year's quiz
   if (tpl.startsWith('like:')) {
     const s = Q.sheet(tpl.slice(5)); if (!s) return null;
-    specs = s.shape.map((q) => ({ kind: q.kind, like: q.like })); title = 'Like Quiz ' + s.no; sub = 'New numbers, the kinds of questions Quiz ' + s.no + ' asked';
+    specs = s.shape.map((q) => ({ kind: q.kind, like: q.like })); title = 'Like ' + Q.nameOf(s); sub = 'New numbers, the kinds of questions ' + Q.nameOf(s) + ' asked';
   } else if (tpl === 'mixed') {
     const pool = mixedPool(), mods = Q.covered.filter((m) => pool[m].length);
     const pick = []; let order = R.shuffle(mods);
@@ -9061,8 +9687,8 @@ function realQuiz(tpl) {
   const [what, no, which] = tpl.split(':'), s = Q.sheet(no); if (!s) return null;
   const src = what === 'sheet' ? (s.qs ? s : null) : s.followups && s.followups[which]; if (!src) return null; // a sheet still locked: null
   return {
-    tpl, seed: 0, real: true, title: 'Quiz ' + no + (what === 'sheet' ? '' : ' · Follow-up ' + which),
-    sub: what === 'sheet' ? 'The in-class sheet of ' + s.date : which === 'A' ? 'Same skills, new numbers' : 'Targets the usual slips',
+    tpl, seed: 0, real: true, title: Q.nameOf(s) + (what === 'sheet' ? '' : ' · Follow-up ' + which),
+    sub: what === 'sheet' ? (s.year ? 'The ' + s.year + ' sheet of ' + s.date : 'The in-class sheet of ' + s.date) : which === 'A' ? 'Same skills, new numbers' : 'Targets the usual slips',
     questions: src.qs.map((q) => Q.realQuestion(q))
   };
 }
@@ -9124,7 +9750,17 @@ Q.verifyReal = (q) => {
     out.push(['the stem shows the determinant', stem.includes(norm(p.n == null ? npatTeX(p.s) : texDet(npat16(p.n, p.s, p.x))))]);
   } else if (q.kind === 'q.sweep') {
     const where = (i) => (q.params.sys.length === 1 ? q.stem : (q.parts || [])[i] || '');
-    out.push(['each system is in its part', q.params.sys.every((x, i) => norm(where(i)).includes(norm(casesTeX(x.A.map((r) => r.map((v) => F(v))), x.b.map((v) => F(v)), VARS16))))]);
+    out.push(['each system is in its part', q.params.sys.every((x, i) => norm(where(i)).includes(norm(casesTeX(x.A.map((r) => r.map((v) => F(v))), x.b.map((v) => F(v)), varsOf(q.params, x.A[0].length)))))]);
+  } else if (q.kind === 'q.cramer') {
+    out.push(['the stem shows the system', stem.includes(norm(casesTeX(mat(q.params.A), q.params.b.map((v) => F(v)), VARS16)))]);
+  } else if (q.kind === 'q.inv') {
+    out.push(['each part shows its matrix', (q.parts || []).length === q.params.mats.length && q.params.mats.every((A, i) => norm(q.parts[i]).includes(norm(texMat(mat(A)))))]);
+  } else if (q.kind === 'q.sysab') {
+    out.push(['the stem shows the system with a and b', stem.includes(norm(sysabTeX(q.params)))]);
+  } else if (q.kind === 'q.detsx') {
+    const ps = q.parts || [];
+    out.push(['each part shows its determinant, the last one the general pattern', ps.length === q.params.mats.length + 1 && q.params.mats.every((A, i) => norm(ps[i]).includes(norm(texDet(mat(A)))))
+      && norm(ps[ps.length - 1]).includes(norm(patTeX(q.params.pat)))]);
   } else if (q.kind === 'q.allprod') {
     out.push(['the stem shows the three matrices', q.params.mats.every((A) => stem.includes(norm(texMat(mat(A)))))]);
     const nulls = b.keys.filter((x) => x.value === null), words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
@@ -9748,9 +10384,52 @@ $\operatorname{rank}A=2<\operatorname{rank}(A\mid\mathbf b)=3$: there are no roo
   }
 });
 
+/* Earlier years' quizzes on Classes 45–52 (added 20 Dec 2026, from the AY2024 and AY2025 sheets): when, what each covers,
+   and its questions' shapes (no numbers), which "Like an earlier year's quiz" draws from. The sheets, retyped with worked
+   answers, are sealed in Q.box below with this year's (seal-quizzes.mjs joins them with their numbers). No follow-ups. */
+Q.past = Q.past || [];
+Q.past.push({
+  id: 'p25-14', year: 'AY2025', no: '14', name: 'AY2025 Quiz 14', title: 'QUIZ 14 (from L45-L48)', date: '15 Dec 2025', covers: 'Classes 45–48', modules: ['m5', 'm6'],
+  topics: 'A block triangular determinant and a 4 × 4 by row operations, determinants of products and powers from |A| and |B| alone, and three equations by Cramer’s rule and by the sweeping-out method.',
+  shape: [
+    { label: '[1]', kind: 'q.dets', like: { kinds: ['block5', 'rowops4'] } },
+    { label: '[2]', kind: 'q.detalg', like: { exprs: [{ c: 'int', f: ['one'] }, { c: 'neg', f: ['one', 'pow'] }, { c: 'root', f: ['T', 'inv'] }] } },
+    { label: '[3]', kind: 'q.cramer', like: { n: 3 } },
+    { label: '[4]', kind: 'q.sweep', like: { types: ['unique'] } }
+  ]
+});
+Q.past.push({
+  id: 'p24-10', year: 'AY2024', no: '10', name: 'AY2024 Quiz 10', title: 'QUIZ 10 (from L45-L48)', date: '13 Dec 2024', covers: 'Classes 45–48', modules: ['m5', 'm6'],
+  topics: 'A block triangular determinant, a 4 × 4 by row operations and a general (n + 1) × (n + 1) determinant, then three equations by Cramer’s rule and by the sweeping-out method.',
+  shape: [
+    { label: '[1]', kind: 'q.detsx', like: { kinds: ['block5', 'rowops4'] } },
+    { label: '[2]', kind: 'q.cramer', like: { n: 3 } },
+    { label: '[3]', kind: 'q.sweep', like: { types: ['unique'] } }
+  ]
+});
+Q.past.push({
+  id: 'p25-15', year: 'AY2025', no: '15', name: 'AY2025 Quiz 15', title: 'QUIZ 15 (from L49-L52)', date: '19 Dec 2025', covers: 'Classes 49–52', modules: ['m3', 'm6'],
+  topics: 'Inverses of a 3 × 3 by cofactors and of a triangular 4 × 4, a system with two unknown numbers a and b in it, and three equations in four unknowns.',
+  shape: [
+    { label: '[1]', kind: 'q.inv', like: { kinds: ['cof3', 'tri4'] } },
+    { label: '[2]', kind: 'q.sysab', like: {} },
+    { label: '[3]', kind: 'q.sweep', like: { types: ['indeterminate'], cols: [4], xs: true } }
+  ]
+});
+Q.past.push({
+  id: 'p24-11', year: 'AY2024', no: '11', name: 'AY2024 Quiz 11', title: 'QUIZ 11 (from L49-L52)', date: '20 Dec 2024', covers: 'Classes 49–52', modules: ['m3', 'm6'],
+  topics: 'A short proof about inverses, inverses of a 3 × 3 by cofactors and of a triangular 4 × 4, three equations in four unknowns, and a system with two unknown numbers a and b in it.',
+  shape: [
+    { label: '[1]', kind: 'q.prove', like: {} },
+    { label: '[2]', kind: 'q.inv', like: { kinds: ['cof3', 'tri4'] } },
+    { label: '[3]', kind: 'q.sweep', like: { types: ['indeterminate'], cols: [4], xs: true } },
+    { label: '[4]', kind: 'q.sysab', like: {} }
+  ]
+});
+
 /* The sealed sheets, written by linear-algebra-app/seal-quizzes.mjs (never by hand). */
 /* SEALED:BEGIN */
-Q.box = {"v":1,"kdf":"PBKDF2-SHA256","iter":600000,"salt":"TCbMpW7oKqaNkyepgdDnyQ==","iv":"TzKrAVasOzImJ/pT","zip":"gzip","ct":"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"};
+Q.box = {"v":1,"kdf":"PBKDF2-SHA256","iter":600000,"salt":"TCbMpW7oKqaNkyepgdDnyQ==","iv":"37XZa9zA4PSTK/kW","zip":"gzip","ct":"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"};
 /* SEALED:END */
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -11761,11 +12440,12 @@ const st = {
   mode: QS.prefs.mode === 'test' ? 'test' : 'practice',
   timer: TIMERS.includes(QS.prefs.timer) ? QS.prefs.timer : 20,
   tfTopic: Q.tfTopics.some((t) => t.id === QS.prefs.tf) ? QS.prefs.tf : 'all', // what "True or false" draws from
+  pastId: Q.past.some((s) => s.id === QS.prefs.past) ? QS.prefs.past : Q.past.length ? Q.past[0].id : '', // which earlier year's quiz "Like an earlier year's quiz" copies
   quiz: null, mode0: 'practice', inputs: [], marks: null, self: {}, running: false, finished: false, timeUp: false,
   startAt: 0, endAt: 0, timer0: 0, usedSecs: 0, histId: 0, armed: false, showAll: false, clearArmed: false, scrollTo: ''
 };
-const savePrefs = () => { QS.prefs = { tpl: st.tpl, mode: st.mode, timer: st.timer, tf: st.tfTopic }; U.save(); };
-const tplFor = () => (st.tpl === 'tf' ? 'tf:' + st.tfTopic : st.tpl); // the template a new quiz is made from
+const savePrefs = () => { QS.prefs = { tpl: st.tpl, mode: st.mode, timer: st.timer, tf: st.tfTopic, past: st.pastId }; U.save(); };
+const tplFor = () => (st.tpl === 'tf' ? 'tf:' + st.tfTopic : st.tpl === 'past' ? 'like:' + st.pastId : st.tpl); // the template a new quiz is made from
 
 /* ---------- The sealed sheets open with the study site's password. The key is kept like the site keeps it
    (cla1-unlock-key: this tab, or this device with "Remember"), and it is the same key, so one unlock opens both. ---------- */
@@ -11787,7 +12467,7 @@ let opening = false;
   opening = true;
   const done = () => {
     opening = false;
-    if (/^#\/quizzes(\/\d+)?$/.test(location.hash)) U.render(); // the hub or a sheet: draw it again, opened or not
+    if (/^#\/quizzes(\/(?!run$)[\w-]+)?$/.test(location.hash)) U.render(); // the hub or a sheet: draw it again, opened or not
   };
   Q.keyFromRaw(raw).then((k) => Q.openWith(k)).then(done, done); // a key for other files (an older salt): the form stays
 })();
@@ -11872,9 +12552,11 @@ function setupHTML() {
   const sel = 'inset rounded-full pl-3 pr-7 py-1.5 text-sm font-medium';
   const modeBtn = (k, t, sub) => '<button type="button" data-qz="mode" data-v="' + k + '" aria-pressed="' + (st.mode === k) + '" class="opt glass"><span class="block font-semibold">' + t + '</span><span class="block text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">' + sub + '</span></button>';
   const cont = st.quiz && !st.finished ? '<a href="#/quizzes/run" class="' + U.btnGlass + '">Back to the current quiz' + (st.running ? ' (running)' : '') + '</a>' : '';
+  const pastBtn = (p) => '<button type="button" data-qz="pastpick" data-v="' + p.id + '" aria-pressed="' + (st.pastId === p.id) + '" class="opt glass"><span class="block font-semibold">' + esc(p.name) + ' <span class="font-normal text-zinc-600 dark:text-zinc-400">· ' + esc(p.covers) + '</span></span><span class="block text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">' + U.plural(p.shape.length, 'question') + ': ' + esc(p.topics.charAt(0).toLowerCase() + p.topics.slice(1)) + '</span></button>';
   const tfBtn = (t) => '<button type="button" data-qz="tftopic" data-v="' + t.id + '" aria-pressed="' + (st.tfTopic === t.id) + '" class="opt glass"><span class="block font-semibold">' + esc(t.label) + ' <span class="font-normal text-zinc-600 dark:text-zinc-400">· ' + t.count + ' claims</span></span><span class="block text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">' + esc(t.sub) + '</span></button>';
   return '<p class="m-0 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Template</p><div class="grid sm:grid-cols-3 gap-2">' + Q.templates().map(templateBtn).join('') + '</div>' +
-    (st.tpl === 'tf' ? '<p class="m-0 mt-3 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Claims about</p><div id="qz-tf" class="grid sm:grid-cols-3 gap-2">' + Q.tfTopics.map(tfBtn).join('') + '</div>' : '') +
+    (st.tpl === 'tf' ? '<p class="m-0 mt-3 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Claims about</p><div id="qz-tf" class="grid sm:grid-cols-2 gap-2">' + Q.tfTopics.map(tfBtn).join('') + '</div>' : '') +
+    (st.tpl === 'past' ? '<p class="m-0 mt-3 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Like which</p><div id="qz-pastpick" class="grid sm:grid-cols-2 gap-2">' + Q.past.map(pastBtn).join('') + '</div>' : '') +
     '<p class="m-0 mt-3 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Mode</p><div class="grid sm:grid-cols-2 gap-2">' +
       modeBtn('practice', 'Practice', 'A step-by-step solution under each question') + modeBtn('test', 'Test', 'Type each final answer; it is marked when you finish') + '</div>' +
     (st.mode === 'test' ? '<label class="block mt-3 text-sm"><span class="block mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Timer</span><select data-qz="timer" class="' + sel + '">' +
@@ -11902,8 +12584,14 @@ function hubHTML() {
     '<span class="block mt-1 text-sm">Covers ' + esc(s.covers) + ' (' + esc(s.coversWhen) + ') · ' + U.plural(s.shape.length, 'question') + ' · follow-ups A and B</span>' +
     (s.qs ? '' : '<span class="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-violet-700 dark:text-violet-300">' + U.svg(U.IC.lock, 'w-3.5 h-3.5') + 'The sheet opens with the site password; the follow-ups are open</span>') +
     '<span class="block mt-1 text-xs text-zinc-600 dark:text-zinc-400">' + esc(s.topics) + '</span></a>').join('');
+  const past = Q.past.map((s) => '<a href="#/quizzes/' + s.id + '" class="glass rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 block min-w-0 no-underline">' +
+    '<span class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5"><span class="font-semibold text-base">' + esc(s.name) + '</span><span class="text-xs text-zinc-600 dark:text-zinc-400">' + esc(s.date) + '</span></span>' +
+    '<span class="block mt-1 text-sm">Covers ' + esc(s.covers) + ' · ' + U.plural(s.shape.length, 'question') + '</span>' +
+    (s.qs ? '' : '<span class="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-violet-700 dark:text-violet-300">' + U.svg(U.IC.lock, 'w-3.5 h-3.5') + 'The sheet opens with the site password</span>') +
+    '<span class="block mt-1 text-xs text-zinc-600 dark:text-zinc-400">' + esc(s.topics) + '</span></a>').join('');
   return U.pageHead('Practice', 'Quizzes', 'The real in-class quizzes with worked answers and their follow-ups, and new quizzes in the same style. Practise with the steps open, or take one as a test: type each answer and get it marked.') +
     U.group('qz-sheets', 'list', 'In-class quizzes', '<div class="sec-list">' + list + '</div><p class="mt-2.5 mb-0 text-sm text-zinc-600 dark:text-zinc-400">Each one is added here, retyped with worked answers, after it is handed out.</p>') +
+    (Q.past.length ? U.group('qz-past', 'list', 'Earlier years’ quizzes', '<div class="sec-list">' + past + '</div><p class="mt-2.5 mb-0 text-sm text-zinc-600 dark:text-zinc-400">The AY2024 and AY2025 quizzes on Classes 45–52, which this year’s classes reach before the Christmas exam, retyped with worked answers.</p>') : '') +
     U.group('qz-new', 'dice', 'New quiz', '<div id="qz-setup">' + setupHTML() + '</div>') +
     U.card('qz-history', 'clock', 'Scores', '<div id="qz-hist">' + historyHTML() + '</div>');
 }
@@ -11917,9 +12605,11 @@ function sheetHTML(no) {
       f.qs.map((q, i) => { const rq = Q.realQuestion(q); return sectionQ('fu' + w + '-' + i, qHead(rq) + promptHTML(rq) + answerHTML(rq, false)); }).join('');
     return U.group('fu-' + w, 'pencil', 'Follow-up ' + w + ': ' + (w === 'A' ? 'same skills, new numbers' : 'common mistakes'), body);
   };
-  return U.pageHead('Quizzes · In-class quiz', 'Quiz ' + s.no, 'Handed out on ' + esc(s.date) + ' (' + esc(s.set) + '). It covers ' + esc(s.covers) + ' (' + esc(s.coversWhen) + '): ' + esc(s.topics.charAt(0).toLowerCase() + s.topics.slice(1))) +
-    '<div class="mt-4 flex flex-wrap gap-2 no-print">' + (s.qs ? take('sheet:' + s.no, 'Take it as a test') : '') +
-      '<button type="button" data-qz="like" data-v="like:' + s.no + '" class="' + U.btnGlass + '">' + U.svg(U.IC.dice, 'w-4 h-4') + 'New quiz like it</button>' +
+  const lede = s.year ? 'The ' + esc(s.year) + ' quiz on ' + esc(s.covers) + ', set on ' + esc(s.date) + ': ' + esc(s.topics.charAt(0).toLowerCase() + s.topics.slice(1))
+    : 'Handed out on ' + esc(s.date) + ' (' + esc(s.set) + '). It covers ' + esc(s.covers) + ' (' + esc(s.coversWhen) + '): ' + esc(s.topics.charAt(0).toLowerCase() + s.topics.slice(1));
+  return U.pageHead(s.year ? 'Quizzes · An earlier year' : 'Quizzes · In-class quiz', esc(Q.nameOf(s)), lede) +
+    '<div class="mt-4 flex flex-wrap gap-2 no-print">' + (s.qs ? take('sheet:' + (s.id || s.no), 'Take it as a test') : '') +
+      '<button type="button" data-qz="like" data-v="like:' + (s.id || s.no) + '" class="' + U.btnGlass + '">' + U.svg(U.IC.dice, 'w-4 h-4') + 'New quiz like it</button>' +
       '<a href="#/quizzes" class="' + U.btnGlass + '">All quizzes</a></div>' +
     (s.qs ? '<p class="mt-4 mb-0 text-sm text-zinc-600 dark:text-zinc-400">' + esc(s.title) + ' · the sheet retyped, with worked answers</p>' +
       s.qs.map((q, i) => { const rq = Q.realQuestion(q); return sectionQ('sq-' + i, qHead(rq) + promptHTML(rq) + answerHTML(rq, false)); }).join('') +
@@ -11936,7 +12626,8 @@ function lockPanel(s) {
       '<button type="submit" class="' + U.btnPrimary + '">Unlock</button></div>' +
       '<p id="qz-umsg" class="m-0 mt-2 min-h-[1.25rem] text-sm" role="status" aria-live="polite">' + (opening ? 'Opening…' : '') + '</p>' +
       '<label class="mt-1 inline-flex items-center gap-2 text-sm"><input type="checkbox" name="remember" class="w-4 h-4 accent-indigo-600"><span>Remember on this device</span></label></form>';
-  return U.card('qz-lock', 'lock', 'Password needed', '<p class="mt-0">The sheet, retyped with worked answers, opens with the study site’s password: the one for its locked in-class sheets. Follow-ups A and B below are open to everyone, and so is <strong>New quiz like it</strong>.</p>' + form);
+  return U.card('qz-lock', 'lock', 'Password needed', '<p class="mt-0">The sheet, retyped with worked answers, opens with the study site’s password: the one for its locked in-class sheets. ' +
+    (s.year ? '<strong>New quiz like it</strong> is open to everyone.' : 'Follow-ups A and B below are open to everyone, and so is <strong>New quiz like it</strong>.') + '</p>' + form);
 }
 function score() {
   const all = st.marks ? st.marks.flat() : [];
@@ -12047,7 +12738,7 @@ function setField(i, j, f, val) {
 
 /* ---------- The UI object the router calls ---------- */
 LA.QUIZUI = {
-  title(sub) { return (sub === 'run' && st.quiz ? st.quiz.title : sub && sub !== 'run' ? 'Quiz ' + sub : 'Quizzes') + ' · CLA1 Linear Algebra'; },
+  title(sub) { const s = sub && sub !== 'run' ? Q.sheet(sub) : null; return (sub === 'run' && st.quiz ? st.quiz.title : s ? Q.nameOf(s) : sub && sub !== 'run' ? 'Quiz ' + sub : 'Quizzes') + ' · CLA1 Linear Algebra'; },
   html(sub) { return !sub ? hubHTML() : sub === 'run' ? runHTML() : sheetHTML(sub); },
   init(root) {
     if (st.running && st.endAt && Date.now() >= st.endAt) finish(true);
@@ -12061,6 +12752,7 @@ LA.QUIZUI = {
       if (a === 'tpl') { st.tpl = b.dataset.v; if (st.tpl === 'xmas') st.timer = 60; savePrefs(); drawSetup(); root.querySelector('[data-qz="tpl"][data-v="' + st.tpl + '"]').focus({ preventScroll: true }); }
       else if (a === 'mode') { st.mode = b.dataset.v; savePrefs(); drawSetup(); root.querySelector('[data-qz="mode"][data-v="' + st.mode + '"]').focus({ preventScroll: true }); }
       else if (a === 'tftopic') { st.tfTopic = b.dataset.v; savePrefs(); drawSetup(); root.querySelector('[data-qz="tftopic"][data-v="' + st.tfTopic + '"]').focus({ preventScroll: true }); }
+      else if (a === 'pastpick') { st.pastId = b.dataset.v; savePrefs(); drawSetup(); root.querySelector('[data-qz="pastpick"][data-v="' + st.pastId + '"]').focus({ preventScroll: true }); }
       else if (a === 'new' || a === 'again') {
         const tpl = a === 'again' ? (st.quiz.real ? 'like:' + st.quiz.tpl.split(':')[1] : st.quiz.tpl) : tplFor();
         const mode = a === 'again' ? st.mode0 : st.mode, timer = a === 'again' ? st.timer0 : st.timer;
@@ -12070,7 +12762,11 @@ LA.QUIZUI = {
       } else if (a === 'take') { const z = Q.make(b.dataset.v, 0); if (z) begin(z, 'test', st.timer); else location.hash = '#/quizzes/' + b.dataset.v.split(':')[1]; }
       else if (a === 'showpw') { const pw = root.querySelector('#qz-pw'), show = pw.type === 'password'; pw.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide' : 'Show'; b.setAttribute('aria-pressed', String(show)); pw.focus(); }
       else if (a === 'lockagain') { forgetKey(); location.reload(); }
-      else if (a === 'like') { st.tpl = b.dataset.v; savePrefs(); st.scrollTo = 'qz-new'; location.hash = '#/quizzes'; }
+      else if (a === 'like') {
+        const p = Q.past.find((x) => 'like:' + x.id === b.dataset.v); // an earlier year's: its template, with that sheet chosen
+        if (p) { st.tpl = 'past'; st.pastId = p.id; } else st.tpl = b.dataset.v;
+        savePrefs(); st.scrollTo = 'qz-new'; location.hash = '#/quizzes';
+      }
       else if (a === 'astest') { const z = st.quiz.real ? Q.make(st.quiz.tpl, 0) : Q.make(st.quiz.tpl, st.quiz.seed); if (z) begin(z, 'test', st.timer); }
       else if (a === 'retry') { const z = st.quiz.real ? Q.make(st.quiz.tpl, 0) : Q.make(st.quiz.tpl, st.quiz.seed); if (z) begin(z, 'test', st.timer0); }
       else if (a === 'retake') {

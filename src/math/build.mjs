@@ -72,7 +72,7 @@ const EXAMS = [
   { id: 'integrals', page: 'integrals', exam: 'Calculus midterm 2 (integrals)', kicker: 'Calculus midterm 2', title: 'Integrals',
     text: 'Riemann sums and definite integrals, primitive functions, integration by parts and substitution, applications, parametric and polar curves, improper integrals and orthogonal functions.' },
   { id: 'linear-algebra', page: 'linear-algebra', exam: 'Linear Algebra midterm', kicker: 'Linear Algebra', title: 'Linear algebra',
-    text: 'Matrices, determinants, simultaneous linear equations and their applications, added after each class, with past exams: the AY2024 Christmas exam, and the AY2022 and AY2023 finals with the AY2023 retake.' },
+    text: 'Matrices, determinants, simultaneous linear equations and their applications, added after each class, with past exams: the AY2024 and AY2025 Christmas exams, the AY2022 and AY2023 finals with the AY2023 retake, and earlier years’ quizzes.' },
   { id: 'calculus-final', page: 'calculus-final', exam: 'Calculus final', kicker: 'Calculus final', title: 'Derivatives, integrals and series',
     text: 'The Calculus part of the AY2022 and AY2023 finals, with worked answers and their MATLAB problems. Notes for the final follow after the midterms.' },
 ];
@@ -229,6 +229,12 @@ const LINEAR_ALGEBRA = {
     15: { days: 'Classes 44 & 45', title: 'Determinants: expansion, blocks and switching' },
     16: { days: 'Classes 46 & 47', title: 'Determinant rules, an n × n pattern and the sweeping-out method' },
   },
+  // earlier years' quizzes on the same classes (`pastQuizzes` in the quizFile, locked like the in-class sheets), after this
+  // year's quizzes in the Quizzes tab: one group per span of lectures, newest year first
+  pastQuizGroups: [
+    { id: 'l45', days: 'Classes 45–48', title: 'Determinants, Cramer’s rule and the sweeping-out method' },
+    { id: 'l49', days: 'Classes 49–52', title: 'Inverses and systems with a parameter' },
+  ],
   // two groups: the exam before the winter break (this year's Linear Algebra midterm) and the finals
   pastText: [
     { id: 'past', group: 'midterm', kicker: 'Before the winter break', title: 'Past midterms', noun: 'past midterms', one: 'past midterm', focus: PAST_FOCUS,
@@ -266,7 +272,9 @@ const pickerUpdated = () => newestOf([...mathNews.map((n) => n.date), ...PAGES.m
 // past: the past midterm papers (src/math/private/past.mjs) or null.
 // locked: true for the public site, where in-class sheets and past papers become password panels and their HTML goes to `sheets`.
 // lockedNos / lockedPast: what is locked when `quizzes` / `past` are null (taken from math/locked.json).
-function render(P, { quizzes, past, locked, lockedNos = [], lockedPast = [] }) {
+// pastQuizzes: earlier years' quizzes on the same classes (P.pastQuizGroups), or null; lockedPQ: their readable list from
+// the locked file when they are null.
+function render(P, { quizzes, past, pastQuizzes = null, locked, lockedNos = [], lockedPast = [], lockedPQ = [] }) {
   const INDEX = [];
   const PRIV = [];
   const { units, habits, practice, tags, formulas, followups, mocks } = P;
@@ -389,9 +397,9 @@ function render(P, { quizzes, past, locked, lockedNos = [], lockedPast = [] }) {
 
   // Quizzes: per quiz, the in-class sheet (or its password panel) plus Follow-up A and B behind a switcher
   const sheets = {};
-  function sheetHTML(sheetId, seg, visible, title, sub, focus, qs, searchLabel, searchExtra, index) {
+  function sheetHTML(sheetId, seg, visible, title, sub, focus, qs, searchLabel, searchExtra, index, added = '') {
     return `
-  <article class="sheet" id="${sheetId}" data-seg="${seg}"${visible ? '' : ' hidden'}>
+  <article class="sheet" id="${sheetId}" data-seg="${seg}"${visible ? '' : ' hidden'}${addedAttr({ added })}>
     <header class="sheet-head">
       <div><h3 class="sheet-title">${title}</h3><p class="sheet-sub">${meta(sub.split(' · '))}</p></div>
       ${timerHTML(0)}
@@ -452,7 +460,41 @@ function render(P, { quizzes, past, locked, lockedNos = [], lockedPast = [] }) {
   ${group}
 </section>`;
   }).join('');
-  const quizJump = nos.map((no) => `<button type="button" class="chip" data-goto="quizzes" data-target="qg${no}">Quiz ${no}</button>`).join('');
+  // earlier years' quizzes on the same classes (Linear Algebra): each group's sheets behind a switcher, locked like the
+  // in-class sheets; their titles, dates and groups stay readable in the locked file (`pastQuizzes`)
+  const pqMeta = (q) => ({ id: `pq-${q.id}`, group: q.group, seg: `${q.year} Quiz ${q.no}`, title: `${q.year} Quiz ${q.no}`, sub: q.date, added: q.added || '' });
+  const PQG = P.pastQuizGroups || [];
+  const pqList = PQG.length ? (pastQuizzes ? pastQuizzes.map(pqMeta) : lockedPQ) : [];
+  for (const q of pqList) if (!PQG.some((G) => G.id === q.group)) throw new Error(`${P.name}: the earlier quiz ${q.id} is in no group of pastQuizGroups`);
+  const pqLock = locked && pqList.length > 0;
+  const PQ_FOCUS = 'An earlier year’s quiz on the same classes, retyped with worked answers (the sheet prints none). Start the timer and work without notes.';
+  const pqHTML = PQG.map((G) => {
+    const list = pqList.filter((q) => q.group === G.id);
+    if (!list.length) return '';
+    let html = '';
+    list.forEach((m, i) => {
+      const full = pastQuizzes && pastQuizzes.find((x) => `pq-${x.id}` === m.id);
+      const panel = `
+  <article class="sheet lock" id="${m.id}" data-seg="${i}"${i ? ' hidden' : ''}${addedAttr(m)}>
+    <header class="sheet-head"><div><h3 class="sheet-title">${esc(m.title)}</h3><p class="sheet-sub">${meta([m.sub])}</p></div></header>
+    ${unlockForm(m.id, 'Earlier years’ quizzes are locked with the same password as the in-class sheets.')}
+  </article>`;
+      if (full) {
+        const sh = sheetHTML(m.id, String(i), i === 0, esc(m.title), m.sub, PQ_FOCUS, full.qs, m.title, 'earlier year past quiz in-class previous', locked ? PRIV : INDEX, m.added);
+        if (locked) { sheets[m.id] = sh.trim(); html += panel; } else html += sh;
+      } else html += panel;
+    });
+    return `
+<section class="qgroup" id="qg-${G.id}">
+  <header class="qg-head"><p class="kicker">${meta(['Earlier years', G.days])}</p><h2>${esc(G.title)}</h2></header>
+  <div class="seg" role="tablist" aria-label="${esc(G.title)}">${list.map((m, i) =>
+    `<button type="button" class="seg-btn" role="tab" data-seg="${i}" aria-controls="${m.id}" aria-selected="${i === 0}">${esc(m.seg)}${pqLock ? `<span class="seg-lock">${UI_ICONS.lock}</span>` : ''}</button>`).join('')}</div>
+  ${html}
+</section>`;
+  }).join('');
+  const pqFirst = PQG.find((G) => pqList.some((q) => q.group === G.id));
+  const quizJump = nos.map((no) => `<button type="button" class="chip" data-goto="quizzes" data-target="qg${no}">Quiz ${no}</button>`).join('')
+    + (pqFirst ? `<button type="button" class="chip" data-goto="quizzes" data-target="qg-${pqFirst.id}">Earlier years</button>` : '');
   const quizUnits = units.filter((u) => u.quiz);
   const qnum = (u) => u.quiz.replace(/^Quiz /, '');
   const span = P.mockSpan || (quizUnits.length > 1 ? `Quizzes ${qnum(quizUnits[0])}–${qnum(quizUnits[quizUnits.length - 1])}` : quizUnits.length ? quizUnits[0].quiz : '');
@@ -588,8 +630,8 @@ function render(P, { quizzes, past, locked, lockedNos = [], lockedPast = [] }) {
       ${mocksInner}
     </section>` : ''}${pastHTML}`;
   // Quizzes: a jump row and one group per quiz, or, before the first quiz, when it is
-  const quizzesTab = nos.length ? `<nav class="qjump" aria-label="Jump to a quiz">${quizJump}</nav>${quizzesHTML}
-      ${hasLocks ? '<div class="reset-row lockrow" id="lockrow" hidden><button type="button" class="linkbtn" id="lock-again">Lock again</button><span>The in-class sheets are open in this browser.</span></div>' : ''}` : P.examsOnly ? laterGroup('qg-soon', P.later.quizzes) : `
+  const quizzesTab = nos.length ? `<nav class="qjump" aria-label="Jump to a quiz">${quizJump}</nav>${quizzesHTML}${pqHTML}
+      ${hasLocks || pqLock ? '<div class="reset-row lockrow" id="lockrow" hidden><button type="button" class="linkbtn" id="lock-again">Lock again</button><span>The in-class sheets are open in this browser.</span></div>' : ''}` : P.examsOnly ? laterGroup('qg-soon', P.later.quizzes) : `
     <section class="qgroup" id="qg-soon">
       <header class="qg-head"><p class="kicker">In-class quizzes</p><h2>Coming with the next lesson</h2></header>
       ${soon(P.soon.quizzes)}
@@ -602,7 +644,7 @@ function render(P, { quizzes, past, locked, lockedNos = [], lockedPast = [] }) {
     summary: newest([...units.map((u) => u.added), Object.keys(P.graphs).length ? P.graphsAdded : '']),
     practice: newest(Object.values(practice).flat().map((p) => p.added)),
     formulas: newest([...formulas.map((g) => g.added), P.testbarAdded]),
-    quizzes: newest(Object.values(followups).flat().map((f) => f.added)),
+    quizzes: newest([...Object.values(followups).flat().map((f) => f.added), ...pqList.map((q) => q.added)]),
     exams: newest([...mocks.map((m) => m.added), ...pastList.map((p) => p.added)]),
   };
   // Summary is built with the page. The other tabs travel as JSON text and are built the first time they open
@@ -697,7 +739,7 @@ ${SB_FOOT}
 
   <section id="view-quizzes" class="view" role="tabpanel" aria-labelledby="tab-quizzes" hidden>
     ${band('Quizzes', '小テスト', !nos.length ? P.lede.quizzes : hasLocks
-    ? 'Each quiz has the in-class sheet (password needed) and two open follow-ups: A uses the same skills with new numbers, and B targets common mistakes. Start the timer and work without notes.'
+    ? `Each quiz has the in-class sheet (password needed) and two open follow-ups: A uses the same skills with new numbers, and B targets common mistakes.${pqList.length ? ' Below them are earlier years’ quizzes on the same classes, with worked answers (password needed).' : ''} Start the timer and work without notes.`
     : 'Each quiz has the in-class sheet and two follow-ups: A uses the same skills with new numbers, and B targets common mistakes. Start the timer and work without notes.')}
     ${lazyBox('quizzes')}
   </section>
@@ -714,7 +756,7 @@ ${SB_FOOT}
 </main>
 ${lazyScripts}
 `;
-  return { body, INDEX, PRIV, sheets, total, hasLocks: hasLocks || pastLock, nos, pastList, daySpan };
+  return { body, INDEX, PRIV, sheets, total, hasLocks: hasLocks || pastLock || pqLock, nos, pastList, pqList, daySpan };
 }
 
 // site: the footer of a page at math/<exam>/ (links up to the picker and the home page); the artifact has none.
@@ -819,10 +861,16 @@ async function sealLocked(ring, file, box, quizzes, r) {
   if (!r.hasLocks) return box; // nothing to lock on this page (yet)
   const payload = { sheets: r.sheets, index: r.PRIV };
   let same = false;
-  if (box) { try { same = JSON.stringify(await openBox(ring.key, box)) === JSON.stringify(payload) && JSON.stringify(box.past || []) === JSON.stringify(r.pastList); } catch { same = false; } }
+  if (box) {
+    try {
+      same = JSON.stringify(await openBox(ring.key, box)) === JSON.stringify(payload) && JSON.stringify(box.past || []) === JSON.stringify(r.pastList)
+        && JSON.stringify(box.pastQuizzes || []) === JSON.stringify(r.pqList);
+    } catch { same = false; }
+  }
   if (same) return box;
-  // `quizzes` and `past` (titles, minutes, points) stay readable, so a build without the password can still draw the panels
-  const next = await sealBox(ring, payload, { quizzes: quizzes.map((q) => q.no), past: r.pastList });
+  // `quizzes`, `past` (titles, minutes, points) and `pastQuizzes` (titles, dates, groups) stay readable, so a build without
+  // the password can still draw the panels
+  const next = await sealBox(ring, payload, { quizzes: quizzes.map((q) => q.no), past: r.pastList, ...(r.pqList.length ? { pastQuizzes: r.pqList } : {}) });
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(next) + '\n');
   console.log('wrote', rel(file), (fs.statSync(file).size / 1024).toFixed(0) + ' KB · in-class entries:', r.PRIV.length);
@@ -849,10 +897,13 @@ async function buildSite(pw = PASSWORD, { afterRekey = false } = {}) {
     const file = lockedFile(P);
     const quizzes = !ring ? null : P.quizFile ? await loadPrivate(ring, P.quizFile, 'quizzes') : [];
     const past = ring && P.pastFile ? await loadPrivate(ring, P.pastFile, 'past') : null;
+    const pastQuizzes = ring && P.pastQuizGroups ? (await loadPrivate(ring, P.quizFile, 'pastQuizzes')) || [] : null;
     let box = readJSON(file);
-    // "Last updated" counts the page's past papers too (their dates stay readable in the locked file)
-    P.updated = newestOf([pageUpdated(P), ...(past || (box && box.past) || []).map((p) => p.added)]);
-    const r = render(P, { quizzes, past, locked: true, lockedNos: box ? box.quizzes : [], lockedPast: (box && box.past) || [] });
+    // "Last updated" counts the page's past papers and earlier years' quizzes too (their dates stay readable in the locked file)
+    P.updated = newestOf([pageUpdated(P), ...(past || (box && box.past) || []).map((p) => p.added),
+      ...(pastQuizzes || (box && box.pastQuizzes) || []).map((q) => q.added)]);
+    const r = render(P, { quizzes, past, pastQuizzes, locked: true, lockedNos: box ? box.quizzes : [], lockedPast: (box && box.past) || [],
+      lockedPQ: (box && box.pastQuizzes) || [] });
     box = await sealLocked(ring, file, box, quizzes, r);
     writePage(P, r, a, lockedAddress(P, r, box, file));
     built[P.id] = r;
@@ -912,8 +963,10 @@ function statsOf(P, r) {
   // every lesson has notes: say so, and still list only the parts it has (no "0 mocks"); an exam still being taught:
   // the lessons so far, and only the parts it already has
   const noun = P.unitNoun || 'lessons';
+  // (earlier years' quizzes on the same classes count apart from this year's: "4 past quizzes")
+  const pq = r.pqList.length;
   return [ready === all ? `${all} ${noun}` : `${ready} of ${all} ${noun}`, `${r.total} practice problems`, r.nos.length ? `${r.nos.length} ${r.nos.length === 1 ? 'quiz' : 'quizzes'}` : '',
-    P.mocks.length ? `${P.mocks.length} mocks` : '', ...past];
+    pq ? `${pq} past ${pq === 1 ? 'quiz' : 'quizzes'}` : '', P.mocks.length ? `${P.mocks.length} mocks` : '', ...past];
 }
 
 // ---------- the exam picker (math/index.html) ----------

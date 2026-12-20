@@ -1549,7 +1549,7 @@ check("F15A [1]: the 4 x 4 is -90, by definition", vtex(E) in x['stem'] and cdet
 check("F15A [1]: along row 3, -(-2)|M32| - (-2)|M34| with the minors -15 and -30, as printed",
       cdet(m32) == -15 and cdet(m34) == -30 and (-1) * -2 * cdet(m32) + (-1) * -2 * cdet(m34) == -90 and vtex(m32) in x['sol'] and vtex(m34) in x['sol']
       and -2 * (2 + 6) - 2 * (3 + 4) + 3 * (9 - 4) == -15 and -2 * (6 + 4) + 2 * (9 - 4) + 2 * (-6 - 4) == -30
-      and r'-2(2+6)-2(3+4)+3(9-4)=-15' in x['sol'] and r'-2(6+4)+2(9-4)+2(-6-4)=-30' in x['sol'] and r'2\cdot(-15)+2\cdot(-30)=-30-60=-90' in x['sol'])
+      and r'-2(2+6)-2(3+4)+3(9-4)\\&\qquad=-15' in x['sol'] and r'-2(6+4)+2(9-4)+2(-6-4)\\&\qquad=-30' in x['sol'] and r'2\cdot(-15)+2\cdot(-30)=-30-60=-90' in x['sol'])
 checked.add('F15A[1]')
 x = fq('15', 0, '[2]')
 E2 = [[5, 2, 0, 0, 0], [3, 1, 0, 0, 0], [4, -2, 2, 0, 0], [1, 6, -3, 3, 1], [-2, 5, 7, 4, 2]]
@@ -1990,7 +1990,7 @@ check("F16A [1](2): |-A^2 B| = (-1)^3 * 4 * (-5) = 20, from the matrices", det_l
       and r'-1\cdot4\cdot(-5)=20' in x['sol'])
 P = mul(T(A), inv(B))
 check("F16A [1](3): |sqrt3 A^T B^-1| = -6 sqrt3 / 5, from the matrix with every entry times sqrt 3, exactly", pdet_([[QS(3, 0, v) for v in r] for r in P]) == QS(3, 0, Fr(-6, 5))
-      and det_leibniz(P) == Fr(-2, 5) and x['answer'][2] == r'(3) $-\frac{6\sqrt{3}}{5}$' and r'3\sqrt{3}\cdot2\cdot\left(-\frac{1}{5}\right)=-\frac{6\sqrt{3}}{5}' in x['sol'])
+      and det_leibniz(P) == Fr(-2, 5) and x['answer'][2] == r'(3) $-\frac{6\sqrt{3}}{5}$' and r'3\sqrt{3}\cdot2\cdot\left(-\frac{1}{5}\right)\\&=-\frac{6\sqrt{3}}{5}' in x['sol'])
 checked.add('F16A[1]')
 x = fq('16', 0, '[2]')
 def f16(n, v):  # (i, j) is v on the diagonal, else j + 1, for j < n; the last column 1s; the last row 2, 3, ..., n, 1
@@ -2009,7 +2009,7 @@ check("F16A [2]: |A| = (x-2)(x-3)...(x-n) from the definition, n = 2..7 at eight
 check("F16A [2]: the printed matrices and the formula", r'\begin{vmatrix}x&3&4&\cdots&n&1\\2&x&4&\cdots&n&1\\2&3&x&\cdots&n&1\\\vdots&\vdots&\vdots&\ddots&\vdots&\vdots\\2&3&4&\cdots&x&1\\2&3&4&\cdots&n&1\end{vmatrix}' in x['stem']
       and r'\begin{vmatrix}1&3&4&\cdots&n&x\\1&x&4&\cdots&n&2\\1&3&x&\cdots&n&2\\\vdots&\vdots&\vdots&\ddots&\vdots&\vdots\\1&3&4&\cdots&x&2\\1&3&4&\cdots&n&2\end{vmatrix}' in x['sol']
       and r'\begin{vmatrix}1&3&4&\cdots&n&x\\0&x-3&0&\cdots&0&2-x\\0&0&x-4&\cdots&0&2-x\\\vdots&\vdots&\vdots&\ddots&\vdots&\vdots\\0&0&0&\cdots&x-n&2-x\\0&0&0&\cdots&0&2-x\end{vmatrix}' in x['sol']
-      and r'|A|&=-(x-3)(x-4)\cdots(x-n)(2-x)\\&=(x-2)(x-3)\cdots(x-n)' in x['sol'])
+      and r'|A|&=-(x-3)\cdots(x-n)\,(2-x)\\&=(x-2)(x-3)\cdots(x-n)' in x['sol'])
 checked.add('F16A[2]')
 x = fq('16', 0, '[3]')
 rop = lambda G, i, j, c: [[a + c * b for a, b in zip(r, G[j])] if k == i else list(r) for k, r in enumerate(G)]
