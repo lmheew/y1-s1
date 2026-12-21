@@ -101,7 +101,7 @@ with sync_playwright() as p:
               and page.locator('.exam.soon').count() == 0)
         # Linear Algebra has notes since 24 Nov 2026 and keeps its past papers in two groups; the Calculus final has only past papers
         check(f'{label}: the Linear Algebra and Calculus final cards say what they hold', page.locator('#exam-linear-algebra .e-stats').inner_text().replace('\n', ' ')
-              == '8 parts · 68 practice problems · 6 quizzes · 10 past quizzes · 3 class exercise sheets · 100 determinants with answers · 4 mocks · 2 past midterms · 3 past finals'
+              == '8 parts · 68 practice problems · 7 quizzes · 10 past quizzes · 3 class exercise sheets · 100 determinants with answers · 4 mocks · 2 past midterms · 3 past finals'
               and 'Classes 35–59' in page.locator('#exam-linear-algebra .kicker').inner_text()
               and page.locator('#exam-calculus-final .e-stats').inner_text() == '3 past finals', page.locator('#exam-linear-algebra .e-stats').inner_text())
         check(f'{label}: exam picker has no sideways scroll', overflow(page) <= 0, overflow(page))
@@ -547,6 +547,12 @@ with sync_playwright() as p:
                       and page.locator('#rq11.sheet.lock').count() == 1 and page.locator('#rq11a .rq').count() == 3 and page.locator('#rq11b .rq').count() == 3
                       and 'pt' not in ' '.join(page.locator('#qg11 .sheet-sub').all_inner_texts()) and page.locator('#view-quizzes .soon-box').count() == 0,
                       page.locator('#qg11 .sheet-sub').all_inner_texts())
+                # Quiz 17 (21 Dec 2026): Cramer's rule, a 3 x 3 inverse, |A| and A^-1 from a given A = LU
+                check(f'{label}: {brand} Quizzes has Quiz 17 on Classes 48 & 49: the sheet locked, Follow-up A and B open, three questions each',
+                      page.locator('#qg17 .qg-head .kicker').inner_text() == 'Quiz 17 · Classes 48 & 49'
+                      and page.locator('#qg17 h2').inner_text() == 'Cramer’s rule, a 3 × 3 inverse and the inverse from A = LU'
+                      and page.locator('#rq17.sheet.lock').count() == 1 and page.locator('#rq17a .rq').count() == 3 and page.locator('#rq17b .rq').count() == 3,
+                      page.locator('#qg17 .qg-head .kicker').inner_text())
                 # earlier years' quizzes on the same classes (20 Dec 2026): a group per span of classes after this year's, newest
                 # year first, each sheet locked with its date; then the class's own materials (its exercises in advance and its 100
                 # determinants); a jump chip to each kind
@@ -556,7 +562,7 @@ with sync_playwright() as p:
                              'qg-cx': ('Class materials · Classes 40, 46 and 52', ['Class 40', 'Class 46', 'Class 52']), 'qg-d100': ('Class materials · Practice set', ['100 determinants'])}
                 found = {g: (page.locator(f'#{g} .qg-head .kicker').inner_text(), [b.inner_text().strip() for b in page.locator(f'#{g} .seg-btn').all()]) for g in PQ_GROUPS}
                 check(f'{label}: {brand} Quizzes ends with the earlier years\' quizzes and the class\'s materials, locked',
-                      [g.get_attribute('id') for g in page.locator('#view-quizzes .qgroup').all()] == ['qg11', 'qg12', 'qg13', 'qg14', 'qg15', 'qg16', *PQ_GROUPS]
+                      [g.get_attribute('id') for g in page.locator('#view-quizzes .qgroup').all()] == ['qg11', 'qg12', 'qg13', 'qg14', 'qg15', 'qg16', 'qg17', *PQ_GROUPS]
                       and found == PQ_GROUPS
                       and all(page.locator(f'#{s}.sheet.lock form.unlock').count() == 1 for s in PQ_SHEETS)
                       and page.locator('#pq-p25-14 .sheet-sub').inner_text() == '15 Dec 2025' and page.locator('#pq-p24-10').is_hidden()
@@ -614,7 +620,7 @@ with sync_playwright() as p:
                 if notes:
                     page.click('#tab-quizzes')
                     page.wait_for_selector('#rq11 .rq')
-                    check(f'{label}: {brand}: the same unlock opens Quiz 11, with its three questions', page.locator('#rq11 .rq').count() == 3
+                    check(f'{label}: {brand}: the same unlock opens Quiz 11 and Quiz 17, with three questions each', page.locator('#rq11 .rq').count() == 3 and page.locator('#rq17 .rq').count() == 3
                           and page.locator('#view-quizzes .sheet.lock').count() == 0)
                     pq = {s: page.locator(f'#{s} .rq').count() for s in PQ_SHEETS}
                     check(f'{label}: {brand}: and the earlier years\' quizzes and the class\'s materials, with their questions, a timer and a note', pq == PQ_SHEETS

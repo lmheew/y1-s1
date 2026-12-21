@@ -7,6 +7,7 @@ const DEC8 = '2026-12-08';
 const DEC10 = '2026-12-10';
 const DEC14 = '2026-12-14';
 const DEC17 = '2026-12-17';
+const DEC21 = '2026-12-21';
 
 export const followups = {
   '11': [
@@ -472,6 +473,100 @@ Both ranks are $2$, fewer than the $3$ unknowns, so the roots are indeterminate.
 **(2)** The same steps leave the last row $(0,0,0\mid1)$, which says $0=1$:
 $$\left(\begin{array}{ccc|c}1&2&-1&1\\0&1&3&3\\0&0&0&1\end{array}\right)$$
 $\operatorname{rank}A=2<\operatorname{rank}(A\mid\mathbf b)=3$: there are no roots.` },
+    ] },
+  ],
+  '17': [
+    { added: DEC21, focus: 'Each question mirrors Quiz 17 with new numbers.', qs: [
+      { label: '[1]', pts: '', stem: R`Use Cramer's rule to solve the system below.
+$$\begin{cases}-x-2y+2z=8\\2x+2y+z=3\\-3x-2y-3z=-11\end{cases}$$`,
+        parts: [],
+        answer: [R`$x=2$, $y=-2$, $z=3$`],
+        sol: R`
+**(1)** The determinant of the coefficients, along row 1:
+$$\begin{aligned}|A|&=\begin{vmatrix}-1&-2&2\\2&2&1\\-3&-2&-3\end{vmatrix}\\&=-1(-6+2)+2(-6+3)\\&\quad+2(-4+6)\\&=4-6+4=2\end{aligned}$$
+It isn't $0$, so Cramer's rule applies.
+
+**(2)** Put the right-hand sides $(8,3,-11)$ in place of column 1, column 2 and column 3 in turn:
+$$\begin{aligned}|A_1|&=\begin{vmatrix}8&-2&2\\3&2&1\\-11&-2&-3\end{vmatrix}\\&=8(-6+2)+2(-9+11)\\&\quad+2(-6+22)\\&=-32+4+32=4\end{aligned}$$
+$$\begin{aligned}|A_2|&=\begin{vmatrix}-1&8&2\\2&3&1\\-3&-11&-3\end{vmatrix}\\&=-1(-9+11)-8(-6+3)\\&\quad+2(-22+9)\\&=-2+24-26=-4\end{aligned}$$
+$$\begin{aligned}|A_3|&=\begin{vmatrix}-1&-2&8\\2&2&3\\-3&-2&-11\end{vmatrix}\\&=-1(-22+6)+2(-22+9)\\&\quad+8(-4+6)\\&=16-26+16=6\end{aligned}$$
+
+**(3)** Divide each by $|A|=2$:
+$$\begin{aligned}x&=\frac{4}{2}=2\\y&=\frac{-4}{2}=-2\\z&=\frac{6}{2}=3\end{aligned}$$
+Check: $-2+4+6=8$, $4-4+3=3$ and $-6+4-9=-11$.` },
+      { label: '[2]', pts: '', stem: R`Calculate the inverse of $\mathord{A=\begin{pmatrix}2&0&-1\\-3&-1&1\\3&1&-2\end{pmatrix}}$ from its cofactors.`,
+        parts: [],
+        answer: [R`$\mathord{A^{-1}=\frac{1}{2}\begin{pmatrix}1&-1&-1\\-3&-1&1\\0&-2&-2\end{pmatrix}}$, that is $\mathord{A^{-1}=\begin{pmatrix}\frac{1}{2}&-\frac{1}{2}&-\frac{1}{2}\\-\frac{3}{2}&-\frac{1}{2}&\frac{1}{2}\\0&-1&-1\end{pmatrix}}$`],
+        sol: R`
+**(1)** The nine cofactors $\tilde a_{ij}=(-1)^{i+j}\times$ the minor. Row 1: $\tilde a_{11}=2-1=1$, $\tilde a_{12}=-(6-3)=-3$, $\tilde a_{13}=-3+3=0$. Row 2: $\tilde a_{21}=-(0+1)=-1$, $\tilde a_{22}=-4+3=-1$, $\tilde a_{23}=-(2-0)=-2$. Row 3: $\tilde a_{31}=0-1=-1$, $\tilde a_{32}=-(2-3)=1$, $\tilde a_{33}=-2-0=-2$.
+
+**(2)** Row 1 of $A$ times its own cofactors: $|A|=2\cdot1+0\cdot(-3)+(-1)\cdot0=2$. Transpose the matrix of cofactors (row $i$ becomes column $i$) and divide by $|A|$:
+$$\begin{aligned}A^{-1}&=\frac{1}{2}\begin{pmatrix}1&-1&-1\\-3&-1&1\\0&-2&-2\end{pmatrix}\\&=\begin{pmatrix}\frac{1}{2}&-\frac{1}{2}&-\frac{1}{2}\\-\frac{3}{2}&-\frac{1}{2}&\frac{1}{2}\\0&-1&-1\end{pmatrix}\end{aligned}$$
+
+**(3)** Check: row 1 of $A$ times column 1 of $A^{-1}$ is $1+0+0=1$, and row 2 times column 1 is $-\frac{3}{2}+\frac{3}{2}+0=0$.` },
+      { label: '[3]', pts: '', stem: R`A $4\times4$ symmetric matrix
+$$A=\begin{pmatrix}1&1&-1&2\\1&2&-3&1\\-1&-3&6&2\\2&1&2&10\end{pmatrix}$$
+has the factorization $A=LU$ with
+$$\begin{gathered}L=\begin{pmatrix}1&0&0&0\\1&1&0&0\\-1&-2&1&0\\2&-1&2&1\end{pmatrix}\\[4pt]U=\begin{pmatrix}1&1&-1&2\\0&1&-2&-1\\0&0&1&2\\0&0&0&1\end{pmatrix}\end{gathered}$$`,
+        parts: [R`Find $|A|$.`,
+          R`Find $A^{-1}$ from the inverses
+$$\begin{gathered}L^{-1}=\begin{pmatrix}1&0&0&0\\-1&1&0&0\\-1&2&1&0\\-1&-3&-2&1\end{pmatrix}\\[4pt]U^{-1}=\begin{pmatrix}1&-1&-1&-1\\0&1&2&-3\\0&0&1&-2\\0&0&0&1\end{pmatrix}\end{gathered}$$`],
+        answer: [R`(1) $|A|=1$`, R`(2) $\mathord{A^{-1}=U^{-1}L^{-1}=\begin{pmatrix}4&0&1&-1\\0&14&8&-3\\1&8&5&-2\\-1&-3&-2&1\end{pmatrix}}$`],
+        sol: R`
+**(1)** $|A|=|L|\,|U|$, and each is triangular, so it is the product of its diagonal: $|A|=1\cdot1=1$.
+
+**(2)** $A=LU$, so $A^{-1}=U^{-1}L^{-1}$, in the reverse order.
+
+**(3)** Each entry is a row of $U^{-1}$ times a column of $L^{-1}$. Row by row:
+$$\begin{aligned}&1+1+1+1,\ -1-2+3,\ -1+2,\ -1\\&-1-2+3,\ 1+4+9,\ 2+6,\ -3\\&-1+2,\ 2+6,\ 1+4,\ -2\\&-1,\ -3,\ -2,\ 1\end{aligned}$$
+so
+$$A^{-1}=\begin{pmatrix}4&0&1&-1\\0&14&8&-3\\1&8&5&-2\\-1&-3&-2&1\end{pmatrix}$$
+Check: row 1 of $A$ times column 1 of $A^{-1}$ is $4+0-1-2=1$, and times column 2 is $0+14-8-6=0$. It is symmetric, like $A$.` },
+    ] },
+    { added: DEC21, focus: 'Targets the usual slips: Cramer’s rule upside down or with a row replaced instead of a column, a matrix of cofactors that isn’t transposed or isn’t divided by |A|, |A| taken as 1 because L has 1s on its diagonal, L⁻¹ taken as L with its signs flipped, and A⁻¹ taken as L⁻¹U⁻¹.', qs: [
+      { label: '[1]', pts: '', stem: R`Use Cramer's rule to solve the system below.
+$$\begin{cases}2x-3y-4z=5\\3x-y-2z=6\\2x+y+z=2\end{cases}$$`,
+        parts: [],
+        answer: [R`$x=1$, $y=3$, $z=-3$`],
+        sol: R`
+**(1)** Along row 1:
+$$\begin{aligned}|A|&=\begin{vmatrix}2&-3&-4\\3&-1&-2\\2&1&1\end{vmatrix}\\&=2(-1+2)+3(3+4)\\&\quad-4(3+2)\\&=2+21-20=3\end{aligned}$$
+
+**(2)** The right-hand sides $(5,6,2)$ replace a **column** each time, not a row:
+$$\begin{aligned}|A_1|&=\begin{vmatrix}5&-3&-4\\6&-1&-2\\2&1&1\end{vmatrix}\\&=5(-1+2)+3(6+4)\\&\quad-4(6+2)\\&=5+30-32=3\end{aligned}$$
+$$\begin{aligned}|A_2|&=\begin{vmatrix}2&5&-4\\3&6&-2\\2&2&1\end{vmatrix}\\&=2(6+4)-5(3+4)\\&\quad-4(6-12)\\&=20-35+24=9\end{aligned}$$
+$$\begin{aligned}|A_3|&=\begin{vmatrix}2&-3&5\\3&-1&6\\2&1&2\end{vmatrix}\\&=2(-2-6)+3(6-12)\\&\quad+5(3+2)\\&=-16-18+25=-9\end{aligned}$$
+Putting $(5,6,2)$ in row 1 instead gives $5-42+10=-27$, and $x=-9$, which doesn't solve the first equation.
+
+**(3)** Each root is $|A_k|$ over $|A|$, with $|A_k|$ on top:
+$$\begin{aligned}x&=\frac{3}{3}=1\\y&=\frac{9}{3}=3\\z&=\frac{-9}{3}=-3\end{aligned}$$
+Upside down, $\frac{|A|}{|A_k|}$ gives $1$, $\frac{1}{3}$ and $-\frac{1}{3}$: right for $x$ only by chance. Check: $2-9+12=5$, $3-3+6=6$ and $2+3-3=2$.` },
+      { label: '[2]', pts: '', stem: R`Find $A^{-1}$ by the transposed matrix of cofactors, for $\mathord{A=\begin{pmatrix}1&0&-3\\-2&2&-1\\0&-1&2\end{pmatrix}}$.`,
+        parts: [],
+        answer: [R`$\mathord{A^{-1}=-\frac{1}{3}\begin{pmatrix}3&3&6\\4&2&7\\2&1&2\end{pmatrix}}$, that is $\mathord{A^{-1}=\begin{pmatrix}-1&-1&-2\\-\frac{4}{3}&-\frac{2}{3}&-\frac{7}{3}\\-\frac{2}{3}&-\frac{1}{3}&-\frac{2}{3}\end{pmatrix}}$`],
+        sol: R`
+**(1)** The cofactors, each with its sign $(-1)^{i+j}$. Row 1: $\tilde a_{11}=4-1=3$, $\tilde a_{12}=-(-4-0)=4$, $\tilde a_{13}=2-0=2$. Row 2: $\tilde a_{21}=-(0-3)=3$, $\tilde a_{22}=2-0=2$, $\tilde a_{23}=-(-1-0)=1$. Row 3: $\tilde a_{31}=0+6=6$, $\tilde a_{32}=-(-1-6)=7$, $\tilde a_{33}=2-0=2$.
+$$\tilde A=\begin{pmatrix}3&4&2\\3&2&1\\6&7&2\end{pmatrix}$$
+
+**(2)** $|A|=1\cdot3+0\cdot4+(-3)\cdot2=3-6=-3$, so the inverse is $\tilde A^T$ divided by $-3$; the sign comes with it:
+$$\begin{aligned}A^{-1}&=-\frac{1}{3}\begin{pmatrix}3&3&6\\4&2&7\\2&1&2\end{pmatrix}\\&=\begin{pmatrix}-1&-1&-2\\-\frac{4}{3}&-\frac{2}{3}&-\frac{7}{3}\\-\frac{2}{3}&-\frac{1}{3}&-\frac{2}{3}\end{pmatrix}\end{aligned}$$
+Without the transpose, $-\frac{1}{3}\tilde A$ has $-\frac{4}{3}$ where $A^{-1}$ has $-1$ in row 1; without the division, $\tilde A^T$ is $-3$ times the answer.
+
+**(3)** Check: row 1 of $A$ times column 1 of $A^{-1}$ is $-1+0+2=1$.` },
+      { label: '[3]', pts: '', stem: R`A $3\times3$ matrix $\mathord{A=\begin{pmatrix}3&2&-3\\-6&-3&6\\6&5&-8\end{pmatrix}}$ has the factorization $A=LU$ with
+$$\begin{gathered}L=\begin{pmatrix}1&0&0\\-2&1&0\\2&1&1\end{pmatrix}\\[4pt]U=\begin{pmatrix}3&2&-3\\0&1&0\\0&0&-2\end{pmatrix}\end{gathered}$$`,
+        parts: [R`Find $|A|$.`,
+          R`Find $A^{-1}$ from the inverses
+$$\begin{gathered}L^{-1}=\begin{pmatrix}1&0&0\\2&1&0\\-4&-1&1\end{pmatrix}\\[4pt]U^{-1}=\begin{pmatrix}\frac{1}{3}&-\frac{2}{3}&-\frac{1}{2}\\0&1&0\\0&0&-\frac{1}{2}\end{pmatrix}\end{gathered}$$`],
+        answer: [R`(1) $|A|=-6$`, R`(2) $\mathord{A^{-1}=U^{-1}L^{-1}=\begin{pmatrix}1&-\frac{1}{6}&-\frac{1}{2}\\2&1&0\\2&\frac{1}{2}&-\frac{1}{2}\end{pmatrix}}$`],
+        sol: R`
+**(1)** $|L|=1$, but $|U|$ is the product of its diagonal, the pivots: $|A|=|L|\,|U|=1\cdot(3\cdot1\cdot(-2))=-6$, not $1$.
+
+**(2)** $L^{-1}$ isn't $L$ with its signs below the diagonal flipped: its $(3,1)$ entry is $\ell_{21}\ell_{32}-\ell_{31}=(-2)\cdot1-2=-4$, not $-2$. Use the inverses given, in the reverse order: $A^{-1}=U^{-1}L^{-1}$.
+
+**(3)** Row by column:
+$$\begin{aligned}A^{-1}&=\begin{pmatrix}\frac{1}{3}-\frac{4}{3}+2&-\frac{2}{3}+\frac{1}{2}&-\frac{1}{2}\\2&1&0\\2&\frac{1}{2}&-\frac{1}{2}\end{pmatrix}\\&=\begin{pmatrix}1&-\frac{1}{6}&-\frac{1}{2}\\2&1&0\\2&\frac{1}{2}&-\frac{1}{2}\end{pmatrix}\end{aligned}$$
+The other order, $L^{-1}U^{-1}$, is a different matrix and isn't $A^{-1}$. Check: row 1 of $A$ times column 1 of $A^{-1}$ is $3+4-6=1$.` },
     ] },
   ],
 };

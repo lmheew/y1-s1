@@ -2054,6 +2054,95 @@ check("F16B [3](2): the last row (0 0 0 | 1): rank 2 < 3, no roots", E2 == M([[1
       and solve_sys(Cf, [Fr(1), Fr(5), Fr(5)]) is None and rank([r + [b] for r, b in zip(Cf, (1, 5, 5))]) == 3 and x['answer'][1] == r'(2) no roots')
 checked.add('F16B[3]')
 
+# ================= FOLLOW-UP 17-A AND 17-B (21 Dec 2026): Cramer's rule, a 3 x 3 inverse by cofactors, |A| and A^-1 from a given A = LU =================
+import re as _re17
+def ev17(s):
+    """a printed piece of arithmetic, exactly: whole numbers, \frac{a}{b}, \cdot, and products written as 8(-6+2)"""
+    s = _re17.sub(r'\\frac\{(\d+)\}\{(\d+)\}', r'Fr(\1,\2)', s).replace(r'\cdot', '*')
+    return eval(_re17.sub(r'(?<=[\d)])\(', '*(', s), {'Fr': Fr})
+def exp17(A, printed):
+    """a printed expansion along row 1, 'c1(e1)+c2(e2)+c3(e3)' (the \\&\quad line break taken out): each term is (-1)^j a_1j times its minor"""
+    terms = _re17.findall(r'([+-]?\d+)\(([^()]*)\)', printed.replace(r'\\&\quad', ''))
+    return len(terms) == 3 and all(abs(int(c)) == abs(A[0][j]) and int(c) * ev17(e) == (-1) ** j * A[0][j] * det_leibniz([r[:j] + r[j + 1:] for r in A[1:]])
+                                   for j, (c, e) in enumerate(terms))
+def sums17(printed):
+    """a printed matrix of sums, entry by entry, exactly; or its rows listed one a line ('&a,\\ b,\\ c' in an aligned block)"""
+    return [[ev17(e) for e in (row.lstrip('&').split(r',\ ') if row.startswith('&') else row.split('&'))] for row in printed.split(r'\\')]
+def cramer17(name, x, A, b, exps, sums, roots, checks):
+    A, b = M(A), [Fr(v) for v in b]
+    Ak = [[[b[i] if c == k else A[i][c] for c in range(3)] for i in range(3)] for k in range(3)]
+    d, dk = det_leibniz(A), [det_leibniz(X) for X in Ak]
+    xs = [v / d for v in dk]
+    check(f"{name}: the system is in the stem", r'\begin{cases}' + r'\\'.join(
+        ''.join(('+' if c > 0 and j else '') + ('-' if c == -1 else '' if c == 1 else fmt(c)) + 'xyz'[j] for j, c in enumerate(row) if c) + '=' + fmt(bb) for row, bb in zip(A, b)) + r'\end{cases}' in x['stem'])
+    check(f"{name}: |A| and each |A_k| from the definition, every printed determinant the right matrix", [d] + dk == [Fr(v) for v in sums]
+          and all(vtex_(X) in x['sol'] for X in [A] + Ak))
+    check(f"{name}: each printed expansion along row 1, term by term", all(exp17(X, e) and e in x['sol'] for X, e in zip([A] + Ak, exps)))
+    check(f"{name}: the printed sums and the substitution check", all(c in x['sol'] and ev17(c.split('=')[0]) == ev17(c.split('=')[1]) for c in checks))
+    check(f"{name}: the roots |A_k|/|A| solve every equation", xs == [Fr(v) for v in roots] and all(sum(A[i][j] * xs[j] for j in range(3)) == b[i] for i in range(3))
+          and x['answer'] == ['$' + '$, $'.join(v + '=' + fmt(r) for v, r in zip('xyz', xs)) + '$'])
+    return xs, dk, d
+x = fq('17', 0, '[1]')
+cramer17('F17A [1]', x, [[-1, -2, 2], [2, 2, 1], [-3, -2, -3]], [8, 3, -11],
+         [r'-1(-6+2)+2(-6+3)\\&\quad+2(-4+6)', r'8(-6+2)+2(-9+11)\\&\quad+2(-6+22)', r'-1(-9+11)-8(-6+3)\\&\quad+2(-22+9)', r'-1(-22+6)+2(-22+9)\\&\quad+8(-4+6)'],
+         [2, 4, -4, 6], [2, -2, 3], ['4-6+4=2', '-32+4+32=4', '-2+24-26=-4', '16-26+16=6', '-2+4+6=8', '4-4+3=3', '-6+4-9=-11'])
+checked.add('F17A[1]')
+x = fq('17', 1, '[1]')
+xs, dk, d = cramer17('F17B [1]', x, [[2, -3, -4], [3, -1, -2], [2, 1, 1]], [5, 6, 2],
+         [r'2(-1+2)+3(3+4)\\&\quad-4(3+2)', r'5(-1+2)+3(6+4)\\&\quad-4(6+2)', r'2(6+4)-5(3+4)\\&\quad-4(6-12)', r'2(-2-6)+3(6-12)\\&\quad+5(3+2)'],
+         [3, 3, 9, -9], [1, 3, -3], ['2+21-20=3', '5+30-32=3', '20-35+24=9', '-16-18+25=-9', '2-9+12=5', '3-3+6=6', '2+3-3=2'])
+Rrow = [[5, 6, 2], [3, -1, -2], [2, 1, 1]]
+check("F17B [1]: the slips, worked out: a row replaced gives -27 and x = -9, which fails equation 1; upside down gives 1, 1/3, -1/3",
+      det_leibniz(M(Rrow)) == -27 == ev17('5-42+10') and Fr(-27, 3) == -9 and 2 * -9 - 3 * 3 - 4 * -3 != 5 and '$5-42+10=-27$' in x['sol'] and '$x=-9$' in x['sol']
+      and [d / v for v in dk] == [1, Fr(1, 3), Fr(-1, 3)] and r'$1$, $\frac{1}{3}$ and $-\frac{1}{3}$' in x['sol'])
+checked.add('F17B[1]')
+def inv17(name, x, A, d, cofs, adjs, checks):
+    A = M(A); Ai = inv(A); C = [[cof(A, i, j) for j in range(3)] for i in range(3)]
+    check(f"{name}: A is in the stem", tex(A) in x['stem'])
+    got = {(int(m.group(1)) - 1, int(m.group(2)) - 1): (m.group(3), int(m.group(4))) for m in _re17.finditer(r'\\tilde a_\{(\d)(\d)\}=([^=$]+)=(-?\d+)', x['sol'])}
+    check(f"{name}: the nine printed cofactors, each one's working evaluated and equal to the cofactor", len(got) == 9 and all(ev17(e) == v == C[i][j] for (i, j), (e, v) in got.items()))
+    check(f"{name}: |A| = {d} along row 1, from the definition too", det_leibniz(A) == d == sum(A[0][j] * C[0][j] for j in range(3)))
+    pre = ('-' if d < 0 else '') + r'\frac{1}{' + str(abs(d)) + '}'
+    check(f"{name}: A^-1 = adj A / |A| (Gauss-Jordan agrees), printed both ways in the answer and the steps", adj(A) == M(adjs) and Ai == [[v / d for v in r] for r in adj(A)]
+          and all(pre + tex(adj(A)) in t and tex(Ai) in t for t in (x['answer'][0], x['sol'])) and mul(A, Ai) == eye(3))
+    check(f"{name}: the printed checks", all(c in x['sol'] and ev17(c.split('=')[0]) == ev17(c.split('=')[1]) for c in checks))
+    return A, Ai, C
+x = fq('17', 0, '[2]')
+inv17('F17A [2]', x, [[2, 0, -1], [-3, -1, 1], [3, 1, -2]], 2, None, [[1, -1, -1], [-3, -1, 1], [0, -2, -2]], ['1+0+0=1'])
+check("F17A [2]: the second check: row 2 of A times column 1 of A^-1 is 0", r'-\frac{3}{2}+\frac{3}{2}+0=0' in x['sol'])
+checked.add('F17A[2]')
+x = fq('17', 1, '[2]')
+A, Ai, C = inv17('F17B [2]', x, [[1, 0, -3], [-2, 2, -1], [0, -1, 2]], -3, None, [[3, 3, 6], [4, 2, 7], [2, 1, 2]], ['-1+0+2=1'])
+check("F17B [2]: the matrix of cofactors is printed, and the two slips really differ: -1/3 times it untransposed, and the adjugate undivided",
+      r'\tilde A=' + tex(C) in x['sol'] and C != T(C) and [[v / -3 for v in r] for r in C] != Ai and [[v / -3 for v in r] for r in C][0][1] == Fr(-4, 3) and Ai[0][1] == -1
+      and adj(A) == [[-3 * v for v in r] for r in Ai] and '$|A|=1\\cdot3+0\\cdot4+(-3)\\cdot2=3-6=-3$' in x['sol'])
+checked.add('F17B[2]')
+def lu17(name, x, L, U, d, sums, checks):
+    L, U = M(L), M(U); A = mul(L, U); n = len(A); Li, Ui = inv(L), inv(U); Ai = mul(Ui, Li)
+    check(f"{name}: A, L and U are in the stem, L^-1 and U^-1 in part (2), and they are right", all(t in x['stem'] for t in (tex(A), 'L=' + tex(L), 'U=' + tex(U)))
+          and 'L^{-1}=' + tex(Li) in x['parts'][1] and 'U^{-1}=' + tex(Ui) in x['parts'][1] and mul(L, Li) == eye(n) == mul(U, Ui))
+    check(f"{name}: L is lower with 1s on its diagonal, U upper; |A| = {d} from the definition, the product of U's diagonal", all(L[i][i] == 1 for i in range(n))
+          and all(L[i][j] == 0 for i in range(n) for j in range(i + 1, n)) and all(U[i][j] == 0 for i in range(n) for j in range(i))
+          and det_leibniz(A) == d == math.prod(U[i][i] for i in range(n)) and x['answer'][0] == f'(1) $|A|={d}$')
+    check(f"{name}: A^-1 = U^-1 L^-1 (Gauss-Jordan agrees), printed; every printed sum is its entry; L^-1 U^-1 is not it", Ai == inv(A)
+          and tex(Ai) in x['answer'][1] and tex(Ai) in x['sol'] and sums17(sums) == Ai and sums in x['sol'] and mul(Li, Ui) != Ai)
+    check(f"{name}: the printed checks", all(c in x['sol'] and ev17(c.split('=')[0]) == ev17(c.split('=')[1]) for c in checks)
+          and sum(A[0][k] * Ai[k][0] for k in range(n)) == 1)
+    return A, Ai, Li
+x = fq('17', 0, '[3]')
+A, Ai, Li = lu17('F17A [3]', x, [[1, 0, 0, 0], [1, 1, 0, 0], [-1, -2, 1, 0], [2, -1, 2, 1]], [[1, 1, -1, 2], [0, 1, -2, -1], [0, 0, 1, 2], [0, 0, 0, 1]], 1,
+                 r'&1+1+1+1,\ -1-2+3,\ -1+2,\ -1\\&-1-2+3,\ 1+4+9,\ 2+6,\ -3\\&-1+2,\ 2+6,\ 1+4,\ -2\\&-1,\ -3,\ -2,\ 1', ['4+0-1-2=1', '0+14-8-6=0'])
+check("F17A [3]: A is symmetric with U = L^T, and A^-1 is symmetric too", A == T(A) and Ai == T(Ai) and mul(M([[1, 0, 0, 0], [1, 1, 0, 0], [-1, -2, 1, 0], [2, -1, 2, 1]]), T(M([[1, 0, 0, 0], [1, 1, 0, 0], [-1, -2, 1, 0], [2, -1, 2, 1]]))) == A
+      and sum(A[0][k] * Ai[k][1] for k in range(4)) == 0)
+checked.add('F17A[3]')
+x = fq('17', 1, '[3]')
+A, Ai, Li = lu17('F17B [3]', x, [[1, 0, 0], [-2, 1, 0], [2, 1, 1]], [[3, 2, -3], [0, 1, 0], [0, 0, -2]], -6,
+                 r'\frac{1}{3}-\frac{4}{3}+2&-\frac{2}{3}+\frac{1}{2}&-\frac{1}{2}\\2&1&0\\2&\frac{1}{2}&-\frac{1}{2}', ['3+4-6=1'])
+check("F17B [3]: the slips, worked out: |A| isn't 1; L^-1's (3,1) entry is l21 l32 - l31 = -4, not -l31 = -2", det_leibniz(A) != 1
+      and Li[2][0] == -4 == (-2) * 1 - 2 and Li[2][0] != -2 and r'$\ell_{21}\ell_{32}-\ell_{31}=(-2)\cdot1-2=-4$' in x['sol']
+      and r'$|A|=|L|\,|U|=1\cdot(3\cdot1\cdot(-2))=-6$' in x['sol'] and A != T(A))
+checked.add('F17B[3]')
+
 # ================= THE CLASS POSTS (18 Dec 2026): the Summary's new examples and practice 1.33–3.6 =================
 def wtex2(A, B):
     """the working of a 2 x 2 product as the page writes it: each entry as its two terms ("2-12", "-6+6")"""

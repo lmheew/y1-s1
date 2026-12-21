@@ -420,6 +420,35 @@ try {
       if ((await page.evaluate(() => document.documentElement.classList.contains('dark'))) !== dark) bad(label + ': wrong theme');
       if (!(await page.$('#sidebar [data-nav="#/quizzes"][aria-current="page"]'))) bad(label + ': Quizzes not marked in the sidebar');
       await audit(page, label + ' quizzes hub');
+      // the earlier years' quizzes (21 Dec 2026): folded at first behind Show more and opened in place (clip-path and transforms, no
+      // height animation); by year, AY2025 then AY2024, each by quiz number, one line (44 px) a quiz; the note names Classes 35–58.
+      // "Like an earlier year's quiz" groups its choices the same way, and says what the chosen one asks
+      {
+        const f0 = await page.evaluate(() => { const box = document.getElementById('qz-past-fold'), b = document.querySelector('[data-qz="pastfold"]');
+          return { hidden: box.hidden, exp: b.getAttribute('aria-expanded'), ctl: b.getAttribute('aria-controls'), lbl: b.textContent, note: document.getElementById('qz-past').textContent }; });
+        if (!f0.hidden || f0.exp !== 'false' || f0.ctl !== 'qz-past-fold' || !/Show more/.test(f0.lbl) || !/10 quizzes/.test(f0.lbl)) bad(label + ': the earlier years\' quizzes should start folded behind Show more: ' + JSON.stringify(f0).slice(0, 200));
+        if (!/Classes 35–58/.test(f0.note) || /45–52/.test(f0.note)) bad(label + ': the note under the earlier years\' quizzes: ' + f0.note.slice(-160));
+        await page.click('[data-qz="pastfold"]');
+        const anim = await page.evaluate(() => document.getAnimations().flatMap((a) => (a.effect && a.effect.getKeyframes ? a.effect.getKeyframes() : []).flatMap((k) => Object.keys(k))));
+        if (!anim.includes('clipPath') || anim.some((k) => ['height', 'top', 'maxHeight', 'gridTemplateRows'].includes(k))) bad(label + ': the fold should open with clip-path and transforms only: ' + [...new Set(anim)]);
+        await page.waitForTimeout(450);
+        const f1 = await page.evaluate(() => ({ hidden: document.getElementById('qz-past-fold').hidden, exp: document.querySelector('[data-qz="pastfold"]').getAttribute('aria-expanded'),
+          lbl: document.querySelector('[data-qz="pastfold"]').textContent, yrs: [...document.querySelectorAll('#qz-past-fold .past-yr')].map((x) => x.textContent),
+          rows: [...document.querySelectorAll('#qz-past-fold .past-row')].map((a) => ({ href: a.getAttribute('href'), h: Math.round(a.getBoundingClientRect().height), top: [...a.children].map((c) => Math.round(c.getBoundingClientRect().top + c.getBoundingClientRect().height / 2)) })) }));
+        const want = ['p25-12', 'p25-13', 'p25-14', 'p25-15', 'p24-07', 'p24-08', 'p24-09', 'p24-10', 'p24-11', 'p24-12'].map((x) => '#/quizzes/' + x);
+        if (f1.hidden || f1.exp !== 'true' || !/Show less/.test(f1.lbl) || f1.yrs.join() !== 'AY2025,AY2024' || f1.rows.map((r) => r.href).join() !== want.join()) bad(label + ': the earlier years\' quizzes, opened: ' + JSON.stringify(f1).slice(0, 300));
+        if (f1.rows.some((r) => r.h < 44 || r.h > 48 || Math.max(...r.top) - Math.min(...r.top) > 2)) bad(label + ': each earlier quiz should be one line, 44 px tall: ' + JSON.stringify(f1.rows.map((r) => [r.h, r.top])).slice(0, 200));
+        await audit(page, label + ' quizzes hub, the earlier years\' quizzes open');
+        await page.click('[data-qz="pastfold"]'); await page.waitForTimeout(450);
+        if (!(await page.$eval('#qz-past-fold', (b) => b.hidden)) || (await page.$eval('[data-qz="pastfold"]', (b) => b.getAttribute('aria-expanded'))) !== 'false') bad(label + ': Show less should fold them again');
+        await page.click('[data-qz="tpl"][data-v="past"]'); await page.waitForTimeout(200);
+        const pk = await page.evaluate(() => ({ yrs: [...document.querySelectorAll('#qz-pastpick .past-yr')].map((x) => x.textContent), ids: [...document.querySelectorAll('#qz-pastpick [data-qz="pastpick"]')].map((b) => b.dataset.v),
+          on: [...document.querySelectorAll('#qz-pastpick [aria-pressed="true"]')].map((b) => b.dataset.v), desc: (document.getElementById('qz-pastdesc') || {}).textContent || '' }));
+        if (pk.yrs.join() !== 'AY2025,AY2024' || pk.ids.map((x) => '#/quizzes/' + x).join() !== want.join() || pk.on.length !== 1 || !pk.desc.startsWith(pk.on[0].replace('p25-', 'AY2025 Quiz ').replace('p24-', 'AY2024 Quiz ').replace(/Quiz 0/, 'Quiz ')))
+          bad(label + ': "Like which" should list the earlier quizzes by year and quiz number, and describe the chosen one: ' + JSON.stringify(pk).slice(0, 240));
+        await audit(page, label + ' quizzes hub, "Like which"');
+        await page.click('[data-qz="tpl"][data-v="like:11"]'); await page.waitForTimeout(150);
+      }
       await page.goto(BASE + '#/quizzes/11'); await settle(page);
       const secs = await page.$$eval('#main section', (s) => s.length);
       if (secs < 9) bad(label + ' Quiz 11 page: ' + secs + ' sections (sheet and follow-ups)');
@@ -455,17 +484,29 @@ try {
       await ctx.close();
     }
 
+    // with reduced motion the earlier years' quizzes open and close at once, with no animation
+    {
+      const { ctx, page } = await newPage(browser, { width: 390, height: 844 }, { reduce: true });
+      await page.goto(BASE + '#/quizzes'); await settle(page);
+      await page.click('[data-qz="pastfold"]');
+      const an = await page.evaluate(() => ({ n: document.getAnimations().length, hidden: document.getElementById('qz-past-fold').hidden }));
+      if (an.hidden || an.n) bad('reduced motion: the earlier years\' quizzes should open at once, with no animation (' + an.n + ' running)');
+      await page.click('[data-qz="pastfold"]');
+      if (!(await page.$eval('#qz-past-fold', (b) => b.hidden))) bad('reduced motion: and close at once');
+      await ctx.close();
+    }
+
     // every template and every real sheet through the boxes, then slips, the timer, storage (phone 390)
     const { ctx, page } = await newPage(browser, { width: 390, height: 844 }, { unlockKey: RAW });
     if (page.clock) await page.clock.install();
-    const TPLS = ['like:11', 'like:12', 'like:12', 'mistakes', 'mistakes', 'mixed', 'mixed', 'mixed', 'mixed', 'tf:mat', 'tf:det', 'tf:sys', 'tf', 'past:p25-14', 'past:p24-10', 'past:p25-15', 'past:p24-11',
+    const TPLS = ['like:11', 'like:12', 'like:12', 'like:17', 'like:17', 'mistakes', 'mistakes', 'mixed', 'mixed', 'mixed', 'mixed', 'tf:mat', 'tf:det', 'tf:sys', 'tf', 'past:p25-14', 'past:p24-10', 'past:p25-15', 'past:p24-11',
       'past:p24-07', 'past:p25-12', 'past:p24-08', 'past:p25-13', 'past:p24-09', 'past:p24-12'];
     for (const tpl of TPLS) {
       await start(page, tpl, 'test', 0);
       if (!/so far/.test(await page.$eval('#qz-bar', (e) => e.textContent))) bad(tpl + ': with the timer off the clock should count up');
       await finishAndCheck(page, 'phone 390', await answerAll(page));
     }
-    const REAL = (RAW ? ['sheet:11', 'sheet:12', 'sheet:p25-14', 'sheet:p24-10', 'sheet:p25-15', 'sheet:p24-11', 'sheet:p24-07', 'sheet:p25-12', 'sheet:p24-08', 'sheet:p25-13', 'sheet:p24-09', 'sheet:p24-12'] : []).concat(['fu:11:A', 'fu:11:B', 'fu:12:A', 'fu:12:B']);
+    const REAL = (RAW ? ['sheet:11', 'sheet:12', 'sheet:p25-14', 'sheet:p24-10', 'sheet:p25-15', 'sheet:p24-11', 'sheet:p24-07', 'sheet:p25-12', 'sheet:p24-08', 'sheet:p25-13', 'sheet:p24-09', 'sheet:p24-12', 'sheet:17'] : []).concat(['fu:11:A', 'fu:11:B', 'fu:12:A', 'fu:12:B', 'fu:17:A', 'fu:17:B']);
     for (const v of REAL) {
       await page.goto(BASE + '#/quizzes/' + v.split(':')[1]); await settle(page);
       await page.click('[data-qz="take"][data-v="' + v + '"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await page.waitForTimeout(150);

@@ -228,6 +228,7 @@ const LINEAR_ALGEBRA = {
     14: { days: 'Classes 42 & 43', title: 'Determinants' },
     15: { days: 'Classes 44 & 45', title: 'Determinants: expansion, blocks and switching' },
     16: { days: 'Classes 46 & 47', title: 'Determinant rules, an n × n pattern and the sweeping-out method' },
+    17: { days: 'Classes 48 & 49', title: 'Cramer’s rule, a 3 × 3 inverse and the inverse from A = LU' },
   },
   // earlier years' quizzes on the same classes (`pastQuizzes` in the quizFile, locked like the in-class sheets), after this
   // year's quizzes in the Quizzes tab: one group per span of lectures, newest year first; then the class's own materials
