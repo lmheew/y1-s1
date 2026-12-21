@@ -24,6 +24,7 @@ const NOV30 = '2026-11-30';
 const DEC10 = '2026-12-10';
 const DEC14 = '2026-12-14';
 const DEC18 = '2026-12-18';
+const DEC21 = '2026-12-21';
 
 export const units = [
   {
@@ -196,9 +197,9 @@ $$V=|\mathbf a\cdot(\mathbf b\times\mathbf c)|$$
 - A $4\times4$ determinant has $4!=24$ terms in the definition, not $16$.`,
   },
   {
-    id: 'u6', days: 'Part 4', tested: 'Quizzes 12 & 13 · all 5 past papers · 5 earlier quizzes', added: DEC18,
+    id: 'u6', days: 'Part 4', tested: 'Quizzes 12, 13 & 17 · all 5 past papers · 5 earlier quizzes', added: DEC18,
     title: 'Inverses',
-    intro: R`**On the tests:** Quizzes 12 and 13 (a $2\times2$ inverse) and all five past papers (every inverse of a set of matrices: a $3\times3$ by hand, a complex $2\times2$, once through $LDU$, Part 8). Part 6 needs an inverse too. Five earlier years' quizzes ask inverses: a $2\times2$ in AY2025 Quiz 12 and AY2024 Quiz 8, a $3\times3$ by cofactors and a triangular $4\times4$ in AY2025 Quiz 15 and AY2024 Quiz 11, and a block diagonal one and one through $LDU$ in AY2024 Quiz 12. **Master:** which inverses exist, the $2\times2$ formula, one $3\times3$ method, and the check $AA^{-1}=I$. The $2\times2$ inverse is from Class 38 (30 Nov); the $3\times3$ methods use the cofactors of Part 3. Classes 49 and 50 (18 and 21 Dec) teach the cofactor matrix and the adjugate, and elementary matrices (the textbook's 2.3 and 1.5).`,
+    intro: R`**On the tests:** Quizzes 12 and 13 (a $2\times2$ inverse), Quiz 17 (a $3\times3$ by cofactors) and all five past papers (every inverse of a set of matrices: a $3\times3$ by hand, a complex $2\times2$, once through $LDU$, Part 8). Part 6 needs an inverse too. Five earlier years' quizzes ask inverses: a $2\times2$ in AY2025 Quiz 12 and AY2024 Quiz 8, a $3\times3$ by cofactors and a triangular $4\times4$ in AY2025 Quiz 15 and AY2024 Quiz 11, and a block diagonal one and one through $LDU$ in AY2024 Quiz 12. **Master:** which inverses exist, the $2\times2$ formula, one $3\times3$ method, and the check $AA^{-1}=I$. The $2\times2$ inverse is from Class 38 (30 Nov); the $3\times3$ methods use the cofactors of Part 3. Classes 49 and 50 (18 and 21 Dec) teach the cofactor matrix and the adjugate, and elementary matrices (the textbook's 2.3 and 1.5).`,
     ideas: R`
 - **Which inverses exist:** a square matrix $A$ is **invertible** (nonsingular) when some matrix $B$ of its size has $AB=BA=I$. There is only one such $B$, written $A^{-1}$, and it exists exactly when $|A|\ne0$:
 $$AA^{-1}=A^{-1}A=I$$
@@ -311,9 +312,9 @@ So $R_\theta^{\,n}=R_{n\theta}$: for example $R_{120^\circ}^{\,3}=R_{360^\circ}=
 - $R_\theta^{\,n}=R_{n\theta}$: the angles add; don't raise each entry to the power $n$.`,
   },
   {
-    id: 'u3', days: 'Part 7', tested: 'Quiz 16 · all 5 past papers · 4 earlier quizzes', added: DEC18,
+    id: 'u3', days: 'Part 7', tested: 'Quizzes 16 & 17 · all 5 past papers · 4 earlier quizzes', added: DEC18,
     title: 'Simultaneous linear equations',
-    intro: R`**On every test:** Quiz 16 and all five past papers (three equations in three unknowns by the sweeping-out method, with a parameter if the roots are indeterminate (Quiz 16); four equations in four unknowns whose roots need two parameters (the Christmas exams AY2024 and AY2025); and in every final a system with a constant $a$: its matrix form, when the roots are unique or indeterminate (with a row echelon form), and the rank). Four earlier years' quizzes ask it: one system by Cramer's rule and again by the sweeping-out method in AY2025 Quiz 14 and AY2024 Quiz 10, and a system with unknown numbers $a$ and $b$ and three equations in four unknowns in AY2025 Quiz 15 and AY2024 Quiz 11. **Master:** row reduce $(A\mid\mathbf b)$, read the answer off the row echelon form, and split a constant into cases. From the class posts of Classes 47, 48 and 51 (the sweeping-out method, Cramer's rule, indeterminate roots), the past papers and the textbook (Anton, Elementary Linear Algebra, 1.1, 1.2 and 2.3); Quiz 16 shows that Class 47 calls Gauss–Jordan elimination the sweeping-out method.`,
+    intro: R`**On every test:** Quizzes 16 and 17 and all five past papers (three equations in three unknowns by the sweeping-out method, with a parameter if the roots are indeterminate (Quiz 16), or by Cramer's rule (Quiz 17); four equations in four unknowns whose roots need two parameters (the Christmas exams AY2024 and AY2025); and in every final a system with a constant $a$: its matrix form, when the roots are unique or indeterminate (with a row echelon form), and the rank). Four earlier years' quizzes ask it: one system by Cramer's rule and again by the sweeping-out method in AY2025 Quiz 14 and AY2024 Quiz 10, and a system with unknown numbers $a$ and $b$ and three equations in four unknowns in AY2025 Quiz 15 and AY2024 Quiz 11. **Master:** row reduce $(A\mid\mathbf b)$, read the answer off the row echelon form, and split a constant into cases. From the class posts of Classes 47, 48 and 51 (the sweeping-out method, Cramer's rule, indeterminate roots), the past papers and the textbook (Anton, Elementary Linear Algebra, 1.1, 1.2 and 2.3); Quiz 16 shows that Class 47 calls Gauss–Jordan elimination the sweeping-out method.`,
     ideas: R`
 - **Matrix form:** $m$ equations in $n$ unknowns are $A\mathbf x=\mathbf b$, with the $m\times n$ **coefficient matrix** $A$, the unknowns as a column $\mathbf x$ and the constants as a column $\mathbf b$. The **augmented matrix** $(A\mid\mathbf b)$ holds all of it. For example,
 $$\begin{cases}x+y+z=2\\x+2y+3z=5\\2x+3y+4z=7\end{cases}$$
@@ -347,9 +348,9 @@ When $|A|=0$ the rule doesn't apply: row reduce instead.
 - A homogeneous system always has the root $\mathbf 0$: the question is whether it has others.`,
   },
   {
-    id: 'u9', days: 'Part 8', tested: '3 past finals · 1 earlier quiz', added: DEC14,
+    id: 'u9', days: 'Part 8', tested: 'Quiz 17 · 3 past finals · 1 earlier quiz', added: DEC21,
     title: 'LDU decomposition',
-    intro: R`**On the finals:** all three past finals ask for the $LDU$ decomposition of a $3\times3$, and two of them for the inverse from it; the Christmas exams AY2024 and AY2025 don't. AY2024 Quiz 12, from the January classes, asks an $LU$ and an $LDU$ decomposition and the inverse from them. **Master:** elimination without swaps, with each multiplier written down. Written before its class from the past papers and the textbook. Classes 47–51 don't teach it: it is on the Christmas exam only if Class 52 (24 Dec) does.`,
+    intro: R`**On the tests:** Quiz 17 gives a $4\times4$ symmetric matrix as $A=LU$, with $L^{-1}$ and $U^{-1}$, and asks for $|A|$ and $A^{-1}$. All three past finals ask for the $LDU$ decomposition of a $3\times3$, and two of them for the inverse from it; the Christmas exams AY2024 and AY2025 don't. AY2024 Quiz 12, from the January classes, asks an $LU$ and an $LDU$ decomposition and the inverse from them. **Master:** elimination without swaps, with each multiplier written down; $|A|$ as the product of the pivots, and $A^{-1}=U^{-1}L^{-1}$, in the reverse order. Written before its class from the past papers and the textbook. Quiz 17, from Classes 48 and 49, shows that $A=LU$ was taught before the Christmas exam, so it can be on it.`,
     ideas: R`
 - **Diagonal and triangular matrices:** a diagonal $D=\operatorname{diag}(d_1,\dots,d_n)$ is invertible exactly when no $d_i$ is $0$, and then $D^{-1}=\operatorname{diag}(\frac{1}{d_1},\dots,\frac{1}{d_n})$. A product of lower (upper) triangular matrices is lower (upper) triangular, and so is the inverse of one with no $0$ on its diagonal.
 - **The decomposition:** $A=LDU$, with $L$ lower triangular with $1$s on its diagonal, $D$ diagonal, and $U$ upper triangular with $1$s on its diagonal. It exists when Gaussian elimination needs no row swaps, every pivot not $0$, and then it is unique.
@@ -361,6 +362,7 @@ So
 $$\begin{gathered}L=\begin{pmatrix}1&0&0\\2&1&0\\-1&2&1\end{pmatrix},\quad D=\begin{pmatrix}1&0&0\\0&3&0\\0&0&2\end{pmatrix}\\U=\begin{pmatrix}1&2&-1\\0&1&1\\0&0&1\end{pmatrix}\end{gathered}$$
 - **Determinant:** $|A|=|L||D||U|$ is the product of the pivots: $1\cdot3\cdot2=6$ in the example.
 - **A symmetric matrix:** $U=L^T$, so $A=LDL^T$.
+- **$LU$ with the pivots in $U$:** Quiz 17 writes $A=LU$ with $U$ the row echelon form itself, its diagonal the pivots ($U$ here is $D$ times the $U$ of $LDU$). Then $|A|=|L||U|$ is the product of $U$'s diagonal, as $|L|=1$, and $A^{-1}=U^{-1}L^{-1}$. When every pivot is $1$, $U$ has $1$s on its diagonal and $|A|=1$.
 - **The inverse:** $A^{-1}=U^{-1}D^{-1}L^{-1}$, in reverse order. $D^{-1}$ has the reciprocals, and the inverses of the triangles follow from their entries:
 $$\begin{aligned}&\begin{pmatrix}1&0&0\\l_{21}&1&0\\l_{31}&l_{32}&1\end{pmatrix}^{-1}\\&=\begin{pmatrix}1&0&0\\-l_{21}&1&0\\l_{21}l_{32}-l_{31}&-l_{32}&1\end{pmatrix}\end{aligned}$$
 and $U^{-1}$ follows the same pattern, as $U^{-1}=\big((U^T)^{-1}\big)^T$.`,

@@ -827,6 +827,36 @@ test('Quizzes: Mixed uses only the modules taught so far; Common mistakes mixes 
   ok(cr.length > 0 && cr.every((q) => q.keys.length >= 2 && q.keys.every((k) => k.type === 'num' && QZ.mark(k, QZ.solved(k)).ok)), "Cramer's answer boxes: one per unknown, the roots marked right");
 });
 
+test('Quizzes: Quiz 17\'s kinds: Mixed reaches Module 7; |A| and A⁻¹ from a given A = LU; one inverse without parts; the earlier quizzes by year', () => {
+  ok(QZ.covered.join() === 'm1,m2,m3,m4,m5,m6,m7' && /^Modules 1–7, taught in Classes 35–49/.test(QZ.coveredText), 'Mixed covers Modules 1–7');
+  ok((QZ.mixedPool().m7 || []).some((x) => x.kind === 'q.luinv'), 'Mixed draws |A| and A⁻¹ from A = LU for Module 7');
+  const lu = [...Array(150).keys()].map((s) => QZ.make('mixed', s + 1)).flatMap((z) => z.questions).filter((q) => q.src === 'q.luinv');
+  ok(lu.length > 0 && lu.every((q) => q.check.ok && q.keys.every((k) => QZ.mark(k, QZ.solved(k)).ok)), 'its answer boxes mark the right answers right');
+  // both shapes: the sheet's (4 × 4, symmetric, every pivot 1) and a 3 × 3 with other pivots, as Follow-up 17-B has
+  const K = QZ.kinds['q.luinv'];
+  for (const like of [{ n: 4, sym: true }, { n: 3, sym: false }]) for (let seed = 1; seed <= 120; seed++) {
+    const P = K.make(LA.rng(seed * 31 + like.n), like); ok(P, 'q.luinv ' + JSON.stringify(like) + ' seed ' + seed + ': no draw');
+    const b = K.build(P), L = mat(P.L), U = mat(P.U), A = mul(L, U);
+    ok(b.check.ok && A.length === like.n && isSymmetric(A) === like.sym, 'q.luinv ' + JSON.stringify(like) + ' seed ' + seed + ': its shape and its self-check');
+    ok(LA.maxAbs(L) <= 3, 'q.luinv: L has entries from -3 to 3, so it is never the sheet\'s own (which has 6 and -7)');
+    const [kd, ki] = b.keys;
+    ok(QZ.mark(kd, QZ.solved(kd)).ok && QZ.mark(ki, QZ.solved(ki)).ok, 'q.luinv: its own answers are marked right');
+    if (!det(A).eq(F1)) ok(kd.traps.length === 1 && QZ.mark(kd, '1').msg === kd.traps[0].msg, 'q.luinv: |A| = 1 (from |L| = 1) is named as a slip');
+    ok(ki.traps.length === 1 && QZ.mark(ki, asTyped(ki, ki.traps[0].value)).msg === ki.traps[0].msg && eqM(ki.traps[0].value, mul(inv(L), inv(U))), 'q.luinv: L⁻¹U⁻¹ is named as a slip');
+    checkMarkup(b.prompt, 'q.luinv prompt'); checkMarkup(b.answer, 'q.luinv answer'); b.steps.forEach((x, i) => checkMarkup(x, 'q.luinv step ' + (i + 1)));
+  }
+  const one = QZ.kinds['q.inv'].build({ kinds: ['cof3'], mats: [[[2, 0, -1], [-3, -1, 1], [3, 1, -2]]] });
+  ok(one.check.ok && one.keys.length === 1 && one.keys[0].label === '$A^{-1}$' && !/\(1\)/.test(one.prompt + one.answer + one.steps.join('')), 'one inverse: no parts and no (1)');
+  ok(QZ.pastYears().join() === 'AY2025,AY2024' && QZ.pastYears().every((y) => QZ.pastOf(y).every((s, i, a) => s.year === y && (i === 0 || +s.no > +a[i - 1].no)))
+    && QZ.pastOf('AY2025').map((s) => s.no).join() === '12,13,14,15' && QZ.pastOf('AY2024').map((s) => s.no).join() === '7,8,9,10,11,12', 'the earlier quizzes by year, newest first, each by quiz number');
+  ok(QZ.pastSpan() === 'Classes 35–58', 'the classes they cover: ' + QZ.pastSpan());
+  const tpl = QZ.templates().find((t) => t.id === 'past'), rv = QZ.templates().find((t) => t.id === 'review');
+  ok(tpl && tpl.sub.includes('Classes 35–58') && !tpl.sub.includes('45–52'), 'the template says which classes: ' + (tpl && tpl.sub));
+  const r = QZ.make('review', 7);
+  ok(rv && rv.label === 'Review of Quizzes 11–17' && r && r.questions.length === 11 && r.questions.some((q) => q.src === 'q.cramer') && r.questions.some((q) => ['q.inv', 'q.luinv'].includes(q.src)),
+    'the review covers Quizzes 11–17: Quiz 17\'s Cramer\'s rule and its inverse or its LU');
+});
+
 test('Quizzes: Quiz 16\'s kinds: Mixed reaches Module 6 (the sweeping-out method); a general formula is ticked by hand; a √ answer is typed as a surd', () => {
   ok(QZ.covered.includes('m6') && (QZ.mixedPool().m6 || []).some((x) => x.kind === 'q.sweep'), 'Mixed draws the sweeping-out method for Module 6');
   const sw = [...Array(150).keys()].map((s) => QZ.make('mixed', s + 1)).flatMap((z) => z.questions).filter((q) => q.src === 'q.sweep');
@@ -1333,7 +1363,7 @@ test('Overview: the study map has its 16 nodes, in syllabus order, without overl
   }
   for (const m of C.modules) ok(L.by[m.id].title === m.title && L.by[m.id].sub.startsWith('Module ' + m.n) && L.by[m.id].kind === 'module', m.id + ': title from C.modules');
   for (const l of C.labs) ok(L.by['lab-' + l.id].title === l.title && L.by['lab-' + l.id].kind === 'lab', l.id + ': title from C.labs');
-  ok(L.by.xmas.title === 'Christmas exam (midterm)' && L.by.xmas.sub === '25 Dec · 60 min · Classes 35–52 (Modules 1–6)', 'the Christmas exam');
+  ok(L.by.xmas.title === 'Christmas exam (midterm)' && L.by.xmas.sub === '25 Dec · 60 min · Classes 35–52 (Modules 1–7)', 'the Christmas exam');
   ok(L.by.final.title === 'Final exam' && L.by.final.sub === 'After the wrap-up class · covers everything', 'the final');
   ok(L.W <= 960 && L.H <= 680, 'the map stays small enough to fit a 1024 px screen: ' + L.W + '×' + L.H);
   for (const a of L.nodes) {

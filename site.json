@@ -60,6 +60,20 @@
   ],
   "news": [
     {
+      "date": "2026-12-21",
+      "subject": "math",
+      "link": "math/linear-algebra/#quizzes",
+      "title": "Linear Algebra: Quiz 17, and A = LU before the Christmas exam",
+      "text": "Quiz 17 (from Classes 48 and 49) is in the Quizzes tab of Linear Algebra, retyped with worked answers and locked with the same password: three equations by Cramer's rule, the inverse of a 3 × 3 from its cofactors, and |A| and A⁻¹ of a 4 × 4 from a given A = LU. Follow-ups A and B are open; B goes after the usual slips (Cramer's rule upside down, cofactors not transposed, |A| taken as 1, A⁻¹ taken as L⁻¹U⁻¹). The quiz shows that A = LU was taught before the Christmas exam, so Part 8 now says it can be on it, and Parts 4, 7 and 8 count Quiz 17."
+    },
+    {
+      "date": "2026-12-21",
+      "subject": "math",
+      "link": "linear-algebra-app/",
+      "title": "Study app: Quiz 17, and the earlier quizzes folded",
+      "text": "Quizzes in the Linear Algebra study app has Quiz 17 (the sheet opens with the site password; follow-ups A and B are open) and a Like Quiz 17 template, with a new kind of question: |A| and A⁻¹ from a given A = LU. Mixed now draws from Modules 1–7, and the review covers Quizzes 11–17. The earlier years' quizzes start folded behind Show more and list AY2025, then AY2024, one line a quiz; Like an earlier year's quiz groups its choices the same way. Core 20% counts Quiz 17: Module 3 now starts with the 3 × 3 inverse."
+    },
+    {
       "date": "2026-12-20",
       "subject": "math",
       "link": "math/linear-algebra/#quizzes",
