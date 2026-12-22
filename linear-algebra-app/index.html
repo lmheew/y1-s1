@@ -402,7 +402,7 @@
   .sk-box > * { visibility: hidden; }
   .tex-wait .sk-show { visibility: visible; }
   .sk::after, .sk-box::before { content: ''; position: absolute; inset: 0; visibility: visible; pointer-events: none; background: var(--sk) 0 0 / 100% 96px repeat-y; }
-  .sk-box::before { padding: inherit; background-origin: content-box; background-clip: content-box; }
+  .sk-box::before { padding: inherit; background-origin: content-box; background-clip: content-box; -webkit-mask-image: linear-gradient(to top, transparent 1rem, #000 3.5rem); mask-image: linear-gradient(to top, transparent 1rem, #000 3.5rem); } /* the last lines fade out: none is cut */
   .type-box.sk-box::before { padding: .875rem; }
   .sec-wait { content-visibility: auto; } /* a section waiting for its maths: skipped by layout and paint while off screen */
   /* A page change fades (go(): a view transition). The old page and the new one cross-fade (the browser's own fade, which keeps what is
@@ -550,6 +550,14 @@
   .opt[aria-pressed="true"]:hover { box-shadow: var(--card-shadow-hover), 0 0 0 1px var(--accent); }
   /* a typed answer in a quiz: a well, tinted green or red once it is marked */
   .kw { min-width: 0; padding: .75rem; border-radius: var(--r-in); }
+  /* its mark: a tick that draws in, or a cross (showMarks) */
+  .kw-res { display: flex; align-items: center; gap: .35rem; }
+  .kw-res svg { flex: none; width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .kw-tick path { stroke-dasharray: 1.02 2; }
+  /* a test's progress, in the quiz bar: "2 of 3 answered" and a thin track along its last row (its fill is scaled, never resized) */
+  .qz-n { display: inline-block; font-weight: 600; color: var(--fg-strong); font-variant-numeric: tabular-nums; }
+  .qz-track { width: 100%; height: 3px; margin: .15rem 0 .1rem; border-radius: 99px; overflow: hidden; background: var(--line-strong); }
+  .qz-track > i { display: block; height: 100%; border-radius: 99px; background: var(--accent); transform-origin: 0 50%; transform: scaleX(var(--p, 0)); transition: transform .35s var(--ease); }
   .glass .kw.kw-ok { background: rgba(16, 185, 129, .08); }
   .glass .kw.kw-bad { background: rgba(244, 63, 94, .07); }
   html.dark .glass .kw.kw-ok { background: rgba(52, 211, 153, .09); }
@@ -663,6 +671,16 @@
   @media (hover: hover) and (pointer: fine) { /* a pointer only: a touch screen gets no hover */
     .ccard:hover { transform: translateY(-1px); box-shadow: var(--card-shadow-hover); --cbg: var(--card-hover); border-color: var(--card-line-hover); }
   }
+  /* Tilt, on a computer only: the surface of a card that opens or links leans toward the pointer, 2 to 3 degrees, and eases back when it leaves. The card
+     itself never turns: a turned layer is drawn from a picture, which blurs its text on an ordinary screen. So a plate, a copy of the card's empty
+     surface (.tilt-plate, with the card's classes), does it behind the card, whose own surface is clear meanwhile (.is-held). Not the map's nodes */
+  .tilt-plate { position: absolute !important; z-index: -1; display: block; margin: 0 !important; padding: 0 !important; min-height: 0 !important; max-height: none; overflow: visible; pointer-events: none;
+    transform: perspective(var(--pp, 900px)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    transition: transform .3s var(--ease), box-shadow .3s var(--ease), --cbg .3s var(--ease), border-color .3s var(--ease); }
+  .tilt-plate.is-on { transform: perspective(var(--pp, 900px)) translateY(-1px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); box-shadow: var(--card-shadow-hover); }
+  .ccard.tilt-plate.is-on { --cbg: var(--card-hover); border-color: var(--card-line-hover); }
+  .opt[aria-pressed="true"].tilt-plate.is-on { box-shadow: var(--card-shadow-hover), 0 0 0 1px var(--accent); }
+  .is-held { background: transparent !important; border-color: transparent !important; box-shadow: none !important; transition: transform .3s var(--ease), --cbg .3s var(--ease) !important; }
   .ccard::after { content: ''; position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 5.5rem; pointer-events: none; visibility: hidden;
     background: linear-gradient(to bottom, transparent, var(--cbg) 72%); }
   .ccard.is-cut::after { visibility: visible; }
@@ -781,6 +799,7 @@
     .bv-box.la-ring { animation: none; box-shadow: 0 0 0 2px var(--pulse), var(--card-shadow); }
     .ccard, .chiptab, .chiptab::before, .tab-nav, .bv-x, .bv-cp, .cg-more::before, .mcopy { transition: none; }
     .ccard:hover { transform: none; }
+    .qz-track > i { transition: none; }
     .tab-row { scroll-behavior: auto; }
     #topbar, .secnav, #qz-bar, #ex-bar { transition: none; }
     .totop, .totop.show, html.fab-away .totop.show:not(:focus-visible) { transition: none; transform: none; }
@@ -798,6 +817,8 @@
     .mintro-wrap .mintro { display: block !important; overflow: visible !important; -webkit-line-clamp: none !important; }
     .cgrid { display: grid !important; grid-auto-rows: auto !important; }
     .ccard { max-height: none !important; overflow: visible !important; }
+    .tilt-plate { display: none !important; }
+    .is-held { background: #FFFFFF !important; border-color: var(--card-line) !important; }
     .ccard::after, .cg-more, .bigview, .cg-ghosts, .totop, .mcopy, .mcell::after, #toast { display: none !important; }
     .tview { display: block !important; }
     .tab-bar { display: none !important; }
@@ -7624,6 +7645,26 @@ Q.mark = function mark(k, s) {
   }
 };
 
+/* Is every box of a key filled in? null for a key without boxes (worked on paper, ticked by hand). A matrix counts at the size chosen; a product that
+   isn't defined needs only that choice. Nothing here looks at whether an answer is right */
+Q.filled = function filled(k, s) {
+  const has = (x) => x != null && String(x).trim() !== '';
+  switch (k.type) {
+    case 'num': return has(s);
+    case 'nums': case 'vec': case 'size': return s.length > 0 && Array.from(s).every(has);
+    case 'mat': { for (let r = 0; r < s.r; r++) for (let c = 0; c < s.c; c++) if (!has((s.cells[r] || [])[c])) return false; return true; }
+    case 'prod': return s.def === false || (s.def === true && filled({ type: 'mat' }, s.mat));
+    case 'psize': return s.def === false || (s.def === true && filled({ type: 'size' }, s.size));
+    case 'choice': return s != null;
+    default: return null;
+  }
+};
+/* A test's progress: how many questions have all their boxes filled, of those that have any */
+Q.progress = (quiz, inputs) => {
+  const qs = quiz.questions.map((q, i) => q.keys.map((k, j) => Q.filled(k, inputs[i][j])).filter((x) => x !== null)).filter((f) => f.length);
+  return { done: qs.filter((f) => f.every(Boolean)).length, of: qs.length };
+};
+
 /* Every key must be what the answer text shows (a number as a whole number: 4 is not found in -4 or 14). */
 const shows = (text, k) => {
   const t = norm(Q.keyTeX(k));
@@ -12313,6 +12354,62 @@ function ghostOf(el, r) { // a copy of a card or the box at r (in the stage), fo
   Object.assign(g.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
   return g;
 }
+/* ---------- Tilt (see <style>): on a computer (a mouse that hovers, and no reduced motion) the surface of a card that opens or links leans toward the
+   pointer, up to 2.1° each way, so 2 to 3 degrees at its edges and corners. Each card under the pointer gets a plate, a copy of its empty surface,
+   behind it; the card lies flat over it with its text as sharp as ever. When the pointer leaves, the plate eases back and goes. A click, or a key,
+   takes every plate away at once, before the page changes ---------- */
+const TILT = 2.1, tiltMQ = window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+const plates = new Map(), tilt = { el: null, x: 0, y: 0, raf: 0 }; // plates: card → its plate
+function placePlate(el, p) { // where the card lies without its 1 px lift, on whole pixels of the screen, as the card itself is drawn
+  const o = p.offsetParent.getBoundingClientRect(), r = el.getBoundingClientRect(), up = new DOMMatrixReadOnly(getComputedStyle(el).transform).m42, k = window.devicePixelRatio || 1;
+  const px = (v) => Math.round(v * k) / k, x = px(r.left), y = px(r.top - up);
+  p.style.setProperty('--pp', Math.round(Math.max(600, r.width * r.width / 250)) + 'px'); // seen from further away the wider it is: its edges move about 2 px, at every size
+  Object.assign(p.style, { left: x - o.left + 'px', top: y - o.top + 'px', width: px(r.right) - x + 'px', height: px(r.bottom - up) - y + 'px' });
+}
+function plateOf(el) {
+  let p = plates.get(el);
+  if (!p) {
+    p = document.createElement('div'); p.className = el.className; p.classList.remove('is-cut', 'fade-in'); p.classList.add('tilt-plate');
+    p.setAttribute('aria-hidden', 'true'); if (el.hasAttribute('aria-pressed')) p.setAttribute('aria-pressed', el.getAttribute('aria-pressed'));
+    mainEl().append(p); plates.set(el, p); placePlate(el, p);
+    void p.offsetWidth; // the surface at rest first, then on to the one under the pointer
+    el.classList.add('is-held');
+  }
+  clearTimeout(p._off); p.classList.add('is-on');
+  return p;
+}
+function dropPlate(el) { // the plate goes and the card has its own surface again, in the same frame
+  const p = plates.get(el); if (!p) return;
+  clearTimeout(p._off); p.remove(); plates.delete(el);
+  el.style.transition = 'none'; el.classList.remove('is-held'); void el.offsetWidth; el.style.transition = '';
+}
+function untilt(now) { // the pointer has left the card; now: every plate goes at once
+  const el = tilt.el, p = el && plates.get(el); tilt.el = null;
+  if (tilt.raf) { cancelAnimationFrame(tilt.raf); tilt.raf = 0; }
+  if (now) { Array.from(plates.keys()).forEach(dropPlate); return; }
+  if (!p) return;
+  p.classList.remove('is-on'); p.style.removeProperty('--rx'); p.style.removeProperty('--ry');
+  p._off = setTimeout(() => dropPlate(el), 320);
+}
+function lean() {
+  tilt.raf = 0; const el = tilt.el; if (!el) return;
+  if (!el.isConnected) { untilt(true); return; }
+  const p = plateOf(el); placePlate(el, p);
+  const r = el.getBoundingClientRect(), at = (v, a, len) => Math.max(-1, Math.min(1, (2 * (v - a)) / len - 1)); // -1 at one edge, 1 at the other
+  p.style.setProperty('--ry', (TILT * at(tilt.x, r.left, r.width)).toFixed(2) + 'deg'); p.style.setProperty('--rx', (-TILT * at(tilt.y, r.top, r.height)).toFixed(2) + 'deg');
+}
+function onTilt(e) {
+  const el = e.pointerType !== 'touch' && tiltMQ.matches && e.target.closest ? e.target.closest('#main :is(.ccard, a.glass, button.glass)') : null;
+  if (el !== tilt.el) { untilt(); tilt.el = el; }
+  if (!el) return;
+  tilt.x = e.clientX; tilt.y = e.clientY;
+  if (!tilt.raf) tilt.raf = requestAnimationFrame(lean);
+}
+document.addEventListener('pointermove', onTilt, { passive: true });
+document.addEventListener('pointerover', onTilt, { passive: true }); // the page moved under a still pointer
+document.documentElement.addEventListener('pointerleave', () => untilt());
+['click', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { if (plates.size) untilt(true); }, true));
+window.addEventListener('hashchange', () => untilt(true));
 function ghostLayer(stage) { const l = document.createElement('div'); l.className = 'cg-ghosts'; l.setAttribute('aria-hidden', 'true'); stage.append(l); return l; }
 function flipOpen(stage, bv, cards, k, first) {
   const base = stage.getBoundingClientRect(), box = bv.querySelector('.bv-box'), B = relTo(box, base), fs = followers(stage, first.h - base.height);
@@ -12371,8 +12468,10 @@ function bigOpen(card, o = {}) { // o.animate (default true), o.focus (default t
     }
   }
   const stage = grid.parentElement;
+  Object.assign(card.style, { transition: 'none', transform: 'none' }); // measured without the pointer's 1 px lift
   const s0 = stage.getBoundingClientRect(), top0 = sec.getBoundingClientRect().top;
   const first = anim ? { h: s0.height, top: s0.top, rects: cards.map((c) => relTo(c, s0)) } : null;
+  Object.assign(card.style, { transition: '', transform: '' });
   const bv = bigEl(sec, cards);
   big.sec = sec; big.cards = cards;
   sec.classList.add('is-big'); // shown first, so the chosen tab can be scrolled into view
@@ -12545,7 +12644,7 @@ function initModule(main) {
   };
 }
 
-LA.UI = { card, group, plural, pageHead, SKY, lbl, setLabel, ico, fromIcon, toast, btnPrimary, btnGlass, svg, IC, fold, typeset, typesetSteps: (el) => typesetPage(el, window.innerHeight), flush: typesetAll, esc, store, save, render, cardGrid, cardBtn, typeView, selectType, fitCards,
+LA.UI = { card, group, plural, pageHead, SKY, lbl, setLabel, ico, fromIcon, toast, reduced, btnPrimary, btnGlass, svg, IC, fold, typeset, typesetSteps: (el) => typesetPage(el, window.innerHeight), flush: typesetAll, esc, store, save, render, cardGrid, cardBtn, typeView, selectType, fitCards,
   big: { open: bigOpen, close: bigClose, show: bigSwitch, state: () => ({ sec: big.sec ? big.sec.id : null, i: big.i }) }, track };
 
 /* ---------- Practice problems ---------- */
@@ -13416,13 +13515,25 @@ function widget(k, s, i, j, done, mk) {
       return '<div class="flex flex-wrap gap-1.5" role="group" aria-label="Mark it yourself">' + [[1, 'I got it'], [0, 'I missed it']].map(([v, t]) => { const cur = st.self[i + '-' + j], on = cur !== undefined && cur === !!v; return '<button type="button" data-qz="self" data-v="' + v + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + on + '" class="' + small + (on ? ' ring-2 ring-accent tint' : '') + '">' + t + '</button>'; }).join('') + '</div>';
   }
 }
+const TICK = '<svg class="kw-tick" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 12.5l4.2 4.2L19 7"/></svg>', CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>';
+// Boxes just marked: each right one's tick draws in, one after another from the first on the screen, and each wrong one gives one gentle shake
+// (one ticked by hand later does neither until then). With reduced motion the marks just show
+function showMarks(rows) {
+  if (U.reduced() || !rows.length || !rows[0].animate) return;
+  const first = Math.max(0, rows.findIndex((r) => r.getBoundingClientRect().bottom > 0));
+  rows.forEach((r, n) => {
+    const delay = Math.min(1400, Math.max(0, n - first) * 70), tick = r.querySelector('.kw-tick path');
+    if (tick) tick.animate([{ strokeDashoffset: 1.04 }, { strokeDashoffset: 0 }], { duration: 260, delay, easing: 'ease-out', fill: 'backwards' });
+    else if (r.querySelector('.kw-no')) r.animate([0, -4, 4, -3, 2, 0].map((x) => ({ transform: 'translateX(' + x + 'px)' })), { duration: 340, delay, easing: 'ease-in-out' });
+  });
+}
 function keyRow(i, j) {
   const q = st.quiz.questions[i], k = q.keys[j], s = st.inputs[i][j], done = st.finished, mk = done ? st.marks[i][j] : null;
   let res = '';
   if (mk) {
-    res = mk.ok ? '<p class="m-0 mt-2 text-sm font-semibold text-emerald-700 dark:text-emerald-400">✓ Right</p>'
-      : k.type === 'self' ? (st.self[i + '-' + j] === false ? '<p class="m-0 mt-2 text-sm font-semibold text-rose-700 dark:text-rose-400">✗ Marked as missed</p>' : '<p class="m-0 mt-2 text-sm text-zinc-600 dark:text-zinc-400">Not marked yet: it counts as missed until you tick it.</p>')
-      : '<p class="m-0 mt-2 text-sm font-semibold text-rose-700 dark:text-rose-400">✗ Not right</p>' + (mk.msg ? '<p class="m-0 mt-1 text-sm">' + mk.msg + '</p>' : '') + '<p class="m-0 mt-1 text-sm">Answer: ' + Q.keyHTML(k) + '</p>';
+    res = mk.ok ? '<p class="kw-res m-0 mt-2 text-sm font-semibold text-emerald-700 dark:text-emerald-400">' + TICK + 'Right</p>'
+      : k.type === 'self' ? (st.self[i + '-' + j] === false ? '<p class="kw-res kw-no m-0 mt-2 text-sm font-semibold text-rose-700 dark:text-rose-400">' + CROSS + 'Marked as missed</p>' : '<p class="m-0 mt-2 text-sm text-zinc-600 dark:text-zinc-400">Not marked yet: it counts as missed until you tick it.</p>')
+      : '<p class="kw-res kw-no m-0 mt-2 text-sm font-semibold text-rose-700 dark:text-rose-400">' + CROSS + 'Not right</p>' + (mk.msg ? '<p class="m-0 mt-1 text-sm">' + mk.msg + '</p>' : '') + '<p class="m-0 mt-1 text-sm">Answer: ' + Q.keyHTML(k) + '</p>';
   }
   const tone = mk ? (mk.ok ? ' kw-ok' : ' kw-bad') : ''; // a well: tinted green or red once marked
   return '<div id="kw-' + i + '-' + j + '" class="kw inset' + tone + '"><p class="m-0 mb-2 text-sm font-semibold">' + k.label + '</p>' + widget(k, s, i, j, done, mk) + res + '</div>';
@@ -13523,15 +13634,18 @@ function score() {
 }
 function barHTML() {
   const z = st.quiz, nk = z.questions.reduce((s, q) => s + q.keys.length, 0);
-  let status;
+  let status, track = '';
   if (st.running) {
+    const p = Q.progress(z, st.inputs), of = p.of && st.mode0 === 'test'; // a quiz worked all on paper has nothing to count
+    if (of) track = '<span class="qz-track" aria-hidden="true"><i style="--p:' + (p.done / p.of).toFixed(4) + '"></i></span>';
     status = '<span class="inline-flex items-baseline gap-1.5"><span id="qz-clock" class="font-mono text-lg font-semibold tabular-nums">' + (st.endAt ? fmt(st.endAt - Date.now()) : fmt(Date.now() - st.startAt)) + '</span><span class="text-xs text-zinc-600 dark:text-zinc-400">' + (st.endAt ? 'left' : 'so far') + '</span></span>' +
+      (of ? '<span id="qz-prog" class="text-sm text-zinc-600 dark:text-zinc-400" role="progressbar" aria-label="Questions answered" aria-valuemin="0" aria-valuemax="' + p.of + '" aria-valuenow="' + p.done + '"><span class="qz-n">' + p.done + '</span> of ' + p.of + ' answered</span>' : '') +
       '<button type="button" data-qz="finish" class="' + U.btnPrimary + ' !px-3 !py-1 ml-auto">' + (st.armed ? 'Finish anyway' : 'Finish') + '</button>';
   } else if (st.finished) {
     const { got, total } = score();
     status = '<span id="qz-state" class="text-sm font-semibold text-accent-ink">' + (st.timeUp ? 'Time is up. ' : '') + 'Marked: ' + got + ' of ' + total + ' right</span>';
   } else status = '<span class="text-sm text-zinc-600 dark:text-zinc-400">Practice: open the answer and the steps under each question.</span>';
-  return '<div id="qz-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-4 r-card border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + esc(z.title) + '</span><span class="text-sm text-zinc-600 dark:text-zinc-400">' + U.plural(z.questions.length, 'question') + (st.mode0 === 'test' ? ' · ' + U.plural(nk, 'answer') : '') + '</span>' + status + '<span id="qz-msg" class="w-full text-xs text-rose-700 dark:text-rose-400" aria-live="polite"></span></div>';
+  return '<div id="qz-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-4 r-card border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + esc(z.title) + '</span><span class="text-sm text-zinc-600 dark:text-zinc-400">' + U.plural(z.questions.length, 'question') + (st.mode0 === 'test' ? ' · ' + U.plural(nk, 'answer') : '') + '</span>' + status + track + '<span id="qz-msg" class="w-full text-xs text-rose-700 dark:text-rose-400" aria-live="polite"></span></div>';
 }
 function scoreHTML() {
   const z = st.quiz, again = '<button type="button" data-qz="again" class="' + U.btnPrimary + '">' + U.svg(U.IC.refresh, 'w-4 h-4') + (z.real ? 'New quiz like it' : 'New quiz, same template') + '</button>';
@@ -13604,7 +13718,7 @@ function finish(timeUp) {
   markAll(); const kept = saveScore();
   const run = document.getElementById('qz-run');
   if (run && kept) U.toast('Saved'); // not when storage is blocked
-  if (run) { const y = window.scrollY; run.parentElement.innerHTML = runHTML(); U.typeset(document.getElementById('main')); window.scrollTo(0, y); const b = document.getElementById('qz-bar'); if (b) b.scrollIntoView({ block: 'nearest' }); }
+  if (run) { const y = window.scrollY; run.parentElement.innerHTML = runHTML(); U.typeset(document.getElementById('main')); window.scrollTo(0, y); const b = document.getElementById('qz-bar'); if (b) b.scrollIntoView({ block: 'nearest' }); showMarks(Array.from(document.querySelectorAll('#main .kw'))); }
 }
 function emptyCount() {
   let n = 0;
@@ -13616,6 +13730,13 @@ function redrawKey(i, j, focusSel) {
   const tmp = document.createElement('div'); tmp.innerHTML = keyRow(i, j);
   const nw = tmp.firstChild; el.replaceWith(nw); U.typeset(nw);
   if (focusSel) { const f = nw.querySelector(focusSel); if (f) f.focus({ preventScroll: true }); }
+}
+function drawProgress() { // after an answer changes: the count, which pops as it goes up, and the track. Nothing says right or wrong before Finish
+  const el = document.getElementById('qz-prog'), i = document.querySelector('.qz-track > i'); if (!el || !i || !st.running) return;
+  const p = Q.progress(st.quiz, st.inputs), n = el.querySelector('.qz-n'), was = +n.textContent;
+  if (p.done === was) return;
+  n.textContent = p.done; el.setAttribute('aria-valuenow', p.done); i.style.setProperty('--p', (p.done / p.of).toFixed(4));
+  if (p.done > was && !U.reduced() && n.animate) n.animate([{ transform: 'none' }, { transform: 'scale(1.45)', offset: 0.35 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' });
 }
 function setField(i, j, f, val) {
   const k = st.quiz.questions[i].keys[j], s = st.inputs[i][j];
@@ -13684,17 +13805,19 @@ LA.QUIZUI = {
       } else if (a === 'dim' && st.running) {
         const k = st.quiz.questions[i].keys[j], s = k.type === 'prod' ? st.inputs[i][j].mat : st.inputs[i][j], d = b.dataset.d;
         const key = d[0] === 'r' ? 'r' : 'c'; s[key] = Math.max(1, Math.min(Q.MAXDIM, s[key] + (d[1] === '+' ? 1 : -1)));
-        redrawKey(i, j, '[data-qz="dim"][data-d="' + d + '"]');
-      } else if (a === 'def' && st.running) { st.inputs[i][j].def = b.dataset.v === '1'; redrawKey(i, j, '[data-qz="def"][data-v="' + b.dataset.v + '"]'); }
-      else if (a === 'choice' && st.running) { st.inputs[i][j] = +b.dataset.v; redrawKey(i, j, '[data-qz="choice"][data-v="' + b.dataset.v + '"]'); }
+        redrawKey(i, j, '[data-qz="dim"][data-d="' + d + '"]'); drawProgress();
+      } else if (a === 'def' && st.running) { st.inputs[i][j].def = b.dataset.v === '1'; redrawKey(i, j, '[data-qz="def"][data-v="' + b.dataset.v + '"]'); drawProgress(); }
+      else if (a === 'choice' && st.running) { st.inputs[i][j] = +b.dataset.v; redrawKey(i, j, '[data-qz="choice"][data-v="' + b.dataset.v + '"]'); drawProgress(); }
       else if (a === 'self' && st.finished) {
         st.self[i + '-' + j] = b.dataset.v === '1'; markAll(); saveScore(); redrawKey(i, j, '[data-qz="self"][data-v="' + b.dataset.v + '"]'); drawEnd();
+        const row = document.getElementById('kw-' + i + '-' + j); if (row) showMarks([row]);
       }
     };
     const onInput = (e) => {
       const el = e.target.closest('.qz-in'); if (!el || !st.running) return;
       setField(+el.dataset.q, +el.dataset.k, el.dataset.f, el.value);
       if (st.armed) { st.armed = false; drawEnd(); }
+      drawProgress();
     };
     const onSubmit = async (e) => {
       const form = e.target; if (!form || form.id !== 'qz-unlock') return;

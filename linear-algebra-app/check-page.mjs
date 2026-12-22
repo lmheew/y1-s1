@@ -1541,8 +1541,9 @@ try {
     // In light mode the card is already white (#FFFFFF), so there only its edge and shadow deepen
     const RGB = (hex) => { const h = hex.replace('#', ''); return 'rgb(' + [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ') + ')'; };
     const LUM = (rgb) => { const c = rgb.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
-    const STYLE = (sel) => { const el = document.querySelector(sel), cs = getComputedStyle(el), root = getComputedStyle(document.documentElement);
-      return { tf: cs.transform, sh: cs.boxShadow, bg: cs.backgroundColor, bd: cs.borderTopColor, cursor: cs.cursor, tokBg: root.getPropertyValue('--card-hover').trim(), tokCard: root.getPropertyValue('--card').trim() }; };
+    // (under the pointer a card's surface is its plate's, which leans: see the tilt's own check)
+    const STYLE = (sel) => { const el = document.querySelector(sel), cs = getComputedStyle(el), sf = el.matches('.is-held') ? getComputedStyle(document.querySelector('.tilt-plate.is-on')) : cs, root = getComputedStyle(document.documentElement);
+      return { tf: cs.transform, sh: sf.boxShadow, bg: sf.backgroundColor, bd: sf.borderTopColor, cursor: cs.cursor, tokBg: root.getPropertyValue('--card-hover').trim(), tokCard: root.getPropertyValue('--card').trim() }; };
     for (const dark of [false, true]) {
       const tag = 'hover, ' + (dark ? 'dark' : 'light');
       const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }, { dark });
@@ -1554,6 +1555,7 @@ try {
         const s1 = await page.evaluate(STYLE, sel);
         const brighter = dark ? LUM(s1.bg) > LUM(s0.bg) : s1.bg === 'rgb(255, 255, 255)' && s0.bg === 'rgb(255, 255, 255)';
         if (s0.cursor !== 'pointer' || s1.tf !== 'matrix(1, 0, 0, 1, 0, -1)' || s1.sh === s0.sh || s1.bd === s0.bd || s1.bg !== RGB(s1.tokBg) || !brighter) bad(tag + ' ' + sel + ': ' + JSON.stringify({ s0, s1 }));
+        await page.addStyleTag({ content: '.is-held { background: ' + s1.bg + ' !important; }' }); // the plate's colour, which lies behind the card's text
         await contrast(page, tag + ' ' + sel + ' hovered', sel);
       }
       await ctx.close();
@@ -1961,6 +1963,96 @@ try {
       const a = await type('l'), done = async () => { await page.waitForFunction(() => !document.getElementById('ov-results').getAnimations().length); }; await done(); const b = await type('d'); await done(); await page.keyboard.press('Escape'); const c = await type('c');
       if (!a.shown || !b.shown || !c.shown || a.an !== (reduce ? '' : '260 clip') || b.an || c.an !== a.an) bad(tag + ': ' + JSON.stringify([a, b, c]));
       for (const e of page.errors.splice(0)) bad(tag + ': ' + e);
+      await ctx.close();
+    }
+  }
+
+  console.log('Answers and tilt: a test\'s progress (a question counts once all its boxes are filled; nothing says right or wrong before Finish), the ticks that draw in one after another and one gentle shake for a wrong box, "I got it" and "I missed it" the same; and on a computer only, the surface of a card leaning 2 to 3 degrees toward the pointer behind text that never changes by a pixel');
+  {
+    const PROG = () => { const e = document.getElementById('qz-prog'), i = document.querySelector('.qz-track > i'), t = i && i.getBoundingClientRect(), b = i && i.parentElement.getBoundingClientRect(); return e ? { text: e.textContent, now: e.getAttribute('aria-valuenow'), max: e.getAttribute('aria-valuemax'), role: e.getAttribute('role'), part: b.width ? +(t.width / b.width).toFixed(3) : -1, thin: b.height, pop: e.querySelector('.qz-n').getAnimations().map((a) => a.effect.getTiming().duration).join(), marks: document.querySelectorAll('#main .kw-res, #main .kw-ok, #main .kw-bad, #main .cell-ok, #main .cell-bad').length } : null; };
+    const start = async (page, tpl) => { await page.goto(BASE + '#/quizzes'); await settle(page); await page.click('[data-qz="tpl"][data-v="' + tpl + '"]'); await page.click('[data-qz="mode"][data-v="test"]'); await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await settle(page); };
+    // Fill one box after another and keep, by hand, which questions are complete: the page's count must follow, popping only as it goes up
+    const fillAll = async (page, tag, reduce, wrong) => {
+      const plan = await page.evaluate(() => LA.QUIZUI.state().quiz.questions.map((q, i) => q.keys.map((k, j) => ({ i, j, type: k.type, fixed: !!k.fixed, want: LA.QUIZ.solved(k) }))).flat());
+      const of = new Set(plan.filter((p) => p.type !== 'self').map((p) => p.i)).size; let last = 0, seen = 0;
+      const p0 = await page.evaluate(PROG);
+      if (!p0 || p0.text !== '0 of ' + of + ' answered' || p0.now !== '0' || p0.max !== String(of) || p0.role !== 'progressbar' || p0.part !== 0 || !(p0.thin > 0 && p0.thin <= 4)) bad(tag + ': a test starts at 0 answered ' + JSON.stringify(p0));
+      const look = async () => { const want = await page.evaluate(() => { const st = LA.QUIZUI.state(), full = (v) => v != null && String(v).trim() !== ''; let n = 0;
+          st.quiz.questions.forEach((q, i) => { let boxes = 0, open = 0; q.keys.forEach((k, j) => { if (k.type === 'self') return; boxes++; const w = document.getElementById('kw-' + i + '-' + j), ins = [...w.querySelectorAll('input')], btn = [...w.querySelectorAll('[data-qz="choice"], [data-qz="def"]')]; if (ins.some((e) => !full(e.value)) || (btn.length && !btn.some((b) => b.getAttribute('aria-pressed') === 'true'))) open++; }); if (boxes && !open) n++; }); return n; });
+        const p = await page.evaluate(PROG); seen++;
+        if (p.text !== want + ' of ' + of + ' answered' || p.now !== String(want)) bad(tag + ': the count says "' + p.text + '", ' + want + ' question(s) have every box filled');
+        if (p.pop !== (want > last && !reduce ? '300' : '')) bad(tag + ': the number should pop only as it goes up (from ' + last + ' to ' + want + ': "' + p.pop + '")');
+        if (p.marks) bad(tag + ': something says right or wrong before Finish'); last = want; if (p.pop) await page.waitForTimeout(320); return want; };
+      let n = 0;
+      for (const { i, j, type, fixed, want } of plan) {
+        const sel = (x) => '[data-q="' + i + '"][data-k="' + j + '"]' + x, bent = wrong && wrong(n++, type), put = async (f, v) => { await page.fill(sel('[data-f="' + f + '"]'), bent ? '97' : String(v)); await look(); };
+        const cells = async (m) => { for (let g = 0; g < 10; g++) { const z = await page.evaluate(([i, j]) => { const s = LA.QUIZUI.state().inputs[i][j], m = s.mat || s; return { r: m.r, c: m.c }; }, [i, j]); if (fixed || (z.r === m.r && z.c === m.c)) break; await page.click(sel('[data-d="' + (z.r !== m.r ? 'r' : 'c') + ((z.r !== m.r ? z.r < m.r : z.c < m.c) ? '+' : '-') + '"]')); }
+          for (let r = 0; r < m.r; r++) for (let c = 0; c < m.c; c++) await put('m' + r + '_' + c, m.cells[r][c]); };
+        if (type === 'num') await put('v', want); else if (type === 'nums' || type === 'vec' || type === 'size') { for (let t = 0; t < want.length; t++) await put(t, want[t]); }
+        else if (type === 'mat') await cells(want); else if (type === 'choice') { await page.click(sel('[data-qz="choice"][data-v="' + want + '"]')); await look(); }
+        else if (type === 'prod' || type === 'psize') { await page.click(sel('[data-qz="def"][data-v="' + (want.def ? 1 : 0) + '"]')); await look(); if (want.def && type === 'prod') await cells(want.mat); if (want.def && type === 'psize') { await put('s0', want.size[0]); await put('s1', want.size[1]); } }
+      }
+      if (last !== of) bad(tag + ': every box is filled, but ' + last + ' of ' + of + ' count as answered');
+      await page.waitForTimeout(400); const p1 = await page.evaluate(PROG); if (p1.part !== 1) bad(tag + ': the track should be full: ' + p1.part);
+      return { plan, seen, of };
+    };
+    // What the marks do: per box, its animation (the tick's or the box's), its time and its delay
+    const MARKS = () => [...document.querySelectorAll('#main .kw')].map((r) => { const t = r.querySelector('.kw-tick path'), a = (t || r).getAnimations()[0], g = a && a.effect.getTiming(); return { id: r.id, low: Math.round(r.getBoundingClientRect().bottom), kind: t ? 'tick' : r.querySelector('.kw-no') ? 'cross' : 'none', an: a ? Object.keys(a.effect.getKeyframes()[0]).filter((p) => !/offset$|easing|composite|computed/i.test(p) || p === 'strokeDashoffset').join() + ' ' + g.duration : '', delay: g ? g.delay : -1, n: r.getAnimations({ subtree: true }).length, far: a && !t ? Math.max(...a.effect.getKeyframes().map((k) => Math.abs(parseFloat((k.transform || '').replace(/[^\d.-]/g, '')) || 0))) : 0 }; });
+    await Promise.all([[390, 844, true, false, 'like:13'], [1280, 800, false, false, 'like:12'], [390, 844, false, true, 'like:11'], [1280, 800, true, false, 'xmas']].map(async ([w, h, dark, reduce, tpl]) => {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce, mobile: w < 800 }), tag = tpl + ' at ' + w + (reduce ? ', reduced motion' : '');
+      await start(page, tpl);
+      const { plan } = await fillAll(page, tag, reduce, (n, type) => n === 1 && type !== 'choice');
+      await page.click('#qz-bar [data-qz="finish"]'); const m = await page.evaluate(MARKS), z = await page.evaluate(() => ({ done: LA.QUIZUI.state().finished, prog: !!document.getElementById('qz-prog'), track: !!document.querySelector('.qz-track') }));
+      if (!z.done || z.prog || z.track) bad(tag + ': Finish should mark the test, and its progress goes ' + JSON.stringify(z));
+      const at = Math.max(0, m.findIndex((r) => r.low > 0)), // the first box on the screen starts
+         want = m.map((r, n) => (reduce || r.kind === 'none' ? '' : (r.kind === 'tick' ? 'strokeDashoffset 260' : 'transform 340') + ' ' + Math.min(1400, Math.max(0, n - at) * 70)));
+      const off = m.map((r, n) => [r, want[n]]).filter(([r, x], n) => (r.an ? r.an + ' ' + r.delay : '') !== x && Math.abs(n - at) > 1);
+      if (m.length !== plan.length || off.length || m.some((r) => r.n > 1 || r.far > 6)) bad(tag + ': each right box\'s tick should draw in and each wrong box shake once, one after another ' + JSON.stringify(off.slice(0, 3).concat(m.slice(0, 3))));
+      const self = plan.filter((p) => p.type === 'self').length; if (m.filter((r) => r.kind === 'none').length !== self || (!m.some((r) => r.kind === 'cross') && plan.length > 1 && plan[1].type !== 'choice' && plan[1].type !== 'self')) bad(tag + ': a box ticked by hand has no mark yet, the wrong one a cross ' + JSON.stringify(m.map((r) => r.kind)));
+      await page.waitForFunction(() => ![...document.querySelectorAll('#main .kw')].some((r) => r.getAnimations({ subtree: true }).length), null, { timeout: 5000 }).catch(() => bad(tag + ': the marks should come to rest'));
+      const rest = await page.evaluate(() => { const t = document.querySelector('.kw-tick path'); return { off: t ? getComputedStyle(t).strokeDashoffset : '0px', box: t ? Math.round(t.getBoundingClientRect().width) : 9, moved: [...document.querySelectorAll('#main .kw')].some((r) => getComputedStyle(r).transform !== 'none'), text: [...document.querySelectorAll('.kw-res')].map((e) => e.textContent.trim()).filter((x) => !/^(Right|Not right|Marked as missed)$/.test(x)).join() }; });
+      if (parseFloat(rest.off) !== 0 || rest.box < 6 || rest.moved || rest.text) bad(tag + ': at rest every tick is whole, no box is moved, and each mark says so in words ' + JSON.stringify(rest));
+      // ticked by hand: the same tick, the same shake, for that box only
+      const s = plan.find((p) => p.type === 'self');
+      if (s) for (const [v, kind] of [[1, 'tick'], [0, 'cross']]) { await page.$eval('#kw-' + s.i + '-' + s.j, (e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.click('[data-q="' + s.i + '"][data-k="' + s.j + '"][data-qz="self"][data-v="' + v + '"]'); const h1 = (await page.evaluate(MARKS)).filter((r) => r.n || r.id === 'kw-' + s.i + '-' + s.j); if (h1.length !== 1 || h1[0].kind !== kind || h1[0].an !== (reduce ? '' : kind === 'tick' ? 'strokeDashoffset 260' : 'transform 340') || h1[0].delay > 0) bad(tag + ': "' + (v ? 'I got it' : 'I missed it') + '" ' + JSON.stringify(h1)); await page.waitForTimeout(400); }
+      await contrast(page, tag + ' marked', '#main'); await audit(page, tag + ' marked');
+      for (const e of page.errors.splice(0)) bad(tag + ' answers: ' + e);
+      await ctx.close();
+    }));
+
+    // The tilt, at 1×. Against the same card with the pointer at its middle, not one pixel of its text may change
+    const PLATE = (sel) => { const el = document.querySelector(sel), p = document.querySelector('.tilt-plate'); if (!p) return { n: 0 }; const m = new DOMMatrixReadOnly(getComputedStyle(p).transform), d = 180 / Math.PI, n = Math.hypot(m.m31, m.m32, m.m33), r = p.getBoundingClientRect(), b = el.getBoundingClientRect(), cs = getComputedStyle(p); return { n: document.querySelectorAll('.tilt-plate').length, x: Math.asin(m.m31 / n) * d, y: Math.asin(m.m32 / n) * d, total: Math.acos(Math.min(1, m.m33 / n)) * d, out: Math.max(Math.abs(r.left - b.left), Math.abs(r.right - b.right), Math.abs(r.top - b.top), Math.abs(r.bottom - b.bottom)), z: cs.zIndex, pe: cs.pointerEvents, hid: p.getAttribute('aria-hidden'), flat: getComputedStyle(el).transform, held: getComputedStyle(el).backgroundColor }; };
+    const shot2 = await browser.newPage(); // compares two pictures
+    const diff = (a, b, m) => shot2.evaluate(async ([l, m]) => { const px = []; for (const s of l) { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); px.push(g.getImageData(m, m, i.width - 2 * m, i.height - 2 * m).data); } let n = 0; for (let k = 0; k < px[0].length; k += 4) if (Math.max(...[0, 1, 2].map((c) => Math.abs(px[0][k + c] - px[1][k + c]))) > 3) n++; return n; }, [[a, b].map((x) => x.toString('base64')), m]);
+    for (const dark of [true, false]) {
+      const { ctx, page } = await newPage(browser, { width: 1440, height: 900 }, { dark }), tag0 = 'tilt, ' + (dark ? 'dark' : 'light'); let most = 0;
+      for (const [route, sel] of [['#/m5', '#m5-check-1'], ['#/m1', '#m1-rule-2'], ['#/quizzes', 'a[href="#/quizzes/12"]'], ['#/exam', '[data-ex="mode"][data-m="final"]'], ['#/exam', '[data-ex="mode"][data-m="xmas"]']]) {
+        await page.goto(BASE + route); await settle(page); await page.evaluate(() => document.fonts.ready); await page.mouse.move(3, 3); await page.$eval(sel, (el) => el.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.waitForTimeout(350);
+        const tag = tag0 + ' ' + sel, r = await page.$eval(sel, (el) => { const b = el.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; }), clip = { x: Math.floor(r.x) - 8, y: Math.floor(r.y) - 8, width: Math.ceil(r.w) + 16, height: Math.ceil(r.h) + 16 };
+        const flat = await page.screenshot({ clip }), go = async (fx, fy) => { await page.mouse.move(r.x + 10 + (r.w - 20) * fx, r.y + 10 + (r.h - 20) * fy, { steps: 4 }); await page.waitForTimeout(420); return { p: await page.evaluate(PLATE, sel), s: await page.screenshot({ clip }) }; };
+        const mid = await go(.5, .5); if (mid.p.n !== 1 || mid.p.total > 0.15 || mid.p.z !== '-1' || mid.p.pe !== 'none' || mid.p.hid !== 'true' || mid.p.flat !== 'matrix(1, 0, 0, 1, 0, -1)' || !/, 0\)$/.test(mid.p.held)) bad(tag + ': with the pointer at its middle the card lies flat, lifted 1 px, over one plate ' + JSON.stringify(mid.p));
+        for (const [name, fx, fy] of [['left', 0, .5], ['right', 1, .5], ['top left', .02, .06], ['bottom right', .98, .94]]) {
+          const t = await go(fx, fy); most = Math.max(most, t.p.total || 0);
+          if (t.p.n !== 1 || !(t.p.total >= 1.6 && t.p.total <= 3.05) || Math.sign(Math.round(t.p.x)) !== Math.sign(fx - .5) || (fy !== .5 && Math.sign(Math.round(t.p.y)) !== Math.sign(fy - .5)) || t.p.out > 6 || t.p.flat !== mid.p.flat) bad(tag + ': the plate should lean 2 to 3 degrees toward the pointer at the ' + name + ' ' + JSON.stringify(t.p));
+          const d = await diff(mid.s, t.s, 8 + 13); if (d) bad(tag + ': ' + d + ' pixels of the text changed with the pointer at the ' + name);
+        }
+        await page.mouse.move(3, 3); await page.waitForTimeout(620); const left = await page.evaluate((s) => ({ n: document.querySelectorAll('.tilt-plate, .is-held').length, style: document.querySelector(s).getAttribute('style') || '' }), sel);
+        if (left.n || left.style || (await diff(flat, await page.screenshot({ clip }), 0)) > 40) bad(tag + ': when the pointer has left, the card should be as it was ' + JSON.stringify(left));
+      }
+      if (most < 2) bad(tag0 + ': the lean never reaches 2 degrees: ' + most.toFixed(2));
+      // a click on a leaning card opens it, and every plate goes at once; choosing an option redraws the options and leaves none behind
+      await page.goto(BASE + '#/m5'); await settle(page); await page.$eval('#m5-rule-2', (el) => el.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.hover('#m5-rule-2', { position: { x: 20, y: 40 } }); await page.waitForTimeout(300); const up = (await page.evaluate(PLATE, '#m5-rule-2')).n; await page.mouse.down(); await page.mouse.up();
+      const op = await page.evaluate(() => ({ n: document.querySelectorAll('.tilt-plate, .is-held').length, sec: LA.UI.big.state().sec })); if (up !== 1 || op.n || op.sec !== 'rules') bad(tag0 + ': a click should open the card and take its plate away ' + JSON.stringify([up, op]));
+      await page.goto(BASE + '#/quizzes'); await settle(page); await page.hover('[data-qz="tpl"][data-v="like:12"]', { position: { x: 20, y: 30 } }); await page.waitForTimeout(300); await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(80); await page.mouse.move(3, 3); await page.waitForTimeout(500); const redrawn = await page.evaluate(() => document.querySelectorAll('.tilt-plate, .is-held').length); if (redrawn) bad(tag0 + ': ' + redrawn + ' plates left after the options were drawn again');
+      await page.goto(BASE + '#/'); await settle(page); await page.hover('.mnode[data-node="m5"]'); await page.waitForTimeout(250); if (await page.$('.tilt-plate')) bad(tag0 + ': the map\'s nodes should not tilt');
+      for (const e of page.errors.splice(0)) bad(tag0 + ': ' + e);
+      await ctx.close();
+    }
+    await shot2.close();
+    for (const [name, opt] of [['reduced motion', { reduce: true }], ['a touch screen', { mobile: true }]]) {
+      const { ctx, page } = await newPage(browser, { width: name === 'a touch screen' ? 390 : 1280, height: 800 }, opt);
+      await page.goto(BASE + '#/m5'); await settle(page); await page.$eval('#m5-rule-2', (el) => el.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.hover('#m5-rule-2', { position: { x: 20, y: 30 } }); await page.waitForTimeout(300);
+      if (await page.$('.tilt-plate, .is-held')) bad(name + ': no card should tilt');
       await ctx.close();
     }
   }
@@ -2435,7 +2527,7 @@ try {
       const card = '#qz-sheets a.glass';
       const s0 = await page.$eval(card, (a) => getComputedStyle(a).boxShadow);
       await page.hover(card); await page.waitForTimeout(400);
-      const s1 = await page.$eval(card, (a) => ({ sh: getComputedStyle(a).boxShadow, tf: getComputedStyle(a).transform }));
+      const s1 = await page.$eval(card, (a) => ({ sh: getComputedStyle(document.querySelector('.tilt-plate.is-on') || a).boxShadow, tf: getComputedStyle(a).transform }));
       if (s1.sh === s0 || s1.tf === 'none') bad(tag + ': a quiz card does not lift with a deeper shadow on hover ' + JSON.stringify(s1));
       await page.goto(BASE + '#/'); await settle(page); await page.waitForTimeout(150);
       const z = await page.evaluate(() => [getComputedStyle(document.querySelector('.ov-zbtn')).boxShadow, getComputedStyle(document.querySelector('.mnode')).boxShadow, getComputedStyle(document.documentElement).getPropertyValue('--pop-shadow').trim()]);
