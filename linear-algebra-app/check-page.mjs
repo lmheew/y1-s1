@@ -41,6 +41,20 @@ async function routeAssets(ctx, opts = {}) {
     return opts.noKatex || !existsSync(f) ? r.fulfill({ status: 404, body: '' }) : r.fulfill({ contentType: TYPES[extname(f)] || 'application/octet-stream', body: readFileSync(f) });
   });
 }
+// The whole site, at its address on GitHub Pages. site.delay: a slow network; site.page: a newer page of the app; site.miss: a file that can't be had; site.pause: the app's page
+// arrives in two parts, its shell first and its scripts that much later (what a slow phone shows meanwhile)
+async function wholeSite() {
+  const TOP = join(ROOT, '..'), APP = '/y1-s1/linear-algebra-app/', site = { delay: 0, page: '', miss: '', pause: 0 }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const srv = createServer(async (req, res) => {
+    const p = decodeURIComponent(new URL(req.url, 'http://x').pathname); let f = join(TOP, p.replace(/^\/y1-s1\//, '')); if (p.endsWith('/')) f = join(f, 'index.html');
+    if (!p.startsWith('/y1-s1/') || !f.startsWith(TOP) || !existsSync(f) || (site.miss && p.includes(site.miss))) { res.writeHead(404); res.end(); return; }
+    if (p === APP && site.delay) await wait(site.delay);
+    res.writeHead(200, { 'content-type': f.endsWith('.json') ? 'application/json' : TYPES[extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache' });
+    if (p === APP && site.pause) { const html = readFileSync(f, 'utf8'), cut = html.indexOf('<script id="la-core">'); res.write(html.slice(0, cut)); await wait(site.pause); res.end(html.slice(cut)); return; }
+    res.end(p === APP && site.page ? site.page : readFileSync(f));
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r)); return { site, url: 'http://localhost:' + srv.address().port + '/y1-s1/', close: () => srv.close() };
+}
 async function newPage(browser, viewport, opts = {}) {
   const looks = { colorScheme: opts.dark ? 'dark' : 'light', reducedMotion: opts.reduce ? 'reduce' : 'no-preference' };
   const ctx = await browser.newContext(viewport ? { viewport, deviceScaleFactor: opts.dsf || 1, ...looks, isMobile: !!opts.mobile, hasTouch: !!opts.mobile } : { viewport: null, ...looks }); // null: the browser's own window, at its display's scaling
@@ -3409,12 +3423,31 @@ try {
     }
   }
 
-  console.log('The link back to the study site');
+  console.log('From the study site to the app and back: the two pages cross-fade (not with reduced motion), nothing half made shows while the app opens, and a page change during the fade is no error');
   {
-    const { ctx, page } = await newPage(browser, { width: 1280, height: 900 });
-    await page.goto(BASE + '#/'); await settle(page);
-    if ((await page.getAttribute('#home-link', 'href')) !== '../' || !(await page.isVisible('#home-link'))) bad('the sidebar has no link back to the study site');
-    await ctx.close();
+    const { site, url: URL0, close } = await wholeSite(), URL1 = URL0 + 'linear-algebra-app/';
+    // what each page tells: whether it came with a view transition, and, frame by frame until the app has drawn, whether its footer stood alone on an empty page
+    const TELL = () => { const T = window.__tell = { vt: null, ended: false, empty: 0, alone: 0 };
+      window.addEventListener('pagereveal', (e) => { T.vt = !!e.viewTransition; if (e.viewTransition) e.viewTransition.finished.then(() => { T.ended = true; }, () => { T.ended = true; }); });
+      const look = () => { const m = document.querySelector('#main'), f = document.querySelector('.pagewrap > footer'); if (m && m.firstChild) return; if (m && f) { T.empty++; if (getComputedStyle(f).visibility !== 'hidden') T.alone++; } requestAnimationFrame(look); }; requestAnimationFrame(look); };
+    for (const [w, h, dark, reduce] of [[1280, 800, false, false], [390, 844, true, false], [390, 844, false, true]]) {
+      const tag = 'from the study site, ' + w + ' px' + (reduce ? ', reduced motion' : ''), { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce, mobile: w < 1000, initScript: TELL });
+      await ctx.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' })); // the study site's own font
+      const fade = async (what) => { await page.waitForFunction(() => window.__tell && window.__tell.vt !== null); const t = await page.evaluate(() => window.__tell); if (t.vt !== !reduce) bad(tag + ': ' + what + (t.vt ? ' moves' : ' is a hard cut')); if (t.vt) await page.waitForFunction(() => window.__tell.ended); };
+      site.pause = 700; await page.goto(URL0); await page.click('#la-app-link'); await page.waitForURL(URL1); await fade('the way into the app'); await settle(page); site.pause = 0;
+      const s = await page.evaluate(() => { const f = document.querySelector('.pagewrap > footer'); return { ...window.__tell, shown: getComputedStyle(f).visibility, under: f.getBoundingClientRect().top >= document.querySelector('#main').getBoundingClientRect().bottom - 1, h1: document.querySelectorAll('#main h1').length }; });
+      if (s.empty < 5) bad(tag + ': the unfinished page was hardly seen: ' + s.empty + ' frames'); if (s.alone) bad(tag + ': the footer stood alone on an empty page for ' + s.alone + ' of ' + s.empty + ' frames'); if (s.shown !== 'visible' || !s.under || s.h1 !== 1) bad(tag + ': the page once drawn: ' + JSON.stringify(s));
+      if ((await page.getAttribute('#home-link', 'href')) !== '../') bad(tag + ': the sidebar has no link back to the study site'); if (w < 1000) { await page.click('#menu-btn'); await page.waitForTimeout(400); }
+      if (!(await page.isVisible('#home-link'))) bad(tag + ': the link back does not show'); await page.click('#home-link'); await page.waitForURL(URL0); await fade('the way back'); await page.waitForSelector('#la-app-link');
+      await page.goBack(); await page.waitForURL(URL1); await settle(page); await page.waitForTimeout(100); for (const e of page.errors.splice(0)) bad(tag + ': ' + e); await ctx.close();
+    }
+    { // a page change while the way in still fades (held for 4 s): the new page shows, and nothing is reported as an error
+      const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }, { initScript: () => { document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '::view-transition-old(root), ::view-transition-new(root) { animation-duration: 4s !important; }'; document.head.append(s); }); } });
+      await ctx.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' })); await page.goto(URL0); await page.click('#la-app-link'); await page.waitForURL(URL1); await page.waitForFunction(() => document.querySelector('#main').dataset.ready === '1');
+      const held = await page.evaluate(() => document.getAnimations().some((a) => /view-transition/.test(a.effect.pseudoElement || ''))); if (!held) bad('from the study site: the way in was not fading any more when the page changed'); await page.evaluate(() => { location.hash = '#/m5'; document.head.lastElementChild.remove(); }); await settle(page);
+      if (!/Determinants/.test(await page.textContent('#main h1'))) bad('from the study site: a page change during the fade shows ' + (await page.textContent('#main h1'))); await page.waitForTimeout(200); for (const e of page.errors.splice(0)) bad('from the study site, a page change during the fade: ' + e); await ctx.close();
+    }
+    close();
   }
 
   console.log('Drawer, theme and progress (phone 390)');
@@ -3455,11 +3488,8 @@ try {
 
   console.log('Without a connection: nothing of the app is saved unless it is asked for; saved, it opens and works with no network at all, renews itself, stands in for a slow network, and goes away on request; the study site\'s own worker leaves it alone');
   {
-    const TOP = join(ROOT, '..'), APP = '/y1-s1/linear-algebra-app/', site = { delay: 0, page: '', miss: '' }, wait = (ms) => new Promise((r) => setTimeout(r, ms)); // the whole site, at its address on GitHub Pages
-    const srv = createServer(async (req, res) => { const p = decodeURIComponent(new URL(req.url, 'http://x').pathname); let f = join(TOP, p.replace(/^\/y1-s1\//, '')); if (p.endsWith('/')) f = join(f, 'index.html'); if (!p.startsWith('/y1-s1/') || !f.startsWith(TOP) || !existsSync(f) || (site.miss && p.includes(site.miss))) { res.writeHead(404); res.end(); return; }
-      if (p === APP && site.delay) await wait(site.delay); res.writeHead(200, { 'content-type': f.endsWith('.json') ? 'application/json' : TYPES[extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache' }); res.end(p === APP && site.page ? site.page : readFileSync(f)); });
+    const { site, url: URL0, close } = await wholeSite(), URL1 = URL0 + 'linear-algebra-app/', wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const until = async (page, fn, what) => { for (let i = 0; i < 100; i++) { if (await page.evaluate(fn)) return; await wait(200); } bad('offline: waited in vain for ' + what); }; // for what the page only tells later
-    await new Promise((r) => srv.listen(0, '127.0.0.1', r)); const URL0 = 'http://localhost:' + srv.address().port + '/y1-s1/', URL1 = URL0 + 'linear-algebra-app/';
     const held = (page) => page.evaluate(async () => { const out = {}; for (const k of await caches.keys()) out[k] = (await (await caches.open(k)).keys()).map((r) => r.url); return { caches: out, workers: (await navigator.serviceWorker.getRegistrations()).map((r) => r.scope).sort() }; }), row = (page) => page.$eval('.hm-offt .sec-t', (e) => e.textContent), says = (page, t) => page.waitForFunction((x) => { const b = document.querySelector('.hm-offt .sec-t'); return b && b.textContent === x; }, t, { timeout: 20000 });
     const works = async (page, tag) => { for (const h of ['#/m5', '#/m9', '#/lab/vis', '#/quizzes', '#/exam', '#/map', '#/']) { await page.evaluate((x) => { location.hash = x; }, h); await settle(page); await audit(page, tag + ' ' + h); } const f = await page.evaluate(async () => { await document.fonts.ready; return { bad: [...document.fonts].filter((x) => x.status === 'error').map((x) => x.family), main: [...document.fonts].some((x) => x.family.replace(/"/g, '') === 'KaTeX_Main' && x.status === 'loaded') }; }); if (f.bad.length || !f.main) bad(tag + ': the maths fonts ' + JSON.stringify(f)); for (const e of page.errors.splice(0)) bad(tag + ': ' + e); };
     { // nothing before the button is pressed; then all of it, and the size it says
@@ -3481,7 +3511,7 @@ try {
       // a copy the browser has cleared by itself: the row notices
       await page.goto(URL1 + '#/'); await settle(page); await page.click('#hm-off [data-hm="off"]'); await says(page, 'Saved on this device'); await page.evaluate(() => caches.delete('la-app-v1')); await page.reload(); await settle(page); await says(page, 'Use it without internet'); await ctx.close();
     }
-    srv.close();
+    close();
   }
 
   console.log('Blocked storage and a missing KaTeX');
