@@ -1477,5 +1477,15 @@ test('Layout: the scroll tracker, as the study site\'s totop.js', () => {
   ok(u.jumped(150) === true && u.step(150, 5000) === true && u.step(120, 5000) === false, 'a jump up made from code keeps it away until the reader scrolls up');
 });
 
+/* ---------- The grain behind the dark pages (grain.mjs) ---------- */
+const GRAIN = await import(new URL('grain.mjs', here));
+test('The grain: the tile in the page is the one grain.mjs draws, and small', () => {
+  const png = GRAIN.tileIn(html);
+  ok(GRAIN.isTile(png), 'the tile in index.html is not what grain.mjs draws: run node linear-algebra-app/grain.mjs');
+  ok(png.length <= 16384, 'the tile weighs ' + png.length + ' bytes');
+  const other = Buffer.from(png); other[png.indexOf('tRNS') + 4] ^= 1; // one alpha changed
+  ok(!GRAIN.isTile(other), 'a changed tile passes as the one drawn');
+});
+
 console.log((katex ? 'KaTeX parsing on. ' : 'KaTeX not found: skipped the parse checks. ') + pass + ' passed, ' + fail + ' failed.');
 if (fail) { for (const f of failures) console.log('  ✗ ' + f); process.exit(1); }

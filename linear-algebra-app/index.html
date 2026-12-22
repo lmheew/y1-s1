@@ -18,6 +18,12 @@
     var ios = window.navigator.standalone === true, app = ios || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
     if (app) document.documentElement.classList.add('is-app');
     if (ios) document.documentElement.classList.add('is-ios');
+    // one pixel of the screen, in CSS pixels (--px): dark mode's grain is drawn at the screen's own pixels, so it stays fine on a 3× phone
+    (function px() {
+      var r = window.devicePixelRatio || 1, q = window.matchMedia && matchMedia('(resolution: ' + r + 'dppx)');
+      document.documentElement.style.setProperty('--px', 1 / r + 'px');
+      if (q && q.addEventListener) q.addEventListener('change', px, { once: true });
+    })();
   })();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
@@ -73,7 +79,7 @@
     --on-accent: #FFFFFF;
     --accent-soft: rgba(46, 74, 209, .07);
     --accent-line: rgba(46, 74, 209, .32);
-    --mark-bg: rgba(140, 234, 239, .5); /* aqua, only ever a soft fill behind dark text in light mode (1.4:1 on white) */
+    --mark-bg: rgba(126, 183, 255, .42); /* a soft fill behind dark text */
     --pulse: rgba(46, 74, 209, .55);
     --answer-bg: #F7F9FF;          /* final-answer callouts (.tint) */
     --answer-line: rgba(46, 74, 209, .24);
@@ -94,8 +100,8 @@
     --btn2-bg: #FFFFFF; --btn2-fg: #52525B; --btn2-hover-fg: #18181B; --btn2-line: rgba(0, 0, 0, .1); --btn2-line-hover: rgba(0, 0, 0, .22);
     --ease: cubic-bezier(0.16, 1, 0.3, 1);
   }
-  /* Dark mode, "Noctilucent": a night sky. The page and every bar are #090D16, the cards a little lighter in the same blue; aqua is the
-     accent (14:1 on the page). Ultramarine is too dark for text here (2.8:1): only glows and fills */
+  /* Dark mode, "Noctilucent": a night sky. The page and every bar are #090D16, the cards a little lighter in the same blue; the accent
+     is a light blue (9.4:1 on the page), the colour of the horizon. Ultramarine is too dark for text here (2.8:1): only glows and fills */
   html.dark {
     color-scheme: dark;
     --bg: #090D16;
@@ -118,22 +124,22 @@
     --inset-bg: #0D111B;
     --bar-rgb: 9, 13, 22;
     --sidebar-bg: #090D16;
-    --accent: #8CEAEF;             /* aqua */
-    --accent-ink: #8CEAEF;
+    --accent: #7EB7FF;
+    --accent-ink: #7EB7FF;
     --on-accent: #090D16;
-    --accent-soft: rgba(140, 234, 239, .1);
-    --accent-line: rgba(140, 234, 239, .3);
-    --mark-bg: rgba(140, 234, 239, .24);
-    --pulse: rgba(140, 234, 239, .5);
+    --accent-soft: rgba(126, 183, 255, .1);
+    --accent-line: rgba(126, 183, 255, .3);
+    --mark-bg: rgba(126, 183, 255, .24);
+    --pulse: rgba(126, 183, 255, .5);
     --answer-bg: #0E1530;          /* ultramarine over the page */
-    --answer-line: rgba(140, 234, 239, .22);
-    --answer-glow: 0 0 0 1px rgba(140, 234, 239, .03), 0 10px 32px -16px rgba(46, 74, 209, .9);
+    --answer-line: rgba(126, 183, 255, .22);
+    --answer-glow: 0 0 0 1px rgba(126, 183, 255, .03), 0 10px 32px -16px rgba(46, 74, 209, .9);
     --warn-bg: rgba(245, 158, 11, .06); --warn-line: rgba(245, 158, 11, .24);
     --bad-bg: rgba(244, 63, 94, .06); --bad-line: rgba(244, 63, 94, .24); --bad-ink: #FDA4AF;
     --sub-bg: #090D16;
     --dot: rgba(255, 255, 255, .07);
     --wire: rgba(255, 255, 255, .15);
-    --wire-hot: rgba(140, 234, 239, .85);
+    --wire-hot: rgba(126, 183, 255, .85);
     --node: #121722;
     --node-line: rgba(255, 255, 255, .06);
     --node-line-hover: rgba(255, 255, 255, .2);
@@ -141,10 +147,10 @@
     --node-shadow-hover: var(--card-shadow-hover);
     --pop-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 0 1px rgba(255, 255, 255, .02), 0 24px 52px -12px rgba(0, 0, 0, .9);
     --btn1-bg: #FAFAFA; --btn1-fg: #090D16; --btn1-hover: #FFFFFF;
-    --btn2-bg: rgba(255, 255, 255, .03); --btn2-fg: #A1A1AA; --btn2-hover-fg: #F4F4F5; --btn2-line: rgba(255, 255, 255, .1); --btn2-line-hover: rgba(255, 255, 255, .24);
+    --btn2-bg: rgba(255, 255, 255, .03); --btn2-fg: #B0B0B9; --btn2-hover-fg: #F4F4F5; --btn2-line: rgba(255, 255, 255, .1); --btn2-line-hover: rgba(255, 255, 255, .24);
   }
   /* ---------- One colour on every page (18 Dec 2026, at the user's request: "make every page the same color as this", Module 1's page;
-     the colours are Noctilucent's since 22 Dec). The accent (--ac: ultramarine in light mode, aqua in dark) is on the number badges, the
+     the colours are Noctilucent's since 22 Dec). The accent (--ac: ultramarine in light mode, a light blue in dark) is on the number badges, the
      open tab of the tab rows and the section icons (--ac-soft and --ac-line are its fill and edge there); --page is the page's own
      colour, and an ultramarine glow sits behind the title (#mod-glow, --glow). The bars and the cards keep their colours. Both inks read
      at 4.5:1 or more against every background they meet ---------- */
@@ -155,16 +161,57 @@
     --on-ac: #FFFFFF; --page: #F8F9FD; --glow: rgb(var(--glow-rgb) / .1); }
   html.dark { --on-ac: #090D16; }
   @media screen { /* print keeps the light ink, dark mode or not */
-    html.dark { --ac: #8CEAEF; --ac-rgb: 140 234 239; --ac-soft: rgb(var(--ac-rgb) / .1); --ac-line: rgb(var(--ac-rgb) / .3); --page: #090D16;
+    html.dark { --ac: #7EB7FF; --ac-rgb: 126 183 255; --ac-soft: rgb(var(--ac-rgb) / .1); --ac-line: rgb(var(--ac-rgb) / .3); --page: #090D16;
       --glow: rgb(var(--glow-rgb) / .2); }
   }
   /* The glow: a static gradient behind the page's title, from the top of the page to transparent before what follows the title (shorter
      than every module's header: check-page measures it, and on the other pages too). Behind everything, above the page's own colour */
-  .pagewrap { position: relative; }
+  .pagewrap { position: relative; overflow-x: clip; } /* the sky's band runs past both edges of the screen */
   #mod-glow { position: absolute; z-index: -1; left: 0; right: 0; top: 0; height: 8rem; pointer-events: none; color: var(--glow);
     background: radial-gradient(ellipse 85% 100% at 24% 0%, currentColor, color-mix(in srgb, currentColor 45%, transparent) 45%, transparent); }
   @media (min-width: 640px) { #mod-glow { height: 8.5rem; } }
   @media (min-width: 1024px) { #mod-glow { left: 18rem; height: 9rem; } } /* the content beside the sidebar */
+  /* ---------- The sky, dark mode only: behind everything, on the page's own colour.
+     The band (.sky, in every page's heading, .hd, and scrolling away with it) has room of its own between the heading's last line and what
+     follows: an ultramarine glow that brightens down to the horizon, a thin arc of light (.hz, above the grain, so it stays sharp) with a soft
+     bloom at 60% of its width; under the arc it is dark again. The glow's gradient is an ellipse that follows the arc: as wide as 100vw to
+     each side, 7.46 times the arc's height tall. Then two still layers in #sky, fixed to the screen: the haze along its bottom edge and the
+     grain over it all. Gradients and one small tile only: no blur, no blend modes ---------- */
+  .hd { position: relative; --hz-gap: 32px; --hz-d: 18; --hz-tail: 16px; --hz-drop: calc(var(--hz-d) * 1px); } /* the room above the horizon, the arc's own height (px), the dark under it */
+  @media (min-width: 640px) { .hd { --hz-gap: 34px; --hz-d: 26; } }
+  @media (min-width: 1024px) { .hd { --hz-gap: 36px; --hz-d: 36; } .hd.ov-head { --hz-gap: 30px; --hz-d: 32; --hz-tail: 4px; } } /* the map needs the height */
+  .sky, .hz, #sky { display: none; pointer-events: none; }
+  @media screen {
+    html.dark #mod-glow { display: none; }
+    @supports (overflow: clip) { html.dark .sky, html.dark .hz { display: block; } } /* a browser without it (Safari before 16) would scroll sideways: no band there */
+    html.dark .hd { padding-bottom: calc(var(--hz-gap) + var(--hz-drop) + var(--hz-tail)); } /* the band has its own room between the heading and what follows; light mode has none */
+    .sky, .hz { position: absolute; left: 50%; width: 100vw; margin-left: -50vw; }
+    .sky { z-index: -2; top: -8rem; bottom: 0; overflow: hidden; background: var(--band); }
+    .hz { z-index: -1; bottom: var(--hz-tail); height: var(--hz-drop); overflow: visible; }
+    .sky svg { position: absolute; left: 0; width: 100%; bottom: var(--hz-tail); height: var(--hz-drop); overflow: visible; }
+    .sky path { fill: var(--page); }
+    .hz path { fill: none; stroke: url(#hz-ink); vector-effect: non-scaling-stroke; }
+    .sky::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(2 * (var(--hz-drop) + var(--hz-tail))); background: var(--bloom); }
+    html.dark #sky { display: block; }
+    #sky { position: fixed; z-index: -1; left: 0; right: 0; top: 0; bottom: -200px; }
+    #sky::before, #sky::after { content: ''; position: absolute; inset: 0; }
+    #sky::before { background: var(--haze); }
+    #sky::after { opacity: var(--grain); image-rendering: pixelated; /* grain tile */ background: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADABAMAAACg8nE0AAAAGFBMVEUDBQwDBQwDBQyWtP+WtP+WtP+WtP+WtP8N8bEtAAAACHRSTlNrPRoADRopNjm4/yoAADKsSURBVHjaHJvHluO6tmUBSnmrC0PF6xKGOl3BMbsiDKObIgFG94Zo1K06GaH4/Rp6XwAMmG3WngswrHGdZRy2II065fsewsmTrpSshUNHxsrsGTAtjZr2SMTZvvcIH9rQ3apnNmSFjP/Lcqj374oUY24VqRhhG7/hykkDMKk5dnzjara2JzCEsjNh7LwxXwst7XX7FQiPpxXIqJWeF+4avv3+JpGRJc7EkBWPIuvD/Ex5ElfMWYUOtsSe1G7UwHDnuSQS69mUSy33dV4AGZrqPE4yXH6Z3srIQKczFrJnPF0QReX7/YkIBrpvO8MDTz5oy72ddHulvRNMNzQbrM+fPfDUuFSYwiMW3z2UZbJrm2UMs88ZT2++aaOzYu05oMONx11BE/Jj/pbDBPKNDAxjLni2s7lhEzAmDSnZK6g/xgvtM1BwGuY5KfGJ8aq1CMx4E+28kHq6k3yizXn7e8hjxgDLaf9ehDFedSWRtx+eR+uiCG5YfZuC5jcrS18Ra5QC2rmpXAwQXEkpNpZGfhuWyASTfWho95fLZqxMhA1l4bjeiAUX2nNEumFbc1rbpvvZ7sGlp7k4oyqnsFUXarM6NpCw0DMx9wvDAB2YYfDBiVa342YEwe2iL05OHohPhBPBhOnDpA6z+WMvHFFTjxqJTfrYXnVhp6+qkZxRnJjRo9CBS3FKdh0hpjikC/hTcbcgQyOZFsJNgLxdUCNk6rFbgoqCDFNsNRty7l/H16rqD3TZhtGQJpXL8fPXGIsY2GP19R0yl4Q05HCf2qYOJnJwBa2ZaBQfISpIc4SFRiyn5gBE1CbEWop2JYZLZsemm6YY1xtm+lSyZd2um8O9DU+Drd9N7r63ACiJoTleKjeVgDkBPaC2OchgkUQQYw0U5WxYWe0mMZSggES/VrgRgknGmE5z1r0GLj218G9DD4mu81jxRVnT1DljcNRW96crcaMpSBAQ/WVG4NdIOIJvGkHMDlJHhUWybUolaMfiYjeCodgNgGoyZTPstMSo+anzVBupROTfgGK6Zw05g0bkUOm2TEOIFNg0Doi3PbKAnGyJDcBAaMZgODpVexBXNvJCRLJY8lrZrC3Dpn1Od43qaGwJsqehKUYSGdOIrDp+HoiHNj3WQ5k3YOqx9MliJBEDNOQRSJ9Cr3E60yCFDl7MRZ+8JbS9Vc0wTkHHnhozco4FgsYyY8NN+m4lsN0ACW+fFUBQakdO4RQBJ4yhE1VIXHhPWdig9kIoPu+luxMbuun8jNHeO4uAZbHHu0+j75S7cHv5dZOpKM9Ec+jpjACkHMY6GgQAMR5Qzgk4jFyhszBWa3U7T83+/m9zjD7um5YaGkZYPdaJL6ZFwI3ljoQSN/txp9gfLgc1h3aSI4b2igecTdUy/SvqYlRlGkBFYKD+b516ylrjjdoGEed54QCOafJi1LTwOE3TLOKNHS3XOvQMU/kvrG2A/dsn4cGf13ZVWCM84OSMHPx76q3ehOYN70UB4Xrar/XlV7wJvKVYctql51ps2vgRn/3HJ5P7IfoJHrDm2Ecv5FMc91F8y/tmr/z9qe1dm+Qybm2bBXLnNfoIoRPzp9zBpxQM1GnWKpPiokYVPoyMVV/xDy8TxcOIRcYuZ3ZAIaKm3XOcqJzLVNxnGUb5LEr0U3x4xomnCR3L7HWaSCz641/hQEgYVx85Yxu1F4Rhh6rspVkffyDd97D5iqaitQL/uRwnonfPNXGea4SqnpPE98hW9qctAM5MY3s5BENMCWJe1Om/RIDDvnnJU6Y2jlPNhZgZ9cjyZhgJqHPa0BHmgLVFp/thij2ouIZ2lPwwEo7x4RI1/0YhRoMV4kBm7npQYZ7SeqsuBIH6Uabu7rIhtR2px4xgERpS2VVQcJy8Bf/4G8abQMRYERsApa7L7W0ebAw2HBuCi8eCzkP6A6Dxs2obQOU9p7wRThBQtiwklvkppLRxgkXb85cilQz2iOW8lXBiDcZR+FdYYMKiI3UZHR7FxXXv//lsaGReMPwWrtQuuMuDYuQw9XNaqMVXcBFmntxI0rl0eh6R24rct0wYmWT0brWJa8Sz1m5k3DSHrakgYqD6yL69G3Aonyk1PvTtPP3BTJHDNptkqth36XuO8Q6QiMMiVe3fJsFipYZtXrtteysfX/mh7BrLaGLvtvHseafR4SslhTDhQxhJ1qAq63oeWbxQwhDWDT4sKaQZW3/0e1TzHRCe9V2iCh1zZJYQHvJK6kfS3fLfmQWNzVgm033rkyaCwLTtuceuaOsNV1BR//sL24Zeib0AN4I0rw0NNQ/nauL0cvDAEg2yPloRp3Sxstu8SNY8IiHw0iEgcRg9s76vjh5U9rAYGr03ELxeA6gWhrvQtDFeD8Rzj6o1xYt4fYFkw6mb8AgEXZFtjrqafLr4umxTxpiXFBgsPw20SHGbGkTocZElQlWIHRYDsLbDWO1LgFEoEqdLBS4UJxzOE5rLzgZa6o8hNgyIWmEXhCJl1Oo7+KBq7EmJMnKZLlLjnhsFFKxP9997EXFu9dlzhQwX/SGuV7hqq7OdUnMleI9PeZGZxUbLfQgSMwMYZIxGprArq15j7v2p8TQvQPgqLIy1/2LbA0YGjDo7d1+SwKqdFIur6yECqLoCKv1pKuZu/AIfkFnIKOnpsOvY1wXwduKgjlEbF4ZJxDG1fk/bN80Ksh6L7qsaCYDxoYmoir39SqSqv2/EZzehyo6RAd3ayMRp63lUtcCu1vgwkhRDXt420G2jDe3GGTovm2YKHUXaCcJ1aarcEM4KD3R9W7Xcw+kZVznnmulJeBvihVo1jOBy6EpJyXoq/1bdzFPylNFXQLDnAN62zcukRbqd162d+srwPHuMSwZiM9r6eay5ffu60Kc6fS85DJsMSsSLmNwN/89SYyCMoDvN2v5j81HOeo3oVyYgY915BgAQ6WNLU3qWEOxzcRtBVNSPn41opy+gzp4IQubFPBfninBzYvZS9Y1iiIS60JJTUtWKyRyOB1PL3EjPH1NC0jMSFIAVao16nX7KrQ8NwIQb0W7ReDl8X9gJyzVhE7WOdwo7Ae37HxLqK5h4A5MmvHPW4iooMCy1tQVSdGTtRCSZslKkB6dWWclqKtjbJPOdNUIRDX+PrixuvYF2P8z7zjQXGHtK3mfLTsqtQunJ9hgJomhnU1bct/PWZrsxjCyvb7S2U/IbRmD4dcUC04omIScY5B/CWsb+uRHHtVf8vNXR/ihEovCchxxlOJUNUwS1UwCcRlU5OazseIMiM0ZNsBib4yjePH+GlWtgKzMJ4SCsjVnJKq8VlWx5vxMqLqP8JrZYlgKihGCDFzbS3XlTIXC6nkK7pGljtoqqOU5QyxFXDDlzEyRmN6loU7AAwPfVBMohpGvE/tjgCsNn1oy2TRB3dMiO2QIg9MDgbVq4eFumSsvhE8Nu4WnL1u46UC6k9bgyOrX3FrsseGN82nqAwJDWrSGIpIky3SEkDNhy5YVpODaqUhihzA71CDSId+3Jm555G8SFVsMNGyZgSmbhjL9dDykyrUk/y8yL9ZH7fQEIroelXOr43AOo2azNyGFPxVjfudOW0YkhuEdJkoq43KF/S9rw0xdrIHF9q2oLak60W/jbrY1uNEHmlIr8qhprL8YAhqO8tMHNXzmwtuG4Dab9U9H+119lgyAiRcR9N/DEBj18MXMu1hg+MQbqElxfUWv7yhiX6ymw08SRG90d06+gdDuNBniC3Y10Ni9uNMSuvcW07TW9CXtt+zpGlxotH48S5DAEo2PylgX8hWztZxONNNpq7LJknWe8nZ8Nx27Rh/Ktp9RjCXqNWMb/lHEzyLLoVWRWMi5ZsddKfWz8N6EjS10xlteqHrUH7dTTJzfV7T2NMnEkDlPSTu54m4ZulQ0znnG6izASzAGfcFhZNjoYFD3iTKzGNciF4blybtw0g3q9yEMkuAb4PW+j4dOFzR5XzUleiMwXDa31+7AxOzqXLZLeQHXMLWcHogEiFKf4bSzGtqgmcaFd5CnbvI2EJzeK5vz0g4tGczgKk/sMe3Y5eSY0NVcq+BRIlP/qWmN8PWncjXV+pk9irduIXYAepK51GimC2bigz5lFc5NpN1y35pE2vUUj7alkhuCCrboxepl6kwM6EtxIy+I+R95gaDS9vd9YLZIpP/8PS0PefbsBLIQn9cf3eSI6Ptz4MR5ibjCfBYD/818hy/58moOldiKa9ciFxRmgbN7s9WhH3xPknrJ5ZfEvdlTD2hyGVfDtk5cS3WoX0JY8gX9+rscl6LGcpqc/9Arm26Ei5DAZrZPY4+E9p7Hy4Q+ey3e3icmtuxtrORkfWdoqxN2e1iKMH/49+77W6TvcCK4K12AYJ43PHtRTuYIopi8OjedNaMnlpKlulAs5Dd2NG4KwYXR+Dlle5c9mF204EyMSqb5ku7bvG7DxtJ6m8L6EIS8I/GdDECTNADx5YK/mz39WrkqmRgZkYz2dxoO/iNkPpe1WLzW2bVPfYLfNtzyHube9jKZg7WRvZR4SB01VT1KUqLEwJYbzzinw1Gfd3RlHHHVZcDsdtGH4lWKqvtKvrxZdvbpPCGjpbl0DTkt3zxp//IEX7fjwe+EIkjqFUwMQrLCtfkdGUZsyq6TdwFqnvbcXDpiscx3nNFUpI8DYiitBuRfBmn/Kt20OlU27f7/h0+1/1tyD31+C68iO/6wNAK1IqtI2aARfCQ52F4sxJDauINvor8RzzN7sCJOVGsoeCGUmSCuePDbusXK7rycM3BIFklYfdYPBweND2qJ1sWfgV2Ph1ERNbkSoN11ncocMi/D9Fwwpsaa+177/x6PjCo4RQEpZg6KWJ3T2RvtBYbnaDw6qP5C380hiAw49qGNt1zJENyrUNQNdEE5gzpS/eRnQSIIGaPgCNOpB8akN68zCMQUSPeEMoyrg04cZNiOvUpg0tk+OqZb3k+Z2L00l4NtSuXVPmgR0sM1BRDYX7QI0lPP6Yr2mTKcbwKlviSpcbg+xz9EYHTsGCY8jF/lgisZjIeLjr82X8yjn0YU45qhQdRy+YrSBGrmvEoXXptJa0IEYTEFl3v+LIaOGAsZ8wjzaNJZ2L14wVj4YqgTSAkQR9hLXjYvfPg7/FXZP47DmKRoRzVvwgZNcq7ef1cUGEyYnPyhOTE/x+/64axGqbAHVN4mhKaXnbUk9hGkkEP1nQyFyEYfVPf++lJ36e/5MW27vaSx5smjQ56AM1vn0Ne/B/jQQs3KZuutV2J6abs6xJwlrDk75kyTO5uy5myJDUBgu+8qwUZ+wsQZ3fwC2gx1p3hfrVsUVYxV58yIyhmw5fcdhjo8b4U1rJo4udugxtW+L5yzKfAO/gyLeitDGm1Dj6QYxPC8ezorZzs6ZiPFiRzvCBiAyarsxCYCW7n3Bgy+X+ll/hxj1sMqx6ULPWOO2G8X4uE3UN7VYwWAUVvz8TPECEatvztPur+KRc1znuPo6TuZORqI1aHXZnkQg1s5uLt5e61FuADby424LRsj1GFte561TrA0TJkRUAbxP2G3cZs6FwrUxbjTt5F1/zOiYdcnWe7IiYvr2tZNpE5iLrghjlexhSgtvdHJNHTC+wSuAUarw/rN/nm4aSEJwBR5/xWZbo+BLGpOYYaDkfjleaiPKVcSn0JIvCMBVTsJw0wOO3x66YsRrhLoyit7K81UYEu/QCxEGNZzv+qXOHh6GgSOYvwQn89TT1cQJH+6I9LjrK53k4JWGcxityQbASQShYbxWg04fGsigMTKvtsvmLilQi3Krngsk3MyRNTQ0GGaR0AG038XyxwjkRdEvAHudPIx9NeVfuwovuZhZbicGmcaiFNXgA0OnpKTGjQnEbsXpLhgqABY0R2Eb3Jo210pmIO2DcWCDbn1UsOsJCITcixI09G3Pq+ImjBhl/rSnHPXMXBbkE+Oep2gKJ70IOv3Nb3ZO+75iW3iy0cIktNX11Lec/v7BEQQ8CpkJFw0VmtItxec+qrnHtAhFGKtDlqzebnI3jFFmOUJUNMTpusfY6L44V+RtL2Z47o84QugaIiL1Xob6fZcr2Pi+CpvUcRw+Pk23crekRSTGtyKpWAHdmKBx/k5ZaO5Yl/oekBv4taVAUGOudXIrAJdqpCp10QguQoyfcBQ4ipJoBpv5WITG1/pLy5xD35iL/fbvcX5yS0OAOgCxDT+TKcbdrHjvzAKRUL9KHgRA7dhtWQHcQ6MbQawYgrc7/6STIT2McyPAaron12hp/pIgTbigOeXtaiF6NK3xr7gAzDeQ0UdWXVpdvee5UfT7ZC5vQVyFF4ZbLvrXHKICcrRc9wZ7X83DjV5r5cBo7EDmPl0UUZyUT2C67wkUGpKeJ6U4q/I1AJi0uwJkLd+n9z4MXwcC3zZ3g4pzJiKoPHEbEOuWWcMkvQQSXP5ZNSNgIfpAukC4FoLL9AXKfuOQGTP3uIE9xiQ0GoC0Rs/JOhnNhVkYrjjBhmg9hcDgjElmejDpNo8CD/nUHNNIx5ynbQBaFkrOaS4BWwbJIz6eWzyaLLLCVzFbXUUmDTrnRa4q3KU3jEmNxSzSJ3R/RC8iMOKOAKh4RBByxGhqjvPC2FjldQC4nWOkLlvWOFaHEn6WLUG7EW3FmH9HVdW+Vk0rPg9Lg3sSZdSc996J4S8Na140f+n15EICpJoTITw+cDnojEC75Aj6OHAipJe8d+DtyvmwjlSoQkxJfXCy/DBFsEssbz3BLir3mNqSt9kPY9Vs697X3C3meKumA99LFIhzB2w4bpwnZi3o+0M78cRTgyo4X6LGtvT2ummujBylGwl6yZxkFEYMRnYh22wUDsP9fXL9jURLGebCKVy1cW0niWoxI7NfUkK1YBIgL2pMEvSkN2DQGmrussbzRVxBexExNZ7MOZG7wNC6IUXNnRJmEqrVEl+qcAqxB93avO7ASw2r32nn5fFfiUEdMH9pbxKBGjORnheCDNNbjOwckLtiibE8o1+KhGQ8JcdALe4aONwnxoWcb/U2AkqYuMJ5vhE+Kc8ZHY+22LLfAn2J3hx0O/t9OThNbA/4xzV6NspJDOlPdzO8SqG9/boBXgUM3HS+v9p9dipPD8khoV+zIRnKC0PcjSZ68pUup3+PQbdrWvWZUSsC2AwdLrUNHIGDSTemWSOXuaknEUoP//nGEb7W7gZtptMNQE6k6J5La4BD3Bq3y3ra/2BwUO0+TZz1ofSEBh7shyXUFLCxjjMLncevsjAbtsJpK0yb3GuFqwYhiC1jczFat1lTLbpcvy9Djw5CiHAYQr33yuSKtGVXgi3/Gz1iT1yoMaEBUL1jEsGwRhvUSTt1g/npPFdtzxtbX7kivXksMTobIMLH5dAxUtvdB8swauDpSift9Ryq2jw8x7kS3dNmP2y29eiEAMPBkaijmDTfI466F346NtBoEpFzf2qGWJxdWFJoERbtFz3Z8ThsMXqIQcUBMOw1YY2mvdYxThCT388ojN2Hj+8/7z1oqpUdtrI1wdjHnietbQj1H2r9oYjy/vmLIfuT6+FT5DO/QRJERfTBhZq5ISM4kqqEHDAUxd6qqIQM4Jw0VLLMu7q8LcB7MaW7/G6cT2vcFlTNualu/9wD/1ba+mM03X4BTi+PPShJdgVtq1NoGX4fBQpGWrt/UkK2yytsHxat3MdC0SmYAhSNIN6q14x1vVYmavb+l8kYVR0e/yoy9ZiLYQ2tmIJpv+Y/lA+cGDzLOg/PzFxmNFlDxdSTmo/ccreQVyL9vQ7alkkDUO1Aaq48f9xep45By3SteTCHfe3pRdXffktZVisPsGxL1HMDJNsRjHEqnj/weTNGyGkEFEan4xTihdlvwRwmXtgr1AU8pvozXA0DSnoOSDty3OAaNG75585Ibi4kGXo7FJx6d7fPYK3WEA45BIpq8J+gCRFixDDuO8CAdKwavoWwqF1UfSd4ANkPX9sVAIaoqrr1vG1976uqr57tYi4Yq9wDamSHZDYhbdoYDq3PyZO275x0k1D2w3MeHwsgWNYubN9ptjGJUd5MOwCthvzEGQcbLnUIJn3jYIWI+pni1tT5xhCMtfho6EeMP4bndbhX/AY1T3C2LjG55GT5tfK5gTi97iHMhSQrVnfj3QzERNOTZu6H/U+NRbETmTUn5zUnsxFdjwylD5c+pvajoLnOC6vvmIyQI/n7Bj8y6f5iWsifQxNHw4fSQB9j8aeC++4KyAAMOpZvW1RbSi91E4hMxQOo3QXAcvh2PsbHEATnlZX86W4BEdQcvKaKdQ0ZxGQXKG+nu7M/019DBAJTitOf04++HjC+vAFC5/gc64aS0FSBbLh2mxWHG2UACbEaZgjG6BgE5rbfSghEIk2NqYfFUjzT6X0XP59O2xTxrWVUYFnMa/TPszB2fUkJzxBRFQwZGfF0EY80iXhYtIk36sXU2zpcQVuG3SPGrI6c2qeJznSen/2HQe0mi2qFL4mML1XfXk6bLYmb22FOcwfQaWkfV2SFNxMztTdSWmPTnUztFBuqVOv8vfJE2YAu8Hw5ztNpJZbb0Q5DDz8MotZqRqbJCgZNcBM+bUZ2ZlIfmcwKAMro2f8R3WRXhtAVUxEVIZnfu/JhbMhziH+rGEV2AcFf/63Kev4pkbklxTghc2wO5j+lr/wFn0b++JS3mlLdCrkqCQW9gOC+4gXcioWkz1RpcNK5Aacv4Yc0KNEQIx5fNu7pm9fVnqZ9K1IJpnjegx0h++Ur120956u3GdX9+983D8N5tHIhda57MOmICNK5ploHodq+XW8inn9Wk1uBBQxZvucoHtnj+rSKqYchv1gTIMu9YdhIITojQo9VFbUOZd9TCupwk+LLpYkS0PcWyaYtiU25YSLJfRF7gSEMSyXMbtdlSDnmYi6QV6HhATa04QKDw+PL5CBOHR8+aTBj5Uo/ZJld3uMePSHeUhlbgEuCp/weV6UOSpgilDLlqf+X8oBVJeJoScabb+9Vf8iYCBJPF1gmGGeFADyaow3qWPY/laR9XOVmt5/ncyiKsARPmwDKtoiOZz81mkejDPFTDhFr/Sq2BRC2j4Ca5yfuuT/9SwxncuhxtjI71WA6ON4g8D8juUB4KGvQu1f1d27nhgZ96FYAgG1xPXEkKiOsDSWssalf+Ez1x9ScbkPOQGtfmqqo+kIkZjT3KJUmPRZuOG9NL8rjzi+YnPebmPY7B1t2GRyfgboJAcS7pEl88TZT8j1nPjV1BMLDC6tZ7WHdvf/ljftf0orlgTOQ/upDZPvjEyYXxBiG50YuuB4Pm4k0+yPyRmrQFnMQRgOmOsvrgHT7/u2WC3h1fmRAWwN8HhgluP49rD3A1RW4wvTc498//zaHefqWScQ6ki3aHKDZ3L0WdOCU43iFB4xMOM5BVYBPbcJVzbX8+Eo9htQjgy0eo1l7O9XOU8frfwEFHJz2KfzF+PxU6kC9IbFYoeF8UxfBaMZ9VbHa0AEdr/RkLjDBKV0qEKfdclojQnNDdAOroiSyebF4b+i+x56IQKeiEQI07awnuFpBU1Mt6ntMMcn5k4korAI9OGoS5dzLkNtRpQzkHnfA3p6nKIWibiSlb47GpCyizyLsU/6Y3BrzWK+7UxhSTY12FhbT4JoJcg1Sm/rxiUUqEYuetBONti1uD1G5ki7VFicQ3p+DfykD9a1KParKdztWcSI2x22qLzyqsspRHS7SNlZwyLtui4h3efPNxltV6SwgfexchGEIDXzlhSR63M3bihnnILb24XvCWbwByCjU+8ar7glIHTYDAXTTyIUqQ9nkdY7UqURwBr6N+4iIkmnQm0CHx2PC5n0OnLqyR3Ma+RD9vDUHAsb/DIUoI+yaYpBS+nI/9qpGh9ikpAAYclAVKj8/X/aPNK/23YJCr5SnWw9C4Sd5h3Z4/lwPzSlyIkdnhHJSzOFS2x6cwPirS0b5FFA1MYkca1St8HGsrDa1QofZO13rptv39U+NG1ObhJ1AbRa9bZTi1a/oSa/TpUJHRc3+/85yHy3FkiEKBfgFopMSa/bxXwA9TTAxhOTERNpHXwSfSFyL59LXj0CuRzwJKyz9WJVRlW5vmPqTExG/qqU9aSwbfn2zozanYNL0bjDEwFMLudYf/7eiF1ro4BsSWJu97W0ihAG653A5WXJgsj83gViuaBy1AFCRScm+5bX1kHMk3nrswsTosISXIjL7InTFAU8jjEYPn9ipFJ0LYbSNYan00kIX0sSZHu3ZcWjxUSFcm+82r5pgSPLIDrrrz1PkhCv9nz/E1Aum7YSFYSSwUD8FB93Pqm3JXEwpFI4lqq4kbcy+rzqJeX0P0CPuBli1q8UrVvW0Cx05q0yDVw/77nZU5HUv8df1tNY9ZucXIFjBjISSIgJXemNZWcUfE3eOSyOa5n2/8wqj+hkyR790Q6SsyGmhV9N+46B/TfP+X8CM2KZqmieMDmkEQXI8F+7GMBgQ468p4sPS8g44wy/UeC9uMRjr92nY/vz+maQGAP544/oBeyrrZLvVXqUdQb11qHv8F/qSw8RzkVZXlZKm4vomrI2+axENVSQkld134J+NLNX781aZF3+Yh2zH5n82KOLG2GNhok9itK///2EEqz1mNkRmzzcgy6hwU0nudEV7GQBAIb9/F+x+j1gTXLXbULgEpwQj/116yTk28yQ4N4hKa+0utNk5M8GuSdfz7ugezwsuEXKXokZGjnO5C8OpiIgRbumte6bFYisSdiOu7XMYYgROQaF/aZ6I46qzilLdMBkGPtWTKhlrdlzFdFqH95jssGibOKMvKpPh5hAnHjPjtqlk00UPuZ2LCGoWRok28FOmEbhNNbQ6pck+EB1s+KAecRsf6aekXj5KXGiu0se3kaaw4CZWNxX2rif6ea2uALgSTGzeMqYx1iV0I5ku7v0vOJeJus0EkPdeCzB89cNWdUMYHumTM5ceJb6YgCQnbAJnVoGDPpWNxuYYOV/d5uI3SytmVs2jY+0qSYzzSoeFep2rLBKOQ9pAAq5HB0v2b5YMrz1y0f0NfOe8mz8Pz0cGiCiRlcKVyaJkkRl1Grc+URnwkhtmcFIU690KPSxZxAXT3dtHlsyo4wYIGK4IzvLGZRE5vpjhdJ/iHrPcF11WiclqhlVH0arHFEV7IzN7lV74QDC7GTQ/8aYxNM9odBmDtJuds0YvPWNSx8w42EeH+XHVv1fcTxzwoI3nv1dAQpy811VaSb1roc9bKQG7xQd89AhQygxqME9bJUyI1vBAMOoWY+OHV3DmbtdRkF4CrrPOsAG/J56zIyKO7dJ2MxwVZtqO1TBW7onlnd7N1uaPlTl9nm6GMh3wiLAMGsYX1dIwg8w+9mB4zp/QekDxBA/zAuq4kKTxhLD7WTnpvtTpVqXz8PdGJ1Rvt04dljHahTEz1f0eDaMfOW+4niKPmiIcRLZrjS/gFEMADTj93f9AbIkF8W3eP0E79ryNfO6h5OdhFSYOWRdiG+6emvY9ASDuT78ZfkHHcUeSS1/GCE5lQq6vr4BwyoeAr/5tZYJckHt+9+0FgnYs52g0oBlJ04X3Ik1Tt0tGKbq8N5VC9CcQlCVt8jSxMnSj2v9+NN1WphdO6oIBtYIKC9nmer+wy68Jn+clrnkZQUO1QvzXajjQhrdWcEtn3neaRJ6Ku6X+tUBJFl0ERt1W+HQm0az64/K+xj1cRRX9of4Ow53VXdEi6flGMDgEHYyeCg2B+XGqJnIAHtCZezD4weSIIZfPQkIKHGqxsUn2Bjc0beQOXxOaGBjjIln13tf9wa64vqCDcT2WSduL66GiWihZ7EVxXBayTR2w7Pju2WGJc46ZBhcfz8YEEwTTgwscABykmP2NJl/XJaic66LgY0qLMOVCzQViumjyfqclIhr2IuZoJmRSjtbEMAOqf0WFf32bmLbtuIhot6bGUXOGWvIxAa0MhN3SExNEZSKymaZLZWjbI8K59XTi8ruIOLEXjjtqKV0Qf7lNq4ZYvNjo3PUc1tmIpPXRMxzyrbb7NmYl4TmSMUdCxW0IVNVeP67nG7Wb66vzv+qVocL5r7GLPq00CB2rBpq6G+mtoig6zMTqwTFlFcW82q6n1oWoUwgtTmW9ayKnlLbdSEjUW3bXOKGE3/4c9PvH39pNJpWY/GlaeLAHKy0zu/bVJruJCVsa43SIfy/g4EbN6z2Gf+5VbYtglWaSaCAuMtYlz6HzrnGXs33P349pAsf+NP563AlN2gY70sKWXqo6nruLftlhysNzdOy2v82BNWG9A/E7ro2I78+hB1D0lB0KcmkEBIeZzgsnbaS+1a1beU7dRnc+r+efK7bWDns0acJi/a2HUNfTVAmnw9ycbvbXrUyndItTBFZy87/oUDQKHNc50tlH/ViiZY6ceihk4dHEQDyL/XGqnkzkem7gvLp5ciUrn64HIDOq83iYTnHdt7R+H5TLslw1q4DAp+16mlcY4g3QfCfUbbHZvH1OGdee2npehZchTGGJgsCAmSZCgXaRNswyXPGZgUP9MZrk//mWfR4Lzjfwus8JK0BBxhAeH76nvZ32xY6wM6uN//eAhjF0RdNa8L+nMa2epLsLFBsy5WTaaLgAcHc8j7/vDRXdNgrd7fEeepf2lUnd7ndwCBZEjTEwi2/Xfcm34RMO83rWF6tSM50nfq6NGP9ZH88SP/4lQTBV6WDDEJjMFzg4UP84P7lJ9xfCksvTfiP643mFcJi8aBUGMWqBdWCnhQb3jBdqpD/lvIZBfv1S+EOo6E/T+1cdzt+jDU2ATEsuYBf3CXCB24yRepHTTe0DbMfAzXVWNvLfXuaEEUCWiQaKlwVEur1Re09IZdLzDg0+seYcHs/XbHVrM+1WEW8FNKTdMj5fkkGM4prKtWe0D4giy9qR6vkqgEH0fU9eXgDgnA83PVjP6Wy8nnaNITVpZFBAYm8H9fG9zw2gNpD3543ERJeTkV5SbTlW9U/uJoPEezb/8YCjahN++HOsR1LeH8Py/m8Ap7KIG5bzlcbhsI3I6QDOpjTwtz6pGGRP2s0iKKLQQ4+ojXQi4G3COshBJ/psjstZWWLI26VKk3mUzfYns4bVzcP3MDJA+ER6MiykXd8M1xhTD6SZEDqJ0+Srrgf/Ua3nMkRFL/yDwfOQwT+T2VI880if1/b2ZgqD4Hw5rs4XO9LJMdE3kAg8ZwTU6dvGlGIq5WAZqqhSRGoucyQH77rkyUm5kUnM8xDKrvksJvW7R9LY8xRwx4buyefltKTRXo4mnxUxBYMLAJWHW7Jgef+uddyw+8l0jwgCEG0dCDFBn5/mn8C4+3NcrBZiPYdQJiJRmzVBv4aRpEnvYutW/v79+28MVp1yn5jQos139aJRF92CKZvuZgqUe9EkBWqZmF08l73zp5V2xK35T91U1hz6owvpZxXIZQ/xyY3tnPVUDXMI3ZY+gTBpcS9CAB3W/HVnmIhpeIBtNC5sU6WjxVAOUhPs/KG1qd7OX7bmw7ZeKDyu8cDE0PM0G4SpBdiJYR72JWq+38i55E/gvPs+Pr+jx6Th4cIQxEEWsPvLafqkBz5FLUo8XV6i1lGTrv1u79VxfxgbPP9VHkSfVwTRaSVxeM/dhM+Px6bP2b9/p6fmDcYy+0ovcjWXuk9q5VP4ohFsRv0z9jJiLZrzFg/a2wkRgGEby1SLbW51UBJaS/jbf2F7qyfaD+crFNENj9x0qheP3WCiGTgtNF2xdcl+jIksOpn76TVUsKc/cNI8ptEpxxk3E+HIYnLY9MFLexRBVZxDiapLRfaoHfv9cavbRJzW5N2UPK8Qyf/tO49bk9Y2m7ZYfsFOq44By2R7BSx961px6DhjNBN+IREfAv/9RQSueG4FkgXBy1v5EdY3R1d00uBjVCyxhuGSbpxxPpq0TfsChHTFNBc5bGPi4Mpod7c+7WsLIDEfxvCaNF48ttTwjzsgCsoSAzQIVYt7/7eSDTegawiAmXE9l2u7hhgVVvIu17jG+0FjETFCRGx2iOAiQBX3bWx7SKTbf4TxR9zYspei8toDQDA9zlvVw1ju/Px3gr55NQ8BX5C1Kqf1Z0H2WpnFLbI3GTUEAwQg9wjB34sE0wVUMqX76wxTt+6J9y/nnt2nsIp77AHBCChMw4vzpmmymOD92xRNepqh+sJ6Xcj85zD6j41G7YHWUhvytq2KHd/HE2h7IozBiuL6q//9vEGAcP2+TrMOBXuq6DfGpwDb5HkP2kVLxpif0sgRtAXoTNfci5jdXxwQfNtXxPlcdvSfNXJ6ti9gTZusBnZpPdT96RtiQHx1/hoDzIFkBD/+VLpbmzZNaUXQc/waCLBWiZ7qGosvur+8VWn4ggaB87aA0GY75/fvCQpzbF6wgvaXM/M1Y2YLG31F92jvZgWv14SqmXU2haZOCyDsRZ1pzYk5rcEPI0FQvBLL5PZSSkhy1wvYKkvsFovGKUgFgCfufu9USXGLm++MG4Ht697uct0y5bSoQLceyTRSU4biK63oSD7uQCSP65bH81oNUyw0+jlmn7Elsc6lTxrPWmAIbtXp1h+nNHzb0fp5GTawNl3IHNptpJiZsE/hynFcWjbVQxYII/GyOw6e0DTgeH4SavqBm54R6oPXmLhx8Hv8cw4yWhCE65UbWxzkpVJi2Lrbz4ipqWAdbqdyASa2IwuIZjclO+SIKKoVdE03Hj6mipT2iY7dKOrsN825sBO3Fv0nMICOqv3wL9wQR9W8c4Y4nbzIdfOxcs6Ppp0YxgjT+J9l3gKidot2jkoJLoj8GNsnHdJo9umxuG5a6pEZzrkoqvu2kxuyCVS1jxHk4UrvMMz4ohMRq+q2xu0j3cA5FcAhdqm8TSXEpjbP13OT28sThyB++6kL8W5VewxtCKbHXOsGUNi9LDLnZ7FGzwMB6vxf0mOb0tWW5rSNJHoTvbC45pZYzoYFCb6Xl7dq85ffN6cPIfGiqfvuYiMUV1wyd6eqXfbFR+NrwxzSIqY5iE1WgLaL1iOFubfdnyr38WVO3SM6aty/zyuJPaLtT7HM0ou5wot0qDIXoWheCACQTVJr4Dzl3AbNDG9aN3bGBzu//pHl4GS28PKor0h2V4B10iXlJPUJh8t5fy0AeRudQ7JVwxe+iXdNh2XeZMn2Qr1+Jm6AM1IyiiNrDg2G0mLUxqQ2RtsL+D/ZqEr25zuwHxfA9+Q3EiVHLV5Ht3DgdtGcbC0R5qQdcTKxCnx7TNByElz6+Re+yiH7/qMRENyf9FiZwDCsd08YaW+gyvhy4OifW/vlEXBbDFvI9ALeRp+sonr4IiHGlxoIDlQRN+eWi2dhRtR28+efT3i0kxD1o/SEdbkmun31u+DANAmiuwNogDG86RqpRqbSGkcohlBYd2vSFuUkb0KidgaEAEqNrzovmSgWydvLifY/q+H1pl8gqI4ptLqNuN2iN784QHVmLQHBABx4w5lQwawx2xeLNxYl7GS3UkfTCwj4fIHUWG5VxTAvlTSK3LWu+gOSQ1rpoMMfWrLGpA3YlVqV88TCqa9KBWpLmKZNnEzwxOf/38GZOzeOK3EYoOQX46BmU+GgXkpcfKmJg5NaBMBJx+LheGvs9b//Spt31lVd9Tu+Hi+fYlhV9I64mjWUTLVWpMyesabzbWCYJ0roU7oHqiGOxoY2/aa/Xzbj1MuR1XS4cXHrmDolPQAdp7o6ZNRM1O17Ht0mos/ztePGWk+HnFNyO6Nv7ZUkGx8ApGPyTUn3YTPY1GNRbar38x8TsI12VbIWY+z0pX8NLAYMkrjSaCAXq7iCjzcebS1119fEFSSg7ZaVJcbl9BueQnSeMyBqnGFPpu+HG33ap1ncSqY6T5y7XN5aFUzi8uCRYiMqSHG8cbd4wTgCFoGpKBwz0RkzIlBzOWpRQNLlGs9LtExyXWsJGL02kVmfxUwzp3ayds2U7nOYO32kAOSHEc9pC5ZSrDuKwhgQhCk20mkTqp9bvqf4JJU23U9xUaWpCoNG+JTnIM0roMQgkf2wLyKfi6yjBvGtGSUOLQahUtN9fXEB+jbT5eCKGe1fw5SvUEZTqh5/+N2QQDW9WjXE2uvuIXrIunsrfKDDu+9g8M4D0u04Xzxp0R1eWaN5k3943DeXrcs78cB3+ccRNeubgBT1OsTpHy0WG1JYHJuqjeDmWyNnw7F8JRh6Y66q20xZAH88nwNErvBfmVxAAVgwKtJqEUfn6f6/P4a/g80xwRCA71kB2xTOUtwFdHz5Zy/m2u3cKBfJsGxbGOa4Qhd4tKbb5HhqtAaYdvezj10gNxPBqXs92xDC5Qu3YryUrn4BL6C1TJq36On0JI+tyv/Zjfg4vmfjCzc2c4JaEcwy5brjn+8o7P6031Y4fBE8cucpPWZhGS1A/nodCi8xZkuAiVYff0CWMe6oYTPXt01wjATbZVJKIuenOXB18qxBP2ovFxNm69070Np25ZzZz420OzcJntKb00gs1U9jzDB0a6aQ6EDnrwKOGIi0GB4E3z6ld2Oss2iw4fjj7SWbYCBo2iusKgxeZMnaN6iCt0KqEEMba9rXlrCRNuNzbclzycY2Pk68m7XI2wLa4DQmRH4TOX1S1PT2+x0KjNHp13t3FCUjlK1miw4Si8Do8Kd9xSKGPF62sROl+xoviGZINqY9Nj0gvbrFqvmLIlaFDVguFwYaPtHvbT6r8/3yvf/cnx9WcBQfmiRPQkP7FjmBrSvmJaSHrRrFMsy9fvnkWzJoeRC6HZvXXFyWO7uE266x6BwwHmRZk9AHOj8Px80Pj1Oqy+r2kWIbN8IuXmTYjA0WHFbP+On2pYKw13DsHvUnUcuHBvKu2/Vj3e/NVHz2jaZZ9F2bSElADYU3OgCCjOEiH/O56jQLxzXs9hlqqtAzhqMJNODJYaeGIy148PE4RqPaPSwEsxBvn/Rq9Kngp6PuuB/+7l4GkRPob+xZ6RUa0HSF87/aO42AAH5Jn4E3QkGOuTIfPQTQIJ7AiUUEAhJ1mkn/1+Zbx5+IR241H8IMNLYMi0f3u71wM0tQBmzgOdvSx6rAFZ4n1w93QBBxcltWeteGmRB91BC5jdoNXfbt2jDi9lvR8+RFq2uwLnpKxRA0srQE1NQ64x9WuQx4aHzTcGfjdttH3Pz36/YutdL+2bJICjAebNwYDqkg+WVsNdzlvtUn058D1lcYKU++kVxLwfFtvHbCR23TQ+rhl2pXQNamDIzurt5P9Q5JKrcekpVHnpJJBHGsiPYYS1KonuVxBEMZ4hJjOnMlX2H6lc0Di7lJh8Yd38SgA4N6r0zKl49PQJitw3p7XA51O2Yi1vIsSKy0PM0PCxrDtbXJZtf8o0HwdV+se4aymA1/N9XNKFBMVls8jN8RuVD8dOQK0TACCs8/7/8HkPREkPGhs98AAAAASUVORK5CYII=") 0 0 / calc(192 * var(--px, 1px)) calc(192 * var(--px, 1px)); }
+    html.dark { --grain: .6;
+      --haze: linear-gradient(to top, #0D1631 200px, #0B1124 calc(200px + 18vh), #0A0E1A calc(200px + 34vh), #090D16 calc(200px + 46vh), transparent calc(200px + 46vh)); }
+    .sky { --band: radial-gradient(ellipse 52% 3.5rem at 60% calc(100% - var(--hz-tail)), rgba(70, 104, 240, .5), rgba(56, 86, 224, .16) 45%, rgba(46, 74, 209, 0)), radial-gradient(ellipse 100vw calc(var(--hz-d) * 7.46px) at 50% calc(100% - var(--hz-tail) + var(--hz-d) * 6.46px), #3E65ED 100%, #3250DA calc(100% + 67% / var(--hz-d)), #243CB0 calc(100% + 187.6% / var(--hz-d)), #172978 calc(100% + 402% / var(--hz-d)), #0F1D4B calc(100% + 777.2% / var(--hz-d)), #0C1530 calc(100% + 1340% / var(--hz-d)), #0A0F1D calc(100% + 2010% / var(--hz-d)), #090D16 calc(100% + 2814% / var(--hz-d)));
+      --bloom: radial-gradient(ellipse 34% 50% at 60% 50%, rgba(138, 192, 255, .55), rgba(64, 118, 245, .42) 20%, rgba(46, 74, 209, .24) 55%, rgba(46, 74, 209, 0)); }
+    @supports (background: linear-gradient(in oklch, red, blue)) {
+      html.dark { --haze: linear-gradient(to top in oklch, oklch(.21 .055 268) 200px, oklch(.16 .02 265.6) calc(200px + 46vh), transparent calc(200px + 46vh)); }
+      .sky { --band: radial-gradient(ellipse 52% 3.5rem at 60% calc(100% - var(--hz-tail)) in oklch, oklch(.56 .2 266 / .5), oklch(.52 .205 267 / .16) 45%, oklch(.48 .209 268 / 0)), radial-gradient(ellipse 100vw calc(var(--hz-d) * 7.46px) at 50% calc(100% - var(--hz-tail) + var(--hz-d) * 6.46px) in oklch, oklch(0.56 0.21 267) 100%, oklch(0.5 0.213 268) calc(100% + 67% / var(--hz-d)), oklch(0.42 0.185 268) calc(100% + 187.6% / var(--hz-d)), oklch(0.325 0.135 267.8) calc(100% + 402% / var(--hz-d)), oklch(0.25 0.088 267.4) calc(100% + 777.2% / var(--hz-d)), oklch(0.205 0.055 267) calc(100% + 1340% / var(--hz-d)), oklch(0.172 0.03 266) calc(100% + 2010% / var(--hz-d)), oklch(0.16 0.02 265.6) calc(100% + 2814% / var(--hz-d)));
+        --bloom: radial-gradient(ellipse 34% 50% at 60% 50% in oklch, oklch(.8 .12 256 / .58), oklch(.6 .2 264 / .44) 20%, oklch(.48 .209 268 / .26) 55%, oklch(.48 .209 268 / 0)); }
+    }
+  }
+  @media screen and (min-resolution: 1.5dppx) { html.dark { --grain: .75; } } /* the finer the pixels, the more of the grain the eye evens out */
+  @media screen and (min-resolution: 2.5dppx) { html.dark { --grain: .95; } }
+  @media (min-width: 1024px) { #sky { left: 18rem; } }
+  @media screen and (min-width: 1024px) { @supports (overflow: clip) { /* the section nav runs the whole width here: against the grain its own width would show as a patch */
+    html.dark .secnav::before { content: ''; position: absolute; z-index: -1; inset: 0 -100vw -1px; background: rgb(var(--bar-rgb)); border-bottom: 1px solid var(--line); } } }
   html { -webkit-text-size-adjust: 100%; }
   html.is-app { --sat: env(safe-area-inset-top, 0px); }
   html.is-app.is-ios { --sat: max(env(safe-area-inset-top, 0px), 24px); } /* iPadOS may report an inset of 0 under its 24 px status bar */
@@ -584,7 +631,7 @@
 
   /* ---------- Chip tabs (the big view's and the question types'): 44 px tap targets on phones, the chip drawn inside ---------- */
   .chiptab { position: relative; isolation: isolate; flex: none; display: inline-flex; align-items: center; gap: .4rem; min-height: 2.25rem; max-width: 15rem; padding: 0 .8rem 0 .4rem;
-    font-size: 13px; font-weight: 500; line-height: 1.2; color: var(--fg); white-space: nowrap; border-radius: 99px; transition: color .3s var(--ease); }
+    font-size: 13px; font-weight: 500; line-height: 1.2; color: var(--btn2-fg); white-space: nowrap; border-radius: 99px; transition: color .3s var(--ease); }
   .chiptab::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 99px; border: 1px solid var(--line); background: var(--btn2-bg); transition: background-color .3s var(--ease), border-color .3s var(--ease); }
   .chiptab:hover { color: var(--fg-strong); }
   .chiptab[aria-selected="true"] { color: var(--ac); } /* the open tab: the module's accent (chip tabs are only on module pages) */
@@ -683,7 +730,7 @@
   }
   /* Print: dark ink on white, in either theme; no shadows, no nav, the whole intro */
   @media print {
-    #sidebar, #topbar, #scrim, .no-print, .ov-zoom, .ov-top, .mmore, .sb-edge, .sb-cap, #mod-glow { display: none !important; }
+    #sidebar, #topbar, #scrim, .no-print, .ov-zoom, .ov-top, .mmore, .sb-edge, .sb-cap, #mod-glow, #sky, .sky, .hz { display: none !important; }
     html { --page: #FFFFFF; } /* no tint on paper; the accents print in their light ink */
     .lg\:pl-72 { padding-left: 0 !important; }
     :root, html.dark { color-scheme: light; --bg: #FFFFFF; --fg: #3F3F46; --fg-strong: #18181B; --fg-faint: #52525B; --line: rgba(0, 0, 0, .14); --line-strong: rgba(0, 0, 0, .24);
@@ -705,6 +752,7 @@
 <body class="min-h-screen font-sans antialiased">
 <div class="sb-edge" aria-hidden="true"></div>
 <div class="sb-cap" aria-hidden="true"></div>
+<div id="sky" aria-hidden="true"></div>
 
 <!-- Phone top bar -->
 <header id="topbar" class="lg:hidden sticky top-0 z-30 flex items-center gap-3 px-3 h-14 border-b glass-bar">
@@ -11718,11 +11766,15 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawe
 window.matchMedia('(min-width: 1024px)').addEventListener('change', (e) => { if (e.matches) closeDrawer(false); });
 
 /* ---------- Pages ---------- */
+const ARC = 'M0 100Q500-100 1000 100', ARC_SVG = '<svg viewBox="0 0 1000 100" preserveAspectRatio="none"';
+const SKY = '<span class="sky" aria-hidden="true">' + ARC_SVG + '><path d="' + ARC + 'V1000H0z"/></svg></span>' +
+  ARC_SVG + ' class="hz" aria-hidden="true"><defs><linearGradient id="hz-ink"><stop offset="0" stop-color="#7EB7FF" stop-opacity=".35"/><stop offset=".6" stop-color="#D5EAFF"/><stop offset="1" stop-color="#7EB7FF" stop-opacity=".35"/></linearGradient></defs>' +
+  '<path d="' + ARC + '" stroke-width="7" opacity=".14"/><path d="' + ARC + '" stroke-width="3.5" opacity=".28"/><path d="' + ARC + '" stroke-width="1.5"/></svg>';
 function pageHead(kicker, title, lede, right = '') {
-  return '<header class="fade-in"><div class="flex flex-wrap items-start justify-between gap-3"><div class="min-w-0">' +
+  return '<header class="hd">' + SKY + '<div class="fade-in"><div class="flex flex-wrap items-start justify-between gap-3"><div class="min-w-0">' +
     '<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-ink">' + kicker + '</p>' +
     '<h1 class="mt-1.5 text-[1.75rem] sm:text-4xl font-semibold tracking-[-0.03em] leading-tight">' + title + '</h1></div>' + right + '</div>' +
-    (lede ? '<p class="mt-2 text-[15px] sm:text-base text-zinc-600 dark:text-zinc-400 max-w-2xl leading-relaxed">' + lede + '</p>' : '') + '</header>';
+    (lede ? '<p class="mt-2 text-[15px] sm:text-base text-zinc-600 dark:text-zinc-300 max-w-2xl leading-relaxed">' + lede + '</p>' : '') + '</div></header>';
 }
 
 // The Overview: the study map (la-app-map: its nodes, search, zoom and pan), with the notation and the guide below it
@@ -11756,13 +11808,13 @@ function doneBtn(m) {
 // A module's header. On phones its intro shows two lines, with a More button that opens it (hidden when two lines hold it all: fitIntro)
 function moduleHead(m) {
   const intro = C[m.id] && C[m.id].intro;
-  const kicker = 'Module ' + m.n + ' · ' + C.blocks[m.block].name + (m.anton ? ' · <span class="text-zinc-600 dark:text-zinc-400 font-normal">' + m.anton + '</span>' : '');
-  return '<header class="mhead fade-in"><div class="mhead-row"><div class="min-w-0">' +
+  const kicker = 'Module ' + m.n + ' · ' + C.blocks[m.block].name + (m.anton ? ' · <span class="text-zinc-600 dark:text-zinc-300 font-normal">' + m.anton + '</span>' : '');
+  return '<header class="hd mhead">' + SKY + '<div class="fade-in"><div class="mhead-row"><div class="min-w-0">' +
       '<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-ink">' + kicker + '</p>' +
       '<h1 class="mt-1 text-[1.5rem] sm:text-[2rem] font-semibold tracking-[-0.03em] leading-tight">' + m.title + '</h1></div>' + doneBtn(m) + '</div>' +
-    (intro ? '<div class="mintro-wrap"><p id="' + m.id + '-intro" class="mintro text-[15px] sm:text-base text-zinc-600 dark:text-zinc-400 max-w-3xl leading-relaxed">' + intro + '</p>' +
+    (intro ? '<div class="mintro-wrap"><p id="' + m.id + '-intro" class="mintro text-[15px] sm:text-base text-zinc-600 dark:text-zinc-300 max-w-3xl leading-relaxed">' + intro + '</p>' +
       '<button type="button" class="mmore" data-action="intro-more" aria-expanded="false" aria-controls="' + m.id + '-intro"><span>More</span><span class="chev">' + svg('<path d="M6 9l6 6 6-6"/>', 'w-3.5 h-3.5') + '</span></button></div>' : '') +
-    '</header>';
+    '</div></header>';
 }
 function fitIntro(root) { // More shows only where the two lines cut the intro short
   const wrap = root.querySelector('.mintro-wrap'); if (!wrap) return;
@@ -12334,7 +12386,7 @@ function initModule(main) {
   };
 }
 
-LA.UI = { card, group, plural, pageHead, btnPrimary, btnGlass, svg, IC, fold, typeset, typesetSteps: (el) => typesetPage(el, window.innerHeight), flush: typesetAll, esc, store, save, render, cardGrid, cardBtn, typeView, selectType, fitCards,
+LA.UI = { card, group, plural, pageHead, SKY, btnPrimary, btnGlass, svg, IC, fold, typeset, typesetSteps: (el) => typesetPage(el, window.innerHeight), flush: typesetAll, esc, store, save, render, cardGrid, cardBtn, typeView, selectType, fitCards,
   big: { open: bigOpen, close: bigClose, show: bigSwitch, state: () => ({ sec: big.sec ? big.sec.id : null, i: big.i }) }, track };
 
 /* ---------- Practice problems ---------- */
@@ -12458,8 +12510,11 @@ document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-action]'); if (!el) return;
   const a = el.getAttribute('data-action'), mid = el.getAttribute('data-mod');
   if (a === 'theme') {
-    const dark = !document.documentElement.classList.contains('dark');
+    const dark = !document.documentElement.classList.contains('dark'), hd = $('#main .hd'), low = () => (hd ? hd.getBoundingClientRect().bottom : 0), was = low();
+    noAnchor(0);
     document.documentElement.classList.toggle('dark', dark);
+    // dark mode's heading is taller (the sky's room): once it is off the screen, what is being read stays where it is
+    if (was <= Math.max(0, $('#topbar').getBoundingClientRect().bottom) && low() !== was) { window.scrollBy({ top: low() - was, behavior: 'instant' }); track.jumped(window.scrollY); }
     store.theme = dark ? 'dark' : 'light'; save(); renderSidebar();
     const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute('content', dark ? '#090D16' : '#FAFAFA');
     document.querySelectorAll('.sb-edge, .sb-cap').forEach((e) => e.replaceWith(e.cloneNode())); // iPadOS reads the strip's colour again only from a new element
@@ -13261,7 +13316,7 @@ function hubHTML() {
     (s.qs ? '' : U.svg(U.IC.lock, 'w-3.5 h-3.5 shrink-0 text-accent-ink')) + '</a>';
   const past = '<div id="qz-past-fold"' + (st.pastOpen ? '' : ' hidden') + '>' + Q.pastYears().map((y) => '<p class="past-yr">' + esc(y) + '</p><div class="glass past-list">' + Q.pastOf(y).map(pastRow).join('') + '</div>').join('') + '</div>' +
     '<button type="button" data-qz="pastfold" aria-expanded="' + st.pastOpen + '" aria-controls="qz-past-fold" class="' + small + ' past-fold-btn' + (st.pastOpen ? ' mt-3' : '') + '">' + U.svg(U.IC.chev, 'w-4 h-4') +
-      '<span data-lbl>' + (st.pastOpen ? 'Show less' : 'Show more') + '</span><span class="text-zinc-600 dark:text-zinc-400">· ' + (Q.past.length + (Q.past.length === 1 ? ' quiz' : ' quizzes')) + '</span></button>';
+      '<span data-lbl>' + (st.pastOpen ? 'Show less' : 'Show more') + '</span><span class="text-zinc-600 dark:text-zinc-300">· ' + (Q.past.length + (Q.past.length === 1 ? ' quiz' : ' quizzes')) + '</span></button>';
   return U.pageHead('Practice', 'Quizzes', 'The real in-class quizzes with worked answers and their follow-ups, and new quizzes in the same style. Practise with the steps open, or take one as a test: type each answer and get it marked.') +
     U.group('qz-sheets', 'list', 'In-class quizzes', '<div class="sec-list">' + list + '</div><p class="mt-2.5 mb-0 text-sm text-zinc-600 dark:text-zinc-400">Each one is added here, retyped with worked answers, after it is handed out.</p>') +
     (Q.past.length ? U.group('qz-past', 'list', 'Earlier years’ quizzes', past + '<p class="mt-2.5 mb-0 text-sm text-zinc-600 dark:text-zinc-400">The ' + Q.pastYears().slice().reverse().join(' and ') + ' quizzes on <span class="whitespace-nowrap">' + Q.pastSpan() + '</span>, the January classes included, retyped with worked answers. Each sheet opens with the site password.</p>') : '') +
@@ -13597,11 +13652,11 @@ const ZOOM = '<div class="ov-zoom no-print" role="group" aria-label="Map view">'
   '<button type="button" class="ov-zbtn" data-zoom="fit" aria-label="Fit map to view" title="Fit map to view">' + U.svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', 'w-4 h-4') + '</button></div>';
 
 function html(after) {
-  return '<header class="ov-head fade-in flex flex-wrap items-end justify-between gap-x-8 gap-y-2">' +
+  return '<header class="hd ov-head">' + U.SKY + '<div class="fade-in flex flex-wrap items-end justify-between gap-x-8 gap-y-2">' +
       '<div class="min-w-0"><p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-ink">CLA1 · Calculus &amp; Linear Algebra 1 — the Linear Algebra half</p>' +
       '<h1 class="mt-1.5 text-[1.6rem] sm:text-[1.75rem] font-semibold tracking-[-0.03em] leading-tight">Linear Algebra study app</h1></div>' +
-      '<p class="m-0 grow basis-80 max-w-[30rem] text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-400">Rules, the standard question types with their methods and tricks, full worked examples, and endless practice with exact answers that work out by hand. Built for paper exams: exact fractions and roots, no decimals.</p>' +
-    '</header>' +
+      '<p class="m-0 grow basis-80 max-w-[30rem] text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-300">Rules, the standard question types with their methods and tricks, full worked examples, and endless practice with exact answers that work out by hand. Built for paper exams: exact fractions and roots, no decimals.</p>' +
+    '</div></header>' +
     '<section class="ov-canvas" id="ov-canvas" aria-label="Study map: the modules in syllabus order, the labs, the practice and the exams">' + searchHTML() + worldHTML(MAP.layout()) + ZOOM + '</section>' +
     '<div class="ov-after">' + after + '</div>';
 }
@@ -13803,7 +13858,7 @@ function init(root) {
   on.forEach(([el, ev, fn, opt]) => el.addEventListener(ev, fn, opt));
   wideMQ.addEventListener('change', onMQ);
   sizeCanvas(); fit(false);
-  ro.observe(cv); if (head) roHead.observe(head);
+  ro.observe(cv); if (head) roHead.observe(head, { box: 'border-box' }); // its padding too: dark mode's sky needs room
   return () => {
     on.forEach(([el, ev, fn, opt]) => el.removeEventListener(ev, fn, opt));
     wideMQ.removeEventListener('change', onMQ); ro.disconnect(); roHead.disconnect();

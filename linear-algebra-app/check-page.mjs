@@ -1078,8 +1078,8 @@ try {
     const BV = () => {
       const root = document.documentElement, open = [...document.querySelectorAll('#main section.is-big')], ae = document.activeElement;
       const name = (e) => (e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + [...e.classList].slice(0, 1).join('.'));
-      const fixed = [...document.querySelectorAll('body *')].filter((e) => { const cs = getComputedStyle(e), r = e.getBoundingClientRect();
-        return cs.position === 'fixed' && cs.display !== 'none' && cs.visibility === 'visible' && +cs.opacity > 0 && r.width > 0 && r.height > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; }).map(name);
+      const fixed = [...document.querySelectorAll('body *')].filter((e) => { const cs = getComputedStyle(e), r = e.getBoundingClientRect(); // a layer behind the page (z-index under 0: the sky's haze and grain) isn't over it
+        return cs.position === 'fixed' && !(+cs.zIndex < 0) && cs.display !== 'none' && cs.visibility === 'visible' && +cs.opacity > 0 && r.width > 0 && r.height > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; }).map(name);
       const s = { n: open.length, fixed, overlay: !!document.querySelector('#la-reader, .reader-box, .reader-scrim') || root.classList.contains('reader-open'),
         lock: [root, document.body].some((e) => getComputedStyle(e).overflowY === 'hidden'), inert: [...document.querySelectorAll('[inert]')].filter((e) => !e.closest('.cg-ghosts')).map(name),
         drawer: !document.getElementById('sidebar').classList.contains('-translate-x-full') && innerWidth < 1024, hash: location.hash, hist: history.length, esc: window.__esc || 0,
@@ -1817,13 +1817,13 @@ try {
     }
   }
 
-  console.log('One colour on every page: ultramarine in light mode, aqua in dark (the number badges, the open tabs, the section icons, links, the focus ring), the page\'s colour and a glow behind the title; the dark bars in the page\'s colour; aqua never the ink of light mode; AA contrast in light and dark; a change of page keeps the colours; print without tint or glow');
+  console.log('One colour on every page: ultramarine in light mode, a light blue in dark (the number badges, the open tabs, the section icons, links, the focus ring), the page\'s colour and light mode\'s faint glow behind the title; the dark bars in the page\'s colour; dark mode\'s blue never the ink of light mode; AA contrast in light and dark; a change of page keeps the colours; print without tint or glow');
   {
     const MODIDS = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9'];
     const ROUTES18 = ['#/', ...MODIDS.map((m) => '#/' + m), '#/quizzes', '#/exam', '#/lab/det', '#/lab/transform', '#/nope'];
-    const WANT = { light: { ac: [46, 74, 209, 1], page: [248, 249, 253, 1], glow: [46, 74, 209] }, dark: { ac: [140, 234, 239, 1], page: [9, 13, 22, 1], glow: [46, 74, 209] } };
-    // the old accent (indigo, until 22 Dec 2026) is gone from the page: its classes and its values
-    { const old = /indigo|violet|#(4F46E5|4338CA|818CF8|A5B4FC|6366F1|3730A3)|79, ?70, ?229|129, ?140, ?248|67 56 202|165 180 252|99 102 241/i.exec(readFileSync(join(ROOT, 'index.html'), 'utf8')); if (old) bad('the old accent is still in the page: ' + old[0]); }
+    const WANT = { light: { ac: [46, 74, 209, 1], page: [248, 249, 253, 1], glow: [46, 74, 209] }, dark: { ac: [126, 183, 255, 1], page: [9, 13, 22, 1], glow: [46, 74, 209] } };
+    // the old accents (indigo, until 22 Dec 2026, and aqua, that morning) are gone from the page: its classes and its values
+    { const old = /indigo|violet|aqua|8CEAEF|140, ?234, ?239|140 234 239|#(4F46E5|4338CA|818CF8|A5B4FC|6366F1|3730A3)|79, ?70, ?229|129, ?140, ?248|67 56 202|165 180 252|99 102 241/i.exec(readFileSync(join(ROOT, 'index.html'), 'utf8')); if (old) bad('the old accent is still in the page: ' + old[0]); }
     // What a page shows, read in it: the colours of the accent's places, the page, the glow and the bars, and the contrast of every pairing
     // against the backgrounds as they are drawn (the chip tab's pill, a ::before, included; the heading's texts over the glow at its strongest)
     const COLOURS = () => {
@@ -1856,10 +1856,10 @@ try {
       const card = [...document.querySelectorAll('#main .glass')].find((e) => e.getClientRects().length); if (card) r.places.card = { bg: col(card, 'backgroundColor') };
       const sn = q('.secnav'); if (sn) r.places.secnav = { bg: col(sn, 'backgroundColor') };
       r.sidebar = col(q('#sidebar'), 'backgroundColor');
-      // aqua can't be read on white: in light mode no text, icon or edge that shows is aqua (a soft fill may be)
-      const isAqua = (c) => !!c && c[3] > 0 && Math.abs(c[0] - 140) + Math.abs(c[1] - 234) + Math.abs(c[2] - 239) < 12;
-      r.aqua = document.documentElement.classList.contains('dark') ? [] : [...document.querySelectorAll('body *')].filter((e) => { if (!e.getClientRects().length) return false; const cs = getComputedStyle(e);
-        return isAqua(parse(cs.color)) || (parseFloat(cs.borderTopWidth) > 0 && isAqua(parse(cs.borderTopColor))) || (cs.outlineStyle !== 'none' && isAqua(parse(cs.outlineColor))); }).map((e) => e.tagName + '.' + String(e.className.baseVal ?? e.className).slice(0, 40));
+      // dark mode's blue can't be read on white: in light mode no text, icon or edge that shows is in it (a soft fill may be)
+      const isPale = (c) => !!c && c[3] > 0 && Math.abs(c[0] - 126) + Math.abs(c[1] - 183) + Math.abs(c[2] - 255) < 12;
+      r.pale = document.documentElement.classList.contains('dark') ? [] : [...document.querySelectorAll('body *')].filter((e) => { if (!e.getClientRects().length) return false; const cs = getComputedStyle(e);
+        return isPale(parse(cs.color)) || (parseFloat(cs.borderTopWidth) > 0 && isPale(parse(cs.borderTopColor))) || (cs.outlineStyle !== 'none' && isPale(parse(cs.outlineColor))); }).map((e) => e.tagName + '.' + String(e.className.baseVal ?? e.className).slice(0, 40));
       { const b = q('#main button, #main a') || q('#sidebar a'), o = document.activeElement; b.focus({ focusVisible: true, preventScroll: true }); r.ring = parse(getComputedStyle(b).outlineColor); if (o && o.focus) o.focus({ preventScroll: true }); else b.blur(); }
       const tb = q('#topbar'); if (tb && tb.getClientRects().length) r.places.topbar = { bg: col(tb, 'backgroundColor') };
       // the glow: from the top of the page to before the section nav (the first thing after the title), behind the title
@@ -1895,7 +1895,7 @@ try {
         seen.add(key(c.ac) + ' ' + key(c.page) + ' ' + key(c.glow));
         if (!same(c.ac, want.ac)) bad(t + ': the accent should be ' + key(want.ac) + ', not ' + key(c.ac));
         if (!same(c.page, want.page)) bad(t + ': the page should be ' + key(want.page) + ', not ' + key(c.page));
-        if (!c.glow || !same(c.glow.slice(0, 3), want.glow) || c.glow[3] < 0.05 || c.glow[3] > 0.2) bad(t + ': the glow should be a faint wash of ultramarine, it is ' + key(c.glow));
+        if (!dark && (!c.glow || !same(c.glow.slice(0, 3), want.glow) || c.glow[3] < 0.05 || c.glow[3] > 0.2)) bad(t + ': the glow should be a faint wash of ultramarine, it is ' + key(c.glow));
         // the accent on the section icons, and on a module page the number badges and the open tabs (and their number)
         const places = (c.places.icon ? ['icon'] : []).concat(isMod ? ['big view tab'] : [], c.hasCore ? ['.core-n'] : [], c.hasTypes ? ['.num-chip', 'question type tab'] : []);
         if (isMod && !c.places.icon) bad(t + ': no section icon to check');
@@ -1909,14 +1909,15 @@ try {
         // light: a faint tint, not a coloured page. Dark: the page is the background itself, and every bar takes the same colour
         const d = dist(c.page, c.bg);
         if (dark ? d !== 0 || !same(c.bar, c.page) || !same(c.sidebar, c.page) : !(d >= 2 && d <= 12)) bad(t + ': the page is ' + key(c.page) + ', the background ' + key(c.bg) + ', the bars ' + key(c.bar) + ', the sidebar ' + key(c.sidebar));
-        if (c.aqua.length) bad(t + ': aqua is a text, an icon, an edge or an outline in light mode: ' + c.aqua.slice(0, 3).join(', '));
+        if (c.pale.length) bad(t + ': dark mode\'s blue is a text, an icon, an edge or an outline in light mode: ' + c.pale.slice(0, 3).join(', '));
         if (!same(c.ring, want.ac)) bad(t + ': the focus ring should be in the accent, it is ' + key(c.ring));
         if (c.places.card && !same(c.places.card.bg, c.card)) bad(t + ': a card should stay ' + key(c.card) + ', it is ' + key(c.places.card.bg));
         if (c.places.secnav && !same(c.places.secnav.bg, c.bar)) bad(t + ': the section nav should stay in the bars\' colour ' + key(c.bar) + ', it is ' + key(c.places.secnav.bg));
         if (c.places.topbar && !same(c.places.topbar.bg.slice(0, 3).concat(1), c.bar)) bad(t + ': the title bar should stay in the bars\' colour, it is ' + key(c.places.topbar.bg));
         if (c.places.link && !same(c.places.link.color, c.accentInk)) bad(t + ': links should be in the accent ' + key(c.accentInk) + ', not ' + key(c.places.link.color));
         if (!same(c.accentInk, want.ac)) bad(t + ': the accent\'s ink should be ' + key(want.ac) + ', not ' + key(c.accentInk));
-        // the glow behind the title; on a module page gone before the section nav and the first card; the heading reads over it
+        // light mode's glow behind the title; on a module page gone before the section nav and the first card; the heading reads over it (dark mode's band: the sky, below)
+        if (dark) continue;
         const g = c.glowBox;
         if (g.h1Top != null && !(g.h1Top < g.bottom && g.top <= g.h1Top)) bad(t + ': the glow should sit behind the title ' + JSON.stringify(g));
         if (isMod && (g.bottom > g.navTop || g.bottom > g.firstCard)) bad(t + ': the glow should end before the section nav and the first card ' + JSON.stringify(g));
@@ -1924,7 +1925,7 @@ try {
       }
       if (seen.size !== 1) bad(tag + ': every page should have the same colours, found ' + [...seen].join(' | '));
       // the title bar (phones) looks the same with the glow and the tint under it
-      if (w < 1024) {
+      if (w < 1024 && !dark) {
         await page.goto(BASE + '#/m5'); await settle(page);
         await page.evaluate(() => window.scrollTo(0, 60)); await page.waitForTimeout(400);
         const clip = await page.evaluate(() => { const b = document.querySelector('#topbar').getBoundingClientRect(); return { x: 0, y: 0, width: Math.round(b.width), height: Math.round(b.bottom) }; });
@@ -1984,6 +1985,170 @@ try {
       await page.emulateMedia({ media: 'print' });
       const pr = await page.evaluate(() => ({ page: getComputedStyle(document.body).backgroundColor, glow: getComputedStyle(document.getElementById('mod-glow')).display, ac: getComputedStyle(document.querySelector('#main .core-n')).color }));
       if (pr.page !== 'rgb(255, 255, 255)' || pr.glow !== 'none' || pr.ac !== 'rgb(46, 74, 209)') bad('print' + (dark ? ' (dark)' : '') + ': no tint, no glow and the light ink, not ' + JSON.stringify(pr));
+      await ctx.close();
+    }
+  }
+
+  console.log('The sky (dark mode): a glow band with a sharp horizon under every title, the haze along the bottom edge and the grain over the page: text on them at 4.5:1 against its real pixels, none on the cards, the bars or the map, still while the page scrolls or fades; none in light mode (nor its room) or in print; a theme switch keeps the reading place');
+  {
+    const SKIES = ['#/', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/quizzes', '#/quizzes/17', '#/exam', '#/lab/det', '#/lab/transform', '#/lab/rref', '#/nope'];
+    const go = async (page, route) => { await page.evaluate((r) => { location.hash = r; window.scrollTo(0, 0); }, route); await settle(page); };
+    // Where the band is. The horizon's top (.hz's own top edge: the arc touches it in the middle) sits below the last line of the heading, and the
+    // band ends before what follows the heading (a module's section nav, the Overview's search or canvas) and before the first card
+    const GEO = () => {
+      const hd = document.querySelector('#main .hd'), sky = hd && hd.querySelector('.sky'), hz = hd && hd.querySelector('.hz'); if (!sky || !hz) return { missing: true };
+      const Y = (v) => Math.round((v + scrollY) * 10) / 10, area = { left: Math.max(0, document.querySelector('#sidebar').getBoundingClientRect().right), right: innerWidth }, s = sky.getBoundingClientRect(), h = hz.getBoundingClientRect();
+      let text = 0; const cut = (el) => { let m = 1e9; for (let e = el; e && e !== hd; e = e.parentElement) if (getComputedStyle(e).overflowY !== 'visible') m = Math.min(m, e.getBoundingClientRect().bottom); return m; };
+      const walk = document.createTreeWalker(hd, NodeFilter.SHOW_TEXT);
+      for (let t = walk.nextNode(); t; t = walk.nextNode()) { if (!t.nodeValue.trim() || !t.parentElement.getClientRects().length) continue; const g = document.createRange(); g.selectNodeContents(t); const c = cut(t.parentElement); for (const b of g.getClientRects()) if (b.top + b.height / 2 < c) text = Math.max(text, Math.min(b.bottom, c)); }
+      for (const b of hd.querySelectorAll('button')) if (b.getClientRects().length) { const n = b.querySelector('span') || b; text = Math.max(text, n.getBoundingClientRect().bottom); }
+      const next = hd.nextElementSibling, card = [...document.querySelectorAll('#main .glass, #main .ccard, #main .ov-canvas')].find((e) => e.getClientRects().length);
+      return { text: Y(text), horizon: Y(h.top), low: Y(h.bottom), end: Y(s.bottom), next: Y(next.getBoundingClientRect().top), nextIs: next.id || next.className, card: card ? Y(card.getBoundingClientRect().top) : null,
+        left: s.left - area.left, right: area.right - s.right, hzLeft: h.left - area.left, hzRight: area.right - h.right, sideways: document.documentElement.scrollWidth - innerWidth, hd: Math.round(hd.getBoundingClientRect().height * 10) / 10 };
+    };
+    const place = (tag, g) => {
+      if (g.missing) { bad(tag + ': no band behind the title'); return; }
+      // the band has its own room (22 Dec 2026, at the user's request): at least 28 px from the heading's last line down to the horizon, and 22 px from its ends to what follows
+      if (g.horizon < g.text + 28 || g.next < g.low + 22) bad(tag + ': the band needs its room: the horizon at least 28 px below the heading\'s last line, and 22 px of dark before what follows ' + JSON.stringify(g));
+      if (g.end > g.next + 0.5 || (g.card != null && g.end > g.card + 0.5)) bad(tag + ': the band should end before what follows the heading (' + g.nextIs + ') and the first card ' + JSON.stringify(g));
+      if (g.left > 0.5 || g.right > 0.5 || g.hzLeft > 0.5 || g.hzRight > 0.5) bad(tag + ': the band and the horizon should run past both edges ' + JSON.stringify(g));
+      if (g.sideways > 0) bad(tag + ': the page scrolls sideways by ' + g.sideways + ' px');
+    };
+    await Promise.all([[360, 760], [390, 844], [820, 1180], [1024, 768], [1280, 800], [1440, 900], [1920, 1080]].map(async ([w, h]) => {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark: true, mobile: w < 800, reduce: true }), gaps = [], room = [];
+      await page.goto(BASE + SKIES[0]); await settle(page); await page.evaluate(() => document.fonts.ready);
+      for (const route of SKIES) {
+        await go(page, route);
+        const tag = w + ' dark ' + route, g = await page.evaluate(GEO); place(tag, g);
+        if (!g.missing) { gaps.push(g.horizon - g.text); room.push(Math.min(g.next, g.card ?? 1e9) - g.end); }
+        // light mode has no sky and no room for one; it keeps its faint glow, which dark mode doesn't show
+        const light = await page.evaluate(() => { const c = document.documentElement.classList, pad = () => getComputedStyle(document.querySelector('#main .hd')).paddingBottom, glow = () => getComputedStyle(document.getElementById('mod-glow')).display, dark = { pad: pad(), glow: glow() }; c.remove('dark'); const l = { pad: pad(), glow: glow(), shown: [...document.querySelectorAll('.sky, .hz, #sky')].filter((e) => getComputedStyle(e).display !== 'none').length }; c.add('dark'); return { dark, light: l }; });
+        if (light.light.shown || light.light.pad !== '0px' || light.light.glow === 'none' || light.dark.glow !== 'none') bad(tag + ': light mode should have its faint glow, no sky and no room for one ' + JSON.stringify(light));
+        // the whole intro open (phones): the band goes down with it
+        if (w < 640 && (await page.evaluate(() => { const b = document.querySelector('#main .mmore button, #main button.mmore'); if (!b || !b.getClientRects().length) return false; b.click(); return true; }))) { await page.waitForTimeout(60); place(tag + ' with the whole intro', await page.evaluate(GEO)); }
+      }
+      console.log('  ' + w + ' px: the horizon runs ' + Math.min(...gaps).toFixed(0) + ' to ' + Math.max(...gaps).toFixed(0) + ' px below the heading\'s text, the band ends ' + Math.min(...room).toFixed(0) + ' to ' + Math.max(...room).toFixed(0) + ' px before what follows');
+      // the heading is taller in dark mode: a theme switch part way down keeps what is being read where it is, there and back
+      await go(page, '#/m5'); await page.evaluate(() => window.scrollTo(0, 1500)); await page.waitForTimeout(150);
+      const spot = await page.evaluate(() => { const el = [...document.querySelectorAll('#main [data-card], #main section')].find((e) => { const t = e.getBoundingClientRect().top; return t > 120 && t < innerHeight; }), top = () => Math.round(el.getBoundingClientRect().top * 10) / 10, press = () => document.querySelector('#sidebar [data-action="theme"]').click(), out = [top()]; press(); out.push(top()); press(); out.push(top()); return { out, dark: document.documentElement.classList.contains('dark') }; });
+      if (!spot.dark || spot.out.some((v) => Math.abs(v - spot.out[0]) > 1)) bad(w + ' dark: a theme switch should keep the reading place ' + JSON.stringify(spot));
+      if (w >= 768) { // the map's canvas takes the height the heading leaves, in both modes (900 px at most)
+        await go(page, '#/'); const fits = async () => page.evaluate(() => { const b = document.querySelector('.ov-canvas').getBoundingClientRect(), gap = Math.round(innerHeight - b.bottom); return Math.round(b.height) === 900 && gap > 20 ? 20 : gap; }), d = await fits();
+        await page.evaluate(() => document.querySelector('#sidebar [data-action="theme"]').click()); await page.waitForTimeout(250); const l = await fits();
+        if (Math.abs(d - 20) > 1 || Math.abs(l - 20) > 1) bad(w + ' #/: the map should end 20 px above the window\'s bottom in both modes (dark ' + d + ', light ' + l + ')');
+      }
+      for (const e of page.errors.splice(0)) bad(w + ' sky: ' + e);
+      await ctx.close();
+    }));
+
+    // The rest is read from the screen's own pixels. SEE: decode a screenshot in the page, and run fn(data, width, height, arg) on it
+    const see = (page, png, fn, arg) => page.evaluate(async ([png, fn, arg]) => {
+      const read = async (s) => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); return { d: g.getImageData(0, 0, i.width, i.height).data, w: i.width, h: i.height }; };
+      const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, lum = (r, g, b) => 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+      const im = []; for (const p of [].concat(png)) im.push(await read(p));
+      return (0, eval)('(' + fn + ')')(im, arg, lum);
+    }, [Array.isArray(png) ? png.map((p) => p.toString('base64')) : png.toString('base64'), String(fn), arg]);
+    const style = (page, css) => page.evaluate((css) => { let s = document.getElementById('check-css'); if (!s) { s = document.createElement('style'); s.id = 'check-css'; document.head.appendChild(s); } s.textContent = css; }, css);
+    const NOTEXT = '.pagewrap *, .pagewrap *::before, .pagewrap *::after { color: transparent !important; } .pagewrap svg:not(.hz):not(.sky svg) { visibility: hidden; }', NOSKY = '.sky, .hz, #sky { visibility: hidden !important; }';
+    await Promise.all([[1440, 900, 1, SKIES], [820, 1180, 2, ['#/', '#/m5', '#/quizzes']], [390, 844, 3, SKIES], [360, 760, 3, ['#/', '#/m1', '#/m9', '#/quizzes', '#/exam']]].map(async ([w, h, dsf, PAGES]) => {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark: true, mobile: w < 800, reduce: true, dsf }), t0 = w + ' dark at ' + dsf + '×';
+      await page.goto(BASE + SKIES[0]); await settle(page); await page.evaluate(() => document.fonts.ready);
+      // the grain is one tile drawn at the screen's own pixels; the two still layers lie behind everything and cover the screen beside the sidebar
+      const sky = await page.evaluate(() => { const e = document.getElementById('sky'), cs = getComputedStyle(e), b = e.getBoundingClientRect(), side = document.querySelector('#sidebar').getBoundingClientRect(); return { size: getComputedStyle(e, '::after').backgroundSize, pos: cs.position, z: cs.zIndex, pe: cs.pointerEvents, hidden: e.getAttribute('aria-hidden'), left: b.left, right: innerWidth - b.right, top: b.top, below: b.bottom - innerHeight, side: Math.max(0, side.right) }; });
+      if (Math.abs(parseFloat(sky.size) * dsf - 192) > 0.6) bad(t0 + ': the grain\'s tile should be 192 pixels of the screen, not ' + sky.size);
+      if (sky.pos !== 'fixed' || sky.z !== '-1' || sky.pe !== 'none' || sky.hidden !== 'true' || sky.left > sky.side || sky.right > 0 || sky.top > 0 || sky.below < 0) bad(t0 + ': the haze and the grain should lie fixed behind everything ' + JSON.stringify(sky));
+      // the sky alone: its brightest pixel is the worst any text on the page can meet, wherever the page is scrolled
+      await style(page, 'body > *:not(#sky) { visibility: hidden !important; } .sky, .hz { visibility: hidden !important; }'); await page.waitForTimeout(80);
+      const bare = await see(page, await page.screenshot(), (im, a, lum) => {
+        const { d, w, h } = im[0], x0 = Math.ceil(a.x * a.dsf) + 2; let best = -1, px = null; const row = (y0, y1) => { let s = [0, 0, 0], n = 0, q = 0, m = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < w; x++) { const i = (y * w + x) * 4, L = d[i] + d[i + 1] + d[i + 2]; s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; m += L; q += L * L; n++; } return { mean: s.map((v) => +(v / n).toFixed(1)), dev: +Math.sqrt(q / n - (m / n) ** 2).toFixed(1) }; };
+        for (let y = 0; y < h; y++) for (let x = x0; x < w; x++) { const i = (y * w + x) * 4, L = lum(d[i], d[i + 1], d[i + 2]); if (L > best) { best = L; px = [d[i], d[i + 1], d[i + 2]]; } }
+        return { best, px, top: row(0, Math.round(h * 0.2)), bottom: row(Math.round(h * 0.95), h) };
+      }, { x: sky.side, dsf });
+      await style(page, '');
+      if (!(bare.bottom.mean[2] >= bare.top.mean[2] + 10 && bare.bottom.mean[2] <= 70 && bare.bottom.mean[2] > 1.6 * bare.bottom.mean[0])) bad(t0 + ': the haze should be a faint ultramarine along the bottom edge ' + JSON.stringify(bare));
+      if (bare.top.dev < 4) bad(t0 + ': there is hardly any grain ' + JSON.stringify(bare.top));
+      let worst = null, low = 99, lowAt = '';
+      for (const route of PAGES) {
+        await go(page, route); const t = t0 + ' ' + route;
+        // every text on the page itself (no solid box behind it), outside the heading, against that brightest pixel
+        const texts = await page.evaluate(() => {
+          document.querySelectorAll('#main details').forEach((d) => { d.open = true; }); LA.UI.flush();
+          const parse = (s) => { const m = String(s).match(/[\d.]+/g).map(Number); return m.length < 4 ? m.concat(1) : m; }, out = new Map(), walk = document.createTreeWalker(document.querySelector('.pagewrap'), NodeFilter.SHOW_TEXT);
+          for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+            const el = t.parentElement; if (!t.nodeValue.trim() || !el.getClientRects().length || el.closest('.hd, .katex-mathml, .sr-only, .is-dim, button:disabled') || getComputedStyle(el).visibility === 'hidden') continue;
+            const layers = []; let solid = false; for (let e = el; e && e !== document.body; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c[3] >= 0.99) { solid = true; break; } if (c[3] > 0) layers.unshift(c); const b = getComputedStyle(e, '::before'); if (e.matches('.chiptab, .secnav a') && b.content !== 'none') { const q = parse(b.backgroundColor); if (q[3] >= 0.99) { solid = true; break; } if (q[3] > 0) layers.unshift(q); } }
+            if (solid) continue; const cs = getComputedStyle(el), k = cs.color + '|' + layers.join(';'); if (!out.has(k)) out.set(k, { t: t.nodeValue.trim().slice(0, 30), c: parse(cs.color), layers });
+          }
+          return [...out.values()];
+        });
+        const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, L = (c) => 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+        for (const x of texts) { let b = bare.px; for (const c of x.layers) b = [0, 1, 2].map((i) => c[i] * c[3] + b[i] * (1 - c[3])); const r = (L(x.c) + 0.05) / (L(b) + 0.05); if (!worst || r < worst.r) worst = { r, t: x.t, route }; if (r < 4.5) bad(t + ': "' + x.t + '" reads at ' + r.toFixed(2) + ':1 over the haze and the grain at their brightest'); }
+        // the heading, each line against the brightest pixel really behind it; and the band itself
+        const lines = await page.evaluate(() => {
+          const hd = document.querySelector('#main .hd'), out = [], walk = document.createTreeWalker(hd, NodeFilter.SHOW_TEXT);
+          for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+            const el = t.parentElement; if (!t.nodeValue.trim() || !el.getClientRects().length || el.closest('.sr-only')) continue; let cut = 1e9; for (let e = el; e && e !== hd; e = e.parentElement) if (getComputedStyle(e).overflowY !== 'visible') cut = Math.min(cut, e.getBoundingClientRect().bottom);
+            const g = document.createRange(); g.selectNodeContents(t); for (const b of g.getClientRects()) if (b.width > 2 && b.height > 4 && b.top + b.height / 2 < cut) out.push({ t: t.nodeValue.trim().slice(0, 30), c: getComputedStyle(el).color.match(/[\d.]+/g).map(Number), x: b.left, y: b.top, w: b.width, h: Math.min(b.bottom, cut) - b.top });
+          }
+          const z = hd.querySelector('.hz').getBoundingClientRect(), s = hd.querySelector('.sky').getBoundingClientRect(); return { out, z: { x: z.left, y: z.top, w: z.width, h: z.height }, s: { y: s.top, b: s.bottom } };
+        });
+        await style(page, NOTEXT); await page.waitForTimeout(40);
+        const band = await see(page, await page.screenshot({ clip: { x: 0, y: 0, width: w, height: Math.min(h, Math.ceil(lines.s.b) + 2) } }), (im, a, lum) => {
+          const { d, w, h } = im[0], k = a.dsf, box = (x, y, bw, bh) => { const X = Math.max(0, Math.floor(x * k)), Y = Math.max(0, Math.floor(y * k)), X1 = Math.min(w, Math.ceil((x + bw) * k)), Y1 = Math.min(h, Math.ceil((y + bh) * k)); let best = -1, px = null, s = [0, 0, 0], n = 0; for (let j = Y; j < Y1; j++) for (let i = X; i < X1; i++) { const o = (j * w + i) * 4, L = lum(d[o], d[o + 1], d[o + 2]); s[0] += d[o]; s[1] += d[o + 1]; s[2] += d[o + 2]; n++; if (L > best) { best = L; px = [d[o], d[o + 1], d[o + 2]]; } } return { best, px, mean: s.map((v) => Math.round(v / n)) }; };
+          const arc = (t) => a.z.y + a.z.h * (1 - 4 * t * (1 - t)), X = (t) => a.z.x + a.z.w * t; // the horizon's height at t (0 to 1) of its width
+          return { lines: a.out.map((l) => { const b = box(l.x, l.y, l.w, l.h); return { t: l.t, r: (lum(...l.c) + 0.05) / (b.best + 0.05), px: b.px }; }), glow: box(X(0.6) - 20, arc(0.6) - 7, 40, 3).mean, line: box(X(0.5) - 3, arc(0.5) - 1, 6, 3).best, under: box(X(0.5) - 60, a.s.b - 3, 120, 3).mean };
+        }, { ...lines, dsf });
+        await style(page, '');
+        for (const l of band.lines) { if (l.r < low) { low = l.r; lowAt = route + ' "' + l.t + '"'; } if (l.r < 4.5) bad(t + ': the heading\'s "' + l.t + '" reads at ' + l.r.toFixed(2) + ':1 over the band (' + l.px + ')'); }
+        if (!(band.glow[2] >= 150 && band.glow[2] > 1.7 * band.glow[0])) bad(t + ': the band should be a bright ultramarine just above the horizon, it is ' + band.glow);
+        if (band.line < 0.55) bad(t + ': the horizon should be a bright aqua line (its brightest pixel has a luminance of ' + band.line.toFixed(2) + ')');
+        if (Math.max(...band.under) > 60) bad(t + ': it should be dark under the horizon, it is ' + band.under);
+      }
+      console.log('  ' + t0 + ': the lowest contrast on the page itself ' + worst.r.toFixed(2) + ':1 ("' + worst.t + '", ' + worst.route + '), in the headings ' + low.toFixed(2) + ':1 (' + lowAt + ')');
+
+      // solid boxes: with the sky taken away, not a pixel changes inside a card, a bar, the sidebar or the map; around them it does
+      for (const [route, y] of [['#/', 0], ['#/m5', 60], ['#/m5', 900], ['#/quizzes', 300]]) {
+        await go(page, route); await page.evaluate((y) => window.scrollTo(0, y), y); await page.waitForTimeout(400);
+        const boxes = await page.evaluate(() => [...document.querySelectorAll('#topbar, .secnav, #sidebar, .ov-canvas, #main .glass, #main .ccard, #main a.node, #main .ov-node')].filter((e) => { const c = getComputedStyle(e).backgroundColor.match(/[\d.]+/g).map(Number); return e.getClientRects().length && (c.length < 4 || c[3] >= 0.99); }).map((e) => { const b = e.getBoundingClientRect(); return { n: e.id || String(e.className).slice(0, 24), x: b.left + 7, y: b.top + 7, r: b.right - 7, b: b.bottom - 7 }; }).filter((b) => b.r > b.x && b.b > b.y && b.b > 0 && b.y < innerHeight && b.r > 0 && b.x < innerWidth));
+        const on = await page.screenshot(); await style(page, NOSKY); await page.waitForTimeout(60); const off = await page.screenshot(); await style(page, '');
+        const r = await see(page, [on, off], (im, a) => {
+          const [p, q] = im, w = p.w, h = p.h, diff = (x, y) => { const i = (y * w + x) * 4; return Math.max(Math.abs(p.d[i] - q.d[i]), Math.abs(p.d[i + 1] - q.d[i + 1]), Math.abs(p.d[i + 2] - q.d[i + 2])); };
+          const hit = []; const cover = new Uint8Array(w * h);
+          for (const b of a.boxes) { let n = 0, m = 0; for (let y = Math.max(0, Math.ceil(b.y * a.dsf)); y < Math.min(h, b.b * a.dsf); y++) for (let x = Math.max(0, Math.ceil(b.x * a.dsf)); x < Math.min(w, b.r * a.dsf); x++) { cover[y * w + x] = 1; const e = diff(x, y); if (e > 1) { n++; m = Math.max(m, e); } } if (n) hit.push(b.n + ' ' + n + ' px, up to ' + m); }
+          let out = 0, ch = 0; for (let i = 0; i < w * h; i++) if (!cover[i]) { out++; const o = i * 4; if (p.d[o] !== q.d[o] || p.d[o + 1] !== q.d[o + 1] || p.d[o + 2] !== q.d[o + 2]) ch++; } return { hit, around: ch / out, n: a.boxes.length };
+        }, { boxes, dsf });
+        if (!r.n || r.hit.length) bad(t0 + ' ' + route + ' at ' + y + ': the sky shows through a solid box: ' + (r.hit.slice(0, 4).join('; ') || 'no boxes found'));
+        if (r.around < 0.3) bad(t0 + ' ' + route + ' at ' + y + ': the sky hardly shows around the boxes (' + Math.round(r.around * 100) + '% of the pixels)');
+      }
+
+      // the band scrolls away with the title; the haze and the grain stay where they are, pixel for pixel, while the page moves
+      await go(page, '#/m5'); await style(page, '.totop { display: none !important; } #main * { box-shadow: none !important; }'); // the cards' soft shadows reach into the margin
+     
+      const strip = async () => { const png = await page.screenshot(); return png; }, first = await page.evaluate(() => ({ band: document.querySelector('.sky').getBoundingClientRect().bottom, sky: document.getElementById('sky').getBoundingClientRect().top }));
+      await page.evaluate(() => window.scrollTo(0, 1400)); await page.waitForTimeout(400); const a = await strip(), moved = await page.evaluate(() => ({ band: document.querySelector('.sky').getBoundingClientRect().bottom, sky: document.getElementById('sky').getBoundingClientRect().top, x: innerWidth - Math.max(...[...document.querySelectorAll('#main section')].map((e) => e.getBoundingClientRect().right)) }));
+      if (Math.abs(first.band - moved.band - 1400) > 1 || moved.sky !== first.sky) bad(t0 + ': the band should scroll away with the title, the haze and the grain stay ' + JSON.stringify({ first, moved }));
+      await page.evaluate(() => window.scrollTo(0, 2100)); await page.waitForTimeout(400); const b = await strip();
+      if (moved.x > 6) { const d = await see(page, [a, b], (im, a) => { const [p, q] = im, w = p.w; let m = 0; for (let y = 0; y < p.h; y++) for (let x = Math.ceil(w - (a.x - 3) * a.dsf); x < w; x++) for (let k = 0; k < 3; k++) m = Math.max(m, Math.abs(p.d[(y * w + x) * 4 + k] - q.d[(y * w + x) * 4 + k])); return m; }, { x: moved.x, dsf }); if (d > 0) bad(t0 + ': the haze and the grain should not move with the page (' + d + '/255 apart beside the cards)'); }
+      else bad(t0 + ': no room beside the cards to look at the grain (' + moved.x + ' px)');
+      for (const e of page.errors.splice(0)) bad(t0 + ' sky: ' + e);
+      await ctx.close();
+    }));
+
+    // During a page's fade the haze and the grain stay still: half way through it, the screen beside the content is what it was before (4/255 of rounding, as two pictures are mixed)
+    for (const [w, h] of [[1440, 900], [390, 844]]) {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark: true, mobile: w < 800 });
+      await page.goto(BASE + '#/m5'); await settle(page); await page.waitForTimeout(400); const before = await page.screenshot();
+      const half = await page.evaluate(() => new Promise((res) => { location.hash = '#/m6'; const t0 = performance.now(), tick = () => { const an = document.getAnimations().filter((x) => /view-transition/.test((x.effect && x.effect.pseudoElement) || '')); if (an.length) { an.forEach((x) => { x.pause(); x.currentTime = 160; }); window.__held = an; requestAnimationFrame(() => requestAnimationFrame(() => res(an.length))); } else if (performance.now() - t0 > 4000) res(0); else requestAnimationFrame(tick); }; tick(); }));
+      if (!half) bad(w + ' dark: no page fade to stop half way');
+      else {
+        const mid = await page.screenshot(); await page.evaluate(() => { window.__held.forEach((x) => x.finish()); }); await settle(page);
+        const d = await see(page, [before, mid], (im) => { const [p, q] = im, w = p.w, x0 = w - 8; let m = 0; for (let y = Math.round(p.h * 0.45); y < p.h; y++) for (let x = x0; x < w; x++) for (let k = 0; k < 3; k++) m = Math.max(m, Math.abs(p.d[(y * w + x) * 4 + k] - q.d[(y * w + x) * 4 + k])); return m; });
+        if (d > 4) bad(w + ' dark: the haze and the grain move during a page\'s fade (' + d + '/255 apart half way)');
+      }
+      for (const e of page.errors.splice(0)) bad(w + ' sky, fade: ' + e);
+      await page.emulateMedia({ media: 'print' });
+      const pr = await page.evaluate(() => [...document.querySelectorAll('.sky, .hz, #sky, #mod-glow')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.id || e.className.baseVal || e.className));
+      if (pr.length) bad(w + ' dark: the sky should not print: ' + pr.join(', '));
       await ctx.close();
     }
   }
