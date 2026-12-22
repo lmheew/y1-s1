@@ -3001,6 +3001,23 @@ try {
       await ctx.close();
     }));
 
+    // The haze never hides the band. On a short screen (an iPhone in Safari with its bars showing, or a phone held sideways) the heading reaches down to where the haze is, the more so on the
+    // home screen once tests stand in its sky. It is a veil: no colour of it is opaque, and with it the band looks as without it (30 of 255 at most). It was opaque until 23 Dec 2026, and cut
+    // the glow straight across there; phones 844 px high never showed it
+    const TESTS = () => { try { localStorage.setItem('cla1-la-app', JSON.stringify({ quiz: { hist: Array.from({ length: 8 }, (_, i) => ({ id: 1000 + i, at: new Date(Date.now() - i * 864e5).toISOString(), tpl: 'like:11', seed: 7 + i, title: 'Like Quiz 11', got: 5 + (i % 4), total: 10 })), prefs: {} } })); } catch (e) { /* ignore */ } };
+    await Promise.all([[390, 664], [375, 553], [360, 640], [844, 390]].map(async ([w, h]) => {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark: true, mobile: true, reduce: true, initScript: TESTS }), t0 = w + '×' + h + ' dark'; let low = 0, most = 0;
+      await page.goto(BASE + '#/'); await settle(page); await page.evaluate(() => document.fonts.ready); if (!(await page.$('.hs-s'))) bad(t0 + ': no tests in the home screen\'s sky');
+      const haze = await page.evaluate(() => getComputedStyle(document.getElementById('sky'), '::before').backgroundImage), strong = [...haze.matchAll(/(rgba?|oklch|oklab|color)\(([^()]*)\)/g)].filter((m) => { const n = /[/,]\s*([\d.]+)\s*$/.exec(m[2]); return m[1] === 'rgb' || (m[1] !== 'rgba' && !m[2].includes('/')) || +n[1] > 0.3; });
+      if (!/gradient/.test(haze) || strong.length) bad(t0 + ': the haze should be a veil, never opaque: ' + haze.slice(0, 160));
+      for (const route of ['#/', '#/m1', '#/m5', '#/quizzes', '#/exam', '#/map']) {
+        await go(page, route); await page.evaluate(() => { const b = document.querySelector('#main .mmore button, #main button.mmore'); if (b && b.getClientRects().length) b.click(); }); await done(page); await page.evaluate(() => window.scrollTo(0, 0));
+        const tag = t0 + ' ' + route, g = await page.evaluate(GEO); place(tag, g); if (g.missing) continue; const clip = { x: 0, y: 0, width: w, height: Math.min(h, Math.ceil(g.end)) }, a = await page.screenshot({ clip }), off = await page.addStyleTag({ content: '#sky::before { display: none !important; }' }), b = await page.screenshot({ clip }); await off.evaluate((e) => e.remove());
+        const d = await see(page, [a, b], (im) => { let m = 0, at = 0; for (let i = 0; i < im[0].d.length; i++) { const v = Math.abs(im[0].d[i] - im[1].d[i]); if (v > m) { m = v; at = Math.floor(i / 4 / im[0].w); } } return { m, at }; }); low = Math.max(low, g.end / h); most = Math.max(most, d.m); if (d.m > 30) bad(tag + ': the haze hides the band (' + d.m + ' of 255 at ' + d.at + ' px; the band ends at ' + g.end + ')');
+      }
+      if (low < 0.6) bad(t0 + ': no heading reached the haze, so nothing was checked'); console.log('  ' + t0 + ': the headings reach ' + Math.round(low * 100) + '% down the screen, and the haze changes the band by at most ' + most + ' of 255');
+      for (const e of page.errors.splice(0)) bad(t0 + ' sky: ' + e); await ctx.close();
+    }));
     // During a page's fade the haze and the grain stay still: half way through it, the screen beside the content is what it was before (4/255 of rounding, as two pictures are mixed)
     for (const [w, h] of [[1440, 900], [390, 844]]) {
       const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark: true, mobile: w < 800 });
