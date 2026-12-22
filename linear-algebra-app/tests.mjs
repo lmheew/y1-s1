@@ -1455,12 +1455,12 @@ const YOMI = { 線形代数: 'せんけいだいすう', 行列: 'ぎょうれ�
   分解: 'ぶんかい', 応用: 'おうよう', 演習: 'えんしゅう', 平面: 'へいめん', 掃: 'は', 出: 'だ', 法: 'ほう', 小: 'しょう', 模擬試験: 'もぎしけん', 中間試験: 'ちゅうかんしけん', 期末試験: 'きまつしけん', 見: 'み',
   要点: 'ようてん', 近道: 'ちかみち', 検算: 'けんざん', 本質: 'ほんしつ', 定義: 'ていぎ', 公式: 'こうしき', 頻出問題: 'ひんしゅつもんだい', 例題: 'れいだい', 練習問題: 'れんしゅうもんだい', 記号: 'きごう', 用語: 'ようご', 使: 'つか', 方: 'かた',
   授業内: 'じゅぎょうない', 過去: 'かこ', 新規作成: 'しんきさくせい', 成績: 'せいせき', 類題: 'るいだい', 落: 'お', 穴: 'あな', 問題作成: 'もんだいさくせい', 過去問: 'かこもん', 一問一答: 'いちもんいっとう', 作用: 'さよう',
-  学習: 'がくしゅう', 次: 'つぎ', 出題傾向: 'しゅつだいけいこう', 積: 'せき', 仕組: 'しく', 続: 'つづ', 初: 'はじ', 仕上: 'しあ', 学習記録: 'がくしゅうきろく',
+  学習: 'がくしゅう', 次: 'つぎ', 出題傾向: 'しゅつだいけいこう', 積: 'せき', 仕組: 'しく', 続: 'つづ', 初: 'はじ', 仕上: 'しあ', 学習記録: 'がくしゅうきろく', 保存: 'ほぞん',
   計算結果: 'けいさんけっか', 図: 'ず', 見方: 'みかた', 入力: 'にゅうりょく', 手順: 'てじゅん', 結果: 'けっか' };
 test('Japanese names: every page and every section has one, and every kanji its reading', () => {
   const J = LA.JA, C = LA.CONTENT, keys = Object.keys(J.names);
   const pages = ['home', 'map', 'quizzes', 'exam', 'xmas', 'final', 'missing', ...C.modules.map((m) => m.id), ...C.labs.map((l) => 'lab-' + l.id)];
-  const drawn = new Set(Array.from(html.matchAll(/\b(?:card|group|tile)\('([\w-]+)'(?= ?[,+])/g), (m) => m[1]).flatMap((id) => (id === 'fu-' ? ['fu-A', 'fu-B'] : id === 'hm-last' ? ['hm-last', 'hm-first'] : id === 'hm-asked' ? ['hm-asked', 'hm-ready'] : [id])));
+  const drawn = new Set(['hm-off'].concat(Array.from(html.matchAll(/\b(?:card|group|tile)\('([\w-]+)'(?= ?[,+])/g), (m) => m[1]).flatMap((id) => (id === 'fu-' ? ['fu-A', 'fu-B'] : id === 'hm-last' ? ['hm-last', 'hm-first'] : id === 'hm-asked' ? ['hm-asked', 'hm-ready'] : [id]))));
   for (const id of ['core', 'types', 'practice', 'notation', 'qz-new', 'ex-setup', 'lab-rr', 'fu-B']) ok(drawn.has(id), 'the sections are read from the page: ' + id);
   for (const id of [...pages, ...drawn]) if (!['soon', 'qz-lock'].includes(id)) ok(J.name(id), id + ' has a Japanese name');
   for (const k of keys) {
