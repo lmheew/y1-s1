@@ -2068,6 +2068,86 @@ try {
     }
   }
 
+  console.log('Rows of tabs (a big view\'s, the question types\', the section nav): no tab is cut in half; a row fades out at an end with more beyond it and only there, the open tab stays whole between the fades, the last one too when > takes the reader there, and the scrollbar isn\'t faded');
+  {
+    // A row once it is still: how much is hidden at each end, the fades that follow (the custom properties and the widths they give), and where the open tab lies
+    const ROW = (sel) => new Promise((res) => { const r = document.querySelector(sel); let last = NaN, same = 0; const tick = () => { same = r.scrollLeft === last ? same + 1 : 0; last = r.scrollLeft; if (same < 6) { requestAnimationFrame(tick); return; }
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize), F = parseFloat(getComputedStyle(r).getPropertyValue('--fade')) * rem, v = (k) => parseFloat(r.style.getPropertyValue(k)) || 0, L = r.scrollLeft, M = r.scrollWidth - r.clientWidth - L, cut = (x) => (x > 1.5 ? Math.min(64, x) : 0);
+      const t = r.querySelector('[aria-selected="true"], [aria-current="true"]'), a = t && t.getBoundingClientRect(), b = r.getBoundingClientRect(), fl = Math.min(F, v('--sl')), fr = Math.min(F, v('--sr'));
+      res({ L: Math.round(L), M: Math.round(M), fade: F, fl, fr, ok: Math.abs(v('--sl') - cut(L)) <= 1 && Math.abs(v('--sr') - cut(M)) <= 1, tab: t ? t.textContent.trim().slice(0, 24) : '', whole: !!t && a.left - b.left >= fl - 0.6 && b.right - a.right >= fr - 0.6, gap: t ? [Math.round(a.left - b.left), Math.round(b.right - a.right)] : [], mask: /gradient/.test(getComputedStyle(r).webkitMaskImage || getComputedStyle(r).maskImage) }); }; tick(); });
+    const see = async (page, tag, sel, o = {}) => { const s = await page.evaluate(ROW, sel); if (!s.mask || !s.ok || !s.whole || (o.first && s.fl) || (o.last && s.fr) || (o.fade && s.fade !== o.fade)) bad(tag + ': the row should fade only where it goes on, with the open tab whole between the fades ' + JSON.stringify(s)); return s; };
+    // How strongly the row's tabs show in each column (0 to 255): the picture with them against the one without
+    const COLS = async (page, sel) => { const b = await page.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: e.clientHeight }; }), on = await page.screenshot({ clip: b }); await page.$eval(sel, (e) => { e.dataset.v = e.style.visibility; [...e.children].forEach((c) => { c.style.visibility = 'hidden'; }); }); await page.waitForTimeout(350); const off = await page.screenshot({ clip: b }); await page.$eval(sel, (e) => [...e.children].forEach((c) => { c.style.visibility = ''; }));
+      return page.evaluate(async (l) => { const px = []; for (const s of l) { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); px.push(g.getImageData(0, 0, i.width, i.height)); } const out = new Array(px[0].width).fill(0); px[0].data.forEach((v, k) => { if (k % 4 === 3) return; const x = Math.floor(k / 4) % px[0].width; out[x] = Math.max(out[x], Math.abs(v - px[1].data[k])); }); return out; }, [on, off].map((x) => x.toString('base64'))); };
+    await Promise.all([[1280, 900, true, false], [820, 1180, false, false], [390, 844, true, false], [360, 760, false, true]].map(async ([w, h, dark, reduce]) => {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce, mobile: w < 800 }), tag = w + (dark ? ' dark' : '') + (reduce ? ', reduced motion' : ''), fade = w < 640 ? 16 : 40; let hid = 0;
+      for (const [mod, sec, first] of [['m5', 'shortcuts', '#m5-short-1'], ['m1', 'rules', '#m1-rule-1']]) {
+        await page.goto(BASE + '#/' + mod); await settle(page); await page.evaluate(() => document.fonts.ready); await page.$eval(first, (e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.click(first + ' .ccard-btn'); await page.waitForTimeout(450);
+        const row = '#' + sec + ' .tab-row', n = await page.$$eval(row + ' [data-bvtab]', (t) => t.length), at = mod + ' ' + sec + ' at ' + tag;
+        await see(page, at + ', card 1', row, { first: true, fade });
+        for (let k = 2; k <= n; k++) { await page.click('#' + sec + ' .bv-next'); const s = await see(page, at + ', card ' + k + ' of ' + n + ' with >', row, { last: k === n }); if (s.fl && s.fr) hid++; }
+        for (let k = n - 1; k >= 1; k--) { await page.keyboard.press('ArrowLeft'); await see(page, at + ', card ' + k + ' of ' + n + ' with ←', row, { first: k === 1 }); }
+        for (let k = 0; k < n - 1; k++) await page.keyboard.press('ArrowRight'); await see(page, at + ', a quick run of → to the last card', row, { last: true });
+      }
+      if (!hid) bad(tag + ': no row was in its middle');
+      await page.goto(BASE + '#/m5'); await settle(page); const types = '#types .tab-row', nt = await page.$$eval(types + ' [data-ttab]', (t) => t.length);
+      await see(page, 'the question types at ' + tag, types, { first: true, fade });
+      for (let k = 2; k <= nt; k++) { await page.click('#types .tview-next'); await see(page, 'the question types at ' + tag + ', ' + k + ' of ' + nt, types, { last: k === nt }); }
+      const prev = Math.ceil(nt / 2); for (let k = 0; k < prev - 1; k++) await page.click('#types .tview-prev'); await page.mouse.move(2, 2); const mid = await see(page, 'the question types at ' + tag + ', back in the middle', types);
+      if (mid.fl && mid.fr) { const c = await COLS(page, types), f = Math.round(fade), max = (a, b) => Math.max(...c.slice(a, b)); // the first columns show almost nothing of a tab, those past the fade all of it
+        const e = { l0: max(0, 2), l1: max(f, f + 60), r0: max(c.length - 2, c.length), r1: max(c.length - f - 60, c.length - f) }; if (e.l0 > e.l1 * 0.2 || e.r0 > e.r1 * 0.2 || e.l1 < 20 || e.r1 < 20) bad('the question types at ' + tag + ': the tabs should fade to nothing at both ends ' + JSON.stringify(e)); }
+      // the section nav: every link pressed in turn stays whole; where all of it fits, nothing fades
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' })); await page.waitForTimeout(200);
+      for (const s of await page.$$eval('.secnav a[data-sec]', (a) => a.map((x) => x.dataset.sec))) { await page.click('.secnav a[data-sec="' + s + '"]'); await stillScroll(page); const r = await see(page, 'the section nav at ' + tag + ', ' + s, '.secnav-in', { fade: 20 }); if (w === 1280 && (r.fl || r.fr)) bad('the section nav at 1280: all of it fits, so nothing should fade ' + JSON.stringify(r)); if (w < 640 && s === 'core' && !r.fr) bad('the section nav at ' + w + ' should fade out at its end ' + JSON.stringify(r)); }
+      for (const e of page.errors.splice(0)) bad(tag + ' rows: ' + e);
+      await ctx.close();
+    }));
+    { // a browser that shows scrollbars: the thumb under the tabs has one colour all along, also under a fade
+      const sb = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
+      try {
+        const { ctx, page } = await newPage(sb, { width: 1280, height: 900 }, { dark: true }); await page.goto(BASE + '#/m5'); await settle(page); await page.$eval('#types .tab-row', (e) => { e.closest('section').scrollIntoView({ behavior: 'instant' }); e.scrollTo({ left: 30, behavior: 'instant' }); }); await page.mouse.move(2, 2); await page.waitForTimeout(400);
+        const r = await page.$eval('#types .tab-row', (e) => { const b = e.getBoundingClientRect(), bar = e.offsetHeight - e.clientHeight, u = e.clientWidth / e.scrollWidth; return { bar, set: e.style.getPropertyValue('--sbh'), sl: e.style.getPropertyValue('--sl'), y: Math.round(b.bottom - bar / 2), x: b.x, from: e.scrollLeft * u, to: (e.scrollLeft + e.clientWidth) * u }; });
+        const im = await page.screenshot({ clip: { x: r.x, y: r.y, width: 400, height: 1 } }), px = await page.evaluate(async (s) => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = 1; const g = c.getContext('2d'); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, i.width, 1).data; return Array.from({ length: i.width }, (_, x) => d[4 * x] + d[4 * x + 1] + d[4 * x + 2]); }, im.toString('base64'));
+        const a = px.slice(Math.ceil(r.from) + 4, Math.ceil(r.from) + 14), b = px.slice(200, 300), mean = (l) => l.reduce((x, y) => x + y, 0) / l.length; if (r.bar !== 6 || r.set !== '6px' || r.sl !== '30px' || Math.abs(mean(a) - mean(b)) > 14) bad('the scrollbar under a tab row should not fade ' + JSON.stringify({ ...r, a: mean(a), b: mean(b) }));
+        await ctx.close();
+      } finally { await sb.close(); }
+    }
+  }
+
+  console.log('Letters are whole with a tall font (Segoe UI, as on Windows, reaches further above and below its line than the test font): no box cuts off a g, p or y, on any page, in any big view, a quiz, a paper, the search list or the drawer');
+  {
+    // The test font with Segoe UI's heights (1.079 above the baseline, .251 below), in the first place of the app's font list
+    const FACES = [[400, 'Regular'], [500, 'Medium'], [600, 'SemiBold'], [700, 'Bold']].map(([w, n]) => '@font-face{font-family:"ui-sans-serif";font-weight:' + w + ';src:' + ['Inter ' + n, 'Inter-' + n, 'Inter', w > 500 ? 'DejaVu Sans Bold' : 'DejaVu Sans', w > 500 ? 'Liberation Sans Bold' : 'Liberation Sans', 'Arial'].map((x) => 'local("' + x + '")').join(',') + ';ascent-override:107.91%;descent-override:25.1%;line-gap-override:0%}').join('');
+    const TALL = 'document.addEventListener("DOMContentLoaded",()=>{const s=document.createElement("style");s.textContent=' + JSON.stringify(FACES) + ';document.head.append(s);},{once:true});';
+    // Every line of text against the boxes that clip it: how far its ink (not its line) goes over their top or bottom. Left out: a card of a grid cut off on purpose (it fades out) and what a box scrolls up and down
+    const SLICED = () => { const cv = document.createElement('canvas').getContext('2d'), out = {}, clips = new Map(), clip = (e) => { if (!clips.has(e)) { const c = getComputedStyle(e); clips.set(e, c.overflowY !== 'visible' || c.overflowX !== 'visible' ? c : null); } return clips.get(e); }; let n = 0;
+      const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let t; (t = w.nextNode());) { const s = t.data.trim(), p = t.parentElement; if (!s || !p || p.closest('script, style, .katex-mathml, .sr-only, [hidden]')) continue; const cs = getComputedStyle(p); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue;
+        const r = document.createRange(); r.selectNodeContents(t); const rects = [...r.getClientRects()].filter((q) => q.width > 0.5); if (!rects.length) continue; cv.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; const m = cv.measureText(s); n++;
+        for (let e = p; e && e !== document.body; e = e.parentElement) { const c = clip(e); if (!c) continue; if (e.classList.contains('is-cut') || (e.scrollHeight > e.clientHeight + 24 && /auto|scroll/.test(c.overflowY))) break; const b = e.getBoundingClientRect(), top = b.top + parseFloat(c.borderTopWidth), bot = b.bottom - parseFloat(c.borderBottomWidth);
+          for (const q of rects) { if (q.top >= bot - 2 || q.bottom <= top + 2) continue; const z = q.height / ((m.fontBoundingBoxAscent + m.fontBoundingBoxDescent) || 1), base = q.bottom - m.fontBoundingBoxDescent * z, over = Math.max(base + m.actualBoundingBoxDescent * z - bot, top - (base - m.actualBoundingBoxAscent * z)); if (over > 0.3) { const k = String(e.className || e.tagName).slice(0, 40); out[k] = out[k] || [0, 0, '']; out[k][0]++; if (over > out[k][1]) { out[k][1] = +over.toFixed(1); out[k][2] = s.slice(0, 30); } } } } }
+      return { n, out }; };
+    const PAGES = [['#/m1', '#/m5', '#/m9', '#/exam', 'exam', '#/lab/det'], ['#/m2', '#/m6', '#/m8', '#/', 'search', '#/lab/rref'], ['#/m3', '#/m7', '#/quizzes', 'fold', 'quiz'], ['#/m4', '#/quizzes/14', '#/lab/transform', 'drawer']];
+    let read = 0;
+    await Promise.all(PAGES.map(async (list) => { for (const [w, h, dark] of [[1280, 900, true], [390, 844, false]]) {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce: true, mobile: w < 800, initScript: TALL }), tag = ' at ' + w; // reduced motion: every box is in its place at once
+      const see = async (what) => { const r = await page.evaluate(SLICED); read += r.n; for (const [k, v] of Object.entries(r.out)) bad(what + tag + ': .' + k + ' cuts off ' + v[0] + ' lines of letters, by up to ' + v[1] + ' px ("' + v[2] + '")'); };
+      const go = async (r) => { await page.goto(BASE + r); await settle(page); await page.evaluate(() => { document.querySelectorAll('#main details').forEach((d) => { d.open = true; }); window.LA.UI.flush(); }); await page.waitForTimeout(80); };
+      for (const p of list) {
+        if (p === 'search') { if (w > 800) { await go('#/'); await page.fill('#ov-q', 'inverse'); await page.waitForTimeout(150); await see('the search list'); } }
+        else if (p === 'drawer') { if (w < 800) { await go('#/m5'); await page.click('#menu-btn'); await page.waitForTimeout(150); await see('the drawer'); } }
+        else if (p === 'fold') { await go('#/quizzes'); await page.click('[data-qz="pastfold"]'); await page.waitForTimeout(150); await see('the earlier quizzes'); }
+        else if (p === 'quiz') { await go('#/quizzes'); await page.click('[data-qz="mode"][data-v="test"]'); await page.click('[data-qz="new"]'); await page.waitForSelector('#qz-bar'); await see('a test'); for (let k = 0; k < 2; k++) { const f = await page.$('[data-qz="finish"]'); if (f) await f.click(); } await page.waitForTimeout(200); await page.evaluate(() => { document.querySelectorAll('#main details').forEach((d) => { d.open = true; }); window.LA.UI.flush(); }); await see('a marked test'); }
+        else if (p === 'exam') { await go('#/exam'); await page.click('[data-ex="new"]'); await page.waitForTimeout(300); await page.evaluate(() => { document.querySelectorAll('#main details').forEach((d) => { d.open = true; }); window.LA.UI.flush(); }); await see('an exam paper'); }
+        else { await go(p); const f = await page.evaluate(() => { const c = document.createElement('canvas').getContext('2d'); c.font = '100px ui-sans-serif'; const m = c.measureText('g'); return [m.fontBoundingBoxAscent, m.fontBoundingBoxDescent]; }); if (Math.abs(f[0] - 108) > 1 || Math.abs(f[1] - 25) > 1) { bad('the tall font is not in use ' + JSON.stringify(f)); break; } await see(p);
+          if (/^#\/m\d/.test(p)) for (const sec of ['core', 'shortcuts', 'checks', 'rules']) { if (!(await page.$('#' + sec + ' .ccard-btn'))) continue; await page.evaluate((s) => document.querySelector('#' + s + ' .ccard-btn').click(), sec); await page.waitForTimeout(60); await see(p + ' ' + sec + ' in the big view'); } }
+      }
+      for (const e of page.errors.splice(0)) bad('tall font' + tag + ': ' + e);
+      await ctx.close();
+    } }));
+    if (read < 20000) bad('too few lines of text were read with the tall font: ' + read);
+  }
+
   console.log('One colour on every page: ultramarine in light mode, a light blue in dark (the number badges, the open tabs, the section icons, links, the focus ring), the page\'s colour and light mode\'s faint glow behind the title; the dark bars in the page\'s colour; dark mode\'s blue never the ink of light mode; AA contrast in light and dark; a change of page keeps the colours; print without tint or glow');
   {
     const MODIDS = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9'];

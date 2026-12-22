@@ -705,10 +705,19 @@
   .chiptab-n { flex: none; display: grid; place-items: center; min-width: 1.375rem; height: 1.375rem; padding: 0 .3rem; border-radius: 99px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
     background: var(--inset-bg); color: var(--fg-strong); }
   .chiptab[aria-selected="true"] .chiptab-n { background: var(--ac); color: var(--on-ac); }
-  .chiptab-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .chiptab-t { min-width: 0; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; } /* 1.5: a tall font (Segoe UI on Windows) keeps the tails of its g, p and y */
   .chiptab-t .katex { font-size: 1em; }
   .chiptab:focus-visible { outline-offset: 1px; }
   @media (max-width: 639px) { .chiptab { min-height: 2.75rem; max-width: 11rem; } .chiptab::before { inset: .25rem 0; } } /* a phone's row shows a tab and the start of the next */
+  /* A row that scrolls sideways (the tab rows, the section nav) fades out at an end with more beyond it, instead of cutting a tab in half: --sl and --sr
+     are how much is hidden at its two ends (edges()), so there is no fade where the row ends. The scrollbar under a tab row (--sbh) isn't faded */
+  .fades { --fade: 2.5rem; --fl: min(var(--fade), var(--sl, 0px)); --fr: min(var(--fade), var(--sr, 0px));
+    -webkit-mask-image: linear-gradient(to right, transparent, rgba(0, 0, 0, .4) calc(var(--fl) * .5), #000 var(--fl), #000 calc(100% - var(--fr)), rgba(0, 0, 0, .4) calc(100% - var(--fr) * .5), transparent), linear-gradient(#000, #000);
+    mask-image: linear-gradient(to right, transparent, rgba(0, 0, 0, .4) calc(var(--fl) * .5), #000 var(--fl), #000 calc(100% - var(--fr)), rgba(0, 0, 0, .4) calc(100% - var(--fr) * .5), transparent), linear-gradient(#000, #000);
+    -webkit-mask-size: 100% calc(100% - var(--sbh, 0px)), 100% var(--sbh, 0px); mask-size: 100% calc(100% - var(--sbh, 0px)), 100% var(--sbh, 0px);
+    -webkit-mask-position: 0 0, 0 100%; mask-position: 0 0, 0 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+  @media (max-width: 639px) { .fades { --fade: 1rem; } }
+  .secnav-in.fades { --fade: 1.25rem; }
   /* a row of chip tabs with < and > at its two ends (the big view adds X); it scrolls sideways, smoothly, on a thin bar, never sticky */
   .tab-bar { display: flex; align-items: center; gap: .375rem; min-width: 0; }
   .tab-row { flex: 1; min-width: 0; display: flex; gap: .25rem; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-behavior: smooth; padding: 2px 0 3px; }
@@ -723,7 +732,7 @@
     .tab-nav::before, .bv-x::before, .bv-cp::before { content: ''; position: absolute; z-index: -1; inset: 3px; border-radius: 99px; background: var(--btn2-bg); border: 1px solid var(--btn2-line); box-shadow: var(--btn2-shadow); }
     .bv-cp.is-copied { border-color: transparent !important; }
     .bv-cp.is-copied::before { border-color: var(--accent-line); }
-    .bigview .chiptab { max-width: 9rem; } /* four buttons beside them: a tab always fits, and the next one shows its start */
+    .bigview .chiptab { max-width: min(9rem, calc(100% - 2.25rem)); } /* four buttons beside them: a tab always fits between the row's two fades */
   }
 
   /* ---------- The big view: in its own section, in place, the grid gives way to the tab row and one big box with a card's whole content,
@@ -12054,7 +12063,7 @@ function practiceCard(mid) {
 const SECTIONS = [['core', 'Core 20%'], ['shortcuts', 'Shortcuts'], ['checks', 'Checks'], ['rules', 'Rules'], ['types', 'Question types'], ['worked', 'Worked example'], ['practice', 'Practice']];
 function secNav(mid, c) { // each link is also a deep link (#/m5/core), so it can be copied; a click scrolls without leaving the page
   const has = { core: !!c.core, shortcuts: !!c.shortcuts, checks: !!c.checks };
-  return '<nav class="secnav no-print" aria-label="Sections of this module"><div class="secnav-in">' +
+  return '<nav class="secnav no-print" aria-label="Sections of this module"><div class="secnav-in fades">' +
     SECTIONS.filter(([id]) => has[id] !== false).map(([id, t]) => '<a href="#/' + mid + '/' + id + '" data-sec="' + id + '">' + t + '</a>').join('') + '</div></nav>';
 }
 const mlbl = (t, cls = '') => '<p class="mlbl' + (cls ? ' ' + cls : '') + '">' + t + '</p>';
@@ -12119,22 +12128,33 @@ function typeView(id, label, noun, boxes) {
   const nav = (d, ic, l, edge) => '<button type="button" class="tab-nav ' + (d < 0 ? 'tview-prev' : 'tview-next') + (edge ? ' is-edge' : '') + '" data-tnav="' + d + '" aria-label="' + l + '" aria-controls="' + id + '-list">' + svg(IC[ic], 'w-5 h-5') + '</button>';
   return {
     html: '<div class="tview" id="' + id + '" data-tview><div class="tab-bar no-print">' + nav(-1, 'chevl', 'Previous ' + noun, true) +
-      '<div class="tab-row tview-tabs" role="tablist" aria-label="' + label + '">' + boxes.map(tab).join('') + '</div>' +
+      '<div class="tab-row fades tview-tabs" role="tablist" aria-label="' + label + '">' + boxes.map(tab).join('') + '</div>' +
       nav(1, 'chev', 'Next ' + noun, boxes.length < 2) + '</div><div class="types-list" id="' + id + '-list">' + boxes.map(box).join('') + '</div></div>',
     action: '<button type="button" data-action="expand-all" aria-pressed="false" aria-controls="' + id + '" class="' + btnGlass + ' !py-1 text-[13px] shrink-0 no-print">' + lbl('Expand all') + '</button>'
   };
 }
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)', MOVE = 340; // the app's --ease, and how long a card takes to open or close
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-// Keep a tab of a sideways-scrolling strip in view, without scrolling the page (smoothly, unless motion is reduced)
+// The fades at a strip's two ends (.fades, see <style>) follow what is hidden there: on every scroll, and when the strip or a tab changes its width
+function edges(strip) {
+  const x = strip.scrollLeft, more = strip.scrollWidth - strip.clientWidth - x, px = (v) => (v > 1.5 ? Math.min(64, Math.round(v)) : 0) + 'px';
+  strip.style.setProperty('--sl', px(x)); strip.style.setProperty('--sr', px(more));
+}
+const edgeRO = typeof ResizeObserver === 'function' ? new ResizeObserver((es) => new Set(es.map((e) => e.target.closest('.fades'))).forEach((st) => {
+  if (st) { st.style.setProperty('--sbh', st.offsetHeight - st.clientHeight + 'px'); edges(st); } })) : null;
+function watchEdges(strip) { if (edgeRO) [strip, ...strip.children].forEach((e) => edgeRO.observe(e)); else edges(strip); }
+document.addEventListener('scroll', (e) => { const t = e.target; if (t.classList && t.classList.contains('fades')) edges(t); }, { capture: true, passive: true });
+// Keep a tab of a sideways-scrolling strip in view, clear of its fades, without scrolling the page (smoothly, unless motion is reduced)
 function stripTo(strip, el, smooth) {
   if (!strip || !el) return;
-  const pad = 16, l = el.offsetLeft - strip.offsetLeft - pad, r = l + el.offsetWidth + 2 * pad;
+  const pad = window.innerWidth < 640 ? 18 : 46, l = el.offsetLeft - strip.offsetLeft - pad, r = l + el.offsetWidth + 2 * pad;
   let x = null;
   if (l < strip.scrollLeft || r - l > strip.clientWidth) x = Math.max(0, l); // a tab wider than the row shows its start
   else if (r > strip.scrollLeft + strip.clientWidth) x = r - strip.clientWidth;
   if (x != null) strip.scrollTo({ left: x, behavior: smooth && !reduced() ? 'smooth' : 'instant' });
 }
+// The focus goes to a tab without a scroll of the browser's own: that would stop the row's glide to it (stripTo), and the last tab stayed out of sight
+const focusTab = (root, sel) => root.querySelector(sel).focus({ preventScroll: true });
 // Switching what a box shows (a big view's card, a question type), with the study site's feel (.view-in, .view-rise): the old content fades
 // out quickly, then the box's height eases to the new content, which fades in over .3 s while its title rises 8 px. A switch asked for while
 // the old content is still fading out only changes what comes next. With reduced motion: at once
@@ -12249,7 +12269,7 @@ function bigEl(sec, cards) { // built the first time a card of the section opens
   const nav = (d, ic, l) => '<button type="button" class="tab-nav ' + (d < 0 ? 'bv-prev' : 'bv-next') + '" data-bvnav="' + d + '" aria-label="' + l + '" aria-controls="' + id + '-box">' + svg(IC[ic], 'w-5 h-5') + '</button>';
   bv = document.createElement('div');
   bv.className = 'bigview'; bv.id = id;
-  bv.innerHTML = '<div class="tab-bar">' + nav(-1, 'chevl', 'Previous card') + '<div class="tab-row bv-tabs" role="tablist" aria-label="' + esc(h2 ? h2.textContent : 'Cards') + '"></div>' +
+  bv.innerHTML = '<div class="tab-bar">' + nav(-1, 'chevl', 'Previous card') + '<div class="tab-row fades bv-tabs" role="tablist" aria-label="' + esc(h2 ? h2.textContent : 'Cards') + '"></div>' +
     nav(1, 'chev', 'Next card') + '<button type="button" class="bv-cp" data-copy="link" aria-label="Copy a link to this card" title="Copy link">' + ico(IC.link, 'w-5 h-5') + '</button>' +
     '<button type="button" class="bv-x" data-bvclose aria-label="Close" aria-controls="' + id + '-box">' + svg(IC.x, 'w-5 h-5') + '</button></div>' +
     '<div class="bv-box glass" id="' + id + '-box" role="tabpanel" tabindex="-1"><div class="bv-doc prose-la"></div></div>';
@@ -12263,6 +12283,7 @@ function bigEl(sec, cards) { // built the first time a card of the section opens
     row.append(t);
   });
   cards[0].closest('.cg-stage').append(bv);
+  watchEdges(row);
   return bv;
 }
 function bigSelect(k, smooth, stripAfter) { // the tab of card k becomes the chosen one, in view; what it returns puts the card's content in the box
@@ -12597,6 +12618,7 @@ function initModule(main) {
   const nav = main.querySelector('.secnav');
   if (!nav) return null;
   const strip = nav.querySelector('.secnav-in'), links = Array.from(nav.querySelectorAll('a[data-sec]'));
+  main.querySelectorAll('.fades').forEach(watchEdges);
   const secs = links.map((a) => document.getElementById(a.dataset.sec));
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   let cur = -2, raf = 0, hold = -1, holdT = 0, holdMax = 0;
@@ -12605,7 +12627,7 @@ function initModule(main) {
     cur = i;
     links.forEach((a, k) => { if (k === i) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
     if (i < 0) return;
-    const a = links[i], pad = 24, l = a.offsetLeft - pad, r = a.offsetLeft + a.offsetWidth + pad; // the strip is the links' offsetParent
+    const a = links[i], pad = 26, l = a.offsetLeft - pad, r = a.offsetLeft + a.offsetWidth + pad; // the strip is the links' offsetParent
     if (l < strip.scrollLeft) strip.scrollLeft = Math.max(0, l);
     else if (r > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = r - strip.clientWidth;
   }
@@ -12820,7 +12842,7 @@ document.addEventListener('click', (e) => {
   if (t && big.sec.contains(t)) {
     if (t.hasAttribute('data-bvclose')) { bigClose(); return; }
     const k = t.dataset.bvtab != null ? +t.dataset.bvtab : big.i + +t.dataset.bvnav;
-    if (bigSwitch(k) && t.classList.contains('is-edge')) big.sec.querySelector('[data-bvtab="' + k + '"]').focus(); // the button just hid itself
+    if (bigSwitch(k) && t.classList.contains('is-edge')) focusTab(big.sec, '[data-bvtab="' + k + '"]'); // the button just hid itself
     return;
   }
   if (big.sec === clickBig && document.contains(e.target) && !big.sec.contains(e.target)) { // the focus goes back to the card, unless the click took it to a control
@@ -12841,7 +12863,7 @@ document.addEventListener('keydown', (e) => {
   const k = big.i + (e.key === 'ArrowRight' ? 1 : -1);
   if (!bigSwitch(k)) return;
   e.preventDefault();
-  if (e.target.matches('[data-bvtab]') || (e.target.matches('.tab-nav') && e.target.classList.contains('is-edge'))) big.sec.querySelector('[data-bvtab="' + k + '"]').focus();
+  if (e.target.matches('[data-bvtab]') || (e.target.matches('.tab-nav') && e.target.classList.contains('is-edge'))) focusTab(big.sec, '[data-bvtab="' + k + '"]');
 });
 // The question types' tabs, < and >, and the arrow keys while the focus is inside their section
 document.addEventListener('click', (e) => {
@@ -12849,7 +12871,7 @@ document.addEventListener('click', (e) => {
   const tv = t.closest('[data-tview]'); if (!tv) return;
   if (t.dataset.ttab != null) { selectType(tv, +t.dataset.ttab, true); return; }
   const k = curType(tv) + +t.dataset.tnav;
-  if (selectType(tv, k, true) && t.classList.contains('is-edge')) tv.querySelector('[data-ttab="' + k + '"]').focus(); // the button just hid itself
+  if (selectType(tv, k, true) && t.classList.contains('is-edge')) focusTab(tv, '[data-ttab="' + k + '"]'); // the button just hid itself
 });
 document.addEventListener('keydown', (e) => {
   if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -12859,7 +12881,7 @@ document.addEventListener('keydown', (e) => {
   if (!selectType(tv, k, true)) return;
   e.preventDefault();
   // the focus follows: from a tab to the new tab, from inside the box that went to the new box, from a < or > that hid itself to the new tab
-  if (e.target.matches('[data-ttab]') || (e.target.matches('.tview-nav') && e.target.classList.contains('is-edge'))) tv.querySelector('[data-ttab="' + k + '"]').focus();
+  if (e.target.matches('[data-ttab]') || (e.target.matches('.tview-nav') && e.target.classList.contains('is-edge'))) focusTab(tv, '[data-ttab="' + k + '"]');
   else if (e.target.closest('.type-box')) tv.querySelectorAll('.type-box')[k].focus({ preventScroll: true });
 });
 document.addEventListener('change', (e) => {

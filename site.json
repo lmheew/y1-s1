@@ -64,7 +64,7 @@
       "subject": "math",
       "link": "linear-algebra-app/",
       "title": "Study app: a night sky in dark mode, and copy buttons",
-      "text": "Dark mode in the Linear Algebra study app is now a night sky: a bright horizon behind each page's title, a light blue accent, and cards that get a little lighter the higher they sit. Light mode stays light, with a deeper blue. Every MATLAB cell has a Copy button, and an opened card has Copy link. In Test mode the quiz bar counts the questions answered, and at Finish the ticks draw in one after another. Soft lines stand in for maths that is still loading, and on a computer the cards lean a little toward the pointer. With reduced motion switched on, everything stays still."
+      "text": "Dark mode in the Linear Algebra study app is now a night sky: a bright horizon behind each page's title, a light blue accent, and cards that get a little lighter the higher they sit. Light mode stays light, with a deeper blue. Every MATLAB cell has a Copy button, and an opened card has Copy link. In Test mode the quiz bar counts the questions answered, and at Finish the ticks draw in one after another. Soft lines stand in for maths that is still loading, rows of tabs fade out at their ends instead of cutting a tab in half, and on a computer the cards lean a little toward the pointer. With reduced motion switched on, everything stays still."
     },
     {
       "date": "2026-12-21",
