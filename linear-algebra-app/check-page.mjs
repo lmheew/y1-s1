@@ -693,7 +693,7 @@ try {
       if (!st.wide || st.zoom !== 'flex' || st.names !== 'Zoom in|Zoom out|Fit map to view') bad(tag + ': layout or zoom buttons ' + JSON.stringify(st));
       if (st.ph !== 'Type a keyword, theorem, or module (e.g., LDU, Cramer, Eigenvalues)...' || !/K \/ \//.test(st.kbd)) bad(tag + ': search box ' + st.ph + ' / ' + st.kbd);
       if (st.prog !== '0/9 modules done') bad(tag + ': progress pill says ' + st.prog);
-      const look = dark ? ['rgb(10, 11, 16)', 'rgb(18, 18, 21)', 'rgb(244, 244, 245)'] : ['rgb(248, 249, 253)', 'rgb(255, 255, 255)', 'rgb(24, 24, 27)']; // the page in Module 1's tint (18 Dec 2026)
+      const look = dark ? ['rgb(9, 13, 22)', 'rgb(18, 23, 34)', 'rgb(244, 244, 245)'] : ['rgb(248, 249, 253)', 'rgb(255, 255, 255)', 'rgb(24, 24, 27)']; // the page's colour, the nodes', the titles'
       if ([st.bg, st.node, st.ink].join() !== look.join()) bad(tag + ': theme colours ' + [st.bg, st.node, st.ink].join(' / '));
       // each column's heading (its block, dates, name and what it covers) ends above the nodes of its column
       const heads = await page.evaluate(() => [...document.querySelectorAll('.ov-stage-h')].filter((h) => getComputedStyle(h).display !== 'none').map((h) => {
@@ -841,7 +841,7 @@ try {
       if (round === 'after marking') { await page.reload(); await settle(page); }
     }
     const look5 = await page.$eval('.mnode[data-node="m5"] .mnode-badge', (b) => { const r = b.getBoundingClientRect(), s = getComputedStyle(b); return { w: r.width / +document.querySelector('#ov-canvas').dataset.scale, bg: s.backgroundColor }; });
-    if (Math.abs(look5.w - 14) > 0.5 || look5.bg !== 'rgb(79, 70, 229)') bad('the check badge: ' + JSON.stringify(look5));
+    if (Math.abs(look5.w - 14) > 0.5 || look5.bg !== 'rgb(46, 74, 209)') bad('the check badge: ' + JSON.stringify(look5));
     await page.goto(BASE + '#/m5'); await settle(page); await page.click('[data-action="toggle-done"][data-mod="m5"]');
 
     // The exam nodes choose the exam page's mode; #/exam still works
@@ -897,7 +897,7 @@ try {
       if (rm.lift !== 'none' || rz.dur !== '0s') bad('reduced motion: nodes lift or the zoom glides ' + JSON.stringify([rm, rz]));
       await p.page.goto(BASE + '#/m5/m5-type-3'); await settle(p.page);
       const rp = await p.page.$eval('#m5-type-3', (el) => { const s = getComputedStyle(el), b = el.getBoundingClientRect(); return { anim: s.animationName, border: s.borderTopColor, top: Math.round(b.top), open: el.classList.contains('is-cur') && !!el.offsetParent }; });
-      if (rp.anim !== 'none' || rp.border !== 'rgba(79, 70, 229, 0.55)' || rp.top < 0 || rp.top > 200 || !rp.open) bad('reduced motion deep link: ' + JSON.stringify(rp));
+      if (rp.anim !== 'none' || rp.border !== 'rgba(46, 74, 209, 0.55)' || rp.top < 0 || rp.top > 200 || !rp.open) bad('reduced motion deep link: ' + JSON.stringify(rp));
       for (const e of p.page.errors.splice(0)) bad('reduced motion: ' + e);
       await p.ctx.close();
     }
@@ -1817,11 +1817,13 @@ try {
     }
   }
 
-  console.log('One colour on every page: Module 1\'s indigo (the number badges, the open tabs, the section icons), its faint tint and a glow behind the title, on every page; AA contrast in light and dark; the bars, cards and links as they were; a change of page keeps the colours; print without tint or glow');
+  console.log('One colour on every page: ultramarine in light mode, aqua in dark (the number badges, the open tabs, the section icons, links, the focus ring), the page\'s colour and a glow behind the title; the dark bars in the page\'s colour; aqua never the ink of light mode; AA contrast in light and dark; a change of page keeps the colours; print without tint or glow');
   {
     const MODIDS = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9'];
     const ROUTES18 = ['#/', ...MODIDS.map((m) => '#/' + m), '#/quizzes', '#/exam', '#/lab/det', '#/lab/transform', '#/nope'];
-    const WANT = { light: { ac: [67, 56, 202, 1], page: [248, 249, 253, 1], glow: [99, 102, 241] }, dark: { ac: [165, 180, 252, 1], page: [10, 11, 16, 1], glow: [99, 102, 241] } };
+    const WANT = { light: { ac: [46, 74, 209, 1], page: [248, 249, 253, 1], glow: [46, 74, 209] }, dark: { ac: [140, 234, 239, 1], page: [9, 13, 22, 1], glow: [46, 74, 209] } };
+    // the old accent (indigo, until 22 Dec 2026) is gone from the page: its classes and its values
+    { const old = /indigo|violet|#(4F46E5|4338CA|818CF8|A5B4FC|6366F1|3730A3)|79, ?70, ?229|129, ?140, ?248|67 56 202|165 180 252|99 102 241/i.exec(readFileSync(join(ROOT, 'index.html'), 'utf8')); if (old) bad('the old accent is still in the page: ' + old[0]); }
     // What a page shows, read in it: the colours of the accent's places, the page, the glow and the bars, and the contrast of every pairing
     // against the backgrounds as they are drawn (the chip tab's pill, a ::before, included; the heading's texts over the glow at its strongest)
     const COLOURS = () => {
@@ -1853,6 +1855,12 @@ try {
       const go = q('#main .core-go'); if (go) r.places.link = { color: col(go) };
       const card = [...document.querySelectorAll('#main .glass')].find((e) => e.getClientRects().length); if (card) r.places.card = { bg: col(card, 'backgroundColor') };
       const sn = q('.secnav'); if (sn) r.places.secnav = { bg: col(sn, 'backgroundColor') };
+      r.sidebar = col(q('#sidebar'), 'backgroundColor');
+      // aqua can't be read on white: in light mode no text, icon or edge that shows is aqua (a soft fill may be)
+      const isAqua = (c) => !!c && c[3] > 0 && Math.abs(c[0] - 140) + Math.abs(c[1] - 234) + Math.abs(c[2] - 239) < 12;
+      r.aqua = document.documentElement.classList.contains('dark') ? [] : [...document.querySelectorAll('body *')].filter((e) => { if (!e.getClientRects().length) return false; const cs = getComputedStyle(e);
+        return isAqua(parse(cs.color)) || (parseFloat(cs.borderTopWidth) > 0 && isAqua(parse(cs.borderTopColor))) || (cs.outlineStyle !== 'none' && isAqua(parse(cs.outlineColor))); }).map((e) => e.tagName + '.' + String(e.className.baseVal ?? e.className).slice(0, 40));
+      { const b = q('#main button, #main a') || q('#sidebar a'), o = document.activeElement; b.focus({ focusVisible: true, preventScroll: true }); r.ring = parse(getComputedStyle(b).outlineColor); if (o && o.focus) o.focus({ preventScroll: true }); else b.blur(); }
       const tb = q('#topbar'); if (tb && tb.getClientRects().length) r.places.topbar = { bg: col(tb, 'backgroundColor') };
       // the glow: from the top of the page to before the section nav (the first thing after the title), behind the title
       const g = glowEl.getBoundingClientRect(), h1 = q('#main h1'), head = q('#main .mhead') || (h1 && h1.closest('header'));
@@ -1885,9 +1893,9 @@ try {
         if (isMod) { await page.evaluate(() => { const b = document.querySelector('#main [data-cards] .ccard-btn'); if (b) b.click(); }); await page.waitForTimeout(450); }
         const c = await page.evaluate(COLOURS), t = tag + ' ' + route;
         seen.add(key(c.ac) + ' ' + key(c.page) + ' ' + key(c.glow));
-        if (!same(c.ac, want.ac)) bad(t + ': the accent should be Module 1\'s indigo ' + key(want.ac) + ', not ' + key(c.ac));
-        if (!same(c.page, want.page)) bad(t + ': the page should have Module 1\'s tint ' + key(want.page) + ', not ' + key(c.page));
-        if (!c.glow || !same(c.glow.slice(0, 3), want.glow) || c.glow[3] < 0.05 || c.glow[3] > 0.2) bad(t + ': the glow should be a faint wash of indigo, it is ' + key(c.glow));
+        if (!same(c.ac, want.ac)) bad(t + ': the accent should be ' + key(want.ac) + ', not ' + key(c.ac));
+        if (!same(c.page, want.page)) bad(t + ': the page should be ' + key(want.page) + ', not ' + key(c.page));
+        if (!c.glow || !same(c.glow.slice(0, 3), want.glow) || c.glow[3] < 0.05 || c.glow[3] > 0.2) bad(t + ': the glow should be a faint wash of ultramarine, it is ' + key(c.glow));
         // the accent on the section icons, and on a module page the number badges and the open tabs (and their number)
         const places = (c.places.icon ? ['icon'] : []).concat(isMod ? ['big view tab'] : [], c.hasCore ? ['.core-n'] : [], c.hasTypes ? ['.num-chip', 'question type tab'] : []);
         if (isMod && !c.places.icon) bad(t + ': no section icon to check');
@@ -1898,13 +1906,16 @@ try {
           if (pl.ratio < 4.5) bad(t + ': the ' + k + ' reads at ' + pl.ratio + ':1 (4.5 needed)');
           if (pl.n && (!same(pl.n, c.ac) || pl.nRatio < 4.5)) bad(t + ': the open tab\'s number should be on the accent at 4.5:1 or more ' + JSON.stringify(pl));
         }
-        // a faint tint, not a coloured page; the cards, the bars and links as they were
+        // light: a faint tint, not a coloured page. Dark: the page is the background itself, and every bar takes the same colour
         const d = dist(c.page, c.bg);
-        if (!(d >= 2 && d <= 12)) bad(t + ': the page\'s tint should be faint (2 to 12 away from ' + key(c.bg) + '), it is ' + key(c.page) + ' (' + d + ')');
+        if (dark ? d !== 0 || !same(c.bar, c.page) || !same(c.sidebar, c.page) : !(d >= 2 && d <= 12)) bad(t + ': the page is ' + key(c.page) + ', the background ' + key(c.bg) + ', the bars ' + key(c.bar) + ', the sidebar ' + key(c.sidebar));
+        if (c.aqua.length) bad(t + ': aqua is a text, an icon, an edge or an outline in light mode: ' + c.aqua.slice(0, 3).join(', '));
+        if (!same(c.ring, want.ac)) bad(t + ': the focus ring should be in the accent, it is ' + key(c.ring));
         if (c.places.card && !same(c.places.card.bg, c.card)) bad(t + ': a card should stay ' + key(c.card) + ', it is ' + key(c.places.card.bg));
         if (c.places.secnav && !same(c.places.secnav.bg, c.bar)) bad(t + ': the section nav should stay in the bars\' colour ' + key(c.bar) + ', it is ' + key(c.places.secnav.bg));
         if (c.places.topbar && !same(c.places.topbar.bg.slice(0, 3).concat(1), c.bar)) bad(t + ': the title bar should stay in the bars\' colour, it is ' + key(c.places.topbar.bg));
-        if (c.places.link && !same(c.places.link.color, c.accentInk)) bad(t + ': links stay in the app\'s purple ' + key(c.accentInk) + ', not ' + key(c.places.link.color));
+        if (c.places.link && !same(c.places.link.color, c.accentInk)) bad(t + ': links should be in the accent ' + key(c.accentInk) + ', not ' + key(c.places.link.color));
+        if (!same(c.accentInk, want.ac)) bad(t + ': the accent\'s ink should be ' + key(want.ac) + ', not ' + key(c.accentInk));
         // the glow behind the title; on a module page gone before the section nav and the first card; the heading reads over it
         const g = c.glowBox;
         if (g.h1Top != null && !(g.h1Top < g.bottom && g.top <= g.h1Top)) bad(t + ': the glow should sit behind the title ' + JSON.stringify(g));
@@ -1963,7 +1974,7 @@ try {
         document.querySelector('#sidebar [data-action="theme"]').click();
         requestAnimationFrame(() => res({ page: getComputedStyle(document.body).backgroundColor, trans: document.getAnimations().filter((a) => a.transitionProperty === 'background-color' && a.effect.target === document.body).length }));
       }));
-      if (th.trans || th.page !== 'rgb(10, 11, 16)') bad('a theme switch should change the colours at once ' + JSON.stringify(th));
+      if (th.trans || th.page !== 'rgb(9, 13, 22)') bad('a theme switch should change the colours at once ' + JSON.stringify(th));
       await ctx.close();
     }
     // Print: no tint and no glow, the accent in its light ink (dark mode or not)
@@ -1972,7 +1983,7 @@ try {
       await page.goto(BASE + '#/m3'); await settle(page);
       await page.emulateMedia({ media: 'print' });
       const pr = await page.evaluate(() => ({ page: getComputedStyle(document.body).backgroundColor, glow: getComputedStyle(document.getElementById('mod-glow')).display, ac: getComputedStyle(document.querySelector('#main .core-n')).color }));
-      if (pr.page !== 'rgb(255, 255, 255)' || pr.glow !== 'none' || pr.ac !== 'rgb(67, 56, 202)') bad('print' + (dark ? ' (dark)' : '') + ': no tint, no glow and the light ink, not ' + JSON.stringify(pr));
+      if (pr.page !== 'rgb(255, 255, 255)' || pr.glow !== 'none' || pr.ac !== 'rgb(46, 74, 209)') bad('print' + (dark ? ' (dark)' : '') + ': no tint, no glow and the light ink, not ' + JSON.stringify(pr));
       await ctx.close();
     }
   }
@@ -2189,7 +2200,7 @@ try {
       return { first: document.body.firstElementChild === e, n: document.querySelectorAll('.sb-edge').length, pos: cs.position, top: r.top, left: r.left, w: r.width, h: r.height, vw: document.documentElement.clientWidth,
         z: cs.zIndex, pe: cs.pointerEvents, bg: cs.backgroundColor, clip: cs.backgroundClip || cs.webkitBackgroundClip, hidden: e.getAttribute('aria-hidden'),
         tc: (document.querySelector('meta[name="theme-color"]') || { getAttribute: () => '' }).getAttribute('content'), dark: document.documentElement.classList.contains('dark') }; };
-    const COLOUR = { false: ['rgb(250, 250, 250)', '#FAFAFA'], true: ['rgb(8, 8, 10)', '#08080A'] };
+    const COLOUR = { false: ['rgb(250, 250, 250)', '#FAFAFA'], true: ['rgb(9, 13, 22)', '#090D16'] };
     const edgeOK = (e) => e && e.first && e.n === 1 && e.pos === 'fixed' && e.top === 0 && e.left === 0 && Math.abs(e.w - e.vw) <= 1 && e.h > 10 && e.z === '2147483647' && e.pe === 'none'
       && e.bg === COLOUR[e.dark][0] && e.clip === 'text' && e.hidden === 'true' && e.tc === COLOUR[e.dark][1];
     for (const [vp, dark] of [[{ width: 1180, height: 820 }, false], [{ width: 1180, height: 820 }, true], [{ width: 820, height: 1180 }, false], [{ width: 390, height: 844 }, true]]) {

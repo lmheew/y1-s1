@@ -13,7 +13,7 @@
     try { t = (JSON.parse(localStorage.getItem('cla1-la-app') || '{}') || {}).theme || null; } catch (e) { t = null; }
     var dark = t ? t === 'dark' : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
     if (dark) document.documentElement.classList.add('dark');
-    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#08080A' : '#FAFAFA'); // the bars' colour
+    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#090D16' : '#FAFAFA'); // the bars' colour
     // the Home Screen app: its status bar lies over the top of the page, so the bars leave room for it (--sat)
     var ios = window.navigator.standalone === true, app = ios || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
     if (app) document.documentElement.classList.add('is-app');
@@ -27,6 +27,9 @@
       darkMode: 'class',
       theme: {
         extend: {
+          colors: { // the accent, from the tokens below: one class for both modes
+            accent: { DEFAULT: 'var(--accent)', ink: 'var(--accent-ink)', soft: 'var(--accent-soft)', line: 'var(--accent-line)' }
+          },
           fontFamily: {
             sans: ['ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Hiragino Sans', 'Noto Sans JP', 'Helvetica Neue', 'Arial', 'sans-serif'],
             mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace']
@@ -59,29 +62,28 @@
     --sb-thumb: rgba(0, 0, 0, .2); /* thin scrollbars: the thumb, and under the pointer */
     --sb-thumb-hover: rgba(0, 0, 0, .36);
     --well: #F4F4F5;               /* a borderless tinted area inside a card (a question, a step list, an example) */
-    --answer-well: #F3F2FD;        /* an answer inside a card */
+    --answer-well: #F0F3FD;        /* an answer inside a card */
     --btn2-shadow: 0 1px 2px rgba(0, 0, 0, .04);
     --inset-bg: #FAFAFA;           /* controls and chips (selects, inline code, icon chips) */
-    --bar: rgba(250, 250, 250, .86);
-    --bar-rgb: 250, 250, 250;      /* the bars' colour, solid: the status bar's in the Home Screen app (.sb-edge) and theme-color */
+    --bar-rgb: 250, 250, 250;      /* the bars' colour, solid: every bar, the status bar's in the Home Screen app (.sb-edge) and theme-color */
     --sat: 0px;                    /* room for the status bar above the bars: only in the Home Screen app (html.is-app) */
     --sidebar-bg: #FFFFFF;
-    --accent: #4F46E5;
-    --accent-ink: #4338CA;         /* accent text */
+    --accent: #2E4AD1;             /* ultramarine: text, icons, edges and the focus ring in light mode (7:1 on white) */
+    --accent-ink: #2E4AD1;         /* accent text */
     --on-accent: #FFFFFF;
-    --accent-soft: rgba(79, 70, 229, .07);
-    --accent-line: rgba(79, 70, 229, .32);
-    --mark-bg: rgba(79, 70, 229, .13);
-    --pulse: rgba(79, 70, 229, .55);
-    --answer-bg: #F8F8FF;          /* final-answer callouts (.tint) */
-    --answer-line: rgba(79, 70, 229, .24);
-    --answer-glow: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px -18px rgba(79, 70, 229, .5);
+    --accent-soft: rgba(46, 74, 209, .07);
+    --accent-line: rgba(46, 74, 209, .32);
+    --mark-bg: rgba(140, 234, 239, .5); /* aqua, only ever a soft fill behind dark text in light mode (1.4:1 on white) */
+    --pulse: rgba(46, 74, 209, .55);
+    --answer-bg: #F7F9FF;          /* final-answer callouts (.tint) */
+    --answer-line: rgba(46, 74, 209, .24);
+    --answer-glow: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px -18px rgba(46, 74, 209, .5);
     --warn-bg: #FFFBEB; --warn-line: rgba(217, 119, 6, .28);
     --bad-bg: #FFF1F2; --bad-line: rgba(225, 29, 72, .22); --bad-ink: #BE123C; /* "Not when" and "Common slip" labels */
     --sub-bg: #FFFFFF;             /* an example box inside a box (shortcuts, checks) */
     --dot: rgba(0, 0, 0, .08);
     --wire: rgba(24, 24, 27, .22);
-    --wire-hot: #4F46E5;
+    --wire-hot: #2E4AD1;
     --node: #FFFFFF;
     --node-line: rgba(0, 0, 0, .05);
     --node-line-hover: rgba(0, 0, 0, .12);
@@ -92,68 +94,69 @@
     --btn2-bg: #FFFFFF; --btn2-fg: #52525B; --btn2-hover-fg: #18181B; --btn2-line: rgba(0, 0, 0, .1); --btn2-line-hover: rgba(0, 0, 0, .22);
     --ease: cubic-bezier(0.16, 1, 0.3, 1);
   }
+  /* Dark mode, "Noctilucent": a night sky. The page and every bar are #090D16, the cards a little lighter in the same blue; aqua is the
+     accent (14:1 on the page). Ultramarine is too dark for text here (2.8:1): only glows and fills */
   html.dark {
     color-scheme: dark;
-    --bg: #08080A;
+    --bg: #090D16;
     --fg: #A1A1AA;
     --fg-strong: #F4F4F5;
     --fg-faint: #A1A1AA;
     --line: rgba(255, 255, 255, .08);
     --line-strong: rgba(255, 255, 255, .16);
-    --card: #121215;               /* a little lighter than the page */
+    --card: #121722;               /* a little lighter than the page */
     --card-line: rgba(255, 255, 255, .05);
     --card-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 1px 2px rgba(0, 0, 0, .5), 0 8px 24px -12px rgba(0, 0, 0, .8); /* a top highlight and a dark drop shadow */
     --card-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, .07), 0 2px 4px rgba(0, 0, 0, .5), 0 16px 32px -12px rgba(0, 0, 0, .9);
-    --card-hover: #17171B;         /* a little brighter than the card */
+    --card-hover: #171D2B;         /* a little brighter than the card */
     --card-line-hover: rgba(255, 255, 255, .1);
     --sb-thumb: rgba(255, 255, 255, .18);
     --sb-thumb-hover: rgba(255, 255, 255, .34);
-    --well: #0C0C0F;
-    --answer-well: #1B1C26;
+    --well: #0D111B;
+    --answer-well: #161E3A;        /* ultramarine over the card */
     --btn2-shadow: none;
-    --inset-bg: #0C0C0E;
-    --bar: rgba(8, 8, 10, .84);
-    --bar-rgb: 8, 8, 10;
-    --sidebar-bg: #09090B;
-    --accent: #818CF8;
-    --accent-ink: #A5B4FC;
-    --on-accent: #0B0B12;
-    --accent-soft: rgba(129, 140, 248, .12);
-    --accent-line: rgba(129, 140, 248, .35);
-    --mark-bg: rgba(129, 140, 248, .26);
-    --pulse: rgba(129, 140, 248, .5);
-    --answer-bg: #0D0D11;
-    --answer-line: rgba(129, 140, 248, .25);
-    --answer-glow: 0 0 0 1px rgba(129, 140, 248, .04), 0 10px 32px -18px rgba(129, 140, 248, .45);
+    --inset-bg: #0D111B;
+    --bar-rgb: 9, 13, 22;
+    --sidebar-bg: #090D16;
+    --accent: #8CEAEF;             /* aqua */
+    --accent-ink: #8CEAEF;
+    --on-accent: #090D16;
+    --accent-soft: rgba(140, 234, 239, .1);
+    --accent-line: rgba(140, 234, 239, .3);
+    --mark-bg: rgba(140, 234, 239, .24);
+    --pulse: rgba(140, 234, 239, .5);
+    --answer-bg: #0E1530;          /* ultramarine over the page */
+    --answer-line: rgba(140, 234, 239, .22);
+    --answer-glow: 0 0 0 1px rgba(140, 234, 239, .03), 0 10px 32px -16px rgba(46, 74, 209, .9);
     --warn-bg: rgba(245, 158, 11, .06); --warn-line: rgba(245, 158, 11, .24);
     --bad-bg: rgba(244, 63, 94, .06); --bad-line: rgba(244, 63, 94, .24); --bad-ink: #FDA4AF;
-    --sub-bg: #08080A;
+    --sub-bg: #090D16;
     --dot: rgba(255, 255, 255, .07);
     --wire: rgba(255, 255, 255, .15);
-    --wire-hot: rgba(129, 140, 248, .85);
-    --node: #121215;
+    --wire-hot: rgba(140, 234, 239, .85);
+    --node: #121722;
     --node-line: rgba(255, 255, 255, .06);
     --node-line-hover: rgba(255, 255, 255, .2);
     --node-shadow: var(--card-shadow);
     --node-shadow-hover: var(--card-shadow-hover);
     --pop-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 0 1px rgba(255, 255, 255, .02), 0 24px 52px -12px rgba(0, 0, 0, .9);
-    --btn1-bg: #FAFAFA; --btn1-fg: #09090B; --btn1-hover: #FFFFFF;
+    --btn1-bg: #FAFAFA; --btn1-fg: #090D16; --btn1-hover: #FFFFFF;
     --btn2-bg: rgba(255, 255, 255, .03); --btn2-fg: #A1A1AA; --btn2-hover-fg: #F4F4F5; --btn2-line: rgba(255, 255, 255, .1); --btn2-line-hover: rgba(255, 255, 255, .24);
   }
-  /* ---------- One colour on every page (18 Dec 2026, at the user's request: "make every page the same color as this", Module 1's page).
-     Every page has Module 1's indigo: the accent (--ac) on the number badges, the open tab of its tab rows and its section icons (--ac-soft
-     and --ac-line are its fill and edge there), a faint tint of it in the page (--page) and a soft glow behind the title (#mod-glow, --glow).
-     The bars, the cards, links and everything else keep their colours. The light ink is Tailwind's indigo 700, the dark one its 300: 4.6:1
-     or more against every background they meet. Until 18 Dec each module had a colour of its own and a change of module glided ---------- */
+  /* ---------- One colour on every page (18 Dec 2026, at the user's request: "make every page the same color as this", Module 1's page;
+     the colours are Noctilucent's since 22 Dec). The accent (--ac: ultramarine in light mode, aqua in dark) is on the number badges, the
+     open tab of the tab rows and the section icons (--ac-soft and --ac-line are its fill and edge there); --page is the page's own
+     colour, and an ultramarine glow sits behind the title (#mod-glow, --glow). The bars and the cards keep their colours. Both inks read
+     at 4.5:1 or more against every background they meet ---------- */
   @property --ac { syntax: '<color>'; inherits: true; initial-value: #18181B; }
   @property --ac-soft { syntax: '<color>'; inherits: true; initial-value: transparent; }
   @property --ac-line { syntax: '<color>'; inherits: true; initial-value: transparent; }
-  html { --ac: #4338CA; --ac-rgb: 67 56 202; --glow-rgb: 99 102 241; --ac-soft: rgb(var(--ac-rgb) / .08); --ac-line: rgb(var(--ac-rgb) / .3);
+  html { --ac: #2E4AD1; --ac-rgb: 46 74 209; --glow-rgb: 46 74 209; --ac-soft: rgb(var(--ac-rgb) / .08); --ac-line: rgb(var(--ac-rgb) / .3);
     --on-ac: #FFFFFF; --page: #F8F9FD; --glow: rgb(var(--glow-rgb) / .1); }
-  html.dark { --on-ac: #0B0B12; }
+  html.dark { --on-ac: #090D16; }
   @media screen { /* print keeps the light ink, dark mode or not */
-    html.dark { --ac: #A5B4FC; --ac-rgb: 165 180 252; --ac-soft: rgb(var(--ac-rgb) / .12); --ac-line: rgb(var(--ac-rgb) / .35); --page: #0A0B10;
-      --glow: rgb(var(--glow-rgb) / .14); }
+    html.dark { --ac: #8CEAEF; --ac-rgb: 140 234 239; --ac-soft: rgb(var(--ac-rgb) / .1); --ac-line: rgb(var(--ac-rgb) / .3); --page: #090D16;
+      --glow: rgb(var(--glow-rgb) / .2); }
   }
   /* The glow: a static gradient behind the page's title, from the top of the page to transparent before what follows the title (shorter
      than every module's header: check-page measures it, and on the other pages too). Behind everything, above the page's own colour */
@@ -179,13 +182,13 @@
      about 56 px under its 24 px one): a solid cap in the bars' colour fills the inset, so the page never shows between the status
      bar and the bars. Above the bars, below the drawer and its scrim; no height in a browser */
   .sb-cap { position: fixed; top: 0; left: 0; right: 0; height: var(--sat); z-index: 35; background: rgb(var(--bar-rgb)); }
-  body { background: var(--page); color: var(--fg); overflow-x: hidden; } /* the page's colour: a module's faint tint, or --bg */
+  body { background: var(--page); color: var(--fg); overflow-x: hidden; }
 
   /* Two inks: running text in --fg, headings, bold text and maths in --fg-strong.
-     A box with its own text colour (amber notes, rose mistakes, indigo labels, buttons) passes that colour on instead. */
+     A box with its own text colour (amber notes, rose mistakes, accent labels, buttons) passes that colour on instead. */
   :where(h1, h2, h3, h4, strong, b, th, summary, .font-semibold, .font-bold) { color: var(--strong, var(--fg-strong)); }
   .katex { color: var(--strong, var(--fg-strong)); }
-  :where([class*="text-amber-"], [class*="text-rose-"], [class*="text-emerald-"], [class*="text-indigo-"], [class*="text-sky-"], [class*="text-violet-"], .btn-1, .btn-2) { --strong: currentColor; }
+  :where([class*="text-amber-"], [class*="text-rose-"], [class*="text-emerald-"], [class*="text-accent"], [class*="text-sky-"], .btn-1, .btn-2) { --strong: currentColor; }
   html input, html select, html textarea { color: var(--fg-strong); }
 
   /* Buttons: the main action is an ink pill (.btn-1), the others quiet pills with a hairline (.btn-2) */
@@ -197,7 +200,7 @@
   .btn-2[aria-pressed="true"] { color: var(--fg-strong); border-color: var(--accent-line); }
   .btn-1:active, .btn-2:active { transform: none; }
   .btn-1:disabled, .btn-2:disabled { opacity: .55; cursor: not-allowed; transform: none; }
-  .icon-chip { background: var(--ac-soft); border: 1px solid var(--ac-line); color: var(--ac); } /* a section's icon: neutral, or the module's accent */
+  .icon-chip { background: var(--ac-soft); border: 1px solid var(--ac-line); color: var(--ac); } /* a section's icon */
   .logo-chip { background: var(--btn1-bg); color: var(--btn1-fg); }
 
   /* Surfaces: cards, bars, boxes inside cards, answer callouts, notes.
@@ -206,11 +209,10 @@
   .glass { background: var(--card); border: 1px solid var(--card-line); box-shadow: var(--card-shadow); }
   a.glass, button.glass { transition: transform .3s var(--ease), box-shadow .3s var(--ease), border-color .3s var(--ease); }
   a.glass:hover, a.glass:focus-visible, button.glass:hover { transform: translateY(-1px); box-shadow: var(--card-shadow-hover); }
-  .glass-bar { background: var(--bar); border-color: var(--line); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); }
-  #sidebar.glass-bar { background: var(--sidebar-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
-  /* The title bar is solid, like the section nav below it: a module page's glow and tint never show through it (a frosted bar took
-     their colour as they scrolled under it), and nothing is blurred on phones */
-  #topbar.glass-bar { background: rgb(var(--bar-rgb)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  /* Every bar is solid (the title bar, the section nav, the quiz and exam bars; the sidebar in its own colour): the page's glow never
+     shows through one, and nothing is blurred, which costs a phone's GPU */
+  .glass-bar { background: rgb(var(--bar-rgb)); border-color: var(--line); }
+  #sidebar.glass-bar { background: var(--sidebar-bg); }
   .inset { background: var(--inset-bg); border: 1px solid var(--line); }
   .tint { background: var(--answer-bg); border: 1px solid var(--answer-line); box-shadow: var(--answer-glow); }
   .warn { background: var(--warn-bg); border: 1px solid var(--warn-line); }
@@ -302,7 +304,6 @@
   @media (max-width: 420px) { .cell { width: 2.85rem; font-size: .9rem; } .matwrap { gap: .28rem; padding: .4rem .75rem; } }
   #sidebar { transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
   .nav-link[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
-  .ring-accent:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   button:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visible, input:focus-visible, textarea:focus-visible {
     outline: 2px solid var(--accent); outline-offset: 2px; }
   .fade-in { animation: fade .3s var(--ease) both; }
@@ -319,8 +320,8 @@
   .la-pulse { animation: la-pulse 2.2s var(--ease) both; }
   @keyframes la-pulse {
     0% { border-color: var(--pulse); box-shadow: 0 0 0 0 var(--pulse); }
-    35% { border-color: var(--pulse); box-shadow: 0 0 0 6px rgba(129, 140, 248, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(129, 140, 248, 0); }
+    35% { border-color: var(--pulse); box-shadow: 0 0 0 6px rgb(var(--ac-rgb) / 0); }
+    100% { box-shadow: 0 0 0 0 rgb(var(--ac-rgb) / 0); }
   }
 
   /* ---------- Overview: the study map ---------- */
@@ -480,8 +481,7 @@
     .mmore .chev { transition: transform .2s ease; }
     .mintro-wrap.is-open .mmore .chev { transform: rotate(180deg); }
   }
-  .secnav { position: sticky; top: calc(3.5rem + var(--sat)); z-index: 20; margin: .75rem -.75rem 0; padding: 0 .75rem; background: rgb(var(--bar-rgb)); border-bottom: 1px solid var(--line);
-    -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); }
+  .secnav { position: sticky; top: calc(3.5rem + var(--sat)); z-index: 20; margin: .75rem -.75rem 0; padding: 0 .75rem; background: rgb(var(--bar-rgb)); border-bottom: 1px solid var(--line); }
   @media (min-width: 640px) { .secnav { margin-left: -1.5rem; margin-right: -1.5rem; padding-left: 1.5rem; padding-right: 1.5rem; } }
   @media (min-width: 1024px) { .secnav { top: var(--sat); } }
   .secnav-in { position: relative; display: flex; gap: .125rem; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
@@ -688,10 +688,9 @@
     .lg\:pl-72 { padding-left: 0 !important; }
     :root, html.dark { color-scheme: light; --bg: #FFFFFF; --fg: #3F3F46; --fg-strong: #18181B; --fg-faint: #52525B; --line: rgba(0, 0, 0, .14); --line-strong: rgba(0, 0, 0, .24);
       --card: #FFFFFF; --card-line: rgba(0, 0, 0, .18); --well: #FFFFFF; --answer-well: #FFFFFF; --inset-bg: #FFFFFF; --answer-bg: #FFFFFF; --sub-bg: #FFFFFF; --node: #FFFFFF;
-      --accent-ink: #3730A3; --bad-ink: #9F1239; --warn-bg: #FFFFFF; --bad-bg: #FFFFFF;
+      --accent: #2E4AD1; --accent-ink: #243CB0; --accent-soft: rgba(46, 74, 209, .07); --accent-line: rgba(46, 74, 209, .32); --on-accent: #FFFFFF; --bad-ink: #9F1239; --warn-bg: #FFFFFF; --bad-bg: #FFFFFF;
       --card-shadow: none; --card-shadow-hover: none; --node-shadow: none; --node-shadow-hover: none; --pop-shadow: none; --answer-glow: none; --btn2-shadow: none; }
     *, *::before, *::after { box-shadow: none !important; text-shadow: none !important; transition: none !important; }
-    .glass, .glass-bar { -webkit-backdrop-filter: none; backdrop-filter: none; }
     .mintro-wrap .mintro { display: block !important; overflow: visible !important; -webkit-line-clamp: none !important; }
     .cgrid { display: grid !important; grid-auto-rows: auto !important; }
     .ccard { max-height: none !important; overflow: visible !important; }
@@ -11652,7 +11651,7 @@ const doneCount = () => MODS.filter((m) => store.done[m.id]).length;
 /* ---------- Sidebar ---------- */
 function navLink(href, label, opts = {}) {
   const lead = opts.num != null
-    ? '<span class="grid place-items-center w-6 h-6 shrink-0 rounded-lg text-[11px] font-bold ' + (opts.done ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 ring-1 ring-inset ring-indigo-500/30' : 'bg-zinc-500/10 text-zinc-600 dark:text-zinc-400') + '">' + (opts.done ? svg(IC.check, 'w-3.5 h-3.5') : opts.num) + '</span>'
+    ? '<span class="grid place-items-center w-6 h-6 shrink-0 rounded-lg text-[11px] font-bold ' + (opts.done ? 'bg-accent-soft text-accent-ink ring-1 ring-inset ring-accent-line' : 'bg-zinc-500/10 text-zinc-600 dark:text-zinc-400') + '">' + (opts.done ? svg(IC.check, 'w-3.5 h-3.5') : opts.num) + '</span>'
     : '<span class="grid place-items-center w-6 h-6 shrink-0 text-zinc-600 dark:text-zinc-400">' + svg(IC[opts.icon || 'chev'], 'w-[18px] h-[18px]') + '</span>';
   const tag = opts.soon ? '<span class="ml-auto shrink-0 text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-500 dark:text-zinc-400">soon</span>' : '';
   return '<a href="' + href + '" data-nav="' + href + '" class="nav-link flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[14px] text-zinc-800 dark:text-zinc-200 hover:bg-zinc-500/10 transition">' + lead + '<span class="truncate">' + label + '</span>' + tag + '</a>';
@@ -11668,8 +11667,8 @@ function renderSidebar() {
       '<a href="#/" class="flex items-center gap-3 rounded-xl"><span class="logo-chip grid place-items-center w-9 h-9 rounded-xl">' + svg(IC.logo, 'w-5 h-5') + '</span>' +
         '<span class="min-w-0"><span class="block font-semibold tracking-[-0.02em] leading-tight">CLA1 · Linear Algebra</span><span class="block text-xs text-zinc-600 dark:text-zinc-400">Exam-prep study app</span></span></a>' +
       '<div class="mt-4 rounded-2xl inset px-3 py-2.5">' +
-        '<div class="flex items-center justify-between text-xs"><span class="font-medium text-zinc-600 dark:text-zinc-400">Progress</span><span id="prog-text" class="font-semibold text-indigo-700 dark:text-indigo-400">' + n + '/' + MODS.length + ' modules done</span></div>' +
-        '<div class="mt-2 h-2 rounded-full bg-zinc-500/15 overflow-hidden" role="progressbar" aria-label="Modules done" aria-valuemin="0" aria-valuemax="' + MODS.length + '" aria-valuenow="' + n + '"><div class="h-full rounded-full bg-indigo-500 transition-all" style="width:' + pct + '%"></div></div>' +
+        '<div class="flex items-center justify-between text-xs"><span class="font-medium text-zinc-600 dark:text-zinc-400">Progress</span><span id="prog-text" class="font-semibold text-accent-ink">' + n + '/' + MODS.length + ' modules done</span></div>' +
+        '<div class="mt-2 h-2 rounded-full bg-zinc-500/15 overflow-hidden" role="progressbar" aria-label="Modules done" aria-valuemin="0" aria-valuemax="' + MODS.length + '" aria-valuenow="' + n + '"><div class="h-full rounded-full bg-accent transition-all" style="width:' + pct + '%"></div></div>' +
       '</div>' +
     '</div>' +
     '<nav class="flex-1 overflow-y-auto px-2.5 pb-4" aria-label="Modules, labs and practice">' +
@@ -11721,7 +11720,7 @@ window.matchMedia('(min-width: 1024px)').addEventListener('change', (e) => { if 
 /* ---------- Pages ---------- */
 function pageHead(kicker, title, lede, right = '') {
   return '<header class="fade-in"><div class="flex flex-wrap items-start justify-between gap-3"><div class="min-w-0">' +
-    '<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-indigo-700 dark:text-indigo-400">' + kicker + '</p>' +
+    '<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-ink">' + kicker + '</p>' +
     '<h1 class="mt-1.5 text-[1.75rem] sm:text-4xl font-semibold tracking-[-0.03em] leading-tight">' + title + '</h1></div>' + right + '</div>' +
     (lede ? '<p class="mt-2 text-[15px] sm:text-base text-zinc-600 dark:text-zinc-400 max-w-2xl leading-relaxed">' + lede + '</p>' : '') + '</header>';
 }
@@ -11740,7 +11739,7 @@ function homePage() {
   ].map((r) => '<tr class="border-t border-zinc-500/15"><td class="py-2 pr-3 align-top font-medium">' + r[0] + '</td><td class="py-2 pr-3 align-top">' + r[1] + '</td><td class="py-2 align-top text-zinc-600 dark:text-zinc-400">' + r[2] + '</td></tr>').join('');
   return LA.MAPUI.html(card('notation', 'pencil', 'Course notation', '<p>Exams use the course words; the textbook (Anton) uses the words in the middle column. Matrices are written with round brackets.</p>' +
       '<div class="scroll-x"><table class="w-full text-sm mt-2 min-w-[30rem]"><thead><tr class="text-left text-[11px] uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400"><th class="pb-1.5 pr-3 font-semibold">Course / exam</th><th class="pb-1.5 pr-3 font-semibold">Anton</th><th class="pb-1.5 font-semibold">Meaning</th></tr></thead><tbody>' + notation + '</tbody></table></div>' +
-      '<div class="mt-3 rounded-xl tint px-4 py-3"><p class="m-0 font-semibold text-indigo-800 dark:text-indigo-300">Three rules to get right every time</p>' + String.raw`$$(AB)^{T} = B^{T}A^{T},\qquad (AB)^{-1} = B^{-1}A^{-1},\qquad |cA| = c^{n}|A|\ \ (A\ \text{is}\ n\times n)$$` + '</div>') +
+      '<div class="mt-3 rounded-xl tint px-4 py-3"><p class="m-0 font-semibold text-accent-ink">Three rules to get right every time</p>' + String.raw`$$(AB)^{T} = B^{T}A^{T},\qquad (AB)^{-1} = B^{-1}A^{-1},\qquad |cA| = c^{n}|A|\ \ (A\ \text{is}\ n\times n)$$` + '</div>') +
     card('how', 'bulb', 'How each module page works', '<ol><li><strong>Big idea</strong>: the intuition in a few lines.</li><li><strong>Key definitions & rules</strong>: compact, with formulas.</li><li><strong>Common question types</strong>: what each looks like, the method step by step, shortcuts, and the usual mistakes. The most important card.</li><li><strong>Worked example</strong>: one exam-style question with every step.</li><li><strong>Practice generator</strong>: new numbers every time, built so the answer comes out clean, with a step-by-step solution that checks itself.</li></ol><p>Tick <strong>Mark module complete</strong> at the top of a module to fill the progress bar; the module gets a tick on the map. Progress and the theme stay on this device.</p><p>The search above the map finds modules, rules and question types: a rule or a question type opens its module at that card.</p>'));
 }
 
@@ -11759,7 +11758,7 @@ function moduleHead(m) {
   const intro = C[m.id] && C[m.id].intro;
   const kicker = 'Module ' + m.n + ' · ' + C.blocks[m.block].name + (m.anton ? ' · <span class="text-zinc-600 dark:text-zinc-400 font-normal">' + m.anton + '</span>' : '');
   return '<header class="mhead fade-in"><div class="mhead-row"><div class="min-w-0">' +
-      '<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-indigo-700 dark:text-indigo-400">' + kicker + '</p>' +
+      '<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-ink">' + kicker + '</p>' +
       '<h1 class="mt-1 text-[1.5rem] sm:text-[2rem] font-semibold tracking-[-0.03em] leading-tight">' + m.title + '</h1></div>' + doneBtn(m) + '</div>' +
     (intro ? '<div class="mintro-wrap"><p id="' + m.id + '-intro" class="mintro text-[15px] sm:text-base text-zinc-600 dark:text-zinc-400 max-w-3xl leading-relaxed">' + intro + '</p>' +
       '<button type="button" class="mmore" data-action="intro-more" aria-expanded="false" aria-controls="' + m.id + '-intro"><span>More</span><span class="chev">' + svg('<path d="M6 9l6 6 6-6"/>', 'w-3.5 h-3.5') + '</span></button></div>' : '') +
@@ -11786,7 +11785,7 @@ function rulesCard(rules, mid) {
 function workedCard(w) {
   return card('worked', 'pencil', 'Worked example', '<div class="inset rounded-xl px-4 py-3">' + w.question + '</div>' +
     '<p class="mt-3 mb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Solution</p><ol class="steps">' + w.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol>' +
-    '<div class="mt-2.5 rounded-xl tint px-4 py-3"><p class="m-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-indigo-800 dark:text-indigo-300">Answer</p>' + w.answer + '</div>');
+    '<div class="mt-2.5 rounded-xl tint px-4 py-3"><p class="m-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-ink">Answer</p>' + w.answer + '</div>');
 }
 const gensOf = (mid) => Object.keys(LA.GEN).filter((k) => LA.GEN[k].module === mid);
 function practiceCard(mid) {
@@ -12362,8 +12361,8 @@ function renderProblem(mid, withPage) { // withPage: the page typesets it, in it
   const p = current[mid];
   if (!p) { box.innerHTML = '<div class="rounded-xl warn p-4 text-sm">Could not make a problem just now. Press <strong>New problem</strong> again.</div>'; return; }
   box.innerHTML = '<div class="fade-in">' +
-    '<div class="inset rounded-xl px-4 py-3"><div class="flex flex-wrap items-center gap-2 mb-1">' + pill(esc(p.label), 'bg-rose-500/10 text-rose-700 dark:text-rose-300') + '<span class="text-[11px] text-zinc-600 dark:text-zinc-400">#' + p.seed.toString(36) + '</span></div>' + p.prompt + '</div>' +
-    '<details class="mt-2.5 rounded-xl tint overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-indigo-800 dark:text-indigo-300"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Answer</summary><div class="px-4 pb-4">' + p.answer + '</div></details>' +
+    '<div class="inset rounded-xl px-4 py-3"><div class="flex flex-wrap items-center gap-2 mb-1">' + pill(esc(p.label), 'bg-accent-soft text-accent-ink') + '<span class="text-[11px] text-zinc-600 dark:text-zinc-400">#' + p.seed.toString(36) + '</span></div>' + p.prompt + '</div>' +
+    '<details class="mt-2.5 rounded-xl tint overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-accent-ink"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Answer</summary><div class="px-4 pb-4">' + p.answer + '</div></details>' +
     '<details class="mt-2 rounded-xl inset overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3"><ol class="steps">' + p.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' +
     '<p class="mt-2.5 text-xs text-zinc-600 dark:text-zinc-400 flex gap-1.5"><span class="text-emerald-700 dark:text-emerald-400 font-bold">✓</span><span>Self-checked from its own numbers: ' + p.check.notes.map(esc).join(' · ') + '.</span></p></div>';
   if (!withPage) { typesetTo(box); typeset(box); }
@@ -12462,7 +12461,7 @@ document.addEventListener('click', (e) => {
     const dark = !document.documentElement.classList.contains('dark');
     document.documentElement.classList.toggle('dark', dark);
     store.theme = dark ? 'dark' : 'light'; save(); renderSidebar();
-    const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute('content', dark ? '#08080A' : '#FAFAFA');
+    const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute('content', dark ? '#090D16' : '#FAFAFA');
     document.querySelectorAll('.sb-edge, .sb-cap').forEach((e) => e.replaceWith(e.cloneNode())); // iPadOS reads the strip's colour again only from a new element
     const b = sidebar.querySelector('[data-action="theme"]'); if (b) b.focus({ preventScroll: true });
   } else if (a === 'toggle-done') {
@@ -12651,7 +12650,7 @@ UI.transform = {
   html() {
     const S = state.tf;
     const lede = 'Type a 2×2 matrix and slide ' + M('t') + ' from ' + M('0') + ' (the identity) to ' + M('1') + ' (the matrix ' + M('A') + '). The picture shows ' + M('(1-t)I + tA') + ' acting on the plane.';
-    const pres = PRESETS.map(([k, t]) => '<button type="button" data-tf="preset" data-p="' + k + '" aria-pressed="' + (S.preset === k) + '" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]' + (S.preset === k ? ' ring-2 ring-indigo-500' : '') + '">' + t + '</button>').join('');
+    const pres = PRESETS.map(([k, t]) => '<button type="button" data-tf="preset" data-p="' + k + '" aria-pressed="' + (S.preset === k) + '" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]' + (S.preset === k ? ' ring-2 ring-accent' : '') + '">' + t + '</button>').join('');
     const legend = [['#ef4444', 'T(e₁): column 1'], ['#16a34a', 'T(e₂): column 2'], ['#0ea5e9', 'image of the unit square'], ['#f59e0b', 'eigenvector lines (dashed)']]
       .map(([c, t]) => '<span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-sm" style="background:' + c + '"></span>' + t + '</span>').join('');
     const body = '<div class="grid md:grid-cols-[minmax(0,1fr)_15.5rem] gap-5 items-start">' +
@@ -12660,12 +12659,12 @@ UI.transform = {
       '<div class="space-y-4 min-w-0">' +
         '<div>' + label('Matrix A') + gridHTML('tf-grid', S.cells) + '<p id="tf-err" class="m-0 mt-1 text-sm text-rose-700 dark:text-rose-400" aria-live="polite"></p></div>' +
         '<div><label for="tf-t" class="flex justify-between text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400"><span>From I to A</span><span id="tf-tv" class="normal-case tracking-normal">t = ' + S.t.toFixed(2) + '</span></label>' +
-          '<input id="tf-t" type="range" min="0" max="1" step="0.01" value="' + S.t + '" class="w-full accent-indigo-600 mt-1.5">' +
+          '<input id="tf-t" type="range" min="0" max="1" step="0.01" value="' + S.t + '" class="w-full accent-accent mt-1.5">' +
           '<div class="flex flex-wrap gap-1.5 mt-1.5"><button type="button" data-tf="play" class="' + U.btnPrimary + ' !px-3 !py-1">' + U.svg('<path d="M7 5l12 7-12 7z"/>', 'w-4 h-4') + 'Play</button>' +
           '<button type="button" data-tf="t0" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">t = 0</button><button type="button" data-tf="t1" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">t = 1</button></div></div>' +
         '<div>' + label('Presets') + '<div class="flex flex-wrap gap-1.5">' + pres + '</div></div>' +
         '<div id="tf-rot" class="' + (S.preset === 'rotation' ? '' : 'hidden') + '"><label for="tf-ang" class="flex justify-between text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400"><span>Angle θ</span><span id="tf-angv" class="normal-case tracking-normal">' + S.angle + '°</span></label>' +
-          '<input id="tf-ang" type="range" min="-180" max="180" step="1" value="' + S.angle + '" class="w-full accent-indigo-600 mt-1.5"><p class="m-0 mt-1 text-xs text-zinc-600 dark:text-zinc-400">Multiples of 30° and 45° give exact entries.</p></div>' +
+          '<input id="tf-ang" type="range" min="-180" max="180" step="1" value="' + S.angle + '" class="w-full accent-accent mt-1.5"><p class="m-0 mt-1 text-xs text-zinc-600 dark:text-zinc-400">Multiples of 30° and 45° give exact entries.</p></div>' +
         '<p class="m-0 text-xs text-zinc-600 dark:text-zinc-400">Entries: integers, fractions (<code class="inl">1/2</code>), decimals, surds (<code class="inl">√3/2</code>, <code class="inl">sqrt(2)</code>) or <code class="inl">cos 40</code>, <code class="inl">sin 40</code> in degrees.</p>' +
       '</div></div>';
     const how = '<ul><li>The faint square grid is the plane before the map; the coloured grid is where it goes. Straight lines stay straight and parallel lines stay parallel: that is what linear means.</li>' +
@@ -12767,7 +12766,7 @@ UI.transform = {
     const setCells = (cells) => { S.cells = cells; grid.querySelectorAll('input.cell').forEach((el) => { el.value = cells[+el.dataset.r][+el.dataset.c]; }); };
     const setPreset = (p) => {
       S.preset = p;
-      root.querySelectorAll('[data-tf="preset"]').forEach((b) => { const on = b.dataset.p === p; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('ring-2', on); b.classList.toggle('ring-indigo-500', on); });
+      root.querySelectorAll('[data-tf="preset"]').forEach((b) => { const on = b.dataset.p === p; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('ring-2', on); b.classList.toggle('ring-accent', on); });
       root.querySelector('#tf-rot').classList.toggle('hidden', p !== 'rotation');
     };
     const update = () => { if (read()) { draw(); mtRender(); readoutsSoon(); } };
@@ -12811,7 +12810,7 @@ UI.rref = {
     const controls = '<div class="flex flex-wrap items-end gap-3">' +
       '<label class="text-sm">' + label('Equations (rows)') + '<select data-rr="m" class="' + sel + '">' + opt('m', S.m, 4) + '</select></label>' +
       '<label class="text-sm">' + label(S.aug ? 'Unknowns' : 'Columns') + '<select data-rr="n" class="' + sel + '">' + opt('n', Math.min(S.n, maxN), maxN) + '</select></label>' +
-      '<label class="inline-flex items-center gap-2 text-sm font-medium pb-1.5"><input type="checkbox" data-rr="aug" class="w-4 h-4 accent-indigo-600"' + (S.aug ? ' checked' : '') + '>Augmented: solve ' + M('A\\mathbf x = \\mathbf b') + '</label></div>' +
+      '<label class="inline-flex items-center gap-2 text-sm font-medium pb-1.5"><input type="checkbox" data-rr="aug" class="w-4 h-4 accent-accent"' + (S.aug ? ' checked' : '') + '>Augmented: solve ' + M('A\\mathbf x = \\mathbf b') + '</label></div>' +
       '<div class="flex flex-wrap gap-1.5 mt-3">' + (S.aug
         ? ['unique', 'indeterminate', 'none'].map((k) => '<button type="button" data-rr="rand" data-k="' + k + '" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">' + U.svg('<path d="M4 7h3l10 10h3M4 17h3L17 7h3"/>', 'w-4 h-4') + 'Random: ' + (k === 'none' ? 'no roots' : k) + '</button>').join('')
         : '<button type="button" data-rr="rand" data-k="matrix" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">Random matrix</button>') +
@@ -12948,7 +12947,7 @@ function pastHTML() {
     : '<form id="ex-unlock" class="mt-3" novalidate><div class="flex flex-wrap items-center gap-2"><span class="relative flex-1 min-w-[11rem] max-w-xs"><label class="sr-only" for="ex-pw">Password</label>' +
       '<input id="ex-pw" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Password" class="w-full inset rounded-full pl-4 pr-4 py-2 text-base"></span>' +
       '<button type="submit" class="' + U.btnPrimary + '">Unlock</button></div><p id="ex-umsg" class="m-0 mt-2 min-h-[1.25rem] text-sm" role="status" aria-live="polite"></p>' +
-      '<label class="mt-1 inline-flex items-center gap-2 text-sm"><input type="checkbox" name="remember" class="w-4 h-4 accent-indigo-600"><span>Remember on this device</span></label></form>';
+      '<label class="mt-1 inline-flex items-center gap-2 text-sm"><input type="checkbox" name="remember" class="w-4 h-4 accent-accent"><span>Remember on this device</span></label></form>';
   return '<p class="sec-intro">The real papers, retyped with worked answers. Take one against its own clock: the answers stay closed until you press Finish or the time is up, then mark each question yourself.' +
     (open ? '' : ' They open with the study site’s password, the one for its locked sheets.') + '</p>' + form + list('xmas', 'Christmas exams (before the winter break)') + list('final', 'Finals: the Linear Algebra part');
 }
@@ -12959,13 +12958,13 @@ const small = U.btnGlass + ' !px-3 !py-1 text-[13px]';
 function questionHTML(x, i, inPaper) {
   const lock = inPaper && st.running ? ' data-locked="1"' : '';
   const marks = inPaper ? '<div class="flex flex-wrap items-center gap-1.5 mt-3 no-print" role="group" aria-label="Mark question ' + (i + 1) + '"><span class="text-sm text-zinc-600 dark:text-zinc-400 mr-1">Mark it yourself:</span>' +
-    [[1, 'Full marks'], [0.5, 'Half'], [0, 'Missed']].map(([v, t]) => '<button type="button" data-ex="mark" data-q="' + i + '" data-v="' + v + '" aria-pressed="' + (st.marks[i] === v) + '" class="' + small + (st.marks[i] === v ? ' ring-2 ring-indigo-500' : '') + '">' + t + '</button>').join('') + '</div>' : '';
+    [[1, 'Full marks'], [0.5, 'Half'], [0, 'Missed']].map(([v, t]) => '<button type="button" data-ex="mark" data-q="' + i + '" data-v="' + v + '" aria-pressed="' + (st.marks[i] === v) + '" class="' + small + (st.marks[i] === v ? ' ring-2 ring-accent' : '') + '">' + t + '</button>').join('') + '</div>' : '';
   return '<section class="glass rounded-2xl p-4 sm:p-5 mt-3 min-w-0 fade-in" id="' + (inPaper ? 'exq-' : 'exb-') + i + '">' +
     '<div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="m-0 text-lg font-semibold tracking-[-0.02em]">' + (inPaper ? (x.label ? x.label + ' ' : 'Q' + (i + 1) + '. ') : '') + x.title + '</h2>' +
-      (inPaper ? '<span class="shrink-0 inline-flex rounded-full bg-indigo-500/15 text-indigo-800 dark:text-indigo-300 px-2.5 py-0.5 text-xs font-semibold">' + x.pts + ' pt</span>' : '') + '</div>' +
+      (inPaper ? '<span class="shrink-0 inline-flex rounded-full bg-accent-soft text-accent-ink px-2.5 py-0.5 text-xs font-semibold">' + x.pts + ' pt</span>' : '') + '</div>' +
     (x.starter ? '<p class="m-0 mt-2 inline-block rounded-lg warn px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-200">Starter topic: may or may not be on the final.</p>' : '') +
     '<div class="prose-la mt-2 text-[15px] leading-relaxed min-w-0">' + x.q.prompt + '</div>' +
-    '<details class="ex-ans mt-3 rounded-xl tint overflow-hidden"' + lock + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-indigo-800 dark:text-indigo-300">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + x.q.answer + '</div></details>' +
+    '<details class="ex-ans mt-3 rounded-xl tint overflow-hidden"' + lock + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-accent-ink">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + x.q.answer + '</div></details>' +
     '<details class="ex-ans mt-2 rounded-xl inset overflow-hidden"' + lock + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold">' + chev + 'Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3 prose-la min-w-0"><ol class="steps">' + x.q.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' +
     marks + '</section>';
 }
@@ -12976,7 +12975,7 @@ function scoreText() {
 }
 function barStatus() {
   if (st.running) return '<span id="ex-clock" class="font-mono text-lg font-semibold tabular-nums">' + fmt(st.endAt - Date.now()) + '</span><span class="text-xs text-zinc-600 dark:text-zinc-400">answers open when you finish</span><button type="button" data-ex="finish" class="' + U.btnPrimary + ' !px-3 !py-1 ml-auto">Finish</button>';
-  return '<span class="text-sm font-medium text-indigo-700 dark:text-indigo-400" id="ex-state">' + (st.timeUp ? 'Time is up: answers are open.' : st.paperTimer ? 'Finished: answers are open.' : 'No timer: answers are open.') + '</span>';
+  return '<span class="text-sm font-medium text-accent-ink" id="ex-state">' + (st.timeUp ? 'Time is up: answers are open.' : st.paperTimer ? 'Finished: answers are open.' : 'No timer: answers are open.') + '</span>';
 }
 function paperHTML() {
   if (!st.paper) return '<p class="mt-4 text-sm text-zinc-600 dark:text-zinc-400">Choose a mode and press <strong>New paper</strong>.</p>';
@@ -13050,7 +13049,7 @@ const EXUI = LA.EXAMUI = {
       } else if (a === 'finish') finish(false);
       else if (a === 'mark') {
         const i = +b.dataset.q, v = +b.dataset.v; st.marks[i] = st.marks[i] === v ? undefined : v; if (st.marks[i] === undefined) delete st.marks[i];
-        b.parentElement.querySelectorAll('[data-ex="mark"]').forEach((x) => { const on = st.marks[i] === +x.dataset.v; x.setAttribute('aria-pressed', String(on)); x.classList.toggle('ring-2', on); x.classList.toggle('ring-indigo-500', on); });
+        b.parentElement.querySelectorAll('[data-ex="mark"]').forEach((x) => { const on = st.marks[i] === +x.dataset.v; x.setAttribute('aria-pressed', String(on)); x.classList.toggle('ring-2', on); x.classList.toggle('ring-accent', on); });
         const sc = root.querySelector('#ex-score'); if (sc) sc.innerHTML = scoreText();
       } else if (a === 'bank') {
         const t = EX.types.find((x) => x.id === b.dataset.t), q = EX.question(t, LA.rng((Math.random() * 4294967296) >>> 0));
@@ -13153,11 +13152,11 @@ const pill = (t, cls) => '<span class="inline-flex items-center rounded-full px-
 /* ---------- A question with its answer and steps (practice, and after marking) ---------- */
 function answerHTML(q, open) {
   const o = open ? ' open' : '';
-  return '<details class="mt-3 rounded-xl tint overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-indigo-800 dark:text-indigo-300">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + q.answer + '</div></details>' +
+  return '<details class="mt-3 rounded-xl tint overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-accent-ink">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + q.answer + '</div></details>' +
     (q.steps.length ? '<details class="mt-2 rounded-xl inset overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold">' + chev + 'Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3 prose-la min-w-0"><ol class="steps">' + q.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' : ''); // a true-or-false claim whose reason is all in the answer has no steps
 }
 function qHead(q) {
-  return '<div class="flex flex-wrap items-center gap-2"><h2 class="m-0 text-lg font-semibold tracking-[-0.02em]">' + (q.label || 'Question') + '</h2>' + (q.tag ? pill(esc(q.tag), 'bg-rose-500/10 text-rose-700 dark:text-rose-300') : '') + '</div>';
+  return '<div class="flex flex-wrap items-center gap-2"><h2 class="m-0 text-lg font-semibold tracking-[-0.02em]">' + (q.label || 'Question') + '</h2>' + (q.tag ? pill(esc(q.tag), 'bg-accent-soft text-accent-ink') : '') + '</div>';
 }
 const sectionQ = (id, inner, cls = 'glass rounded-2xl p-4 sm:p-5 mt-3') => '<section id="' + id + '" class="' + cls + ' min-w-0 fade-in">' + inner + '</section>';
 const promptHTML = (q) => '<div class="prose-la mt-2 text-[15px] leading-relaxed min-w-0">' + q.prompt + '</div>';
@@ -13183,7 +13182,7 @@ function matWidget(i, j, s, fixed, done, cells, lab, pre) {
 function toggle(i, j, s, done, labels) {
   return '<div class="flex flex-wrap gap-1.5 mb-2" role="group">' + labels.map(([v, t]) => {
     const on = s.def === v;
-    return '<button type="button" data-qz="def" data-v="' + (v ? 1 : 0) + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + on + '" class="' + small + (on ? ' ring-2 ring-indigo-500 tint' : '') + '"' + (done ? ' disabled' : '') + '>' + t + '</button>';
+    return '<button type="button" data-qz="def" data-v="' + (v ? 1 : 0) + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + on + '" class="' + small + (on ? ' ring-2 ring-accent tint' : '') + '"' + (done ? ' disabled' : '') + '>' + t + '</button>';
   }).join('') + '</div>';
 }
 function widget(k, s, i, j, done, mk) {
@@ -13196,10 +13195,10 @@ function widget(k, s, i, j, done, mk) {
     case 'mat': return matWidget(i, j, s, k.fixed, done, cells, lab);
     case 'prod': return toggle(i, j, s, done, [[true, k.defs ? k.defs[0] : 'Defined'], [false, k.defs ? k.defs[1] : 'Not defined']]) + (s.def === true ? matWidget(i, j, s.mat, false, done, cells, lab) : '');
     case 'psize': return toggle(i, j, s, done, [[true, 'Defined'], [false, 'Not defined']]) + (s.def === true ? '<div class="flex flex-wrap items-center gap-2">' + box(i, j, 's0', s.size[0], lab + ' rows', cells ? cells[0] : undefined, done) + '<span>×</span>' + box(i, j, 's1', s.size[1], lab + ' columns', cells ? cells[1] : undefined, done) + '<span>matrix</span></div>' : '');
-    case 'choice': return '<div class="flex flex-wrap gap-1.5" role="group">' + k.options.map((o, t) => '<button type="button" data-qz="choice" data-v="' + t + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + (s === t) + '" class="' + small + (s === t ? ' ring-2 ring-indigo-500 tint' : '') + '"' + (done ? ' disabled' : '') + '>' + o + '</button>').join('') + '</div>';
+    case 'choice': return '<div class="flex flex-wrap gap-1.5" role="group">' + k.options.map((o, t) => '<button type="button" data-qz="choice" data-v="' + t + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + (s === t) + '" class="' + small + (s === t ? ' ring-2 ring-accent tint' : '') + '"' + (done ? ' disabled' : '') + '>' + o + '</button>').join('') + '</div>';
     default: // self
       if (!done) return '<p class="m-0 text-sm text-zinc-600 dark:text-zinc-400">Work this part on paper. After you finish, compare it with the solution and mark it yourself.</p>';
-      return '<div class="flex flex-wrap gap-1.5" role="group" aria-label="Mark it yourself">' + [[1, 'I got it'], [0, 'I missed it']].map(([v, t]) => { const cur = st.self[i + '-' + j], on = cur !== undefined && cur === !!v; return '<button type="button" data-qz="self" data-v="' + v + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + on + '" class="' + small + (on ? ' ring-2 ring-indigo-500 tint' : '') + '">' + t + '</button>'; }).join('') + '</div>';
+      return '<div class="flex flex-wrap gap-1.5" role="group" aria-label="Mark it yourself">' + [[1, 'I got it'], [0, 'I missed it']].map(([v, t]) => { const cur = st.self[i + '-' + j], on = cur !== undefined && cur === !!v; return '<button type="button" data-qz="self" data-v="' + v + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + on + '" class="' + small + (on ? ' ring-2 ring-accent tint' : '') + '">' + t + '</button>'; }).join('') + '</div>';
   }
 }
 function keyRow(i, j) {
@@ -13255,11 +13254,11 @@ function hubHTML() {
   const list = Q.sheets.map((s) => '<a href="#/quizzes/' + s.no + '" class="glass rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 block min-w-0 no-underline">' +
     '<span class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5"><span class="font-semibold text-base">Quiz ' + s.no + '</span><span class="text-xs text-zinc-600 dark:text-zinc-400">' + esc(s.date) + ' · ' + esc(s.set) + '</span></span>' +
     '<span class="block mt-1 text-sm">Covers ' + esc(s.covers) + ' (' + esc(s.coversWhen) + ') · ' + U.plural(s.shape.length, 'question') + ' · follow-ups A and B</span>' +
-    (s.qs ? '' : '<span class="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-violet-700 dark:text-violet-300">' + U.svg(U.IC.lock, 'w-3.5 h-3.5') + 'The sheet opens with the site password; the follow-ups are open</span>') +
+    (s.qs ? '' : '<span class="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-accent-ink">' + U.svg(U.IC.lock, 'w-3.5 h-3.5') + 'The sheet opens with the site password; the follow-ups are open</span>') +
     '<span class="block mt-1 text-xs text-zinc-600 dark:text-zinc-400">' + esc(s.topics) + '</span></a>').join('');
   const pastRow = (s) => '<a href="#/quizzes/' + s.id + '" class="past-row" aria-label="' + esc(s.name + ', ' + s.covers + ', ' + s.date + (s.qs ? '' : ', opens with the site password')) + '">' +
     '<span class="pr-no">Quiz ' + esc(s.no) + '</span><span class="pr-cls">' + esc(s.covers) + '</span><span class="pr-date">' + esc(s.date) + '</span>' +
-    (s.qs ? '' : U.svg(U.IC.lock, 'w-3.5 h-3.5 shrink-0 text-violet-700 dark:text-violet-300')) + '</a>';
+    (s.qs ? '' : U.svg(U.IC.lock, 'w-3.5 h-3.5 shrink-0 text-accent-ink')) + '</a>';
   const past = '<div id="qz-past-fold"' + (st.pastOpen ? '' : ' hidden') + '>' + Q.pastYears().map((y) => '<p class="past-yr">' + esc(y) + '</p><div class="glass past-list">' + Q.pastOf(y).map(pastRow).join('') + '</div>').join('') + '</div>' +
     '<button type="button" data-qz="pastfold" aria-expanded="' + st.pastOpen + '" aria-controls="qz-past-fold" class="' + small + ' past-fold-btn' + (st.pastOpen ? ' mt-3' : '') + '">' + U.svg(U.IC.chev, 'w-4 h-4') +
       '<span data-lbl>' + (st.pastOpen ? 'Show less' : 'Show more') + '</span><span class="text-zinc-600 dark:text-zinc-400">· ' + (Q.past.length + (Q.past.length === 1 ? ' quiz' : ' quizzes')) + '</span></button>';
@@ -13299,7 +13298,7 @@ function lockPanel(s) {
         '<button type="button" data-qz="showpw" aria-pressed="false" aria-controls="qz-pw" class="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full px-2.5 py-1 text-xs font-semibold hover:bg-zinc-500/10">Show</button></span>' +
       '<button type="submit" class="' + U.btnPrimary + '">Unlock</button></div>' +
       '<p id="qz-umsg" class="m-0 mt-2 min-h-[1.25rem] text-sm" role="status" aria-live="polite">' + (opening ? 'Opening…' : '') + '</p>' +
-      '<label class="mt-1 inline-flex items-center gap-2 text-sm"><input type="checkbox" name="remember" class="w-4 h-4 accent-indigo-600"><span>Remember on this device</span></label></form>';
+      '<label class="mt-1 inline-flex items-center gap-2 text-sm"><input type="checkbox" name="remember" class="w-4 h-4 accent-accent"><span>Remember on this device</span></label></form>';
   return U.card('qz-lock', 'lock', 'Password needed', '<p class="mt-0">The sheet, retyped with worked answers, opens with the study site’s password: the one for its locked in-class sheets. ' +
     (s.year ? '<strong>New quiz like it</strong> is open to everyone.' : 'Follow-ups A and B below are open to everyone, and so is <strong>New quiz like it</strong>.') + '</p>' + form);
 }
@@ -13315,7 +13314,7 @@ function barHTML() {
       '<button type="button" data-qz="finish" class="' + U.btnPrimary + ' !px-3 !py-1 ml-auto">' + (st.armed ? 'Finish anyway' : 'Finish') + '</button>';
   } else if (st.finished) {
     const { got, total } = score();
-    status = '<span id="qz-state" class="text-sm font-semibold text-indigo-700 dark:text-indigo-400">' + (st.timeUp ? 'Time is up. ' : '') + 'Marked: ' + got + ' of ' + total + ' right</span>';
+    status = '<span id="qz-state" class="text-sm font-semibold text-accent-ink">' + (st.timeUp ? 'Time is up. ' : '') + 'Marked: ' + got + ' of ' + total + ' right</span>';
   } else status = '<span class="text-sm text-zinc-600 dark:text-zinc-400">Practice: open the answer and the steps under each question.</span>';
   return '<div id="qz-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-4 rounded-2xl border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + esc(z.title) + '</span><span class="text-sm text-zinc-600 dark:text-zinc-400">' + U.plural(z.questions.length, 'question') + (st.mode0 === 'test' ? ' · ' + U.plural(nk, 'answer') : '') + '</span>' + status + '<span id="qz-msg" class="w-full text-xs text-rose-700 dark:text-rose-400" aria-live="polite"></span></div>';
 }
@@ -13588,7 +13587,7 @@ function searchHTML() {
       '</div>' +
       '<div id="ov-results" class="ov-results" role="listbox" aria-label="Search results" hidden></div>' +
     '</div>' +
-    '<span class="ov-pill" id="ov-progress" title="Modules marked complete on this device">' + U.svg(U.IC.check, 'w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400') + '<span><b>' + n + '</b>/' + MODS.length + ' modules done</span></span>' +
+    '<span class="ov-pill" id="ov-progress" title="Modules marked complete on this device">' + U.svg(U.IC.check, 'w-3.5 h-3.5 text-accent') + '<span><b>' + n + '</b>/' + MODS.length + ' modules done</span></span>' +
     '<p class="sr-only" id="ov-status" aria-live="polite"></p>' +
   '</div>';
 }
@@ -13599,7 +13598,7 @@ const ZOOM = '<div class="ov-zoom no-print" role="group" aria-label="Map view">'
 
 function html(after) {
   return '<header class="ov-head fade-in flex flex-wrap items-end justify-between gap-x-8 gap-y-2">' +
-      '<div class="min-w-0"><p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-indigo-700 dark:text-indigo-400">CLA1 · Calculus &amp; Linear Algebra 1 — the Linear Algebra half</p>' +
+      '<div class="min-w-0"><p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-ink">CLA1 · Calculus &amp; Linear Algebra 1 — the Linear Algebra half</p>' +
       '<h1 class="mt-1.5 text-[1.6rem] sm:text-[1.75rem] font-semibold tracking-[-0.03em] leading-tight">Linear Algebra study app</h1></div>' +
       '<p class="m-0 grow basis-80 max-w-[30rem] text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-400">Rules, the standard question types with their methods and tricks, full worked examples, and endless practice with exact answers that work out by hand. Built for paper exams: exact fractions and roots, no decimals.</p>' +
     '</header>' +
