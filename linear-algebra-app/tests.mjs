@@ -646,6 +646,7 @@ test('Quizzes: reading typed numbers', () => {
   const v = (s) => QZ.parseNum(s).v;
   ok(v('-3/2').eq(F(-3, 2)) && v('−3/2').eq(F(-3, 2)) && v(' 4 ').eq(F(4)) && v('1.5').eq(F(3, 2)) && v('6/4').eq(F(3, 2)) && v('+2').eq(F(2)), 'plain forms');
   ok(v('(-3)/2').eq(F(-3, 2)) && v('-(3/2)').eq(F(-3, 2)) && v('3/(-2)').eq(F(-3, 2)) && v('３／２').eq(F(3, 2)) && v('- 3 / 2').eq(F(-3, 2)), 'brackets, full-width, spaces');
+  ok(String(v('ー5')) === '-5' && String(v('－１／２')) === '-1/2' && String(v('２ー３ｉ')) === String(v('2-3i')), 'typed on a Japanese keyboard: full-width characters, and ー for its minus key');
   ok(QZ.parseNum('').empty && QZ.parseNum('   ').empty, 'empty');
   for (const bad of ['x', '1/0', '1/2/3', '--1', '2a', '/3', '3/', 'pi', '√', 'sqrt()', '√2/0', '2i3']) ok(QZ.parseNum(bad).bad, 'should not read "' + bad + '"');
   const S29 = new LA.Sq(F0, F1, 29n);
@@ -1340,6 +1341,7 @@ test('Overview: routes, deep links and the sidebar link each page marks', () => 
   ok(same(P('#/m5/m5-rule-3'), { page: 'module', id: 'm5', anchor: 'm5-rule-3' }), 'a deep link');
   ok(P('#/m2/m2-type-1').anchor === 'm2-type-1' && P('#/m5/big').anchor === 'big', 'type and section anchors');
   ok(P('#/m5/3x').anchor === '' && P('#/m5/a%22b').anchor === '' && P('#/m5/<img>').anchor === '', 'an anchor is only ever an id');
+  ok(same(P('#/map'), { page: 'map' }) && K('#/map') === '#/map' && K('#/') === '#/', 'the course map has a page of its own');
   ok(same(P('#/lab/det'), { page: 'lab', id: 'det' }) && P('#/lab/nope').page === 'missing', 'labs');
   ok(same(P('#/exam'), { page: 'exam', mode: '' }) && P('#/exam/xmas').mode === 'xmas' && P('#/exam/final').mode === 'final', 'exam modes');
   ok(P('#/exam/other').page === 'exam' && P('#/exam/other').mode === '', 'an unknown exam mode still opens the exam page');
@@ -1363,7 +1365,7 @@ test('Overview: the study map has its 16 nodes, in syllabus order, without overl
   }
   for (const m of C.modules) ok(L.by[m.id].title === m.title && L.by[m.id].sub.startsWith('Module ' + m.n) && L.by[m.id].kind === 'module', m.id + ': title from C.modules');
   for (const l of C.labs) ok(L.by['lab-' + l.id].title === l.title && L.by['lab-' + l.id].kind === 'lab', l.id + ': title from C.labs');
-  ok(L.by.xmas.title === 'Christmas exam (midterm)' && L.by.xmas.sub === '25 Dec · 60 min · Classes 35–52 (Modules 1–7)', 'the Christmas exam');
+  ok(L.by.xmas.title === 'Christmas exam (midterm)' && L.by.xmas.sub === '25 Dec · 60 min · Classes 35–52', 'the Christmas exam');
   ok(L.by.final.title === 'Final exam' && L.by.final.sub === 'After the wrap-up class · covers everything', 'the final');
   ok(L.W <= 960 && L.H <= 680, 'the map stays small enough to fit a 1024 px screen: ' + L.W + '×' + L.H);
   for (const a of L.nodes) {
@@ -1406,7 +1408,7 @@ test('Overview: the search index is built from the content, in plain text', () =
   const S = LA.SEARCH, C = LA.CONTENT, idx = S.index();
   const written = C.modules.filter((m) => C[m.id]);
   const layerLen = (c) => (c.core || []).length + (c.shortcuts || []).length + (c.checks || []).length;
-  ok(idx.length === 16 + written.reduce((s, m) => s + (C[m.id].bigIdea ? 1 : 0) + C[m.id].rules.length + C[m.id].types.length + layerLen(C[m.id]), 0), 'one record per node, big idea, rule, question type, Core item, shortcut and check: ' + idx.length);
+  ok(idx.length === 17 + written.reduce((s, m) => s + (C[m.id].bigIdea ? 1 : 0) + C[m.id].rules.length + C[m.id].types.length + layerLen(C[m.id]), 0), 'one record per node and for the course map itself, big idea, rule, question type, Core item, shortcut and check: ' + idx.length);
   for (const m of written) for (const [list, anchor, kind] of [['core', 'coreId', 'core'], ['shortcuts', 'shortId', 'short'], ['checks', 'checkId', 'check']]) {
     (C[m.id][list] || []).forEach((k, i) => ok(idx.some((x) => x.href === '#/' + m.id + '/' + LA.ROUTE[anchor](m.id, i) && x.kind === kind && x.title === S.plain(k.title)), m.id + ' ' + kind + ' ' + (i + 1) + ' is in the index'));
   }
@@ -1445,6 +1447,185 @@ test('Overview: search finds LDU, Cramer, Eigenvalues, Hermitian and Cayley–Ha
   for (const q of ['matrix', 'determinant', 'inverse', 'rank']) for (const it of S.search(q).flat) ok(it.snippet.length <= 146 && !/<\/?[a-z]/i.test(it.snippet), q + ': snippet "' + it.snippet + '"');
   const long = 'word '.repeat(80) + 'needle ' + 'word '.repeat(80), sn = S.snippet(long, ['needle']);
   ok(sn.startsWith('… ') && sn.endsWith(' …') && sn.includes('needle') && sn.length <= 146, 'a snippet is a window around the match: ' + sn);
+});
+
+/* ---------- Japanese names (la-overview's LA.JA): what a page or a section is called, beside its title, and how it is read ---------- */
+// Every reading in the table, as the dictionary gives it (JMdict and UniDic, 22 and 23 Dec 2026): look a new word up before it goes in here
+const YOMI = { 線形代数: 'せんけいだいすう', 行列: 'ぎょうれつ', 複素行列: 'ふくそぎょうれつ', 逆行列: 'ぎゃくぎょうれつ', 線形変換: 'せんけいへんかん', 行列式: 'ぎょうれつしき', 連立一次方程式: 'れんりついちじほうていしき',
+  分解: 'ぶんかい', 応用: 'おうよう', 演習: 'えんしゅう', 平面: 'へいめん', 掃: 'は', 出: 'だ', 法: 'ほう', 小: 'しょう', 模擬試験: 'もぎしけん', 中間試験: 'ちゅうかんしけん', 期末試験: 'きまつしけん', 見: 'み',
+  要点: 'ようてん', 近道: 'ちかみち', 検算: 'けんざん', 本質: 'ほんしつ', 定義: 'ていぎ', 公式: 'こうしき', 頻出問題: 'ひんしゅつもんだい', 例題: 'れいだい', 練習問題: 'れんしゅうもんだい', 記号: 'きごう', 用語: 'ようご', 使: 'つか', 方: 'かた',
+  授業内: 'じゅぎょうない', 過去: 'かこ', 新規作成: 'しんきさくせい', 成績: 'せいせき', 類題: 'るいだい', 落: 'お', 穴: 'あな', 問題作成: 'もんだいさくせい', 過去問: 'かこもん', 一問一答: 'いちもんいっとう', 作用: 'さよう',
+  学習: 'がくしゅう', 次: 'つぎ', 出題傾向: 'しゅつだいけいこう', 積: 'せき', 仕組: 'しく', 続: 'つづ', 初: 'はじ', 仕上: 'しあ', 学習記録: 'がくしゅうきろく', 保存: 'ほぞん',
+  計算結果: 'けいさんけっか', 図: 'ず', 見方: 'みかた', 入力: 'にゅうりょく', 手順: 'てじゅん', 結果: 'けっか' };
+test('Japanese names: every page and every section has one, and every kanji its reading', () => {
+  const J = LA.JA, C = LA.CONTENT, keys = Object.keys(J.names);
+  const pages = ['home', 'map', 'quizzes', 'exam', 'xmas', 'final', 'missing', ...C.modules.map((m) => m.id), ...C.labs.map((l) => 'lab-' + l.id)];
+  const drawn = new Set(['hm-off'].concat(Array.from(html.matchAll(/\b(?:card|group|tile)\('([\w-]+)'(?= ?[,+])/g), (m) => m[1]).flatMap((id) => (id === 'fu-' ? ['fu-A', 'fu-B'] : id === 'hm-last' ? ['hm-last', 'hm-first'] : id === 'hm-asked' ? ['hm-asked', 'hm-ready'] : [id]))));
+  for (const id of ['core', 'types', 'practice', 'notation', 'qz-new', 'ex-setup', 'lab-rr', 'fu-B']) ok(drawn.has(id), 'the sections are read from the page: ' + id);
+  for (const id of [...pages, ...drawn]) if (!['soon', 'qz-lock'].includes(id)) ok(J.name(id), id + ' has a Japanese name');
+  for (const k of keys) {
+    ok(pages.includes(k) || drawn.has(k), k + ' names a page or a section that is there');
+    ok(!/[\u3400-\u9fff々](?![\u3400-\u9fff々]*\[)/.test(J.names[k]), k + ': a reading after every kanji: ' + J.names[k]);
+    ok(J.parts(k).map(([t, y]) => (y ? t + '[' + y + ']' : t)).join('') === J.names[k], k + ': its parts are the whole name');
+    for (const [t, y] of J.parts(k)) if (y) ok(YOMI[t] === y && /^[ぁ-ゖー]+$/.test(y), k + ': ' + t + ' is read ' + YOMI[t] + ', not ' + y);
+    ok(!/[[\]]/.test(J.name(k)) && !/[[\]\u3400-\u9fff]/.test(J.yomi(k)), k + ': ' + J.name(k) + ', ' + J.yomi(k));
+  }
+  ok(J.name('あと3日[みっか]') === 'あと3日' && J.yomi('あと3日[みっか]') === 'あとみっか' && JSON.stringify(J.parts('あと12日[じゅうににち]')) === '[["あと",""],["12日","じゅうににち"]]', 'a name of its own, its digits read with the kanji');
+  ok(J.name('m6') === '連立一次方程式' && J.yomi('lab-rref') === 'はきだしほう' && J.yomi('m1') === 'ぎょうれつとベクトル' && J.name('nope') === '' && !J.parts('soon').length, 'names and readings put together');
+  for (const w of Object.keys(YOMI)) ok(keys.some((k) => J.parts(k).some(([t]) => t === w)), w + ' is still used');
+});
+test('Overview: search finds a page by its Japanese name and by its reading', () => {
+  const S = LA.SEARCH, J = LA.JA, C = LA.CONTENT, hrefs = (q) => S.search(q).flat.map((i) => i.href);
+  const at = { ...Object.fromEntries(C.modules.map((m) => [m.id, '#/' + m.id])), ...Object.fromEntries(C.labs.map((l) => ['lab-' + l.id, '#/lab/' + l.id])), quizzes: '#/quizzes', exam: '#/exam', xmas: '#/exam/xmas', final: '#/exam/final', map: '#/map' };
+  for (const [k, href] of Object.entries(at)) for (const q of [J.name(k), J.yomi(k)]) ok(hrefs(q)[0] === href, q + ' opens ' + href + ': ' + hrefs(q).slice(0, 3));
+  const g = hrefs('行列'); for (const h of ['#/m1', '#/m2', '#/m3', '#/m5', '#/lab/det']) ok(g.includes(h), '行列 finds ' + h + ': ' + g);
+  ok(hrefs('べくとる')[0] === '#/m1' && hrefs('ﾍﾞｸﾄﾙ')[0] === '#/m1' && hrefs('ぎょうれつし')[0] === '#/m5', 'hiragana, half-width katakana, half a reading');
+  const d = S.search('行列式').flat[0]; ok(d.title === 'Determinants' && d.titleHTML === 'Determinants' && d.jaHTML === '<mark>行列式</mark>' && d.badge === 'Module 5', 'the result shows both names, the query marked: ' + d.jaHTML);
+  ok(S.search('Sarrus').flat.every((i) => !!i.jaHTML === ['module', 'lab', 'exam', 'tool', 'page'].includes(i.kind)), 'pages show their name, a rule or a shortcut has none');
+  ok(hrefs('行列式 determinants')[0] === '#/m5' && hrefs('行列式 sarrus').join() === '#/m5', 'both languages together, and every word must be there: ' + hrefs('行列式 sarrus'));
+});
+
+/* ---------- The home screen (la-overview's LA.HOME): what it says, without a page ---------- */
+test('Home: the days to the next exam, in Japan, and how they are read', () => {
+  const H = LA.HOME, J = LA.JA, C = LA.CONTENT, day = (iso) => H.today(new Date(iso)), said = (d, k) => { const h = H.headline(d, k); return h.title + ' | ' + J.name(h.ja) + ' | ' + J.yomi(h.ja); };
+  ok(day('2026-12-24T14:59:00Z') === '2026-12-24' && day('2026-12-24T15:00:00Z') === '2026-12-25' && day('2027-01-01T00:00:00Z') === '2027-01-01', 'the day changes at midnight in Japan');
+  ok(H.daysTo('2026-12-23', '2026-12-25') === 2 && H.daysTo('2026-12-31', '2027-01-26') === 26 && H.daysTo('2027-02-27', '2027-03-01') === 2, 'days between two dates');
+  ok(said('2026-11-30') === '25 days to the Christmas exam | あと25日 | あとにじゅうごにち' && said('2026-12-23') === '2 days to the Christmas exam | あと2日 | あとふつか', said('2026-12-23'));
+  ok(said('2026-12-24') === 'The Christmas exam is tomorrow | あと1日 | あといちにち' && said('2026-12-25') === 'The Christmas exam is today | 本番 | ほんばん', said('2026-12-25'));
+  ok(said('2026-12-26') === 'Next: the final exam | 期末試験 | きまつしけん', 'after it, the final, whose date is not known yet: ' + said('2026-12-26'));
+  ok(said('2027-01-02', { final: '2027-01-26' }) === '24 days to the final exam | あと24日 | あとにじゅうよっか' && said('2027-01-27', { final: '2027-01-26' }) === 'Linear Algebra | 線形代数 | せんけいだいすう', 'once it is known, its days; after the last exam, the subject');
+  // the readings of 1 to 31 days, from a dictionary (JMdict, 23 Dec 2026)
+  const READ = 'いちにち ふつか みっか よっか いつか むいか なのか ようか ここのか とおか じゅういちにち じゅうににち じゅうさんにち じゅうよっか じゅうごにち じゅうろくにち じゅうしちにち じゅうはちにち じゅうくにち はつか にじゅういちにち にじゅうににち にじゅうさんにち にじゅうよっか にじゅうごにち にじゅうろくにち にじゅうしちにち にじゅうはちにち にじゅうくにち さんじゅうにち さんじゅういちにち'.split(' ');
+  READ.forEach((r, i) => ok(H.dayYomi(i + 1) === r, (i + 1) + '日 is read ' + r + ', not ' + H.dayYomi(i + 1)));
+  ok(H.dayYomi(44) === 'よんじゅうよっか' && H.dayYomi(0) === '' && H.dayYomi(100) === '' && !/\[/.test(H.headline('2026-08-01').ja), 'further off: no reading rather than a wrong one');
+  // the exams' dates in the study site's own list
+  const site = JSON.parse(readFileSync(new URL('../site.json', here), 'utf8')), got = H.dates(site);
+  for (const x of C.exams) { const e = site.exams.find((y) => y.name === x.site); ok(e && e.page === 'math/linear-algebra/', x.id + ' is in site.json as ' + x.site); ok(!x.date || !e.date || x.date === e.date, x.id + ': the same date in both places'); }
+  ok(got.xmas === '2026-12-25' && JSON.stringify(H.dates(null)) === '{}' && JSON.stringify(H.dates({ exams: [{ name: 'Linear Algebra final', date: 'soon' }] })) === '{}', 'only real dates are taken: ' + JSON.stringify(got));
+});
+test('Home: what the tests ask is counted from the quizzes and past papers, and each says rightly which modules it asks', () => {
+  const H = LA.HOME, Q = LA.QUIZ, C = LA.CONTENT, a = H.asked();
+  // the modules a kind of question asks (its parts, where they differ)
+  const OF = { 'q.lincomb': ['m1'], 'q.volume': ['m1'], 'q.allprod': ['m1'], 'q.linmap': ['m4'], 'q.hermparams': ['m2'], 'q.detprod': ['m5'], 'q.cayley': ['m3'], 'q.dets': ['m5'], 'q.detsx': ['m5'], 'q.detalg': ['m5'], 'q.npattern': ['m5'], 'q.sweep': ['m6'], 'q.sysab': ['m6'],
+    'q.cramer': ['m5'], 'q.inv': ['m3'], 'q.luinv': ['m7'], 'q.blockinv': ['m3', 'm5'], 'q.vander': ['m5'], 'q.lu': ['m7'], 'q.plane': [] };
+  const ask = ({ kind, like }) => (kind === 'q.invhermorth' ? like.parts.map((p) => (p === 'inv' ? 'm3' : 'm2')) : kind === 'q.prove' ? (like.pool === 'det' ? ['m2', 'm5'] : ['m3']) : OF[kind]);
+  for (const s of [...Q.sheets, ...Q.past]) { for (const q of s.shape) ok(ask(q), s.title + ': the modules of ' + q.kind); const want = [...new Set(s.shape.flatMap(ask))].sort().join(); ok([...s.modules].sort().join() === want, s.title + ' asks ' + want + ', not ' + s.modules); }
+  for (const p of Q.papers) ok(p.modules.length >= 6 && p.modules.every((m) => C.modules.some((x) => x.id === m)), p.id + ': its modules');
+  const papers = (m) => Q.papers.filter((p) => p.modules.includes(m)).length; // as the Core 20% lines say it: products on 4 of the 5 papers, linear maps on 3, LDU on the 3 finals
+  ok(['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm9'].map(papers).join() === '4,5,5,3,5,5,3,2', 'how many papers ask each module: ' + ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm9'].map(papers));
+  ok(a.total === Q.papers.length + Q.sheets.length + Q.past.length && a.by.m5 === papers('m5') + [...Q.sheets, ...Q.past].filter((s) => s.modules.includes('m5')).length, 'every test counts once');
+  const up = H.upNext(); ok(up.length === 3 && up[0].asked >= up[1].asked && up[1].asked >= up[2].asked && up[0].id === 'm5' && up.every((x) => C[x.id].core && x.href === '#/' + x.id + '/' + x.id + '-core-1' && x.title && !/[$<\\]/.test(x.title)), 'the modules asked most come first: ' + up.map((x) => x.id));
+  ok(H.upNext({ [up[0].id]: true }).every((x) => x.id !== up[0].id) && H.upNext(Object.fromEntries(C.modules.map((m) => [m.id, true]))).length === 3 && up.every((x) => x.id !== 'm9'), 'a module marked complete makes room for the next; with all of them marked there are still three');
+});
+test('Home: the product of the day, the last place read, and how long ago', () => {
+  const H = LA.HOME, C = LA.CONTENT, F = (x) => x, at = (h) => H.place(h);
+  for (let k = 0; k < 400; k++) {
+    const d = new Date(Date.UTC(2026, 11, 1) + k * 864e5).toISOString().slice(0, 10), p = H.product(d), M = LA.mul(p.A.map((r) => r.map((x) => LA.F(x))), p.B.map((r) => r.map((x) => LA.F(x))));
+    for (const [i, j] of [[0, 0], [0, 1], [1, 0], [1, 1]]) {
+      ok(M[i][j].eq(LA.F(p.P[i][j])), d + ': the product, by the library'); const w = H.working(p, i, j).replace(/−/g, '-').split(' + ').map((t) => t.replace(/[()]/g, '').split('·').map(Number)).reduce((n, [x, y]) => n + x * y, 0); ok(w === p.P[i][j], d + ': ' + H.working(p, i, j) + ' is ' + p.P[i][j]);
+      ok(p.P[i][j] > -10 && p.P[i][j] < 30 && p.P[i][j] !== 0, d + ': an entry that fits its cell');
+    }
+    ok(new Set(p.P.flat()).size === 4 && JSON.stringify(H.product(d)) === JSON.stringify(p), d + ': four different entries, the same all day');
+  }
+  ok(at('#/m5').title === 'Determinants' && at('#/m5').sub === 'From the top' && at('#/m5/shortcuts').title === 'Exam shortcuts' && at('#/m5/shortcuts').sub === 'Section 2 of 8', 'a module, a section');
+  for (const m of C.modules) { const c = C[m.id]; for (const [sec, kind] of [['core', 'core'], ['shortcuts', 'short'], ['checks', 'check'], ['rules', 'rule'], ['types', 'type']]) (c[sec] || []).forEach((x, i) => { const p = at('#/' + m.id + '/' + m.id + '-' + kind + '-' + (i + 1)); ok(p && p.title && !/[$<\\]/.test(p.title) && p.sub.endsWith((i + 1) + ' of ' + c[sec].length) && p.part > 0 && p.part <= 1, m.id + ' ' + kind + ' ' + (i + 1) + ': ' + JSON.stringify(p)); }); }
+  ok(at('#/m5/m5-short-99').sub === 'From the top' && at('#/lab/rref').kicker === 'Interactive lab' && at('#/quizzes/17').title === 'Quiz 17' && at('#/quizzes/p25-15').title === 'AY2025 Quiz 15', 'a card that is gone, a lab, the quizzes');
+  for (const h of ['#/', '#/map', '#/exam', '#/quizzes', '#/quizzes/run', '#/quizzes/99', '#/nope']) ok(at(h) === null, h + ' is not a place to carry on from');
+  const now = new Date('2026-12-23T03:00:00Z'), T = { '2026-12-23T02:59:10Z': 'just now', '2026-12-23T02:40:00Z': '20 minutes ago', '2026-12-23T01:59:00Z': 'an hour ago', '2026-12-22T15:30:00Z': '11 hours ago', '2026-12-22T14:30:00Z': 'yesterday', '2026-12-18T03:00:00Z': '5 days ago', '2026-12-02T03:00:00Z': 'on 2 December', '2026-12-24T03:00:00Z': '', nonsense: '' };
+  for (const [t, w] of Object.entries(T)) ok(H.ago(t, now) === w, t + ': "' + H.ago(t, now) + '", want "' + w + '"');
+  ok(H.ago('2026-12-22T14:50:00Z', new Date('2026-12-22T15:20:00Z')) === '30 minutes ago', 'just past midnight it is still minutes ago');
+});
+test('Practice: every kind of question knows what it practises, and each topic is a question type with its card', () => {
+  const Q = LA.QUIZ, C = LA.CONTENT, R = LA.rng(20261223), isTopic = (t) => /^m\d$/.test(t) || (!!Q.typeOf(t) && !!LA.GEN[t]);
+  for (const m of C.modules.filter((x) => /^m[1-7]$/.test(x.id))) { const g = Object.keys(LA.GEN).filter((k) => LA.GEN[k].module === m.id); ok(g.length === C[m.id].types.length, m.id + ': a generator for each question type (' + g.length + ', ' + C[m.id].types.length + ')'); g.forEach((k, i) => { const t = Q.typeOf(k); ok(t && t.m === m.id && t.i === i && t.name === C[m.id].types[i].name && LA.ROUTE.parse('#/' + m.id + '/' + LA.ROUTE.typeId(m.id, i)).anchor, k + ' has its card'); }); }
+  // a generator and the type it stands for share a word or a formula, so the two lists can't have slipped against each other
+  for (const k of Object.keys(LA.GEN).filter((x) => /^m[1-7]\./.test(x))) { const w = (s) => new Set(s.toLowerCase().replace(/[^a-z0-9×*⁻ᵀⁿ|]+/g, ' ').split(' ').filter((x) => x.length > 1 && !['of', 'by', 'to', 'an', 'or', 'on', 'and', 'the', 'with', 'for'].includes(x)).map((x) => x.slice(0, 5))), a = w(LA.GEN[k].label), b = w(Q.typeOf(k).name); ok([...a].some((x) => b.has(x)), k + ': "' + LA.GEN[k].label + '" stands for "' + Q.typeOf(k).name + '"'); }
+  let n = 0;
+  for (const [id, K] of Object.entries(Q.kinds)) {
+    if (id !== 'tf') ok(isTopic(K.topic) && (K.topic.split('.')[0] === K.module), id + ' (' + K.module + ') practises ' + K.topic);
+    for (let i = 0; i < 12; i++) { let p = null; for (let t = 0; t < 80 && !p; t++) p = K.make(R); const q = Object.assign(K.build(p), { src: id, params: p }); q.keys.forEach((_, j) => { const t = Q.topicOf(q, j); n++; ok(/\.tf$/.test(t) ? /^m[1256]\.tf$/.test(t) : isTopic(t), id + ', answer ' + (j + 1) + ' practises ' + t); }); const all = Q.partsOf(q, () => 1), some = Q.partsOf(q, (j) => (j ? null : 0.5)); ok(all.reduce((s, x) => s + x[2], 0) === q.keys.length && all.every((x) => x[1] === x[2]) && some.length === 1 && some[0][1] === 0.5 && some[0][2] === 1, id + ': its answers add up by topic'); }
+  }
+  ok(n > 1500, n + ' answers looked at');
+  for (const s of [...Q.sheets, ...Q.past]) for (const t of Q.topicsOf(s)) ok(s.modules.includes(t.split('.')[0]) || t === 'm1.commute', Q.nameOf(s) + ' asks ' + t + ', and lists ' + s.modules);
+  for (const t of LA.EXAM.types) ok(t.topics.length > 0 && t.topics.every((x) => t.modules.includes(+x.slice(1, 2))) && t.modules.every((m) => t.topics.some((x) => +x.slice(1, 2) === m)) && t.topics.every((x) => /^m[1-9]$/.test(x) || LA.GEN[x]), 'the exam type ' + t.id + ' practises ' + t.topics);
+  for (const p of Q.papers) ok(p.asks.every((a) => a.length && a.every((m) => /^m[1-9]$/.test(m))) && p.modules.join() === [...new Set(p.asks.flat())].sort().join(), p.id + ': the modules of its questions');
+  if (opened) for (const p of Q.papers) ok(p.qs.length === p.asks.length, p.id + ': a list of modules for each of its ' + p.qs.length + ' questions');
+});
+
+test('Practice: a set asks any question type, as many times as asked, with other numbers each time', () => {
+  const Q = LA.QUIZ, tops = Object.keys(LA.GEN).filter((k) => /^m[1-7]\./.test(k)); let typed = 0, all = 0;
+  ok(tops.length === 41 && Object.keys(Q.ASK).every((k) => tops.includes(k)), tops.length + ' question types in Modules 1–7');
+  for (const t of tops) for (let s = 1; s <= 12; s++) {
+    const z = Q.make('set:' + t + '*3', s * 104729 + 11); ok(z && z.questions.length === 3 && z.title === 'Practice' && z.sub === Q.typeOf(t).name, t + ' as a set'); if (!z) continue;
+    ok(new Set(z.questions.map((q) => q.prompt)).size === 3, t + ', seed ' + s + ': the same numbers twice');
+    for (const q of z.questions) { ok(q.check.ok, t + ' (' + q.src + ') fails its own check: ' + q.check.failed); q.keys.forEach((k, j) => { all++; ok(Q.topicOf(q, j) === t, t + ': an answer counts for ' + Q.topicOf(q, j)); if (k.type === 'self') return; typed++; ok(Q.mark(k, Q.solved(k)).ok && !Q.mark(k, Q.blank(k)).ok, t + ' (' + q.src + '): its own answer is marked right, an empty box wrong'); }); }
+  }
+  ok(typed > 0.6 * all, 'most answers are typed: ' + typed + ' of ' + all);
+  const z = Q.make('set:m6.indet*3,m5.cramer*2,m4.geom*1', 99); ok(z.title === 'Today’s set' && z.questions.map((q) => q.topic).join() === 'm6.indet,m5.cramer,m4.geom,m6.indet,m5.cramer,m6.indet', 'the topics take turns: ' + z.questions.map((q) => q.topic)); ok(JSON.stringify(Q.make(z.tpl, 99).questions.map((q) => q.prompt)) === JSON.stringify(z.questions.map((q) => q.prompt)), 'the same template and seed give the same set (Retake)');
+  for (const t of ['set:', 'set:m5.nothing*2', 'set:m5.det3*0', 'set:m5.det3', 'set:m5*2']) ok(Q.make(t, 5) === null, t + ' is no set');
+});
+
+test('Practice: the record of answers marked: again, taken back, kept short, damaged', () => {
+  const P = LA.PRAC, s = {}, total = () => Object.values(s.days).reduce((a, b) => a + b, 0);
+  P.record(s, 'a', '2026-12-20', [['m5.det3', 1, 3], ['m3.adj', 1, 1]]); P.record(s, 'b', '2026-12-21', [['m5.det3', 2, 2]]);
+  ok(s.log.length === 3 && s.days['2026-12-20'] === 4 && s.days['2026-12-21'] === 2 && P.markOf(s, 'a') === 0.5 && P.markOf(s, 'b') === 1 && P.markOf(s, 'c') === null, 'two questions: ' + JSON.stringify(s));
+  P.record(s, 'a', '2026-12-22', [['m5.det3', 3, 3], ['m3.adj', 1, 1]]); ok(s.log.length === 3 && s.days['2026-12-20'] === 4 && !s.days['2026-12-22'] && P.markOf(s, 'a') === 1, 'marked again on another day, it stays on its own day and counts once');
+  P.record(s, 'a', '2026-12-22', []); ok(s.log.length === 1 && total() === 2 && !('2026-12-20' in s.days), 'taken back');
+  for (let i = 0; i < 700; i++) P.record(s, 'q' + i, P.plusDays('2026-09-01', Math.floor(i / 6)), [['m1.lincomb', 1, 1]]); ok(s.log.length === P.LOG_MAX && s.log[0][0] === 'q' + (700 - P.LOG_MAX), 'the oldest entries go'); ok(Object.keys(s.days).length <= 7 * P.WEEKS + 7, 'the days before the last 12 weeks go: ' + Object.keys(s.days).length);
+  ok(JSON.stringify(s).length < 40000, 'a full record is small: ' + JSON.stringify(s).length + ' bytes');
+  const odd = { log: [null, 7, ['x'], ['x', 'never', 'm5.det3', 1, 1], ['x', '2026-12-20', 'm5.det3', 2, 1], ['x', '2026-12-20', 'm5.det3', 1, 0], ['y', '2026-12-20', 'm5.det3', 1, 1]], days: { never: 4, '2026-12-20': -2, '2026-12-21': 'x' }, quiz: { hist: [null, {}, { got: 3, total: 2, at: '2026-12-20T00:00:00Z' }, { got: 1, total: 2, at: 'x' }] }, papers: 'x' };
+  ok(P.entries(odd).length === 1 && P.tests(odd).length === 0 && P.history(odd, '2026-12-23').practised === 0 && P.ready(odd, '2026-12-23').by.m5 > 0, 'what is damaged is left out');
+  for (const bad of [{}, { log: {}, days: [], quiz: [], papers: {} }, { log: 'x', days: 'x', quiz: 'x', papers: 3 }]) ok(P.ready(bad, '2026-12-23').all === 0 && P.nextUp(bad, '2026-12-23').length === 3 && P.history(bad, '2026-12-23').weeks.length === 12 && !P.tests(bad).length, 'an empty or damaged store: ' + JSON.stringify(bad));
+});
+
+test('Practice: how ready a topic is: its last 8 answers', () => {
+  const P = LA.PRAC, day = '2026-12-23', of = (l) => { const s = {}; l.forEach(([d, t, r, n], i) => P.record(s, 'q' + i, P.plusDays(day, -d), [[t, r, n]])); return P.ready(s, day).by; }, near = (a, b) => Math.abs(a - b) < 1e-9, many = (n, e) => Array.from({ length: n }, () => e);
+  ok(near(of(many(8, [0, 'm5.det3', 1, 1])).m5, 1) && near(of(many(4, [0, 'm5.det3', 1, 1])).m5, 0.5) && near(of(many(20, [0, 'm5.det3', 1, 1])).m5, 1) && of([]).m5 === 0, '8 right answers fill it');
+  ok(near(of([...many(8, [2, 'm5.det3', 1, 1]), ...many(2, [0, 'm5.rules', 0, 1])]).m5, 6 / 8) && near(of([...many(8, [2, 'm5.det3', 0, 1]), ...many(8, [0, 'm5.rules', 1, 1])]).m5, 1), 'only the last 8 count, whatever their question type');
+  ok(near(of([[0, 'm1.defined', 12, 12]]).m1, 3 / 8) && near(of([[0, 'm1.defined', 6, 12]]).m1, 1.5 / 8), 'one question counts for 3 answers at most');
+  ok(near(of(many(8, [0, 'm5.tf', 1, 1])).m5, 2 / 8), 'a true-or-false claim counts for a quarter');
+  ok(near(of(many(8, [22, 'm5.det3', 1, 1])).m5, 0.5) && near(of(many(8, [21, 'm5.det3', 1, 1])).m5, 1), 'after three weeks an answer counts half');
+  ok(near(of([[1, 'm5.det3', 0, 3], ...many(7, [0, 'm5.det3', 1, 1])]).m5, 7 / 8), 'the oldest question that still fits counts in part');
+  { const R = LA.rng(5); for (let k = 0; k < 60; k++) { const l = Array.from({ length: R.int(0, 14) }, () => { const n = R.int(1, 5); return [R.int(0, 40), R.pick(['m5.det3', 'm5.tf', 'm3.adj', 'm5']), R.int(0, n), n]; }).sort((a, b) => b[0] - a[0]); // against the same rule written the long way: single answers of an 80th
+      let left = 640, got = 0; for (const [d, t, r, n] of l.slice().reverse()) { if (!t.startsWith('m5')) continue; const w = Math.round(80 * Math.min(3, n) * (t === 'm5.tf' ? 0.25 : 1) * (d > 21 ? 0.5 : 1)); for (let i = 0; i < w && left > 0; i++, left--) got += r / n; } ok(Math.abs(of(l).m5 - got / 640) < 1e-6, 'drawn at random: ' + of(l).m5 + ', ' + got / 640); } }
+  const a = LA.HOME.asked().by, s = {}; for (let i = 0; i < 8; i++) P.record(s, 'z' + i, day, [['m5.det3', 1, 1]]); const w = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7'].reduce((t, m) => t + a[m], 0), r = P.ready(s, day); ok(near(r.all, a.m5 / w) && Object.keys(r.by).sort().join() === 'm1,m2,m3,m4,m5,m6,m7', 'over all topics, each as heavy as the tests that ask it');
+  // a test taken before answers were kept counts for its modules by its score, and one taken since only by its answers
+  const h = { quiz: { hist: [{ id: 1, at: '2026-12-22T03:00:00Z', tpl: 'like:17', got: 6, total: 8 }] } }; const b = P.ready(h, day).by; ok(near(b.m5, 0.75 * (8 / 3) / 8) && near(b.m3, b.m5) && near(b.m7, b.m5) && b.m1 === 0, 'Like Quiz 17, 6 of 8: ' + JSON.stringify(b)); h.quiz.hist[0].k = 1; ok(P.ready(h, day).all === 0, 'its answers are in the record');
+  for (const t of LA.QUIZ.templates().map((x) => x.id).concat(['sheet:14', 'fu:13:A', 'tf:mat', 'tf:all', 'like:p25-14'])) ok(t === 'past' || P.modsOf(t).length > 0, 'the modules of ' + t);
+});
+
+test('Practice: what comes next: misses, what is due again after 1, 3, 7 and 14 days, then something new', () => {
+  const P = LA.PRAC, Q = LA.QUIZ, day = '2026-12-23', put = (s, l) => { l.forEach(([d, t, r]) => P.record(s, 'q' + (s.k = (s.k || 0) + 1), P.plusDays(day, -d), [[t, r, 1]])); return s; }, keys = (s, n) => P.nextUp(s, day, n).map((r) => r.key), last = Q.sheets[Q.sheets.length - 1];
+  const n0 = P.nextUp({}, day); ok(n0.length === 3 && n0[0].m === 'm5' && n0.every((r) => r.count === 3) && n0[1].why === 'Asked on Quiz ' + last.no + ', the latest' && Q.topicsOf(last).includes(n0[1].key) && /^Determinants · in \d+ of \d+ tests$/.test(n0[0].why), 'nothing practised yet: ' + JSON.stringify(n0.map((r) => [r.key, r.why])));
+  ok(new Set(keys({}, 41)).size === 41, 'every question type has its turn');
+  const s = put({}, [[0, 'm6.indet', 0], [5, 'm4.geom', 0], [3, 'm4.geom', 0], [9, 'm2.star', 1], [0, 'm1.triple', 1]]), l = P.nextUp(s, day, 5); ok(l.map((r) => r.key).slice(0, 2).join() === 'm6.indet,m4.geom' && l[0].why === 'Missed today' && l[1].why === 'Missed twice this week', 'misses first, the latest first: ' + JSON.stringify(l.map((r) => [r.key, r.why]))); ok(P.nextUp(s, day).length === 3 && P.nextUp(s, day)[2].at[0] === 2, 'one row of three is for something new');
+  ok(keys(s, 41).indexOf('m1.triple') === 40, 'what was right today comes last'); ok(P.nextUp(put({}, [[1, 'm5.det4', 0.5]]), day)[0].why === 'Partly right yesterday', 'partly right is still to do');
+  // spaced: a type right n times in a row is due after 1, 3, 7, 14 days, not before; a miss starts again
+  [1, 3, 7, 14, 14].forEach((gap, i) => { for (const d of [gap - 1, gap]) { const t = {}; for (let k = i; k >= 0; k--) put(t, [[d + k, 'm7.solve', 1]]); const due = P.nextUp(t, day)[0].key === 'm7.solve'; ok(due === (d === gap), 'right ' + (i + 1) + ' times, last ' + d + ' days ago: ' + (due ? 'due' : 'not due')); } });
+  ok(P.nextUp(put({}, [[9, 'm7.solve', 1], [8, 'm7.solve', 1], [7, 'm7.solve', 0], [2, 'm7.solve', 1]]), day)[0].why === 'Last right 2 days ago', 'after a miss the count starts again');
+  ok(P.nextUp(put({}, [[1, 'm7.solve', 1]]), day)[0].why === 'Right yesterday' && P.nextUp(put({}, [[1, 'm7.solve', 1]]), day)[0].count === 2, 'the day after');
+  const d = P.nextUp({ done: { m5: true, m3: true } }, day, 41); ok(!['m5', 'm3'].includes(d[0].m) && ['m5', 'm3'].includes(d[40].m), 'modules marked complete come last among the new');
+  for (const x of [{}, s]) { const rows = P.nextUp(x, day), z = Q.make(Q.setOf(rows), 3); ok(z && z.questions.length === rows.reduce((t, r) => t + r.count, 0) && rows.every((r) => z.questions.filter((q) => q.topic === r.key).length === r.count), 'the set holds as many problems of each row as it says: ' + Q.setOf(rows)); const line = P.readyLine(x, day, rows); ok(line.includes('The next set: ' + z.questions.length + '\u00a0problems') && /^\d+% ready\. /.test(line) && /\.$/.test(line), line); }
+  ok(/ on determinants\.$/.test(P.readyLine({}, day, [{ m: 'm5', module: 'Determinants', count: 3 }])) && /, mostly on LDU decomposition\.$/.test(P.readyLine({}, day, [{ module: 'LDU decomposition', count: 6 }, { module: 'Inverses', count: 3 }])) && /9\u00a0problems\.$/.test(P.readyLine({}, day, [{ module: 'A', count: 3 }, { module: 'B', count: 3 }, { module: 'C', count: 3 }])), 'what the set is mostly on');
+});
+
+test('Practice: the calendar of 12 weeks and the tests taken', () => {
+  const P = LA.PRAC, H = LA.HOME;
+  for (const day of ['2026-12-23', '2026-12-21', '2026-12-27', '2027-03-01', '2028-02-29']) { const h = P.history({}, day), f = h.weeks.flat(), real = f.filter(Boolean); ok(h.weeks.length === 12 && f.length === 84 && h.weeks.every((w) => !w[0] || new Date(w[0].day).getUTCDay() === 1), day + ': 12 weeks that begin on Mondays'); ok(real[real.length - 1].day === day && real.every((x, i) => !i || H.daysTo(real[i - 1].day, x.day) === 1) && f.slice(real.length).every((x) => x === null), day + ': every day up to today, none after'); }
+  const s = {}; [['2026-12-23', 2], ['2026-12-22', 8], ['2026-12-21', 20], ['2026-12-19', 7]].forEach(([d, n], i) => P.record(s, 'q' + i, d, [['m5.det3', n, n]])); const h = P.history(s, '2026-12-23'), at = (d) => h.weeks.flat().find((x) => x && x.day === d); ok(h.today === 2 && h.streak === 3 && h.practised === 4 && [at('2026-12-23'), at('2026-12-22'), at('2026-12-21'), at('2026-12-20'), at('2026-12-19')].map((x) => x.level).join() === '1,2,3,0,1', JSON.stringify([h.today, h.streak, h.practised]));
+  const t = P.history(s, '2026-12-24'); ok(t.today === 0 && t.streak === 3 && P.history(s, '2026-12-25').streak === 0, 'the run of days lasts until a day goes by without any');
+  s.quiz = { hist: [{ id: 2, at: '2026-12-22T16:00:00Z', tpl: 'mixed', got: 3, total: 4, title: 'Mixed quiz' }, { id: 1, at: '2026-12-10T03:00:00Z', tpl: 'like:14', got: 5, total: 5, title: 'Like Quiz 14', k: 1 }] }; s.papers = [{ id: 'x', at: '2026-12-15T03:00:00Z', title: 'Christmas exam paper', got: 84, total: 100 }];
+  ok(P.history(s, '2026-12-23').today === 6 && P.history(s, '2026-12-23').practised === 4, 'a test from before answers were kept counts on its day in Japan, one taken since is in the record already'); ok(P.tests(s).map((x) => x.title + ' ' + x.pct).join(' | ') === 'Like Quiz 14 100 | Christmas exam paper 84 | Mixed quiz 75' && P.tests(s, 2).length === 2 && P.tests(s, 2)[1].title === 'Mixed quiz', 'the last tests, oldest first');
+});
+
+test('Course map: the wide layout holds the same map, three rows high', () => {
+  const T = LA.MAP.layout(), L = LA.MAP.layout('wide'), g = L.GEO;
+  ok(L.nodes.length === 16 && L.H < T.H * 0.8 && L.W > T.W && L.W / L.H > 2, 'wider and lower: ' + L.W + ' × ' + L.H);
+  for (let i = 0; i < L.nodes.length; i++) for (let j = i + 1; j < L.nodes.length; j++) { const a = L.nodes[i], b = L.nodes[j]; ok(Math.abs(a.x - b.x) >= g.NW + g.GX || Math.abs(a.y - b.y) >= g.NH + g.GY, a.id + ' and ' + b.id + ' apart'); }
+  ok(L.wires.map((w) => w.a + w.b).join() === T.wires.map((w) => w.a + w.b).join(), 'the same wires');
+  for (const w of L.wires) for (const p of [w.p0, w.p1]) ok(L.nodes.some((n) => (p[0] === n.x || p[0] === n.x + g.NW ? p[1] === n.y + g.NH / 2 : p[0] === n.x + g.NW / 2 && (p[1] === n.y || p[1] === n.y + g.NH))), w.a + '–' + w.b + ' ends on a node');
+  for (const s of L.stages) if (s.col != null) ok(Math.min(...s.items.map((id) => L.by[id].col)) === s.col, s.id + ' is headed above its first column');
+  ok(['m1', 'm3', 'm5', 'm6', 'xmas', 'm8'].map((id) => L.by[id].col).join() === '0,1,2,3,4,5' && !L.nodes.some((n) => n.col === 0 && n.row === 2), 'in the order of the course; the zoom buttons\' corner is empty');
 });
 
 /* ---------- The layout rules (la-overview's LA.LAYOUT): the card grids' column rule, and the scroll tracker behind the title bar that hides

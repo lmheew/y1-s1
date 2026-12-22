@@ -60,6 +60,13 @@
   ],
   "news": [
     {
+      "date": "2026-12-23",
+      "subject": "math",
+      "link": "linear-algebra-app/",
+      "title": "Study app: a home screen, Japanese names, and offline use",
+      "text": "The Linear Algebra study app opens on a home screen: the days to the next exam, a set of problems for today (what was missed, what is due again, something new), how ready each topic is, the last tests as stars, the days practised, and the last place read. A problem worked on paper can be marked by hand, and every answer links to its method. The course map has a page of its own. Titles have their Japanese names beside them: press one to see how it is read. Pages, answers, papers and labs change smoothly, and the app opens faster on phones. To use it without internet, press Save on this device at the end of its home screen."
+    },
+    {
       "date": "2026-12-22",
       "subject": "math",
       "link": "linear-algebra-app/",

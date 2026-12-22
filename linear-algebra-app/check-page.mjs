@@ -3,9 +3,8 @@
 // the Overview (the study map, its search, zoom and pan, deep links, phones, reduced motion), the module pages (the 80/20 layer, the card grids
 // with their cap and Show more, the big view in place, the one-box question types, the column rule, the title bar that hides, back to top,
 // the scrollbars), the contrast of the text and the focus ring.
-//   node linear-algebra-app/check-page.mjs                 (uses the real CDNs)
-//   node linear-algebra-app/check-page.mjs --assets DIR    (serves the CDN files from DIR instead:
-//        DIR/katex/… = KaTeX's dist folder, DIR/tailwind.css = a prebuilt Tailwind v3 stylesheet)
+//   node linear-algebra-app/check-page.mjs          (KaTeX comes from katex/, the app's own copy of the files the page names on the CDN)
+//   node linear-algebra-app/check-page.mjs --cdn    (KaTeX comes from the CDN itself)
 //   add --shots DIR to save screenshots.
 //   With SITE_PASSWORD set it also unlocks the sealed in-class sheets, and checks every page with them open.
 import { createRequire } from 'node:module';
@@ -17,12 +16,13 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
-const ASSETS = arg('--assets'), SHOTS = arg('--shots');
+const CDN = process.argv.includes('--cdn'), SHOTS = arg('--shots');
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf' };
 
 const server = createServer((req, res) => {
   const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (p === '/site.json') { const f = join(ROOT, '..', 'site.json'); res.writeHead(200, { 'content-type': 'application/json' }); res.end(existsSync(f) ? readFileSync(f) : '{}'); return; } // the study site's own list, which the home screen reads
   const file = join(ROOT, p === '/' ? 'index.html' : p.slice(1));
   if (!file.startsWith(ROOT) || !existsSync(file)) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' });
@@ -35,16 +35,10 @@ let problems = 0;
 const bad = (msg) => { problems++; console.log('  ✗ ' + msg); };
 
 async function routeAssets(ctx, opts = {}) {
-  if (!ASSETS) return;
-  const css = readFileSync(join(ASSETS, 'tailwind.css'), 'utf8');
-  await ctx.route('https://cdn.tailwindcss.com/**', (r) => r.fulfill({ contentType: 'text/javascript',
-    body: 'window.tailwind = window.tailwind || {};(function(){var s=document.createElement("style");s.textContent=' + JSON.stringify(css) + ';document.head.appendChild(s);})();' }));
-  await ctx.route('https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/**', (r) => {
-    if (opts.noKatex) return r.fulfill({ status: 404, body: '' });
-    const rest = new URL(r.request().url()).pathname.replace(/^\/npm\/katex@0\.16\.11\/dist\//, '');
-    const f = join(ASSETS, 'katex', rest);
-    if (!existsSync(f)) return r.fulfill({ status: 404, body: '' });
-    return r.fulfill({ contentType: TYPES[extname(f)] || 'application/octet-stream', body: readFileSync(f) });
+  if (CDN) return;
+  await ctx.route('https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/**', (r) => { // KaTeX's files as the page names them on the CDN, from the app's copy of them (katex/)
+    const f = join(ROOT, 'katex', new URL(r.request().url()).pathname.replace(/^\/npm\/katex@0\.16\.11\/dist\//, ''));
+    return opts.noKatex || !existsSync(f) ? r.fulfill({ status: 404, body: '' }) : r.fulfill({ contentType: TYPES[extname(f)] || 'application/octet-stream', body: readFileSync(f) });
   });
 }
 async function newPage(browser, viewport, opts = {}) {
@@ -67,7 +61,17 @@ async function settle(page) {
   await page.waitForFunction(() => { const m = document.querySelector('#main'), c = document.documentElement.classList; return m.children.length > 0 && m.dataset.route === location.hash && m.dataset.ready === '1' && !c.contains('vt') && !c.contains('mod-glide'); });
   await page.waitForTimeout(60);
 }
+// What a press started is at its end: the app does at once whatever still waits for a fade or a frame, ends its glides, and sets the maths that is left (as it does
+// before printing). For checks of what a page says; the motion itself has checks of its own, which wait for it
+const done = (page) => page.evaluate(() => LA.UI.flush());
+// A class name in the page without a rule in any of its styles: a Tailwind class added since styles.mjs was last run, or a slip. HOOKS only name something for the scripts
+const HOOKS = new Set(['sec-t', 'sec-row', 'tview-prev', 'tview-tabs', 'tview-next', 'bv-prev', 'bv-tabs', 'bv-next', 'flow-steps', 'tex-later', 'ex-ans', 'kw-no', 'qz-got', 'vt', 'no-jt']);
+const bare = (page) => page.evaluate((hooks) => {
+  if (!window.__has) { const has = (window.__has = new Set()), walk = (rs) => { for (const r of rs) { if (r.selectorText) for (const m of r.selectorText.matchAll(/\.((?:\\.|[\w-]|[^\x00-\x7f])+)/g)) has.add(m[1].replace(/\\(.)/g, '$1')); if (r.cssRules) walk(r.cssRules); } }; for (const s of document.styleSheets) { try { walk(s.cssRules); } catch (e) { /* KaTeX's, from another origin */ } } }
+  const out = new Set(); for (const e of document.querySelectorAll('[class]')) if (!e.closest('.katex')) for (const c of e.classList) if (!window.__has.has(c) && !hooks.includes(c)) out.add(c); return [...out];
+}, [...HOOKS]);
 async function audit(page, where) {
+  for (const c of await bare(page)) bad(where + ': the class ' + c + ' has no style (run styles.mjs?)');
   const r = await page.evaluate(() => {
     document.querySelectorAll('#main details').forEach((d) => { d.open = true; });
     document.querySelectorAll('#main [data-tview]:not(.is-all)').forEach((tv) => { const b = tv.closest('section').querySelector('[data-action="expand-all"]'); if (b) b.click(); }); // every question type, listed open
@@ -163,7 +167,7 @@ if (PW) {
 }
 const opened = (page) => page.waitForFunction(() => window.LA && LA.QUIZ && !LA.QUIZ.lockedNos().length, null, { timeout: 20000 });
 
-const ROUTES = ['#/', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/lab/transform', '#/lab/rref', '#/lab/det', '#/exam', '#/exam/xmas', '#/exam/final',
+const ROUTES = ['#/', '#/map', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/lab/transform', '#/lab/rref', '#/lab/det', '#/exam', '#/exam/xmas', '#/exam/final',
   '#/m5/m5-rule-3', '#/m2/m2-type-2', '#/quizzes', '#/quizzes/11', '#/quizzes/12', '#/quizzes/run', '#/quizzes/99', '#/nope'];
 const browser = await chromium.launch();
 try {
@@ -211,12 +215,12 @@ try {
     const tag = vp.width + 'px';
     const { ctx, page } = await newPage(browser, vp);
     // Lab 1: the visualizer
-    await page.goto(BASE + '#/lab/transform'); await settle(page); await page.waitForTimeout(200);
+    await page.goto(BASE + '#/lab/transform'); await settle(page); await done(page);
     const painted = async () => page.$eval('#tf-canvas', (c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 0) k++; return { w: c.clientWidth, h: c.clientHeight, k }; });
     let pc = await painted();
     if (pc.w < 200 || Math.abs(pc.w - pc.h) > 2 || pc.k < 500) bad(tag + ' visualizer canvas not drawn: ' + JSON.stringify(pc));
     for (const pr of ['identity', 'rotation', 'shear', 'reflect', 'project', 'scale', 'singular']) {
-      await page.click('[data-tf="preset"][data-p="' + pr + '"]'); await page.waitForTimeout(250);
+      await page.click('[data-tf="preset"][data-p="' + pr + '"]'); await done(page);
       const txt = await page.$eval('#tf-read', (e) => e.textContent);
       const want = { identity: /every line/, rotation: /Complex eigenvalues/, shear: /only one/, reflect: /Two real/, project: /Two real/, scale: /Two real/, singular: /Two real/ }[pr];
       if (!want.test(txt)) bad(tag + ' preset ' + pr + ': readout says "' + txt.slice(0, 120) + '"');
@@ -224,16 +228,16 @@ try {
       await audit(page, tag + ' visualizer ' + pr);
     }
     await page.click('[data-tf="preset"][data-p="rotation"]');
-    await page.$eval('#tf-ang', (e) => { e.value = '37'; e.dispatchEvent(new Event('input', { bubbles: true })); }); await page.waitForTimeout(250);
+    await page.$eval('#tf-ang', (e) => { e.value = '37'; e.dispatchEvent(new Event('input', { bubbles: true })); }); await done(page);
     if ((await page.$eval('#tf-grid input[data-r="0"][data-c="0"]', (e) => e.value)) !== 'cos 37') bad(tag + ' rotation by 37° should fill cos 37');
-    await page.$eval('#tf-ang', (e) => { e.value = '60'; e.dispatchEvent(new Event('input', { bubbles: true })); }); await page.waitForTimeout(250);
+    await page.$eval('#tf-ang', (e) => { e.value = '60'; e.dispatchEvent(new Event('input', { bubbles: true })); }); await done(page);
     if ((await page.$eval('#tf-grid input[data-r="1"][data-c="0"]', (e) => e.value)) !== '√3/2') bad(tag + ' rotation by 60° should fill √3/2');
     await page.click('[data-tf="play"]'); await page.waitForTimeout(1900);
     if ((await page.$eval('#tf-t', (e) => e.value)) !== '1') bad(tag + ' play did not finish at t = 1');
-    await page.fill('#tf-grid input[data-r="0"][data-c="1"]', 'abc'); await page.waitForTimeout(150);
+    await page.fill('#tf-grid input[data-r="0"][data-c="1"]', 'abc'); await done(page);
     if (!(await page.$eval('#tf-err', (e) => /not a number/.test(e.textContent)))) bad(tag + ' no message for a bad entry');
     if (!(await page.$('#tf-grid .cell-bad'))) bad(tag + ' bad entry not highlighted');
-    await page.fill('#tf-grid input[data-r="0"][data-c="1"]', '1/2'); await page.waitForTimeout(250);
+    await page.fill('#tf-grid input[data-r="0"][data-c="1"]', '1/2'); await done(page);
     if (await page.$('#tf-grid .cell-bad')) bad(tag + ' highlight stays after fixing the entry');
     await page.evaluate(() => document.documentElement.classList.toggle('dark')); await page.waitForTimeout(120);
     pc = await painted(); if (pc.k < 500) bad(tag + ' canvas blank after a theme change');
@@ -243,34 +247,34 @@ try {
     await page.goto(BASE + '#/lab/rref'); await settle(page); await page.waitForTimeout(400);
     if (!(await page.$eval('#rr-out', (e) => /rank/.test(e.textContent)))) bad(tag + ' RREF lab shows no result for the example');
     for (const [m, n] of [[4, 4], [2, 3], [3, 2], [1, 1]]) {
-      await page.selectOption('[data-rr="m"]', String(m)); await page.waitForTimeout(150);
-      await page.selectOption('[data-rr="n"]', String(n)); await page.waitForTimeout(150);
+      await page.selectOption('[data-rr="m"]', String(m)); await done(page);
+      await page.selectOption('[data-rr="n"]', String(n)); await done(page);
       for (const k of ['unique', 'indeterminate', 'none']) {
-        await page.click('[data-rr="rand"][data-k="' + k + '"]'); await page.waitForTimeout(250);
+        await page.click('[data-rr="rand"][data-k="' + k + '"]'); await done(page);
         const txt = await page.$eval('#rr-out', (e) => e.textContent);
         if (!/rank A/.test(txt)) bad(tag + ' RREF ' + m + '×' + n + ' ' + k + ': no ranks');
         await audit(page, tag + ' RREF ' + m + '×' + n + ' ' + k);
       }
     }
-    await page.click('[data-rr="aug"]'); await page.waitForTimeout(250);
-    await page.selectOption('[data-rr="m"]', '4'); await page.waitForTimeout(150); await page.selectOption('[data-rr="n"]', '5'); await page.waitForTimeout(150);
-    for (let i = 0; i < 3; i++) { await page.click('[data-rr="rand"][data-k="matrix"]'); await page.waitForTimeout(250); await audit(page, tag + ' RREF matrix 4×5 #' + i); }
+    await page.click('[data-rr="aug"]'); await done(page);
+    await page.selectOption('[data-rr="m"]', '4'); await done(page); await page.selectOption('[data-rr="n"]', '5'); await done(page);
+    for (let i = 0; i < 3; i++) { await page.click('[data-rr="rand"][data-k="matrix"]'); await done(page); await audit(page, tag + ' RREF matrix 4×5 #' + i); }
     if ((await page.$$('#rr-grid input.cell')).length !== 20) bad(tag + ' 4×5 grid should have 20 boxes');
     await page.fill('#rr-grid input[data-r="0"][data-c="0"]', '1/0'); await page.waitForTimeout(450);
     if (!(await page.$eval('#rr-err', (e) => /divides by zero/.test(e.textContent)))) bad(tag + ' RREF: no message for 1/0');
     await page.click('[data-rr="clear"]'); await page.waitForTimeout(400);
     if (!(await page.$eval('#rr-out', (e) => /rank/.test(e.textContent)))) bad(tag + ' RREF: the zero matrix should still give a rank');
     await audit(page, tag + ' RREF cleared');
-    await page.click('[data-rr="aug"]'); await page.waitForTimeout(250);
+    await page.click('[data-rr="aug"]'); await done(page);
     // Lab 3: determinants and inverses
     await page.goto(BASE + '#/lab/det'); await settle(page); await page.waitForTimeout(400);
     for (const n of [1, 2, 3, 4]) {
-      await page.selectOption('[data-dt="n"]', String(n)); await page.waitForTimeout(200);
+      await page.selectOption('[data-dt="n"]', String(n)); await done(page);
       for (const method of ['cofactor', 'rows']) {
-        await page.selectOption('[data-dt="method"]', method); await page.waitForTimeout(200);
+        await page.selectOption('[data-dt="method"]', method); await done(page);
         for (const which of ['rand', 'rand-sing']) {
           if (n === 1 && which === 'rand-sing') continue;
-          await page.click('[data-dt="' + which + '"]'); await page.waitForTimeout(300);
+          await page.click('[data-dt="' + which + '"]'); await done(page);
           const dTxt = await page.$eval('#dt-det', (e) => e.textContent), iTxt = await page.$eval('#dt-inv', (e) => e.textContent);
           if (which === 'rand-sing' && !/singular/.test(dTxt + iTxt)) bad(tag + ' det ' + n + ' ' + method + ': singular matrix not reported');
           if (which === 'rand' && !/Check/.test(iTxt)) bad(tag + ' det ' + n + ' ' + method + ': no inverse shown');
@@ -278,8 +282,8 @@ try {
         }
       }
       if (n >= 3) {
-        await page.selectOption('[data-dt="method"]', 'cofactor'); await page.waitForTimeout(200);
-        for (const line of ['r2', 'c' + n, 'best']) { await page.selectOption('[data-dt="line"]', line); await page.waitForTimeout(250); await audit(page, tag + ' det ' + n + ' along ' + line); }
+        await page.selectOption('[data-dt="method"]', 'cofactor'); await done(page);
+        for (const line of ['r2', 'c' + n, 'best']) { await page.selectOption('[data-dt="line"]', line); await done(page); await audit(page, tag + ' det ' + n + ' along ' + line); }
       }
     }
     await page.goto(BASE + '#/m1'); await settle(page); await audit(page, tag + ' leaving the labs');
@@ -380,7 +384,7 @@ try {
       for (const { i, j, type, fixed, want } of plan) {
         const sel = (x) => '[data-q="' + i + '"][data-k="' + j + '"]' + x;
         const setSize = async (r, c) => {
-          for (let g = 0; g < 8; g++) { const z = await cur(i, j); if (z.r === r && z.c === c) return; await page.click(sel('[data-d="' + (z.r !== r ? 'r' : 'c') + ((z.r !== r ? z.r < r : z.c < c) ? '+' : '-') + '"]')); }
+          for (let g = 0; g < 8; g++) { const z = await cur(i, j); if (z.r === r && z.c === c) return done(page); await page.click(sel('[data-d="' + (z.r !== r ? 'r' : 'c') + ((z.r !== r ? z.r < r : z.c < c) ? '+' : '-') + '"]')); }
         };
         const cells = async (m) => { for (let r = 0; r < m.r; r++) for (let c = 0; c < m.c; c++) await page.fill(sel('[data-f="m' + r + '_' + c + '"]'), m.cells[r][c]); };
         if (type === 'num') await page.fill(sel('[data-f="v"]'), want);
@@ -395,7 +399,7 @@ try {
       return plan;
     }
     async function finishAndCheck(page, tag, plan) {
-      await page.click('#qz-bar [data-qz="finish"]'); await page.waitForTimeout(300);
+      await page.click('#qz-bar [data-qz="finish"]'); await done(page);
       for (const { i, j, type } of plan) if (type === 'self') await page.click('[data-q="' + i + '"][data-k="' + j + '"][data-qz="self"][data-v="1"]');
       const z = await qstate(page), txt = await page.$eval('#qz-state', (e) => e.textContent), sc = await page.$eval('#qz-score', (e) => e.textContent);
       if (!z.finished || txt !== 'Marked: ' + z.n + ' of ' + z.n + ' right' || !sc.includes(z.n + ' / ' + z.n)) bad(tag + ' ' + z.title + ' #' + z.seed + ': right answers typed in, but "' + txt + '"');
@@ -410,7 +414,7 @@ try {
       if (past) await page.click('[data-qz="pastpick"][data-v="' + tpl.split(':')[1] + '"]');
       await page.click('[data-qz="mode"][data-v="' + mode + '"]');
       if (mode === 'test') await page.selectOption('[data-qz="timer"]', String(timer));
-      await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await page.waitForTimeout(150);
+      await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await settle(page);
     };
     for (const [label, vp, dark] of [['phone 360', { width: 360, height: 760 }, false], ['phone 360 dark', { width: 360, height: 760 }, true], ['phone 390', { width: 390, height: 844 }, false],
       ['phone 390 dark', { width: 390, height: 844 }, true], ['desktop', { width: 1280, height: 900 }, false], ['desktop dark', { width: 1280, height: 900 }, true]]) {
@@ -443,9 +447,10 @@ try {
         if (!(await page.$eval('#qz-past-fold', (b) => b.hidden)) || (await page.$eval('[data-qz="pastfold"]', (b) => b.getAttribute('aria-expanded'))) !== 'false') bad(label + ': Show less should fold them again');
         await page.click('[data-qz="tpl"][data-v="past"]'); await page.waitForTimeout(200);
         const pk = await page.evaluate(() => ({ yrs: [...document.querySelectorAll('#qz-pastpick .past-yr')].map((x) => x.textContent), ids: [...document.querySelectorAll('#qz-pastpick [data-qz="pastpick"]')].map((b) => b.dataset.v),
-          on: [...document.querySelectorAll('#qz-pastpick [aria-pressed="true"]')].map((b) => b.dataset.v), desc: (document.getElementById('qz-pastdesc') || {}).textContent || '' }));
+          tall: [...document.querySelectorAll('#qz-pastpick .opt')].map((b) => Math.round(b.getBoundingClientRect().height)), on: [...document.querySelectorAll('#qz-pastpick [aria-pressed="true"]')].map((b) => b.dataset.v), desc: (document.getElementById('qz-pastdesc') || {}).textContent || '' }));
         if (pk.yrs.join() !== 'AY2025,AY2024' || pk.ids.map((x) => '#/quizzes/' + x).join() !== want.join() || pk.on.length !== 1 || !pk.desc.startsWith(pk.on[0].replace('p25-', 'AY2025 Quiz ').replace('p24-', 'AY2024 Quiz ').replace(/Quiz 0/, 'Quiz ')))
           bad(label + ': "Like which" should list the earlier quizzes by year and quiz number, and describe the chosen one: ' + JSON.stringify(pk).slice(0, 240));
+        if (pk.tall.some((h) => h < 44 || h > 48)) bad(label + ': each choice of "Like which" should be one line, 44 px tall: ' + pk.tall.join());
         await audit(page, label + ' quizzes hub, "Like which"');
         await page.click('[data-qz="tpl"][data-v="like:11"]'); await page.waitForTimeout(150);
       }
@@ -509,20 +514,20 @@ try {
     const REAL = (RAW ? ['sheet:11', 'sheet:12', 'sheet:p25-14', 'sheet:p24-10', 'sheet:p25-15', 'sheet:p24-11', 'sheet:p24-07', 'sheet:p25-12', 'sheet:p24-08', 'sheet:p25-13', 'sheet:p24-09', 'sheet:p24-12', 'sheet:17'] : []).concat(['fu:11:A', 'fu:11:B', 'fu:12:A', 'fu:12:B', 'fu:17:A', 'fu:17:B']);
     for (const v of REAL) {
       await page.goto(BASE + '#/quizzes/' + v.split(':')[1]); await settle(page);
-      await page.click('[data-qz="take"][data-v="' + v + '"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await page.waitForTimeout(150);
+      await page.click('[data-qz="take"][data-v="' + v + '"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await settle(page);
       await finishAndCheck(page, 'phone 390 ' + v, await answerAll(page));
     }
     // slips are named, empty answers need a second Finish, answers survive leaving the page
     await page.goto(BASE + '#/quizzes/11'); await settle(page);
-    await page.click('[data-qz="take"][data-v="fu:11:B"]'); await page.waitForFunction(() => document.getElementById('qz-bar'));
+    await page.click('[data-qz="take"][data-v="fu:11:B"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await settle(page);
     await page.fill('[data-q="0"][data-k="0"][data-f="0"]', '2'); await page.fill('[data-q="0"][data-k="0"][data-f="1"]', '3');
     await page.fill('[data-q="1"][data-k="0"][data-f="v"]', '−3');
     await page.goto(BASE + '#/m1'); await settle(page); await page.goto(BASE + '#/quizzes/run'); await settle(page);
     if ((await page.$eval('[data-q="1"][data-k="0"][data-f="v"]', (e) => e.value)) !== '−3') bad('a typed answer was lost after leaving the page');
-    await page.click('#qz-bar [data-qz="finish"]'); await page.waitForTimeout(150);
+    await page.click('#qz-bar [data-qz="finish"]'); await done(page);
     if (!/still empty/.test(await page.$eval('#qz-msg', (e) => e.textContent))) bad('no warning about empty answers');
     if ((await qstate(page)).finished) bad('marked although answers were empty and Finish was pressed once');
-    await page.click('#qz-bar [data-qz="finish"]'); await page.waitForTimeout(300);
+    await page.click('#qz-bar [data-qz="finish"]'); await done(page);
     const k0 = await page.$eval('#kw-0-0', (e) => e.textContent), k1 = await page.$eval('#kw-1-0', (e) => e.textContent);
     if (!/Rows come first/.test(k0)) bad('a swapped size is not named: ' + k0);
     if (!/scalar triple product itself/.test(k1)) bad('a negative volume is not named: ' + k1);
@@ -540,18 +545,21 @@ try {
     }
     // scores are kept after a reload; Retake starts the same quiz; Clear asks twice
     await page.reload(); await settle(page); await page.goto(BASE + '#/quizzes'); await settle(page);
-    const nh = await page.evaluate(() => LA.UI.store.quiz.hist.length), rows = await page.$$eval('#qz-hist li', (l) => l.length);
+    const nh = await page.evaluate(() => LA.UI.store.quiz.hist.length), shown = () => page.$$eval('#qz-hist li', (l) => l.filter((x) => x.getClientRects().length).length), rows = await shown();
     if (nh < TPLS.length + REAL.length + 2) bad('scores not kept after a reload: ' + nh);
     if (rows !== 8) bad('the Scores list should show the newest 8 at first, shows ' + rows);
-    await page.click('[data-qz="showall"]'); if ((await page.$$('#qz-hist li')).length !== nh) bad('Show all does not list every score');
+    const lab = () => page.$eval('[data-qz="showall"]', (b) => b.textContent + ' ' + b.getAttribute('aria-expanded'));
+    if ((await lab()) !== 'Show all ' + nh + ' false') bad('the button for the older scores: ' + (await lab()));
+    await page.click('[data-qz="showall"]'); await done(page); if ((await shown()) !== nh || (await lab()) !== 'Show fewer true') bad('Show all does not list every score: ' + (await shown()) + ', ' + (await lab()));
+    await page.click('[data-qz="showall"]'); await done(page); if ((await shown()) !== 8) bad('Show fewer should leave the newest 8: ' + (await shown())); await page.click('[data-qz="showall"]'); await done(page);
     if (page.clock && !/time ran out/.test(await page.$eval('#qz-hist li', (e) => e.textContent))) bad('the newest score should say the time ran out');
     const first = await page.$eval('#qz-hist li', (e) => e.textContent);
     await page.click('#qz-hist [data-qz="retake"]'); await page.waitForFunction(() => document.getElementById('qz-bar'));
     const z = await qstate(page);
     if (!z.running || !first.startsWith(z.title)) bad('Retake did not start "' + first.slice(0, 30) + '" (got ' + z.title + ')');
     await page.goto(BASE + '#/quizzes'); await settle(page);
-    await page.click('[data-qz="clear"]'); if ((await page.$$('#qz-hist li')).length === 0) bad('scores cleared on the first press');
-    await page.click('[data-qz="clear"]'); if ((await page.$$('#qz-hist li')).length !== 0) bad('scores not cleared on the second press');
+    await page.click('[data-qz="clear"]'); await done(page); if ((await page.$$('#qz-hist li')).length === 0 || !/Press again/.test(await page.$eval('[data-qz="clear"]', (b) => b.textContent))) bad('scores cleared on the first press, or it does not ask again');
+    await page.click('[data-qz="clear"]'); await done(page); if ((await page.$$('#qz-hist li')).length !== 0) bad('scores not cleared on the second press');
     // choices are kept
     await page.click('[data-qz="tpl"][data-v="mistakes"]'); await page.click('[data-qz="mode"][data-v="test"]'); await page.selectOption('[data-qz="timer"]', '30');
     await page.reload(); await settle(page);
@@ -579,7 +587,7 @@ try {
       await audit(page, label + ' true or false, its topics');
       await page.reload(); await settle(page);
       if ((await page.$eval('[data-qz="tpl"][aria-pressed="true"]', (b) => b.dataset.v)) !== 'tf' || (await page.$eval('#qz-tf [aria-pressed="true"]', (b) => b.dataset.v)) !== 'det') bad(label + ': True or false and its topic not kept after a reload');
-      await page.click('[data-qz="tpl"][data-v="mixed"]');
+      await page.click('[data-qz="tpl"][data-v="mixed"]'); await done(page);
       if (await page.$('#qz-tf')) bad(label + ': the topics stay after another template is chosen');
       await page.click('[data-qz="tpl"][data-v="tf"]');
       await page.click('[data-qz="mode"][data-v="practice"]'); await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await settle(page);
@@ -597,7 +605,7 @@ try {
       const plan = await answerAll(page), w = 1 - plan[0].want;
       await page.click('[data-q="0"][data-k="0"][data-qz="choice"][data-v="' + w + '"]');
       if ((await page.$eval('[data-q="0"][data-k="0"][data-qz="choice"][data-v="' + w + '"]', (b) => b.getAttribute('aria-pressed'))) !== 'true') bad(label + ': the tapped choice is not shown pressed');
-      await page.click('#qz-bar [data-qz="finish"]'); await page.waitForTimeout(300);
+      await page.click('#qz-bar [data-qz="finish"]'); await done(page);
       const st = await page.$eval('#qz-state', (e) => e.textContent);
       if (st !== 'Marked: 9 of 10 right') bad(label + ': one wrong claim of ten: "' + st + '"');
       const k0 = await page.$eval('#kw-0-0', (e) => e.textContent);
@@ -657,7 +665,173 @@ try {
     }
   }
 
-  console.log('The Overview: the map at 1024, 1280×800 and 1440×900, search, shortcuts, zoom and pan, deep links, phones, reduced motion');
+  console.log('The home screen: its title on every kind of day (Japan\'s calendar, the study site\'s dates), its cards at six sizes without an overlap or a wrapped heading, the counts, a product to touch, New numbers, the search over the cards, Carry on after real visits, the whole card as a link, the keyboard, the motion and the small map that opens into the large one');
+  {
+    const DAYS = [['2026-12-23T03:00:00Z', '2 days to the Christmas exam', 'あと2日', '#/exam/xmas'], ['2026-12-24T14:59:00Z', 'The Christmas exam is tomorrow', 'あと1日', '#/exam/xmas'], ['2026-12-24T15:01:00Z', 'The Christmas exam is today', '本番', '#/exam/xmas'],
+      ['2026-12-26T03:00:00Z', 'Next: the final exam', '期末試験', '#/exam/final'], ['2026-11-30T03:00:00Z', '25 days to the Christmas exam', 'あと25日', '#/exam/xmas']];
+    const HEAD = () => { const h = document.querySelector('.hm-title'), j = h.querySelector('.jn'), t = h.firstChild.data, r = document.createRange(); r.selectNodeContents(h); const q = document.querySelector('.ov-search').getBoundingClientRect(), hit = (a, b) => a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
+      return { title: t, ja: j ? [...j.childNodes].map((n) => (n.nodeType === 1 ? n.firstChild.data : n.data)).join('') : '', go: document.querySelector('.hm-acts a').getAttribute('href'), over: [...r.getClientRects(), ...document.querySelector('.hm-about').getClientRects(), ...document.querySelector('.hm-acts').getClientRects()].some((x) => hit(x, q)), sky: (() => { const y = document.querySelector('.yk'); if (getComputedStyle(y).display === 'none') return ''; const b = y.querySelector('.jn').getBoundingClientRect(), w = ['.hm-k', '.hm-title', '.hm-about'].flatMap((s) => { const g = document.createRange(); g.selectNodeContents(document.querySelector(s)); return [...g.getClientRects()]; }).concat([...document.querySelectorAll('.hm-acts > *, .ov-search, .hs-s, .hs-l')].map((e) => e.getBoundingClientRect())); return b.height < 40 || b.width > 30 || b.right > innerWidth || w.some((x) => hit(b, { left: x.left - 4, right: x.right + 4, top: x.top, bottom: x.bottom })) ? 'in the way' : 'there'; })(), lines: Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight)), wide: document.documentElement.scrollWidth - innerWidth }; };
+    const CARDS = () => { const box = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top + scrollY), r: Math.round(r.right), b: Math.round(r.bottom + scrollY) }; }, ids = ['hm-next', 'hm-last', 'hm-asked', 'hm-touch', 'hm-days', 'hm-map'], b = Object.fromEntries(ids.map((i) => [i, box(i)])), out = [];
+      for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) { const p = b[ids[i]], q = b[ids[j]]; if (p.l < q.r && p.r > q.l && p.t < q.b && p.b > q.t) out.push(ids[i] + ' and ' + ids[j] + ' overlap'); }
+      document.querySelectorAll('.hm-tile').forEach((t) => { if (t.scrollWidth > t.clientWidth + 1 || t.scrollHeight > t.clientHeight + 1) out.push(t.id + ' holds more than it shows'); const h = t.querySelector('.hm-h'); if (h.getBoundingClientRect().height > 24) out.push('the heading of ' + t.id + ' wraps'); const n = t.querySelector('.hm-note'); if (n && n.offsetWidth && n.getBoundingClientRect().left < h.getBoundingClientRect().right + 6) out.push('the heading of ' + t.id + ' meets its note'); });
+      const mx = document.querySelector('.hm-mx'), inner = mx.getBoundingClientRect(), P = document.querySelector('.mx-P').getBoundingClientRect(), A = document.querySelector('.mx-A').getBoundingClientRect(), br = parseFloat(getComputedStyle(document.querySelector('.mx-A'), '::before').fontSize) * 0.56; if (A.left - br < inner.left - 6 || P.right + br > inner.right + 6) out.push('the product is wider than its card ' + JSON.stringify([A.left - br, inner.left, P.right + br, inner.right].map(Math.round)));
+      return { b, out }; };
+    const SUMS = () => { // the line under the product against the entries drawn, and the highlights against the cells they stand on
+      const c = (k) => [...document.querySelectorAll('.mx-' + k + ' .mx-c')], n = (e) => +e.textContent.replace('−', '-'), A = c('A').map(n), B = c('B').map(n), P = c('P').map(n), on = c('P').findIndex((e) => e.getAttribute('aria-pressed') === 'true'), i = on >> 1, j = on & 1, out = [];
+      [0, 1, 2, 3].forEach((k) => { const r = k >> 1, q = k & 1; if (A[2 * r] * B[q] + A[2 * r + 1] * B[2 + q] !== P[k]) out.push('entry ' + k + ' is wrong'); });
+      const s = document.querySelector('#hm-working').textContent, m = /^row (\d) × column (\d): \(?(−?\d+)\)?·\(?(−?\d+)\)? \+ \(?(−?\d+)\)?·\(?(−?\d+)\)? = (−?\d+)$/.exec(s), v = m && m.slice(1).map((x) => +x.replace('−', '-')); if (!v || v[0] !== i + 1 || v[1] !== j + 1 || v[2] * v[3] + v[4] * v[5] !== v[6] || v[6] !== P[on]) out.push('the line says ' + s);
+      const at = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, near = (a, b) => a.every((x, k) => Math.abs(x - b[k]) < 1.5), join = (x, y) => { const p = at(x), q = at(y); return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[2], q[2]), Math.max(p[3], q[3])]; }, hl = (k) => at(document.querySelector('.mx-' + k + ' .mx-hl'));
+      if (!near(hl('A'), join(c('A')[2 * i], c('A')[2 * i + 1])) || !near(hl('B'), join(c('B')[j], c('B')[2 + j])) || !near(hl('P'), at(c('P')[on]))) out.push('the highlights do not stand on row ' + (i + 1) + ', column ' + (j + 1)); return { out, on, all: [...A, ...B].join() }; };
+    const rest = (page) => page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === 'running'));
+    const errs = (page, tag) => { for (const e of page.errors.splice(0)) bad(tag + ': ' + e); };
+    await Promise.all([[1536, 736, true, false], [1280, 800, false, false], [1024, 768, true, false], [820, 1180, false, false], [390, 844, true, false], [360, 740, false, true]].map(async ([w, h, dark, reduce]) => {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce, mobile: w < 1000 }), tag = 'home ' + w + (dark ? ' dark' : '') + (reduce ? ', reduced motion' : ''), home = async () => { await page.goto('about:blank'); await page.goto(BASE + '#/'); await settle(page); await page.evaluate(() => document.fonts.ready); await rest(page); };
+      for (const [t, title, ja, go] of DAYS) { // the title on every kind of day, clear of the search box
+        await page.clock.setFixedTime(new Date(t)); await home(); const s = await page.evaluate(HEAD);
+        if (s.title !== title || s.ja !== ja || s.go !== go) bad(tag + ' at ' + t + ': ' + JSON.stringify(s)); if (s.sky !== (dark ? 'there' : '')) bad(tag + ' at ' + t + ': the sky\'s name is ' + (s.sky || 'not there')); if (s.over || s.wide > 0 || s.lines > (w < 720 ? 3 : 2)) bad(tag + ' at ' + t + ': the title and the search get in each other\'s way ' + JSON.stringify(s));
+        const c = await page.evaluate(CARDS); for (const x of c.out) bad(tag + ' at ' + t + ': ' + x);
+        if (t === DAYS[0][0]) { const { b } = c, same = (...l) => new Set(l.map((x) => b[x].t)).size === 1; // where the cards stand
+          const ok = w >= 1400 ? same('hm-next', 'hm-asked', 'hm-touch') && same('hm-last', 'hm-days', 'hm-map') && b['hm-last'].t > b['hm-next'].b : w >= 720 ? same('hm-next', 'hm-asked') && same('hm-last', 'hm-days') && same('hm-touch', 'hm-map') && b['hm-last'].t > b['hm-next'].b && b['hm-map'].t > b['hm-last'].b : ['hm-next', 'hm-last', 'hm-asked', 'hm-touch', 'hm-days', 'hm-map'].every((id, k, l) => !k || b[id].t >= b[l[k - 1]].b);
+          if (!ok) bad(tag + ': the cards do not stand in their places ' + JSON.stringify(b)); if (w === 1536 && b['hm-map'].b > h) bad(tag + ': the cards should all fit on a laptop\'s screen, not end at ' + b['hm-map'].b); }
+      }
+      await page.clock.setFixedTime(new Date(DAYS[0][0])); await home();
+      // what the tests ask: the numbers, the widths, and the line below, which follows the pointer or the focus
+      const ask = await page.evaluate(() => { const a = LA.HOME.asked(), l = [...document.querySelectorAll('.hm-col')].map((c) => ({ m: c.getAttribute('href').slice(2), n: +c.querySelector('b').textContent, w: c.getBoundingClientRect().width, label: c.getAttribute('aria-label') })), k = l.map((c) => c.w / c.n);
+        return { n: l.length, ok: l.every((c) => a.by[c.m] === c.n && c.label.endsWith('in ' + c.n + ' of ' + a.total + ' tests')), spread: Math.max(...k) / Math.min(...k), say: document.querySelector('#hm-asked .hm-say').textContent, next: [...document.querySelectorAll('.hm-row')].map((r) => r.dataset.v).join() === LA.PRAC.nextUp({ done: {} }, LA.HOME.today()).map((x) => LA.QUIZ.setOf([x])).join() }; });
+      if (ask.n !== 7 || !ask.ok || ask.spread > 1.06 || !/^Determinants come up most: in \d+ of \d+ tests$/.test(ask.say) || !ask.next) bad(tag + ': what the tests ask, and Up next: ' + JSON.stringify(ask));
+      await page.focus('.hm-col[href="#/m3"]'); if (!/^Module 3, Inverses: in \d+ of \d+ tests$/.test(await page.$eval('#hm-asked .hm-say', (e) => e.textContent))) bad(tag + ': the line does not follow the focus'); await page.evaluate(() => document.activeElement.blur());
+      if ((await page.$eval('#hm-asked .hm-say', (e) => e.textContent)) !== ask.say) bad(tag + ': the line should go back to what it said');
+      // every entry of the product, by finger, mouse or key; New numbers
+      for (const k of ['00', '11', '10', '01']) { if (w < 1000) await page.tap('[data-mx="' + k + '"]'); else if (k === '10') await page.focus('[data-mx="10"]'); else await page.hover('[data-mx="' + k + '"]'); await rest(page); const s = await page.evaluate(SUMS); for (const x of s.out) bad(tag + ', entry ' + k + ': ' + x); if (s.on !== 2 * +k[0] + +k[1]) bad(tag + ': entry ' + k + ' is not the one chosen'); }
+      let was = (await page.evaluate(SUMS)).all; for (let k = 0; k < 4; k++) { await page.click('[data-mx="new"]'); const f = await page.evaluate(() => document.activeElement.dataset.mx); await rest(page); const s = await page.evaluate(SUMS); for (const x of s.out) bad(tag + ', new numbers: ' + x); if (s.all === was || f !== 'new') bad(tag + ': New numbers should change the numbers and keep the focus (' + f + ')'); was = s.all; for (const x of (await page.evaluate(CARDS)).out) bad(tag + ', new numbers: ' + x); }
+      if (w < 1000) { const small = await page.evaluate(() => [...document.querySelectorAll('.mx-P .mx-c, .hm-new, .hm-row, .hm-acts > *, .ov-search')].map((b) => { b.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = b.getBoundingClientRect(), x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2, far = (i, j) => { let k = 0; for (; k < 60; k++) { const e = document.elementFromPoint(x + i * k, y + j * k); if (!e || !(e === b || b.contains(e))) break; } return k; }, W = far(-1, 0) + far(1, 0), H = far(0, -1) + far(0, 1); return W < 41 || H < 43 ? (b.getAttribute('aria-label') || b.className) + ' ' + W + ' × ' + H : ''; }).filter(Boolean)); if (small.length) bad(tag + ': too little to press: ' + small.join(', ')); await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' })); }
+      // the search opens over the cards; a result opens its page
+      await page.keyboard.press('Control+k'); await page.keyboard.type('Hermitian'); await rest(page); const list = await page.evaluate(() => { const l = document.querySelector('#ov-results'), r = l.getBoundingClientRect(), top = [0.1, 0.5, 0.9].every((k) => { const e = document.elementFromPoint(r.left + r.width / 2, Math.min(innerHeight - 2, r.top + r.height * k)); return e && l.contains(e); }); return { top, n: l.querySelectorAll('.ov-opt').length, in: r.left >= 0 && r.right <= innerWidth }; }); if (!list.top || list.n < 3 || !list.in) bad(tag + ': the search list over the cards ' + JSON.stringify(list));
+      await contrast(page, tag + ', the search open'); await page.keyboard.press('Escape'); if (await page.evaluate(() => !document.querySelector('#ov-results').hidden || document.querySelector('#ov-q').value)) bad(tag + ': Esc should empty the search'); await page.evaluate(() => document.activeElement.blur());
+      // Carry on: nothing read yet, then after real visits; the whole card opens the place, its Japanese name doesn't
+      const card = () => page.$eval('#hm-last', (e) => ({ h: e.querySelector('.sec-t').textContent, note: e.querySelector('.hm-note').textContent, title: e.querySelector('.hm-lt').textContent, sub: e.querySelector('.hm-ls').textContent, href: e.querySelector('.hm-go').getAttribute('href'), bar: e.querySelector('.hm-bar i') ? +getComputedStyle(e.querySelector('.hm-bar i')).getPropertyValue('--p') : null }));
+      const first = await card(); if (first.h !== 'Begin here' || first.href !== '#/m5' || first.bar !== null) bad(tag + ': nothing read yet: ' + JSON.stringify(first));
+      const visit = async (hash, act) => { await page.evaluate((h) => { location.hash = h; }, hash); await settle(page); if (act) await act(); await page.evaluate(() => { location.hash = '#/'; }); await settle(page); await rest(page); return card(); };
+      const landed = (sec) => async () => { await page.waitForFunction((s) => { const a = document.querySelector('.secnav a[aria-current]'); return a && a.dataset.sec === s; }, sec); await stillScroll(page); };
+      const SEEN = [['#/m2', null, '#/m2', 'Complex matrices', /^From the top · read just now$/], ['#/m5', async () => { await page.click('.secnav a[data-sec="rules"]'); await page.waitForFunction(() => Math.abs(document.querySelector('#rules').getBoundingClientRect().top - document.querySelector('.secnav').getBoundingClientRect().bottom) < 40); await stillScroll(page); await page.waitForTimeout(250); }, '#/m5/rules', 'Rules', /^Section \d of 8 · read just now$/], ['#/m5/m5-check-2', landed('checks'), '#/m5/m5-check-2', null, /^Fast checks · card 2 of \d+ · read just now$/],
+        ['#/m6/m6-type-3', landed('types'), '#/m6/m6-type-3', null, /^Question types · 3 of \d+ · read just now$/], ['#/lab/det', null, '#/lab/det', 'Determinant & inverse stepper', /^read just now$/], ['#/quizzes/14', null, '#/quizzes/14', 'Quiz 14', /· read just now$/], ['#/exam', null, '#/quizzes/14', 'Quiz 14', /· read just now$/]];
+      for (const [go, act, href, title, sub] of SEEN) { const c = await visit(go, act); if (c.h !== 'Carry on' || c.href !== href || (title && c.title !== title) || !sub.test(c.sub) || (href.startsWith('#/m') && !(c.bar > 0 && c.bar <= 1))) bad(tag + ': after ' + go + ' Carry on says ' + JSON.stringify(c)); }
+      await page.click('#hm-last .jn'); if ((await page.evaluate(() => location.hash)) !== '#/' || (await page.$eval('#hm-last .jn', (b) => b.getAttribute('aria-pressed'))) !== 'true') bad(tag + ': the card\'s Japanese name should show its reading, not open the page');
+      const spot = await page.$eval('#hm-last', (e) => { e.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = e.getBoundingClientRect(); return [r.right - 40, r.bottom - 40]; }); await page.mouse.click(...spot); await settle(page); if ((await page.evaluate(() => location.hash)) !== '#/quizzes/14') bad(tag + ': a press anywhere on Carry on should open it');
+      await page.reload(); await settle(page); await home(); if ((await card()).href !== '#/quizzes/14') bad(tag + ': the place should be kept after a reload');
+      // the keyboard: the ring stands round a card whose link has the focus; Enter opens the map
+      await page.focus('#hm-map .jn'); await page.keyboard.press('Tab'); const ring = await page.$eval('#hm-map', (e) => ({ on: e.contains(document.activeElement) && document.activeElement.classList.contains('hm-go'), w: parseFloat(getComputedStyle(document.activeElement, '::after').outlineWidth), s: getComputedStyle(document.activeElement, '::after').outlineStyle, covers: Math.abs(parseFloat(getComputedStyle(document.activeElement, '::after').width) - e.clientWidth) < 2 })); if (!ring.on || ring.w < 2 || ring.s !== 'solid' || !ring.covers) bad(tag + ': the focus ring round the map\'s card ' + JSON.stringify(ring));
+      await page.evaluate(() => { window.__vt = new Set(); const t = () => { document.getAnimations().forEach((a) => { const p = a.effect.pseudoElement || ''; if (/view-transition/.test(p)) window.__vt.add(p); }); if (window.__vt.on !== false) requestAnimationFrame(t); }; t(); }); // every part of the page's fade, frame by frame
+      await page.keyboard.press('Enter'); await page.waitForFunction(() => location.hash === '#/map'); await settle(page); const vt = await page.evaluate(() => { window.__vt.on = false; return [...window.__vt].join(' '); });
+      if (reduce ? vt : w >= 1024 ? !/group\(course-map\)/.test(vt) : /course-map/.test(vt)) bad(tag + ': from the home screen to the map: ' + (vt || 'no transition')); await settle(page); if (await page.evaluate(() => document.documentElement.classList.contains('vt-map'))) bad(tag + ': the map\'s name in the transition is left behind'); if (!(await page.$('#ov-canvas'))) bad(tag + ': the map did not open');
+      // the cards come in one after another, by transform and opacity alone; with reduced motion they are simply there
+      await page.evaluate(() => { location.hash = '#/'; }); await page.waitForFunction(() => document.querySelector('.hm-tile')); const come = await page.evaluate(() => { const l = document.getAnimations().filter((a) => a.effect.target && a.effect.target.closest && a.effect.target.closest('.hm-tile') && !a.effect.pseudoElement); return { n: l.filter((a) => a.effect.target.matches('.hm-tile')).length, props: [...new Set(l.flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k))))].filter((k) => !['offset', 'easing', 'composite', 'computedOffset'].includes(k)).sort().join(), end: Math.max(0, ...l.filter((a) => a.effect.target.matches('.hm-tile')).map((a) => a.effect.getComputedTiming().endTime)) }; });
+      if (reduce ? come.n : come.n !== 6 || come.props !== 'opacity,transform' || come.end > 540) bad(tag + ': how the cards come in ' + JSON.stringify(come)); await settle(page); await rest(page); await contrast(page, tag); await audit(page, tag);
+      for (const p of ['#/', '#/map', '#/m5']) { await page.evaluate((h) => { location.hash = h; }, p); await settle(page); await page.evaluate(() => { LA.UI.flush(); window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }); }); await page.waitForTimeout(450); // at the end of a page the back-to-top button stands clear of the footer's words
+        const f = await page.evaluate(() => { const b = document.querySelector('.totop'), r = b.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(document.querySelector('footer')); const on = getComputedStyle(b).visibility === 'visible'; return { on, hit: on && [...g.getClientRects()].some((t) => t.left < r.right && t.right > r.left && t.top < r.bottom && t.bottom > r.top) }; }); if (f.hit) bad(tag + ' ' + p + ': the back-to-top button covers the footer\'s words'); }
+      errs(page, tag); await ctx.close();
+    }));
+    { // the dates of the study site's list: the final's days once it is known, kept for the next visit; a list that can't be reached or is damaged changes nothing; past midnight the page is a new day
+      const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }, {}); let list = { exams: [{ name: 'Linear Algebra final', date: '2027-01-26' }] }; await ctx.route('**/site.json', (r) => (list ? r.fulfill({ json: list }) : r.fulfill({ status: 200, body: 'not a list' }))); const title = () => page.$eval('.hm-title', (e) => e.firstChild.data);
+      await page.clock.setFixedTime(new Date('2027-01-09T03:00:00Z')); await page.goto(BASE + '#/'); await settle(page); await page.waitForFunction(() => /17 days to the final exam/.test(document.querySelector('.hm-title').textContent)); list = null; await page.reload(); await settle(page); if ((await title()) !== '17 days to the final exam') bad('the final\'s date should be kept: ' + (await title())); await page.waitForTimeout(200); if ((await title()) !== '17 days to the final exam') bad('a damaged list should change nothing');
+      await page.clock.setFixedTime(new Date('2027-01-24T14:58:00Z')); await page.reload(); await settle(page); const before = await title(); await page.clock.setFixedTime(new Date('2027-01-24T15:02:00Z')); await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await settle(page); if (before !== '2 days to the final exam' || (await title()) !== 'The final exam is tomorrow') bad('past midnight in Japan: ' + before + ', then ' + (await title()));
+      await page.clock.setFixedTime(new Date('2027-02-01T03:00:00Z')); await page.reload(); await settle(page); const end = await page.evaluate(HEAD); if (end.title !== 'Linear Algebra' || end.ja !== '線形代数' || end.go !== '#/exam') bad('after the last exam: ' + JSON.stringify(end)); errs(page, 'the exams\' dates');
+      { // an old tab left in the background writes only the place it was at, over nothing another tab has saved since
+        await page.goto(BASE + '#/m3'); await settle(page); await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('cla1-la-app')); s.done = { m1: true }; s.quiz = Object.assign({}, s.quiz, { hist: [{ id: 'x', at: '2027-02-01T00:00:00Z', title: 'Quiz 17', got: 9, total: 10 }] }); localStorage.setItem('cla1-la-app', JSON.stringify(s)); });
+        await page.evaluate(() => { location.hash = '#/m4'; }); await settle(page); const s = await page.evaluate(() => JSON.parse(localStorage.getItem('cla1-la-app'))); if (!s.done.m1 || s.quiz.hist.length !== 1 || s.last.href !== '#/m3') bad('an old tab overwrote what another one saved: ' + JSON.stringify({ done: s.done, hist: (s.quiz.hist || []).length, last: s.last }));
+        await page.goto(BASE + '#/'); await settle(page);
+      }
+      { // should the home screen ever fail, the app still opens, on the course map; and if only its buttons fail, it still shows
+        const was = page.errors.splice(0); for (const e of was) bad('before the fallback: ' + e);
+        await page.evaluate(() => { const H = LA.HOME, f = H.headline; H.headline = () => { throw new Error('on purpose'); }; LA.UI.render(); H.headline = f; }); const map = await page.evaluate(() => !!document.querySelector('#ov-canvas') && document.querySelectorAll('.mnode').length); await page.evaluate(() => { const F = LA.FINDUI, f = F.init; F.init = () => { throw new Error('on purpose'); }; LA.UI.render(); F.init = f; }); const home = await page.evaluate(() => document.querySelectorAll('.hm-tile').length + ' ' + document.querySelector('#sidebar [aria-current]').textContent);
+        const said = page.errors.splice(0).filter((e) => !/on purpose/.test(e)); if (map !== 16 || home !== '6 Home' || said.length) bad('a failing home screen should fall back to the map: ' + JSON.stringify({ map, home, said })); await page.evaluate(() => LA.UI.render());
+        for (const [h, t] of [['#/', 'CLA1 Linear Algebra · Study app'], ['#/map', 'Course map · CLA1 Linear Algebra'], ['#/nowhere', 'CLA1 Linear Algebra · Study app'], ['#/m5', '5. Determinants · CLA1 Linear Algebra'], ['#/', 'CLA1 Linear Algebra · Study app']]) { await page.evaluate((x) => { location.hash = x; }, h); await settle(page); if ((await page.title()) !== t) bad(h + ' is titled "' + (await page.title()) + '", not "' + t + '"'); }
+      }
+      await page.evaluate(() => localStorage.setItem('cla1-la-app', JSON.stringify({ done: { m5: true }, last: { href: '#/m99/x', at: 'nonsense' }, dates: { final: 'soon' }, log: [['a'], null, ['b', 'never', 'm5.det3', 1, 1], ['c', '2027-01-30', 'm5.det3', 9, 1], 7], days: ['x', { a: 1 }], papers: [{}, null, { at: 'never', got: 3, total: 4 }], quiz: { hist: [{ id: 1, got: 5, total: 0 }, { id: 2, got: 1, total: 2, at: 'x', tpl: 'mixed' }, null] } }))); await page.reload(); await settle(page); const odd = await page.evaluate(() => [document.querySelector('#hm-last .sec-t').textContent, document.querySelector('.hm-title').textContent.slice(0, 40), document.querySelectorAll('.hm-row').length].join(' | ')); if (!/^Begin here/.test(odd) || !/3$/.test(odd)) bad('damaged storage should not break the home screen: ' + odd); errs(page, 'damaged storage'); await ctx.close();
+    }
+  }
+
+  console.log('The home screen\'s living data: how ready each topic is, the tests taken as stars, the days practised and what comes next, against the record; today\'s set from its button to the home screen again, on paper and as a test; problems and papers marked by hand; a 花丸 for what is all right, and 夜光雲 in the sky; two tabs of the app; the tests taken before answers were kept');
+  {
+    const NOW = '2026-12-23T03:00:00Z', KEY0 = 'cla1-la-app', errs = (page, tag) => { for (const e of page.errors.splice(0)) bad(tag + ': ' + e); }, rest = (page) => page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === 'running'));
+    const kept = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || '{}'), KEY0), home = async (page) => { await page.mouse.move(1, 1); await page.evaluate(() => { location.hash = '#/'; }); await settle(page); await rest(page); };
+    // some weeks of practice, made with the app's own functions: strong in some modules, weak in others, seven tests
+    const LIVE = (kind) => { const P = LA.PRAC, day = LA.HOME.today(), R = LA.rng(41), s = { done: { m1: true, m2: true }, quiz: { hist: [], prefs: {} } }, tops = Object.keys(LA.GEN).filter((k) => /^m[1-7]\./.test(k)), skill = { m1: 0.95, m2: 0.7, m3: 0.7, m4: 0.5, m5: 0.85, m6: 0.4, m7: 0.15 };
+      if (kind !== 'old') for (let d = 75; d >= 0; d--) { if (d && R.chance(0.45)) continue; for (let i = 0; i < R.int(1, 12); i++) { const t = R.pick(tops), m = t.split('.')[0]; P.record(s, 'x' + d + '-' + i, P.plusDays(day, -d), [[t, R.chance(skill[m]) ? 2 : R.chance(0.5) ? 1 : 0, 2]]); } }
+      [['like:11', 'Quiz 11', 3, 8], ['like:12', 'Quiz 12', 8, 8], ['mixed', 'Mixed quiz', 6, 9], ['tf:sys', 'True or false: simultaneous equations', 8, 10], ['like:15', 'Like Quiz 15', 7, 8], ['like:16', 'Quiz 16', 2, 8], ['sheet:17', 'Quiz 17', 19, 20]].forEach(([tpl, title, got, total], i) => { const at = new Date(Date.now() - (7 - i) * 2.6 * 864e5); s.quiz.hist.unshift(Object.assign({ id: +at, at: at.toISOString(), tpl, seed: 7, title, got, total, secs: 600, timer: 20, timeUp: false }, kind === 'old' ? {} : { k: 1 })); });
+      localStorage.setItem('cla1-la-app', JSON.stringify(s)); };
+    const SHOWN = () => { // what the screen shows against what the record says
+      const S = LA.UI.store, P = LA.PRAC, day = LA.HOME.today(), r = P.ready(S, day), a = LA.HOME.asked(), T = P.tests(S), h = P.history(S, day), rows = P.nextUp(S, day), out = [], box = (e) => e.getBoundingClientRect(), pc = (v) => Math.round(100 * v), hit = (p, q) => p.left < q.right - 1 && p.right > q.left + 1 && p.top < q.bottom - 1 && p.bottom > q.top + 1;
+      const cols = [...document.querySelectorAll('.hm-col')], wide = cols.map((c) => box(c).width / a.by[c.getAttribute('href').slice(2)]); if (cols.length !== 7 || Math.max(...wide) / Math.min(...wide) > 1.06) out.push('the columns\' widths: ' + wide.map((x) => x.toFixed(1)));
+      { const f = cols.map((c) => { const g = document.createRange(); g.selectNodeContents(c.querySelector('.hm-cp')); return g.getBoundingClientRect(); }); if (f.some((q, i) => i && q.left < f[i - 1].right + 1.5)) out.push('two columns\' figures touch'); }
+      cols.forEach((c) => { const m = c.getAttribute('href').slice(2), v = r.by[m], w = box(c.querySelector('.hm-well')), f = box(c.querySelector('.hm-fill')), got = Math.max(0, w.bottom - Math.max(w.top, f.top)) / w.height; if (Math.abs(got - v) > 0.015 || c.querySelector('.hm-cp').textContent !== pc(v) + '%' || c.classList.contains('is-low') !== pc(v) < 50 || !c.getAttribute('aria-label').includes(pc(v) + '% ready, in ' + a.by[m] + ' of ' + a.total)) out.push(m + ' is ' + v.toFixed(3) + ' ready, and shows ' + got.toFixed(3) + ', "' + c.querySelector('.hm-cp').textContent + '", ' + c.getAttribute('aria-label')); });
+      const st = [...document.querySelectorAll('.hs-s')], x = st.map((e) => parseFloat(e.style.left)), y = st.map((e) => parseFloat(e.style.top)), sky = document.querySelector('.hs'), up = (v) => Math.min(1, Math.max(0, (v - 0.3) / 0.7)); if (st.length !== T.length || x.some((v, i) => i && v <= x[i - 1]) || T.some((t, i) => Math.abs(y[i] - 100 * (1 - up(t.part))) > 0.1)) out.push('the stars: ' + JSON.stringify([T.map((t) => t.pct), x, y]));
+      if (sky && getComputedStyle(sky).display !== 'none') { const l = document.querySelector('.hs-l'), b = box(l), t = T[T.length - 1]; if (l.textContent !== t.title + ' ' + t.pct + '%') out.push('the last test reads ' + l.textContent); const words = ['.hm-k', '.hm-title', '.hm-about', '.hm-acts > *', '.ov-search'].flatMap((q) => [...document.querySelectorAll(q)].flatMap((e) => { if (e.matches('.ov-search, .hm-acts > *')) return [box(e)]; const g = document.createRange(); g.selectNodeContents(e); return [...g.getClientRects()]; })), way = words.filter((r) => hit(b, r) || st.some((e) => hit(box(e), r))); if (b.left < 0 || b.right > innerWidth || way.length) out.push('the stars or their words get in the way of the title or the search ' + JSON.stringify([b, way[0]])); if (!T.every((q) => sky.getAttribute('aria-label').includes(q.title + ' ' + q.pct + '%'))) out.push('the stars\' label leaves out a test'); }
+      const c = [...document.querySelectorAll('.hm-heat i')], w = h.weeks.flat(); if (c.length !== 84 || w.some((d, i) => (d ? c[i].dataset.l !== String(d.level) || c[i].classList.contains('is-today') !== (d.day === day) : !c[i].classList.contains('is-next')))) out.push('the days'); const say = document.querySelector('#hm-days .hm-say').textContent; if (h.today ? !say.startsWith(h.today + ' answer') : !/^None yet today|^Each day/.test(say)) out.push('the days\' line: ' + say);
+      const l = [...document.querySelectorAll('.hm-row')], n = rows.reduce((t, q) => t + q.count, 0); if (l.length !== 3 || l.some((b, i) => b.dataset.v !== LA.QUIZ.setOf([rows[i]]) || b.querySelector('.hm-rs').textContent !== rows[i].why || !b.querySelector('.hm-rn').textContent.startsWith(rows[i].count + ' problem'))) out.push('Up next: ' + l.map((b) => b.textContent).join(' | ')); if (document.querySelector('#hm-next .hm-note').textContent !== n + ' problems' || document.querySelector('.hm-acts [data-hm="set"]').dataset.v !== LA.QUIZ.setOf(rows)) out.push('today\'s set isn\'t the three rows');
+      if (document.querySelector('.hm-about').textContent !== P.readyLine(S, day) || !document.querySelector('.hm-about').textContent.startsWith(pc(r.all) + '% ready')) out.push('under the title: ' + document.querySelector('.hm-about').textContent);
+      document.querySelectorAll('.hm-tile').forEach((t) => { if (t.scrollWidth > t.clientWidth + 1 || t.scrollHeight > t.clientHeight + 1) out.push(t.id + ' holds more than it shows'); if (box(t.querySelector('.hm-h')).height > 24) out.push('the heading of ' + t.id + ' wraps'); const k = t.querySelector('.hm-note'); if (k && k.offsetWidth && box(k).left < box(t.querySelector('.hm-h')).right + 6) out.push('the heading of ' + t.id + ' meets its note'); });
+      return { out, end: Math.max(...[...document.querySelectorAll('.hm-tile')].map((t) => box(t).bottom + scrollY)), low: cols.filter((q) => q.classList.contains('is-low')).length }; };
+    const flower = async (page, sel, say, tag, reduce) => { const w = await page.evaluate(([q, r]) => { const h = document.querySelector(q + ' .hana'); if (!h) return null; const t = h.classList.contains('is-waiting'), anim = h.getAnimations({ subtree: true }).length; if (!r) h.scrollIntoView({ block: 'center', behavior: 'instant' }); return { t, anim }; }, [sel, reduce]); if (!w) { bad(tag + ': no 花丸 in ' + sel); return; }
+      if (reduce ? w.t || w.anim : !w.t && !w.anim) bad(tag + ': the 花丸 should ' + (reduce ? 'simply be there' : 'wait until it is seen, or be drawn as it is')); /* on a phone it may be on the screen already */ if (!reduce) { await page.waitForFunction((q) => { const p = document.querySelector(q + ' .hana path'), a = p.getAnimations()[0]; return !p.parentElement.classList.contains('is-waiting') && a && a.effect.getKeyframes().every((k) => 'strokeDashoffset' in k); }, sel); await rest(page); }
+      const e = await page.evaluate((q) => { const b = document.querySelector(q + ' .hanam'), p = document.querySelector(q + ' .hana path'), r = b && b.getBoundingClientRect(), c = getComputedStyle(p.parentElement); return { t: b ? b.textContent : '', off: parseFloat(getComputedStyle(p).strokeDashoffset), in: !b || (r.left >= 0 && r.right <= innerWidth), stroke: c.stroke, accent: (() => { const i = document.createElement('i'); i.style.color = 'var(--accent)'; document.body.append(i); const v = getComputedStyle(i).color; i.remove(); return v; })() }; }, sel); if (say && !e.t.includes(say)) bad(tag + ': the 花丸 says ' + e.t); if (e.off !== 0 || !e.in || e.stroke !== e.accent) bad(tag + ': the 花丸 at the end ' + JSON.stringify(e)); };
+    await Promise.all([[1536, 736, true, false, 'new'], [1280, 800, false, false, 'new'], [1024, 768, true, false, 'old'], [820, 1180, false, false, 'new'], [390, 844, true, false, 'new'], [360, 740, false, true, 'old']].map(async ([w, h, dark, reduce, kind]) => {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce, mobile: w < 1000 }), tag = 'living home ' + w + (dark ? ' dark' : '') + (reduce ? ', reduced motion' : '') + (kind === 'old' ? ', tests from before' : ''); await page.clock.setFixedTime(new Date(NOW)); await page.goto(BASE + '#/map'); await settle(page); await page.evaluate(LIVE, kind); await page.reload(); await settle(page); await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(() => { location.hash = '#/'; }); await page.waitForFunction(() => document.querySelector('.hm-fill')); const moves = await page.evaluate(() => { const l = document.getAnimations().filter((a) => a.effect.target && a.effect.target.closest && a.effect.target.closest('.hs, .hm-cols')); return { n: l.length, props: [...new Set(l.flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k))))].filter((k) => !['offset', 'easing', 'composite', 'computedOffset'].includes(k)).sort().join() }; });
+      if (reduce ? moves.n : moves.n < 8 || !/^clipPath,opacity,transform$/.test(moves.props)) bad(tag + ': how the columns and the stars come in ' + JSON.stringify(moves)); await settle(page); await rest(page);
+      const s = await page.evaluate(SHOWN); for (const x of s.out) bad(tag + ': ' + x); if (w === 1536 && s.end > h) bad(tag + ': the cards should all fit on a laptop\'s screen, not end at ' + Math.round(s.end)); if (kind === 'new' && !s.low) bad(tag + ': the example has no low column');
+      // pointing: a column, a day, a star; then back to what was said before
+      const say = (q) => page.$eval(q, (e) => e.textContent), before = [await say('#hm-asked .hm-say'), await say('#hm-days .hm-say')]; if (before[0] !== 'Higher: more right lately. Wider: asked more.') bad(tag + ': the columns are explained by "' + before[0] + '"');
+      await page.focus('.hm-col[href="#/m6"]'); if (!/^Module 6, Simultaneous linear equations: \d+% ready, in \d+ of \d+ tests$/.test(await say('#hm-asked .hm-say'))) bad(tag + ': the line does not follow the focus: ' + (await say('#hm-asked .hm-say'))); await page.evaluate(() => document.activeElement.blur()); if ((await say('#hm-asked .hm-say')) !== before[0]) bad(tag + ': the line should go back');
+      const day = await page.evaluate(() => { const c = [...document.querySelectorAll('.hm-heat i')].find((e) => +e.dataset.l > 0); c.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = c.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); if (w < 1000) await page.touchscreen.tap(...day); else await page.mouse.move(...day); if (!/^\w{3} \d+ \w+: \d+ answers?$/.test(await say('#hm-days .hm-say'))) bad(tag + ': a day pointed at says ' + (await say('#hm-days .hm-say')));
+      const star = await page.evaluate(() => { const e = document.querySelectorAll('.hs-s')[1]; e.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = e.getBoundingClientRect(); return [r.left + 7, r.top + 14]; }); if (w < 1000) await page.touchscreen.tap(...star); else await page.mouse.move(...star); await page.waitForTimeout(60); const l1 = await page.evaluate(() => { const l = document.querySelector('.hs-l'), r = l.getBoundingClientRect(); return [l.textContent, r.left >= 0 && r.right <= innerWidth, document.querySelectorAll('.hs-s.is-on').length]; }); if (l1[0] !== 'Quiz 12 100%' || !l1[1] || l1[2] !== 1) bad(tag + ': the second star says ' + JSON.stringify(l1));
+      if (w >= 1000) { await page.mouse.move(700, 5); await page.waitForTimeout(60); if ((await say('.hs-l')) !== 'Quiz 17 95%' || (await say('#hm-days .hm-say')) !== before[1]) bad(tag + ': the words should go back once the pointer has left'); }
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' })); await rest(page); await contrast(page, tag); await audit(page, tag); errs(page, tag); await ctx.close();
+    }));
+    // Today's set, from its button to the home screen again: worked on paper and marked by hand, then as a test
+    await Promise.all([[1280, 800, true, false], [390, 844, false, false], [390, 844, true, true]].map(async ([w, h, dark, reduce]) => {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce, mobile: w < 1000 }), tag = 'a set at ' + w + (dark ? ' dark' : '') + (reduce ? ', reduced motion' : ''); await page.goto(BASE + '#/'); await settle(page);
+      const start = await page.$eval('.hm-acts [data-hm="set"]', (b) => b.textContent), rows = await page.$$eval('.hm-row', (l) => l.map((b) => b.dataset.v)); if (start !== 'Start today’s set') bad(tag + ': the button says ' + start);
+      await page.click('.hm-acts [data-hm="set"]'); await page.waitForFunction(() => location.hash === '#/quizzes/run'); await settle(page);
+      const run = await page.evaluate(() => { const z = LA.QUIZUI.state().quiz; return { n: z.questions.length, shown: document.querySelectorAll('#qz-run > section').length, topics: z.questions.map((q) => q.topic), h1: document.querySelector('h1 .t, h1').firstChild.textContent, same: new Set(z.questions.map((q) => q.prompt)).size, method: [...document.querySelectorAll('#qz-run > section')].filter((e) => e.querySelector('.qz-method a')).length }; });
+      if (run.n !== 9 || run.shown !== 9 || run.same !== 9 || run.method !== 9 || rows.some((v, i) => run.topics[i] !== v.slice(4).split('*')[0])) bad(tag + ': 9 problems of the three rows, taking turns, each with its method: ' + JSON.stringify(run));
+      for (const [i, v] of [[0, 1], [1, 0], [2, 0.5], [3, 1], [4, 1], [5, 1]]) { await page.click('#qq-' + i + ' details summary'); await done(page); await page.click('#qq-' + i + ' [data-mark="' + v + '"]'); }
+      const p = await page.evaluate(() => ({ bar: document.querySelector('#qz-hand').textContent, track: getComputedStyle(document.querySelector('.qz-track > i')).getPropertyValue('--p'), on: document.querySelectorAll('.selfmark [aria-pressed="true"]').length, stick: getComputedStyle(document.querySelector('#qz-bar')).position })); if (p.bar !== '6 of 9 marked, 4 right' || Math.abs(+p.track - 6 / 9) > 0.001 || p.on !== 6 || p.stick !== 'sticky') bad(tag + ': the bar after six marks: ' + JSON.stringify(p));
+      await page.click('#qq-1 [data-mark="1"]'); await page.click('#qq-1 [data-mark="0"]'); const s1 = await kept(page), ids = new Set(s1.log.map((e) => e[0])); if (ids.size !== 6 || Object.values(s1.days).reduce((a, b) => a + b, 0) !== s1.log.reduce((a, e) => a + e[4], 0)) bad(tag + ': marked again, a problem still counts once: ' + JSON.stringify([ids.size, s1.days]));
+      await contrast(page, tag + ', marked by hand'); if (w < 1000) { const small = await page.$$eval('#qq-0 .selfmark button', (l) => l.map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.top)]; })); if (new Set(small.map((r) => r[2])).size !== 1) bad(tag + ': the three marks should stand on one line ' + JSON.stringify(small)); }
+      await home(page); const n1 = await page.evaluate(() => ({ line: document.querySelector('.hm-about').textContent, go: document.querySelector('.hm-acts [data-hm="set"]').textContent, first: document.querySelector('.hm-row .hm-rs').textContent, v: document.querySelector('.hm-row').dataset.v })); for (const x of (await page.evaluate(SHOWN)).out) bad(tag + ', after a set: ' + x);
+      if (!/^\d+% ready\. The next set: /.test(n1.line) || n1.go !== 'Start the next set' || !/^(Missed|Partly right) today$/.test(n1.first)) bad(tag + ': the home screen after a set: ' + JSON.stringify(n1));
+      await page.click('.hm-row'); await page.waitForFunction(() => location.hash === '#/quizzes/run'); await settle(page); if ((await page.evaluate(() => LA.QUIZUI.state().quiz.tpl)) !== n1.v || (await page.$$eval('#qz-run > section', (l) => l.length)) !== 3) bad(tag + ': a row should start its own problems'); if ((await page.$eval('[data-qz="again"]', (b) => b.textContent)) !== 'More of these') bad(tag + ': the button under a row\'s problems');
+      for (const i of [0, 1, 2]) { if (await page.$('#qz-end .hana')) bad(tag + ': a 花丸 before all three are marked'); await page.evaluate((x) => { const d = document.querySelector('#qq-' + x + ' details'); d.open = true; }, i); await done(page); await page.click('#qq-' + i + ' [data-mark="1"]'); await done(page); } await flower(page, '#qz-end', 'Every one right', tag, reduce); await page.click('#qq-2 [data-mark="0.5"]'); await done(page); if (await page.$('#qz-end .hana')) bad(tag + ': the 花丸 should go when one isn\'t right after all'); await page.evaluate(() => document.querySelectorAll('#qz-run details').forEach((d) => { d.open = false; })); await done(page);
+      { const m = await page.$eval('.qz-method a', (a) => a.getAttribute('href')); await page.click('#qq-0 details summary'); await done(page); await page.click('#qq-0 .qz-method a'); await settle(page); await stillScroll(page); if (!(await page.evaluate((x) => location.hash === x && !document.getElementById(x.split('/')[2]).hidden, m))) bad(tag + ': the method\'s link should open its card ' + m); }
+      // as a test: the way of working chosen on the Quizzes page is kept; right answers fill the columns, and the test becomes a star
+      await page.evaluate(() => { location.hash = '#/quizzes'; }); await settle(page); await page.click('[data-qz="mode"][data-v="test"]'); await done(page); await home(page); const r0 = await page.evaluate(() => LA.PRAC.ready(LA.UI.store, LA.HOME.today()).all);
+      await page.click('.hm-acts [data-hm="set"]'); await page.waitForFunction(() => location.hash === '#/quizzes/run' && LA.QUIZUI.state().running); await settle(page); await home(page); const back = await page.$eval('.hm-acts', (e) => e.firstElementChild.textContent + ' ' + e.firstElementChild.getAttribute('href')); if (back !== 'Back to the test #/quizzes/run') bad(tag + ': with a test running the button says ' + back);
+      const seed = await page.evaluate(() => LA.QUIZUI.state().quiz.seed); await page.click('.hm-row'); await page.waitForFunction(() => location.hash === '#/quizzes/run'); await settle(page); if ((await page.evaluate(() => LA.QUIZUI.state().quiz.seed)) !== seed || !/still running/.test(await page.$eval('#toast', (e) => e.textContent))) bad(tag + ': a row must not replace a running test');
+      await page.evaluate(() => { const s = LA.QUIZUI.state(); s.quiz.questions.forEach((q, i) => q.keys.forEach((k, j) => { if (k.type !== 'self') s.inputs[i][j] = LA.QUIZ.solved(k); })); }); await page.click('#qz-end [data-qz="finish"]'); await page.waitForFunction(() => { const s = LA.QUIZUI.state(); return s.armed || s.finished; }); if (await page.evaluate(() => LA.QUIZUI.state().armed)) await page.click('#qz-end [data-qz="finish"]'); await page.waitForFunction(() => LA.QUIZUI.state().finished); await done(page);
+      const self = await page.$$eval('[data-qz="self"][data-v="1"]', (l) => l.length), s2 = await kept(page); if (s2.log.filter((e) => e[0][0] === 't').some((e) => e[3] !== e[4])) bad(tag + ': right answers, but the record has a miss'); if (self && (await page.$('.hana'))) bad(tag + ': a 花丸 before every part is marked'); for (let i = 0; i < self; i++) { await page.evaluate((x) => document.querySelectorAll('[data-qz="self"][data-v="1"]')[x].click(), i); await done(page); }
+      await flower(page, '#qz-score', 'Every answer right', tag, reduce); if (!(await page.$('#qz-bar .hana-i'))) bad(tag + ': no small 花丸 in the bar'); await contrast(page, tag + ', all right', '#qz-end');
+      await home(page); const n2 = await page.evaluate(() => ({ all: LA.PRAC.ready(LA.UI.store, LA.HOME.today()).all, star: (document.querySelector('.hs') || { getAttribute: () => '' }).getAttribute('aria-label') })); for (const x of (await page.evaluate(SHOWN)).out) bad(tag + ', after a test: ' + x); if (!(n2.all > r0) || n2.star !== 'The last test: Today’s set 100%') bad(tag + ': after a test all right: ' + JSON.stringify([r0, n2])); if ((await page.$$eval('.hs-s:last-of-type svg path', (l) => l.length)) !== 2) bad(tag + ': a perfect score\'s star has eight points');
+      errs(page, tag); await ctx.close();
+    }));
+    { // a module's own practice, a question of the bank and a whole paper, marked by hand
+      const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }, {}), tag = 'marked by hand'; await page.goto(BASE + '#/m5/practice'); await settle(page);
+      await page.click('#prob-m5 details summary'); await done(page); await page.click('#prob-m5 [data-mark="0.5"]'); await page.click('#prob-m5 [data-mark="1"]'); const a = await kept(page); if (a.log.length !== 1 || !/^m5\./.test(a.log[0][2]) || a.log[0][3] !== a.log[0][4]) bad(tag + ': a module\'s problem: ' + JSON.stringify(a.log)); await page.evaluate(() => { location.hash = '#/m4'; }); await settle(page); await page.evaluate(() => { location.hash = '#/m5'; }); await settle(page); if ((await page.$$eval('#prob-m5 [aria-pressed="true"]', (l) => l.map((b) => b.textContent).join())) !== 'I got it') bad(tag + ': the same problem should keep its mark'); await page.click('[data-action="new-problem"]'); await page.waitForTimeout(500); await done(page); if (await page.$('#prob-m5 [aria-pressed="true"]')) bad(tag + ': a new problem has no mark yet');
+      await page.evaluate(() => { location.hash = '#/exam/xmas'; }); await settle(page); await page.click('[data-ex="bank"][data-t="ldu"]'); await done(page); await page.click('#ex-bank details summary'); await done(page); await page.click('#ex-bank [data-mark="0"]'); if (!(await kept(page)).log.some((e) => e[2] === 'm7.sym' && e[3] === 0 && e[4] === 2)) bad(tag + ': a question of the bank');
+      await page.click('[data-ex="new"]'); await page.waitForFunction(() => document.querySelectorAll('[id^="exq-"]').length === 4); await done(page); for (const [i, v] of [[0, 1], [1, 0.5], [2, 1], [3, 0]]) { if (i === 3 && (await kept(page)).papers.length) bad(tag + ': a paper counts once every question is marked'); await page.click('#exq-' + i + ' [data-v="' + v + '"]'); }
+      const b = await kept(page), e = b.log.filter((x) => x[0][0] === 'e'); if (b.papers.length !== 1 || b.papers[0].got !== 37 + 12 + 20 || b.papers[0].total !== 100 || e.length !== 9 || !/Kept with the tests/.test(await page.$eval('#ex-score', (x) => x.textContent))) bad(tag + ': a paper: ' + JSON.stringify([b.papers, e.length])); await page.click('#exq-3 [data-v="0"]'); const c = await kept(page); if (c.papers.length || c.log.filter((x) => x[0][0] === 'e').length !== 7) bad(tag + ': a mark taken back: ' + JSON.stringify([c.papers, c.log.length])); await page.click('#exq-3 [data-v="1"]'); if (await page.$('#ex-score .hana')) bad(tag + ': a 花丸 for a paper without full marks');
+      await home(page); for (const x of (await page.evaluate(SHOWN)).out) bad(tag + ': ' + x); if ((await page.$eval('.hs', (x) => x.getAttribute('aria-label'))) !== 'The last test: Christmas exam paper 88%') bad(tag + ': the paper as a star: ' + (await page.$eval('.hs', (x) => x.getAttribute('aria-label')))); await page.evaluate(() => { location.hash = '#/exam/xmas'; }); await settle(page); await page.click('#exq-1 [data-v="1"]'); await done(page); await flower(page, '#ex-score', 'Full marks', tag, false); errs(page, tag); await ctx.close();
+    }
+    await Promise.all([[1536, 736, true], [820, 1180, true], [390, 844, true], [390, 844, false]].map(async ([w, h, dark]) => { // 夜光雲: in dark mode's sky only; a press shows the reading beside it, on the page and clear of the rest
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, mobile: w < 1000 }), tag = '夜光雲 at ' + w + (dark ? ' dark' : ''); await page.goto(BASE + '#/map'); await settle(page); await page.evaluate(LIVE, 'new'); await page.reload(); await settle(page); await home(page); const at = () => page.evaluate(() => { const y = document.querySelector('.yk'), t = y.querySelector('.jt'), c = getComputedStyle(t), k = y.querySelector('.jr').getBoundingClientRect(), r = t.getBoundingClientRect(), hit = (p, q) => p.left < q.right && p.right > q.left && p.top < q.bottom && p.bottom > q.top; return { on: getComputedStyle(y).display, v: c.visibility, cut: c.clipPath, side: r.left - k.right, top: r.top - k.top, bottom: r.bottom - k.bottom, in: r.right <= innerWidth, way: [...document.querySelectorAll('.hm-title .jn, .hm-acts > *, .ov-search, .hs-s, .hs-l')].some((e) => hit(r, e.getBoundingClientRect())), text: y.textContent.trim() }; });
+      const a = await at(); if (a.on !== (dark ? 'block' : 'none') || a.text !== '夜光雲やこううん') bad(tag + ': ' + JSON.stringify(a)); if (dark) { if (a.v !== 'hidden') bad(tag + ': the reading shows before a press'); await page.click('.yk .jn'); await rest(page); const b = await at(); if (b.v !== 'visible' || b.cut !== 'inset(0px)' || b.side < 0 || b.side > 4 || b.top < 0 || b.bottom > 2 || !b.in || b.way) bad(tag + ': pressed ' + JSON.stringify(b)); await contrast(page, tag, '.yk'); await page.click('.yk .jn'); await rest(page); if ((await at()).v !== 'hidden') bad(tag + ': pressed again the reading should go'); } errs(page, tag); await ctx.close();
+    }));
+    { // two tabs: what one saves the other takes over, so nothing is written back over it; the home screen left open shows it once it is looked at again
+      const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }, {}), two = await ctx.newPage(), tag = 'two tabs'; await page.goto(BASE + '#/'); await settle(page); await two.goto(BASE + '#/m5/practice'); await settle(two); const mark = async (p, v) => { await p.click('#prob-m5 details summary'); await done(p); await p.click('#prob-m5 [data-mark="' + v + '"]'); };
+      await mark(two, 1); await page.waitForFunction(() => (LA.UI.store.log || []).length === 1); await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await settle(page); await rest(page); if (!/% ready/.test(await page.$eval('.hm-about', (e) => e.textContent))) bad(tag + ': the home screen should show the other tab\'s practice'); await page.evaluate(() => { location.hash = '#/m5'; }); await settle(page); await mark(page, 0); await two.waitForFunction(() => (LA.UI.store.log || []).length === 2); await two.click('[data-action="toggle-done"]'); const s = await kept(two); if (s.log.length !== 2 || !s.done.m5) bad(tag + ': ' + JSON.stringify([s.log, s.done])); errs(page, tag); await ctx.close();
+    }
+  }
+  console.log('The course map: at 1024, 1280×800, 1440×900 and 1536×736, a low, wide window (in the layout that shows it larger), search, shortcuts, zoom and pan, deep links, phones, reduced motion');
   {
     const WANT = { m1: '#/m1', m2: '#/m2', m3: '#/m3', m4: '#/m4', m5: '#/m5', m6: '#/m6', m7: '#/m7', m8: '#/m8', m9: '#/m9', xmas: '#/exam/xmas', final: '#/exam/final',
       'lab-transform': '#/lab/transform', 'lab-rref': '#/lab/rref', 'lab-det': '#/lab/det', quizzes: '#/quizzes', practice: '#/exam' };
@@ -679,13 +853,16 @@ try {
     const current = (page) => page.evaluate(() => { const a = document.querySelector('#sidebar [aria-current="page"]'); return a ? a.getAttribute('data-nav') : ''; });
 
     // Fit to view on first load, light and dark: every node a real link with its page, inside the canvas, the canvas inside the window
-    for (const [w, h, dark] of [[1024, 768, false], [1280, 800, true], [1440, 900, false], [1280, 800, false], [1024, 768, true]]) {
+    for (const [w, h, dark] of [[1024, 768, false], [1280, 800, true], [1440, 900, false], [1280, 800, false], [1024, 768, true], [1536, 736, true]]) {
       const tag = w + '×' + h + (dark ? ' dark' : '');
       const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark });
-      await page.goto(BASE + '#/'); await settle(page); await page.waitForTimeout(150);
+      await page.goto(BASE + '#/map'); await settle(page); await page.waitForTimeout(150);
       const nodes = await nodesOf(page);
       if (nodes.length !== 16) bad(tag + ': ' + nodes.length + ' nodes on the map');
       for (const n of nodes) if (n.tag !== 'A' || WANT[n.id] !== n.href) bad(tag + ': node ' + n.id + ' is <' + n.tag + '> to ' + n.href);
+      const lay = await page.evaluate(() => { const c = document.querySelector('#ov-canvas'), over = [...document.querySelectorAll('.mnode')].filter((n) => n.querySelector('.mnode-tx').getBoundingClientRect().bottom > n.getBoundingClientRect().bottom - 3).map((n) => n.dataset.node); return { layout: c.dataset.layout, scale: +c.dataset.scale, over }; });
+      const size = await page.evaluate(() => { const c = document.querySelector('#ov-canvas'), t = document.querySelector('.ov-top'), top = t.offsetTop + t.offsetHeight + 14, f = (L, foot) => Math.min((c.clientWidth - 32) / L.W, (c.clientHeight - top - foot) / L.H); return { tall: f(LA.MAP.layout(), 60), wide: f(LA.MAP.layout('wide'), 16) }; }); // how large each layout could be drawn
+      if (lay.layout !== (size.wide > size.tall ? 'wide' : 'tall') || Math.abs(lay.scale - Math.min(1.1, Math.max(size.wide, size.tall))) > 0.005 || lay.scale < { 1024: 0.62, 1280: 0.77, 1440: 0.95, 1536: 0.85 }[w] || (h === 736 && lay.layout !== 'wide')) bad(tag + ': the map should be drawn in the layout that shows it larger ' + JSON.stringify(lay)); if (lay.over.length) bad(tag + ': the words run over the edge of ' + lay.over);
       const out = await notInView(page); if (out.length) bad(tag + ': not in view on first load: ' + out.join(', '));
       const st = await page.evaluate(() => ({ wide: document.querySelector('#main').classList.contains('is-wide'), zoom: getComputedStyle(document.querySelector('.ov-zoom')).display,
         names: [...document.querySelectorAll('.ov-zoom button')].map((b) => b.getAttribute('aria-label')).join('|'), ph: document.querySelector('#ov-q').placeholder, kbd: document.querySelector('.ov-kbd').textContent,
@@ -702,12 +879,12 @@ try {
       }));
       for (const x of heads) if (!(x.gap >= 2)) bad(tag + ': the heading of ' + x.id + ' runs into its nodes (' + x.gap + ' px)');
       if (heads.filter((x) => x.what).length !== 4) bad(tag + ': ' + heads.filter((x) => x.what).length + ' block headings say what the block covers, not 4');
-      await audit(page, tag + ' overview');
+      await audit(page, tag + ' course map');
       await ctx.close();
     }
 
     const { ctx, page } = await newPage(browser, { width: 1280, height: 800 });
-    await page.goto(BASE + '#/'); await settle(page); await page.waitForTimeout(150);
+    await page.goto(BASE + '#/map'); await settle(page); await page.waitForTimeout(150);
     // ⌘K / Ctrl+K and / focus the search; / still types into the search box itself and into any other box
     for (const k of ['Control+k', 'Meta+k', '/']) {
       await page.evaluate(() => document.activeElement && document.activeElement.blur());
@@ -722,7 +899,7 @@ try {
     if ((await page.$eval('#other-box', (i) => i.value)) !== 'x/y' || (await active(page)) !== 'other-box') bad('/ was taken from another input');
     await page.evaluate(() => document.getElementById('other-box').remove());
     const prevented = (key, ctrl) => page.evaluate(([key, ctrl]) => { document.activeElement && document.activeElement.blur(); const e = new KeyboardEvent('keydown', { key, ctrlKey: ctrl, bubbles: true, cancelable: true }); document.body.dispatchEvent(e); const p = e.defaultPrevented; document.activeElement && document.activeElement.blur(); return p; }, [key, ctrl]);
-    if (!(await prevented('/', false)) || !(await prevented('k', true))) bad('the Overview does not handle / and Ctrl+K');
+    if (!(await prevented('/', false)) || !(await prevented('k', true))) bad('the map\'s page does not handle / and Ctrl+K');
     if (await prevented('j', true)) bad('Ctrl+J should be left to the browser');
 
     // Search: a title match, the results list (combobox), keyboard navigation, the dimming, Enter, Back
@@ -744,7 +921,7 @@ try {
     if ((await current(page)) !== '#/m7') bad('a deep link into Module 7 does not mark it in the sidebar');
     await page.goBack(); await settle(page);
     s = await search(page);
-    if ((await page.evaluate(() => location.hash)) !== '#/' || s.value !== '' || s.dim.length) bad('Back from a result does not return to a clear Overview');
+    if ((await page.evaluate(() => location.hash)) !== '#/map' || s.value !== '' || s.dim.length) bad('Back from a result does not return to a clear map');
 
     // A content result on a question type that isn't the one shown: it shows in the one-box view, scrolls into view and pulses
     await page.click('#ov-q'); await page.keyboard.type('Cramer'); await page.waitForTimeout(100);
@@ -762,7 +939,7 @@ try {
     await page.waitForTimeout(1500);
     if (await page.$eval('#m5-type-7', (el) => el.classList.contains('la-pulse'))) bad('the pulse does not end');
     await page.goBack(); await settle(page);
-    if (!(await page.$('#ov-canvas'))) bad('Back from a deep link does not return to the Overview');
+    if (!(await page.$('#ov-canvas'))) bad('Back from a deep link does not return to the map');
 
     // The empty state; Esc clears the search, closes the list and stops there (the drawer never sees it)
     await page.click('#ov-q'); await page.keyboard.type('zzzz'); await page.waitForTimeout(100);
@@ -814,7 +991,7 @@ try {
       v0 = await view(page);
       await page.mouse.move(spot.x, spot.y); await page.mouse.down(); await page.mouse.move(spot.x - 120, spot.y - 40, { steps: 8 }); await page.mouse.up();
       v1 = await view(page);
-      if (Math.abs(v1.tx - v0.tx + 120) > 2 || Math.abs(v1.ty - v0.ty + 40) > 2 || v1.s !== v0.s || (await page.evaluate(() => location.hash)) !== '#/') bad('pan: ' + JSON.stringify([v0, v1]));
+      if (Math.abs(v1.tx - v0.tx + 120) > 2 || Math.abs(v1.ty - v0.ty + 40) > 2 || v1.s !== v0.s || (await page.evaluate(() => location.hash)) !== '#/map') bad('pan: ' + JSON.stringify([v0, v1]));
       if (await page.evaluate(() => getSelection().toString())) bad('panning selected text');
     }
     await page.click('[data-zoom="fit"]'); await page.waitForTimeout(600);
@@ -823,16 +1000,16 @@ try {
     await page.mouse.move(nb.x, nb.y); await page.mouse.down(); await page.mouse.move(nb.x - 60, nb.y - 30, { steps: 6 }); await page.mouse.up();
     v1 = await view(page);
     if (v1.tx !== v0.tx || v1.ty !== v0.ty) bad('a drag that starts on a node panned the map');
-    await page.evaluate(() => { if (location.hash !== '#/') location.hash = '#/'; }); await settle(page); await page.waitForTimeout(200);
+    await page.evaluate(() => { if (location.hash !== '#/map') location.hash = '#/map'; }); await settle(page); await page.waitForTimeout(200);
     await page.click('.mnode[data-node="m6"]'); await settle(page);
     if ((await page.evaluate(() => location.hash)) !== '#/m6') bad('a click on a node does not open its page');
-    // the shortcuts belong to the Overview only
+    // the shortcuts belong to the pages with a search only
     if ((await prevented('/', false)) || (await prevented('k', true))) bad('/ or Ctrl+K are still taken on a module page');
 
     // Completion: a check badge and ", done" on the node, kept after a reload; exams and tools are never marked
     await page.goto(BASE + '#/m5'); await settle(page);
     await page.click('[data-action="toggle-done"][data-mod="m5"]');
-    await page.goto(BASE + '#/'); await settle(page);
+    await page.goto(BASE + '#/map'); await settle(page);
     for (const round of ['after marking', 'after a reload']) {
       const ns = await nodesOf(page), m5 = ns.find((x) => x.id === 'm5');
       if (!m5.badge || !m5.done || m5.label !== 'Module 5, Determinants, done') bad('Module 5 ' + round + ': ' + JSON.stringify(m5));
@@ -855,14 +1032,14 @@ try {
     await page.goto(BASE + '#/m5/m5-rule-3'); await settle(page); await page.waitForTimeout(200); await stillScroll(page);
     d = await page.evaluate(LANDED, 'm5-rule-3');
     if (!d.ok || !d.pulse || d.top < 0 || d.top > 200 || (await current(page)) !== '#/m5') bad('#/m5/m5-rule-3: ' + JSON.stringify(d));
-    await audit(page, 'Overview interactions');
+    await audit(page, 'course map interactions');
     await ctx.close();
 
     // Phones: the stages stacked, two columns, an exam a full row; no wires, zoom or transform; no sideways scroll; 44 px targets
     for (const [w, h, dark] of [[390, 844, false], [390, 844, true], [360, 760, false]]) {
       const tag = 'phone ' + w + (dark ? ' dark' : '');
       const p = await newPage(browser, { width: w, height: h }, { dark });
-      await p.page.goto(BASE + '#/'); await settle(p.page); await p.page.waitForTimeout(150);
+      await p.page.goto(BASE + '#/map'); await settle(p.page); await p.page.waitForTimeout(150);
       const st = await p.page.evaluate(() => {
         const disp = (sel) => getComputedStyle(document.querySelector(sel)).display, grid = document.querySelector('.ov-grid').getBoundingClientRect();
         const xm = document.querySelector('[data-node="xmas"]').getBoundingClientRect(), m1 = document.querySelector('[data-node="m1"]').getBoundingClientRect();
@@ -882,14 +1059,14 @@ try {
       if (!dr[0] || dr[1] !== 'false' || dr[2]) bad(tag + ': Esc in the search changed the drawer or kept the query: ' + dr);
       await p.page.click('.mnode[data-node="xmas"]'); await settle(p.page);
       if ((await p.page.evaluate(() => location.hash)) !== '#/exam/xmas') bad(tag + ': tapping the Christmas exam');
-      await audit(p.page, tag + ' overview');
+      await audit(p.page, tag + ' course map');
       await p.ctx.close();
     }
 
     // Reduced motion: no lifts, no animated zoom, no pulse (a still highlighted border), no smooth scroll
     {
       const p = await newPage(browser, { width: 1280, height: 800 }, { reduce: true });
-      await p.page.goto(BASE + '#/'); await settle(p.page); await p.page.waitForTimeout(100);
+      await p.page.goto(BASE + '#/map'); await settle(p.page); await p.page.waitForTimeout(100);
       await p.page.hover('.mnode[data-node="m2"]'); await p.page.waitForTimeout(80);
       const rm = await p.page.evaluate(() => ({ lift: getComputedStyle(document.querySelector('.mnode[data-node="m2"]')).transform, world: getComputedStyle(document.querySelector('#ov-world')).transitionDuration }));
       await p.page.click('[data-zoom="in"]');
@@ -987,10 +1164,10 @@ try {
           nav: [...document.querySelectorAll('#types .tview-nav')].filter(shown).length, panels: boxes.filter((x) => x.getAttribute('role') === 'tabpanel').length }; });
       let e0 = await ea();
       if (e0.label !== 'Expand all' || e0.pressed !== 'false' || e0.shown !== 1 || !e0.tabs || e0.panels !== e0.n) bad(tag + ': the question types before Expand all ' + JSON.stringify(e0));
-      await page.click('#types [data-action="expand-all"]'); await page.waitForTimeout(150);
+      await page.click('#types [data-action="expand-all"]'); await done(page);
       e0 = await ea();
       if (e0.label !== 'Collapse all' || e0.pressed !== 'true' || e0.shown !== e0.n || e0.tabs || e0.nav || e0.panels) bad(tag + ': Expand all ' + JSON.stringify(e0));
-      await page.click('#types [data-action="expand-all"]'); await page.waitForTimeout(150);
+      await page.click('#types [data-action="expand-all"]'); await done(page);
       e0 = await ea();
       if (e0.label !== 'Expand all' || e0.pressed !== 'false' || e0.shown !== 1 || !e0.tabs || e0.panels !== e0.n) bad(tag + ': Collapse all ' + JSON.stringify(e0));
       await audit(page, tag);
@@ -1036,6 +1213,21 @@ try {
       if ((await page.$eval('#core', (e) => getComputedStyle(e).display)) === 'none') bad('print: Core 20% is not printed');
       await page.emulateMedia({ media: 'screen' });
       await ctx.close();
+    }
+    { // a section link while a card is open above: the card closes first, and the glide lands on the section (it stopped short of it by the card's change of height)
+      await Promise.all([[1440, 900, false], [390, 844, true]].map(async ([w, h, mobile]) => {
+        const { ctx, page } = await newPage(browser, { width: w, height: h }, { mobile });
+        for (const [card, sec] of [['m3-core-1', 'rules'], ['m5-short-3', 'types'], ['m5-check-1', 'worked'], ['m5-rule-2', 'core']]) {
+          await page.goto('about:blank'); await page.goto(BASE + '#/' + card.slice(0, 2) + '/' + card); await settle(page); await stillScroll(page); await page.waitForTimeout(300);
+          await page.$eval('.secnav a[data-sec="' + sec + '"]', (a) => a.click()); await page.waitForTimeout(400); await stillScroll(page); await page.waitForTimeout(200);
+          const r = await page.evaluate((s) => ({ gap: Math.round(document.getElementById(s).getBoundingClientRect().top - document.querySelector('.secnav').getBoundingClientRect().bottom), cur: (document.querySelector('.secnav a[aria-current]') || { dataset: {} }).dataset.sec || '', big: !!document.querySelector('.is-big') }), sec);
+          if (r.gap < 0 || r.gap > 30 || r.big || r.cur !== sec) bad(w + ': from the open card ' + card + ' the link to ' + sec + ' lands in the wrong place ' + JSON.stringify(r));
+        }
+        for (const e of page.errors.splice(0)) bad(w + ' section links: ' + e); await ctx.close();
+      }));
+    }
+    { // on phones the title of a Core item stands beside its number, however long it is
+      for (const w of [360, 390]) { const { ctx, page } = await newPage(browser, { width: w, height: 800 }, { mobile: true }); for (const m of LAYERS.filter((l) => l.core).map((l) => l.id)) { await page.goto(BASE + '#/' + m); await settle(page); const l = await page.$$eval('#core .core-item', (c) => c.map((e) => { const n = e.querySelector('.core-n').getBoundingClientRect(), t = e.querySelector('.core-t').getBoundingClientRect(); return t.left < n.right + 4 || t.top > n.top + 12 ? e.id : ''; }).filter(Boolean)); if (l.length) bad(w + ': the title drops below its number in ' + l.join(', ')); } await ctx.close(); }
     }
   }
 
@@ -1092,7 +1284,7 @@ try {
       const b = box.getBoundingClientRect(), d = doc.getBoundingClientRect(), a = tabs[sel] && tabs[sel].getBoundingClientRect(), rr = row.getBoundingClientRect(), nav = document.querySelector('.secnav');
       const last = Math.max(...[...doc.querySelectorAll('.bv-card > *')].map((e) => e.getBoundingClientRect().bottom));
       return { open: true, ...s, sec: sec.id, sel, ntabs: tabs.length, ncards: cards.length, grid: getComputedStyle(sec.querySelector('[data-cards]')).display, inPlace: !!bv.closest('.cg-stage') && sec.contains(bv),
-        role: row.getAttribute('role'), label: row.getAttribute('aria-label') === (sec.querySelector('h2') || {}).textContent, panel: box.getAttribute('role') === 'tabpanel' && !!tabs[sel] && box.getAttribute('aria-labelledby') === tabs[sel].id,
+        role: row.getAttribute('role'), label: row.getAttribute('aria-label') === (sec.querySelector('.sec-t') || {}).textContent, panel: box.getAttribute('role') === 'tabpanel' && !!tabs[sel] && box.getAttribute('aria-labelledby') === tabs[sel].id,
         ids: tabs.every((t, k) => t.id === sec.id + '-bv-tab-' + (k + 1) && t.getAttribute('role') === 'tab' && t.getAttribute('aria-controls') === box.id), stops: tabs.filter((t) => t.tabIndex === 0).length,
         prev: vis(bv.querySelector('.bv-prev')), next: vis(bv.querySelector('.bv-next')), x: vis(bv.querySelector('.bv-x')),
         same: !!cards[sel] && plain(doc) === plain(cards[sel]), title: !!tabs[sel] && tabs[sel].querySelector('.chiptab-t').textContent.trim() === cards[sel].querySelector('.ccard-btn').textContent.trim(),
@@ -1386,10 +1578,10 @@ try {
       t = await page.evaluate(TV, 'm5-tview');
       if (t.cur !== t.n - 2) bad(tag + ': the arrow keys switch the question types from outside their section (now ' + t.cur + ')');
       if ((await page.evaluate(BV)).open) bad(tag + ': an arrow key opened a big view');
-      await page.click('#types [data-action="expand-all"]');
+      await page.click('#types [data-action="expand-all"]'); await done(page);
       await page.focus('#m5-type-2'); await page.keyboard.press('ArrowRight'); t = await page.evaluate(TV, 'm5-tview');
       if (t.shown !== t.n || t.cur !== t.n - 2) bad(tag + ': with every box open the arrow keys should do nothing ' + JSON.stringify(t));
-      await page.click('#types [data-action="expand-all"]'); t = await page.evaluate(TV, 'm5-tview');
+      await page.click('#types [data-action="expand-all"]'); await done(page); t = await page.evaluate(TV, 'm5-tview');
       if (t.shown !== 1 || t.cur !== t.n - 2) bad(tag + ': Collapse all should show the box that was shown ' + JSON.stringify(t));
       await audit(page, tag + ' after the question types');
       await ctx.close();
@@ -1724,8 +1916,8 @@ try {
     const slow = (on) => cdp.send('Emulation.setCPUThrottlingRate', { rate: on ? 4 : 1 });
     const now = () => page.evaluate(() => performance.now());
     const steps = [];
-    // Overview -> Module 5 and Module 1, and Module 5 -> Module 6: the switch never holds the page for a second (it held it 1.8-2.6 s)
-    for (const [from, to] of [['#/', '#/m5'], ['#/', '#/m1'], ['#/m5', '#/m6']]) {
+    // the home screen -> Module 5, Module 1 and the map (whose first screen has no maths), the map -> Module 5, and Module 5 -> Module 6: the switch never holds the page for a second (it held it 1.8-2.6 s)
+    for (const [from, to] of [['#/', '#/m5'], ['#/', '#/m1'], ['#/m5', '#/m6'], ['#/', '#/map'], ['#/map', '#/m5']]) {
       await page.goto(BASE + from); await settle(page); await page.evaluate(() => document.fonts.ready);
       await slow(true); const t0 = await now();
       await page.evaluate((h) => { location.hash = h; }, to);
@@ -1741,7 +1933,7 @@ try {
       const lt = await since(page, t0); await slow(false);
       steps.push(from + ' -> ' + to + ': longest ' + lt.max + ' ms');
       if (lt.max > 1200) bad('phone: ' + from + ' -> ' + to + ' held the page ' + lt.max + ' ms (long tasks ' + lt.all.join(', ') + ')');
-      if (!first.firstTypeset || first.onScreen) bad('phone: ' + from + ' -> ' + to + ': the first screen should be typeset before it shows ' + JSON.stringify(first));
+      if ((to !== '#/map' && !first.firstTypeset) || first.onScreen) bad('phone: ' + from + ' -> ' + to + ': the first screen should be typeset before it shows ' + JSON.stringify(first));
       if (first.ready === '0' && (!first.waiting || !first.skipped || !first.hidden)) bad('phone: ' + from + ' -> ' + to + ': the sections waiting for their maths should be hidden and skipped ' + JSON.stringify(first));
       const done = await page.evaluate(() => ({ left: document.querySelectorAll('.tex-wait, .sec-wait').length, ready: document.querySelector('#main').dataset.ready }));
       if (done.left || done.ready !== '1') bad('phone: ' + to + ' never finished its maths ' + JSON.stringify(done));
@@ -1888,8 +2080,13 @@ try {
       await page.goto(BASE + '#/m5'); await settle(page); await page.evaluate(() => document.fonts.ready);
       await press('#types [data-action="expand-all"]', 'Expand all', 'Collapse all'); await press('#types [data-action="expand-all"]', 'Collapse all', 'Expand all');
       await press('[data-action="toggle-done"]', 'Mark module complete', 'Completed', true); await press('[data-action="toggle-done"]', 'Completed', 'Mark module complete', true);
-      await press('#sidebar [data-action="theme"]', 'Light mode', 'Dark mode', true); await press('#sidebar [data-action="theme"]', 'Dark mode', 'Light mode', true);
-      if (w < 640) { await press('#main .mmore', 'More', 'Less'); await press('#main .mmore', 'Less', 'More'); }
+      // the theme's words and icon, and on a phone the intro's More, change with what they change (the page's cross-fade; the text, which fades over): the press shows at once, and old and new words never stand over each other
+      const over = async (sel, from, to, icon) => {
+        const r = await page.evaluate(([q, f]) => new Promise((res) => { const b = document.querySelector(q), l = b.querySelector('.lbl'), t0 = performance.now(); b.click(); const shows = b.classList.contains('is-busy') || !!b.closest('.mintro-wrap') && b.closest('.mintro-wrap').getAnimations().length > 0, both = []; const tick = () => { if (l.dataset.old || l.childElementCount > 1) both.push(l.dataset.old); if ((l.textContent === f || document.getAnimations().some((a) => a.effect.target && a.effect.target.contains && a.effect.target.contains(b)) || b.classList.contains('is-busy')) && performance.now() - t0 < 4000) requestAnimationFrame(tick); else res({ shows, both: both.length, text: l.textContent, op: +getComputedStyle(b).opacity, svgs: b.querySelectorAll('.ico > svg').length }); }; tick(); }), [sel, from]);
+        if (r.text !== to || r.both || r.op !== 1 || (!reduce && !r.shows) || (icon && r.svgs !== 1)) bad(tag + ': "' + from + '" to "' + to + '" with what it changes ' + JSON.stringify(r)); await done(page); await settle(page);
+      };
+      await over('#sidebar [data-action="theme"]', 'Light mode', 'Dark mode', true); await over('#sidebar [data-action="theme"]', 'Dark mode', 'Light mode', true);
+      if (w < 640) { await over('#main .mmore', 'More', 'Less'); await over('#main .mmore', 'Less', 'More'); }
       await page.goto(BASE + '#/quizzes'); await settle(page);
       await press('[data-qz="pastfold"]', 'Show more', 'Show less'); await press('[data-qz="pastfold"]', 'Show less', 'Show more');
       // two quick presses: the second change goes on from the first, and nothing is left of either
@@ -2001,15 +2198,15 @@ try {
       return { plan, seen, of };
     };
     // What the marks do: per box, its animation (the tick's or the box's), its time and its delay
-    const MARKS = () => [...document.querySelectorAll('#main .kw')].map((r) => { const t = r.querySelector('.kw-tick path'), a = (t || r).getAnimations()[0], g = a && a.effect.getTiming(); return { id: r.id, low: Math.round(r.getBoundingClientRect().bottom), kind: t ? 'tick' : r.querySelector('.kw-no') ? 'cross' : 'none', an: a ? Object.keys(a.effect.getKeyframes()[0]).filter((p) => !/offset$|easing|composite|computed/i.test(p) || p === 'strokeDashoffset').join() + ' ' + g.duration : '', delay: g ? g.delay : -1, n: r.getAnimations({ subtree: true }).length, far: a && !t ? Math.max(...a.effect.getKeyframes().map((k) => Math.abs(parseFloat((k.transform || '').replace(/[^\d.-]/g, '')) || 0))) : 0 }; });
+    const MARKS = () => [...document.querySelectorAll('#main .kw')].map((r) => { const t = r.querySelector('.kw-tick path'), own = (t ? t.getAnimations() : []).concat(r.getAnimations().filter((x) => x.effect.getKeyframes().length === 6)), a = own[0], g = a && a.effect.getTiming(); /* the mark's own animation, not the box's as it opens */ return { id: r.id, low: Math.round(r.getBoundingClientRect().bottom), kind: t ? 'tick' : r.querySelector('.kw-no') ? 'cross' : 'none', an: a ? Object.keys(a.effect.getKeyframes()[0]).filter((p) => !/offset$|easing|composite|computed/i.test(p) || p === 'strokeDashoffset').join() + ' ' + g.duration : '', delay: g ? g.delay : -1, n: own.length, far: a && !t ? Math.max(...a.effect.getKeyframes().map((k) => Math.abs(parseFloat((k.transform || '').replace(/[^\d.-]/g, '')) || 0))) : 0 }; });
     await Promise.all([[390, 844, true, false, 'like:13'], [1280, 800, false, false, 'like:12'], [390, 844, false, true, 'like:11'], [1280, 800, true, false, 'xmas']].map(async ([w, h, dark, reduce, tpl]) => {
       const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce, mobile: w < 800 }), tag = tpl + ' at ' + w + (reduce ? ', reduced motion' : '');
       await start(page, tpl);
       const { plan } = await fillAll(page, tag, reduce, (n, type) => n === 1 && type !== 'choice');
-      const m = await page.evaluate((f) => { document.querySelector('#qz-bar [data-qz="finish"]').click(); return (0, eval)('(' + f + ')')(); }, String(MARKS)), z = await page.evaluate(() => ({ done: LA.QUIZUI.state().finished, prog: !!document.getElementById('qz-prog'), track: !!document.querySelector('.qz-track') }));
+      const m = await page.evaluate((f) => { document.querySelector('#qz-bar [data-qz="finish"]').click(); LA.UI.flush(); return (0, eval)('(' + f + ')')(); }, String(MARKS)), z = await page.evaluate(() => ({ done: LA.QUIZUI.state().finished, prog: !!document.getElementById('qz-prog'), track: !!document.querySelector('.qz-track') }));
       if (!z.done || z.prog || z.track) bad(tag + ': Finish should mark the test, and its progress goes ' + JSON.stringify(z));
       const at = Math.max(0, m.findIndex((r) => r.low > 0)), // the first box on the screen starts
-         want = m.map((r, n) => (reduce || r.kind === 'none' ? '' : (r.kind === 'tick' ? 'strokeDashoffset 260' : 'transform 340') + ' ' + Math.min(1400, Math.max(0, n - at) * 70)));
+         want = m.map((r, n) => (reduce || r.kind === 'none' ? '' : (r.kind === 'tick' ? 'strokeDashoffset 260' : 'transform 340') + ' ' + (200 + Math.min(1400, Math.max(0, n - at) * 70)))); // 0.2 s: until its box has opened
       const off = m.map((r, n) => [r, want[n]]).filter(([r, x], n) => (r.an ? r.an + ' ' + r.delay : '') !== x && Math.abs(n - at) > 1);
       if (m.length !== plan.length || off.length || m.some((r) => r.n > 1 || r.far > 6)) bad(tag + ': each right box\'s tick should draw in and each wrong box shake once, one after another ' + JSON.stringify(off.slice(0, 3).concat(m.slice(0, 3))));
       const self = plan.filter((p) => p.type === 'self').length; if (m.filter((r) => r.kind === 'none').length !== self || (!m.some((r) => r.kind === 'cross') && plan.length > 1 && plan[1].type !== 'choice' && plan[1].type !== 'self')) bad(tag + ': a box ticked by hand has no mark yet, the wrong one a cross ' + JSON.stringify(m.map((r) => r.kind)));
@@ -2059,7 +2256,7 @@ try {
       await page.goto(BASE + '#/m5'); await settle(page); await page.$eval('#m5-check-1', (e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.hover('#m5-check-1'); await page.waitForTimeout(400); const o0 = await off();
       await page.evaluate(() => { document.getElementById('checks').animate([{ transform: 'translateY(50px)' }, { transform: 'none' }], { duration: 340 }); }); const at = await page.$eval('#m5-check-1', (e) => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }); await page.mouse.move(at.x + 3, at.y); await page.waitForTimeout(650); const o1 = await off();
       await page.evaluate(() => { document.getElementById('shortcuts').style.paddingBottom = '37px'; }); await page.waitForTimeout(250); const o2 = await off(); if (Math.max(o0, o1, o2) > 1) bad(tag0 + ': the surface should stay under its card while the page moves (off by ' + [o0, o1, o2].join(', ') + ' px)');
-      await page.goto(BASE + '#/'); await settle(page); await page.hover('.mnode[data-node="m5"]'); await page.waitForTimeout(250); if (await page.$('.tilt-plate')) bad(tag0 + ': the map\'s nodes should not tilt');
+      await page.goto(BASE + '#/map'); await settle(page); await page.hover('.mnode[data-node="m5"]'); await page.waitForTimeout(250); if (await page.$('.tilt-plate')) bad(tag0 + ': the map\'s nodes should not tilt');
       for (const e of page.errors.splice(0)) bad(tag0 + ': ' + e);
       await ctx.close();
     }
@@ -2131,7 +2328,7 @@ try {
         for (let e = p; e && e !== document.body; e = e.parentElement) { const c = clip(e); if (!c) continue; if (e.classList.contains('is-cut') || (e.scrollHeight > e.clientHeight + 24 && /auto|scroll/.test(c.overflowY))) break; const b = e.getBoundingClientRect(), top = b.top + parseFloat(c.borderTopWidth), bot = b.bottom - parseFloat(c.borderBottomWidth);
           for (const q of rects) { if (q.top >= bot - 2 || q.bottom <= top + 2) continue; const z = q.height / ((m.fontBoundingBoxAscent + m.fontBoundingBoxDescent) || 1), base = q.bottom - m.fontBoundingBoxDescent * z, over = Math.max(base + m.actualBoundingBoxDescent * z - bot, top - (base - m.actualBoundingBoxAscent * z)); if (over > 0.3) { const k = String(e.className || e.tagName).slice(0, 40); out[k] = out[k] || [0, 0, '']; out[k][0]++; if (over > out[k][1]) { out[k][1] = +over.toFixed(1); out[k][2] = s.slice(0, 30); } } } } }
       return { n, out }; };
-    const PAGES = [['#/m1', '#/m5', '#/m9', '#/exam', 'exam', '#/lab/det'], ['#/m2', '#/m6', '#/m8', '#/', 'search', '#/lab/rref'], ['#/m3', '#/m7', '#/quizzes', 'fold', 'quiz'], ['#/m4', '#/quizzes/14', '#/lab/transform', 'drawer']];
+    const PAGES = [['#/m1', '#/m5', '#/m9', '#/exam', 'exam', '#/lab/det', '#/map'], ['#/m2', '#/m6', '#/m8', '#/', 'search', '#/lab/rref'], ['#/m3', '#/m7', '#/quizzes', 'fold', 'quiz'], ['#/m4', '#/quizzes/14', '#/lab/transform', 'drawer']];
     let read = 0;
     // The display's own scaling, which lays the page out on the screen's pixels (a 1 px border is 0.8 px at 125%); deviceScaleFactor only scales the drawing, and shows lines there that no Windows screen has
     const EDGES = async (png, a) => { const i = new Image(); i.src = 'data:image/png;base64,' + png; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); const out = { line: 0, cards: [] };
@@ -2177,10 +2374,286 @@ try {
     if (read < 20000) bad('too few lines of text were read with the tall font: ' + read);
   }
 
+  console.log('Smooth papers and answers: a press is answered at once, also at a phone\'s speed; one edge glides from the paper chosen before to the new one; a new paper arrives after the old one has gone; every answer opens and closes in place, the page below beside its edge, with transforms, opacity and clip-path only; a press half way turns it round; nothing is left behind');
+  {
+    const KEYS = () => [...new Set(document.getAnimations().filter((a) => a.effect && a.effect.getKeyframes && !(a instanceof CSSTransition)).flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k))).filter((k) => !/offset|easing|composite/i.test(k)))];
+    const LEFT = () => ({ edges: document.querySelectorAll('.opt-edge').length, arriving: document.querySelectorAll('.is-arriving').length, copies: document.querySelectorAll('.is-copy').length, shut: document.querySelectorAll('.is-shutting, .is-opening').length, will: [...document.querySelectorAll('#main *')].filter((e) => e.style.willChange).length, run: document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity).length });
+    const clean = async (page, what) => { if (!(await page.waitForFunction((f) => Object.values((0, eval)('(' + f + ')')()).every((v) => !v), String(LEFT), { timeout: 6000, polling: 50 }).then(() => true, () => false))) bad(what + ': something is left behind ' + JSON.stringify(await page.evaluate(LEFT))); }; // the motion has ended: waited for, not timed, as a busy machine starts it late
+    const only = (k, what) => { const x = k.filter((p) => !['transform', 'opacity', 'clipPath'].includes(p)); if (x.length) bad(what + ' animates ' + x.join(', ')); };
+    const EDGE = () => { const all = [...document.querySelectorAll('.opts .opt')], ac = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(), probe = document.createElement('i'); probe.style.color = ac; document.body.append(probe); const acc = getComputedStyle(probe).color; probe.remove(); const e = document.querySelector('.opt-edge'), r = (x) => { const b = x.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map((v) => Math.round(v)); };
+      return { on: all.map((b) => b.getAttribute('aria-pressed') === 'true'), own: all.map((b) => getComputedStyle(b).borderTopColor === acc), focus: all.indexOf(document.activeElement), edge: e && r(e), cards: all.map(r), titles: all.map((b) => Math.round(b.querySelector('span').getBoundingClientRect().top - b.getBoundingClientRect().top)), count: !!document.querySelector('#ex-opts [data-ex="count"]') }; };
+    // An answer on its way: at each of a few moments, how far the next card lies from the visible bottom edge of the card around the answer (it must stay beside it), and how far down the answer is uncovered
+    const HALF = ([sel, ms]) => { const d = document.querySelector(sel), card = d.closest('.glass'), next = card.nextElementSibling, cut = (e) => { const m = /^inset\(([^r)]*)/.exec(getComputedStyle(e).clipPath), v = m ? m[1].trim().split(/\s+/).map(parseFloat) : [0]; return v.length > 2 ? v[2] : v[0]; }; const an = document.getAnimations().filter((a) => !(a instanceof CSSTransition) && !(a instanceof CSSAnimation)); an.forEach((a) => a.pause());
+      const out = ms.map((t) => { an.forEach((a) => { a.currentTime = t; }); const c = card.getBoundingClientRect(), b = d.getBoundingClientRect(), r1 = (v) => Math.round(v * 10) / 10, sib = d.nextElementSibling; return { edge: r1(c.bottom - cut(card)), next: next ? r1(next.getBoundingClientRect().top) : null, box: r1(b.bottom - cut(d)), after: sib ? r1(sib.getBoundingClientRect().top) : null, shown: Math.round(b.height - cut(d)) }; }); an.forEach((a) => a.play()); return { out, n: an.length }; };
+    await Promise.all([[1280, 800, true, false], [390, 844, false, false], [390, 844, true, true]].map(async ([w, h, dark, reduce]) => {
+      const mobile = w < 800, { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce, mobile }), tag = w + (dark ? ' dark' : '') + (reduce ? ', reduced motion' : ''), press = (sel) => page.evaluate((s) => document.querySelector(s).click(), sel);
+      await page.goto(BASE + '#/exam'); await settle(page); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(350);
+      // one paper to the other
+      let e = await page.evaluate(EDGE); if (e.titles[0] !== e.titles[1]) bad(tag + ': the two papers\' titles are not on one line in their cards ' + e.titles);
+      await page.focus('[data-m="final"]'); const mid = await page.evaluate(([f, k]) => { document.querySelector('[data-m="final"]').click(); return [(0, eval)('(' + f + ')')(), (0, eval)('(' + k + ')')()]; }, [String(EDGE), String(KEYS)]);
+      if (mid[0].on.join() !== 'false,true' || mid[0].focus !== 1) bad(tag + ': Final should be chosen at once, and keep the focus ' + JSON.stringify(mid[0]));
+      if (reduce ? mid[0].edge : !mid[0].edge || mid[0].own.some(Boolean) || mid[0].edge.some((v, i) => Math.abs(v - e.cards[0][i]) > 2)) bad(tag + (reduce ? ': no gliding edge with reduced motion' : ': one edge should start on the paper chosen before, and the cards have none of their own meanwhile ') + JSON.stringify(mid[0]));
+      only(mid[1], tag + ': choosing a paper'); await page.waitForTimeout(150); await clean(page, tag + ', one paper to the other'); e = await page.evaluate(EDGE);
+      if (e.own.join() !== 'false,true' || !e.count) bad(tag + ': Final has its edge and its Questions menu at the end ' + JSON.stringify(e));
+      await press('[data-m="xmas"]'); await page.waitForTimeout(70); await press('[data-m="final"]'); await page.waitForTimeout(60); await press('[data-m="xmas"]'); await page.waitForTimeout(150); await clean(page, tag + ', quick presses'); e = await page.evaluate(EDGE);
+      if (e.on.join() !== 'true,false' || e.own.join() !== 'true,false' || e.count) bad(tag + ': three quick presses should end on the last one ' + JSON.stringify(e));
+      // a new paper: answered at once, then made; two quick presses make one
+      const cdp = await ctx.newCDPSession(page); if (mobile) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      const np = await page.evaluate(async () => { const b = document.querySelector('[data-ex="new"]'), t = performance.now(); b.click(); const took = performance.now() - t; await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f))); const p = document.querySelector('#ex-paper'); return { took, fades: p.getAnimations().length, op: +getComputedStyle(p).opacity, icon: b.querySelector('svg').getAnimations().length }; });
+      if (!reduce && (np.took > 60 || !np.fades || !np.icon)) bad(tag + ': New paper should answer in the next frame (the old one starts to go, the icon turns), then make the paper ' + JSON.stringify(np));
+      await page.waitForSelector('#exq-3'); await page.waitForTimeout(200); await clean(page, tag + ', a new paper'); await stillScroll(page); if (mobile) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      const paper = () => page.evaluate(() => ({ bars: document.querySelectorAll('#ex-bar').length, qs: [...document.querySelectorAll('#ex-paper > section')].map((s) => +getComputedStyle(s).opacity), delays: [...document.querySelectorAll('#ex-paper > .arrive')].map((s) => parseFloat(getComputedStyle(s).animationDelay) || 0), top: Math.round(document.querySelector('#ex-paper').getBoundingClientRect().top) }));
+      let p = await paper(); if (p.bars !== 1 || p.qs.length !== 4 || p.qs.some((o) => o < 1) || (!reduce && p.delays.some((d, i) => i && d < p.delays[i - 1]))) bad(tag + ': a paper of 4 questions, arrived from the top down ' + JSON.stringify(p)); if (p.top < -4 || p.top > h * 0.35) bad(tag + ': the page should glide to the new paper, it is at ' + p.top);
+      await page.evaluate(() => window.scrollTo(0, 0)); await press('[data-ex="new"]'); await page.waitForTimeout(40); await press('[data-ex="new"]'); await page.waitForTimeout(250); await clean(page, tag + ', two quick presses'); await stillScroll(page); p = await paper(); if (p.bars !== 1 || p.qs.length !== 4) bad(tag + ': two quick presses should make one paper ' + JSON.stringify(p));
+      // an answer in place: opening, half way, turned round, closing
+      const A = '#exq-1 details:nth-of-type(1)', B = '#exq-1 details:nth-of-type(2)', open = (sel) => page.evaluate((s) => document.querySelector(s).open, sel), size = (sel) => page.evaluate((s) => Math.round(document.querySelector(s).getBoundingClientRect().height), sel);
+      await page.evaluate(() => window.scrollTo({ top: scrollY + document.querySelector('#exq-1').getBoundingClientRect().top - 90, behavior: 'instant' })); await stillScroll(page);
+      const shut = await size(A); for (const [sel, what] of [[A, 'the answer'], [B, 'the steps']]) {
+        const first = await page.evaluate((s) => { const d = document.querySelector(s), later = !!d.querySelector(':scope > .tex-later'); d.querySelector('summary').click(); return { later, arrow: d.classList.contains('is-opening') || d.open }; }, sel); if (!first.arrow) bad(tag + ': the arrow of ' + what + ' should turn at once'); await page.waitForFunction((s) => document.querySelector(s).open, sel);
+        if (reduce) { const k = await page.evaluate(() => document.getAnimations().length); if (k) bad(tag + ': ' + what + ' should open at once'); continue; }
+        const m = await page.evaluate(HALF, [sel, [0, 60, 130, 220, 320]]), keys = await page.evaluate(KEYS), end = m.out[4], beside = (o, a, b) => { const g = end[b] - end[a]; return o[a] + g > h - 2 || Math.abs(o[b] - o[a] - g) < 1.6; }; only(keys, tag + ': opening ' + what); // what is below the screen isn't moved at all
+        if (!m.n || end.next == null || m.out.some((o) => !beside(o, 'edge', 'next') || !beside(o, 'box', 'after')) || m.out.some((o, i) => i && o.shown <= m.out[i - 1].shown) || Math.abs(m.out[0].shown - shut) > 14) bad(tag + ': ' + what + ' should be uncovered from its shut size, the page below beside its edge ' + JSON.stringify(m.out));
+        await clean(page, tag + ', ' + what + ' open');
+      }
+      if (!reduce) {
+        const y0 = await page.evaluate(() => scrollY); await press(A + ' > summary'); await page.waitForTimeout(90); const turning = await page.evaluate((s) => document.querySelector(s).classList.contains('is-shutting'), A); await press(A + ' > summary'); await clean(page, tag + ', turned round');
+        if (!turning || !(await open(A))) bad(tag + ': pressed again half way, a closing answer should open again');
+        await press(A + ' > summary'); await page.waitForTimeout(60); await press(B + ' > summary'); await clean(page, tag + ', two boxes'); if ((await open(A)) || (await open(B)) || Math.abs((await size(A)) - shut) > 1) bad(tag + ': two boxes closed one after the other should both be shut'); if (Math.abs((await page.evaluate(() => scrollY)) - y0) > 1) bad(tag + ': the page moved while answers opened and closed');
+        await page.focus(A + ' > summary'); await page.keyboard.press('Enter'); await clean(page, tag + ', by the keyboard'); if (!(await open(A)) || !(await page.evaluate((s) => document.activeElement === document.querySelector(s), A + ' > summary'))) bad(tag + ': Enter should open an answer and keep the focus');
+        // at the very end of the page: closing makes the page shorter than where it is scrolled to; nothing may jump in one frame
+        await press('[data-ex="bank"]'); await page.waitForTimeout(100); await clean(page, tag + ', one question type'); let jump;
+        for (let k = 0; k < 3; k++) { // one slow frame on a busy machine looks like a jump: measured again, up to three times
+          await press('#exb-0 details:nth-of-type(2) > summary'); await page.waitForFunction(() => document.querySelector('#exb-0 details:nth-of-type(2)').open); await clean(page, tag + ', its steps'); await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })); await page.waitForTimeout(350);
+          jump = await page.evaluate(async () => { const s = document.querySelector('#exb-0 details:nth-of-type(2) > summary'), y = []; s.click(); const t = performance.now(); while (performance.now() - t < 900) { y.push(s.getBoundingClientRect().top); await new Promise((f) => requestAnimationFrame(f)); } const st = y.slice(1).map((v, i) => Math.abs(v - y[i])); return { most: Math.round(Math.max(...st)), all: Math.round(Math.abs(y.at(-1) - y[0])), n: y.length }; });
+          await clean(page, tag + ', closed at the page\'s end'); if (jump.most <= Math.max(60, jump.all * 0.7)) break;
+        }
+        if (jump.most > Math.max(60, jump.all * 0.7)) bad(tag + ': closing at the page\'s end makes it jump ' + JSON.stringify(jump)); await clean(page, tag + ', at the page\'s end');
+        const old = await page.evaluate(() => document.querySelector('#exb-0').textContent.length); await press('[data-ex="bank"][data-t="' + (await page.evaluate(() => document.querySelectorAll('[data-ex="bank"]')[1].dataset.t)) + '"]'); await page.waitForTimeout(200); await clean(page, tag + ', another type'); if ((await page.$$('#ex-bank > section')).length !== 1 || (await page.evaluate(() => document.querySelector('#exb-0').textContent.length)) === old) bad(tag + ': another question type should take the place of the one before');
+      }
+      // everywhere else in the app the same box: Practice and a follow-up
+      for (const [r, sel] of [['#/m3', '#practice details'], ['#/quizzes/14', '#main details']]) { await page.goto(BASE + r); await settle(page); await page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: 'center', behavior: 'instant' }), sel); await page.waitForTimeout(200); await press(sel + ' > summary'); await page.waitForFunction((s) => document.querySelector(s).open, sel); const n = await page.evaluate(() => document.getAnimations().filter((a) => !(a instanceof CSSTransition) && !(a instanceof CSSAnimation)).length); if (reduce ? n : !n) bad(tag + ' ' + r + ': an answer should ' + (reduce ? 'open at once' : 'unfold here too')); await clean(page, tag + ' ' + r); }
+      // leaving the page right after New paper
+      await page.goto(BASE + '#/exam'); await settle(page); await press('[data-ex="new"]'); await page.evaluate(() => { location.hash = '#/m2'; }); await settle(page); await page.waitForTimeout(500); if (await page.$('#ex-bar')) bad(tag + ': a paper drawn on another page');
+      for (const x of page.errors.splice(0)) bad(tag + ' smooth: ' + x); await ctx.close();
+    }));
+  }
+
+  console.log('Every action moves: on the quiz, module, exam and lab pages. With every motion held at its first moment nothing has jumped, popped in or gone (what goes fades first, or a copy of it does); only transforms, opacity, clip-path and colours move; nothing is left behind; with reduced motion it is all done at once; Finish keeps the questions where they are; a press during the page\'s cross-fade counts; a press shows at once at a phone\'s speed');
+  {
+    // The app's own animations are held at their first moment (window.__hold) until the check lets the held ones end; their properties are kept
+    const HOLD = () => { const own = Element.prototype.animate; window.__held = []; window.__keys = new Set(); Element.prototype.animate = function (k, o) { const a = own.call(this, k, o); a.effect.getKeyframes().forEach((f) => Object.keys(f).forEach((x) => { if (!/offset|easing|composite/i.test(x)) window.__keys.add(x); })); if (window.__hold) { a.pause(); a.currentTime = 0; window.__held.push(a); } return a; }; };
+    // What is on the screen: how far down each thing is, where its visible lower edge is (clip-path counted, its own and those around it) and how strongly it shows
+    const LOOK = () => {
+      const ids = window.__ids = window.__ids || new WeakMap(), out = {}, fading = new Set((window.__held || []).filter((a) => { const k = a.effect.getKeyframes(); return a.playState === 'paused' && +k[0].opacity > 0.5 && +k[k.length - 1].opacity === 0; }).map((a) => a.effect.target));
+      const cutOf = (e) => { const m = /^inset\(([^r)]*)/.exec(getComputedStyle(e).clipPath), v = m ? m[1].trim().split(/\s+/).map(parseFloat) : null; return v ? (v.length > 2 ? v[2] : v[0]) : null; };
+      document.querySelectorAll('#main :is(.glass, .kw, h1, h2, p, button, select, label, summary, details, li, .matwrap, #qz-bar, #ex-bar, .hz)').forEach((e) => {
+        const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.top > innerHeight || e.closest('.opt-edge, .tilt-plate, .sr-only') || !e.checkVisibility()) return; // (what a shut answer holds has a size, but doesn't show)
+        let o = 1, bottom = r.bottom, fade = false; for (let p = e; p && p.id !== 'main'; p = p.parentElement) { o *= +getComputedStyle(p).opacity; if (fading.has(p)) fade = true; const c = cutOf(p); if (c != null) bottom = Math.min(bottom, p.getBoundingClientRect().bottom - c); }
+        const own = e.id || (ids.has(e) ? ids.get(e) : (ids.set(e, '~' + (window.__n = (window.__n || 0) + 1)), ids.get(e)));
+        out[(e.closest('.is-copy') ? 'copy ' : '') + own] = { t: r.top, b: Math.max(bottom, r.top), o, fade, copy: !!e.closest('.is-copy'), face: e.matches('.glass, .kw, #qz-bar, #ex-bar, .inset, .tint'), what: e.tagName.toLowerCase() + '.' + String(e.className).split(' ')[0] + ' "' + e.textContent.trim().slice(0, 24) + '"' };
+      });
+      return out;
+    };
+    const LEFT = () => ({ parts: document.querySelectorAll('.opt-edge, .is-arriving, .is-copy, .is-opening, .is-shutting, .is-busy').length, styles: [...document.querySelectorAll('#main :not(.katex *)')].filter((e) => e.style.willChange || e.style.minHeight || e.style.marginBottom || e.style.alignContent).length, late: document.querySelectorAll('.type-box[hidden]').length, run: document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity && !(a instanceof CSSTransition)).length });
+    const frames = (page, n = 3) => page.evaluate((k) => new Promise((res) => { const f = () => (k-- > 0 ? requestAnimationFrame(f) : setTimeout(res)); f(); }), n);
+    const OK = ['transform', 'opacity', 'clipPath', 'color', 'backgroundColor', 'filter', 'strokeDashoffset'];
+    // Held at its first moment, a motion leaves everything as it was (a), or shows what goes as a copy and what comes not yet (b). but: what a press may change at once
+    const same = (a, b, but) => {
+      const out = [], hasCopy = Object.values(b).filter((x) => x.copy);
+      for (const [k, x] of Object.entries(a)) { const y = b[k]; if (x.o < 0.1 || x.b - x.t < 3) continue; // gone to nothing first, or covered: it may come back anywhere
+        if (!y) { if (!x.fade && !hasCopy.some((c) => Math.abs(c.t - x.t) < 1.5) && !but.test(x.what + ' ' + k)) out.push('gone at once: ' + x.what); continue; }
+        if (Math.abs(y.t - x.t) > 1.5) out.push(x.what + ' jumps ' + Math.round(y.t - x.t) + ' px'); else if (x.face && Math.abs(Math.min(y.b, 900) - Math.min(x.b, 900)) > 2) out.push(x.what + ': its lower edge jumps ' + Math.round(y.b - x.b) + ' px');
+        else if (y.o < x.o - 0.08 && !x.fade) out.push(x.what + ' dims at once to ' + y.o.toFixed(2)); }
+      for (const [k, y] of Object.entries(b)) { const x = a[k]; if ((!x || x.o < 0.02 || x.b - x.t < 3) && !y.copy && y.o > 0.08 && y.b - y.t > 3 && !but.test(y.what + ' ' + k)) out.push('pops in: ' + y.what); } // it wasn't there, or was faded or covered
+      return out;
+    };
+    const q = (act, v) => '[data-qz="' + act + '"]' + (v == null ? '' : '[data-v="' + v + '"]'), on = (act, v) => '!!$(`' + q(act, v) + '[aria-pressed="true"]`)', row = (n) => '[data-q="0"][data-k="' + n + '"]';
+    const toQuiz = (tpl) => async (page) => { await page.click(q('tpl', tpl)); await page.click(q('mode', 'test')); await done(page); await page.click(q('new')); await page.waitForFunction(() => document.getElementById('qz-bar')); await settle(page); };
+    // the page, what to do first, and each press: what it is called, what is pressed (or chosen in a menu), what must be true once it is done, and what may change at once (its own words)
+    const PAGES = [
+      ['#/quizzes', null, [['a template', q('tpl', 'mixed'), on('tpl', 'mixed')], ['True or false', q('tpl', 'tf'), '!!$("#qz-tf")'], ['its claims', q('tftopic', 'mat'), on('tftopic', 'mat')], ['like an earlier year\'s quiz', q('tpl', 'past'), '!!$("#qz-pastpick") && !$("#qz-tf")'],
+        ['one of the other year', q('pastpick', 'p24-08'), on('pastpick', 'p24-08') + ' && /AY2024 Quiz 8/.test($("#qz-pastdesc").textContent)'], ['the Christmas exam', q('tpl', 'xmas'), '!$("#qz-pastpick")'], ['Test', q('mode', 'test'), '$(`[data-qz="timer"]`).value === "60"'], ['Practice', q('mode', 'practice'), '!$(`[data-qz="timer"]`)'],
+        ['the earlier years\' quizzes', q('pastfold'), '!$("#qz-past-fold").hidden'], ['folded again', q('pastfold'), '$("#qz-past-fold").hidden'], ['every score', q('showall'), '!$("#qz-older").hidden'], ['the newest scores', q('showall'), '$("#qz-older").hidden'],
+        ['Clear scores, once', q('clear'), '$(`[data-qz="clear"]`).classList.contains("is-asking")'], ['Clear scores, twice', q('clear'), '!$("#qz-hist li")']]],
+      ['#/quizzes', toQuiz('xmas'), [['True', row(0) + q('choice', 0), '!!$(`' + row(0) + q('choice', 0) + '[aria-pressed="true"]`)'], ['Exists', row(3) + q('def', 1), '$$(`' + row(3) + '.qz-in`).length === 4'], ['a row more', row(3) + '[data-d="r+"]', '$$(`' + row(3) + '.qz-in`).length === 6'], ['a column more', row(3) + '[data-d="c+"]', '$$(`' + row(3) + '.qz-in`).length === 9'],
+        ['a row fewer', row(3) + '[data-d="r-"]', '$$(`' + row(3) + '.qz-in`).length === 6'], ['a column fewer', row(3) + '[data-d="c-"]', '$$(`' + row(3) + '.qz-in`).length === 4'], ['Not defined', row(3) + q('def', 0), '!$(`' + row(3) + '.qz-in`)'],
+        ['Finish with boxes empty', '#qz-bar ' + q('finish'), '/still empty/.test($("#qz-msg").textContent) && /anyway/.test($(`#qz-bar [data-qz="finish"]`).textContent)'], ['Finish', '#qz-bar ' + q('finish'), '!!$("#qz-state") && !!$(".kw-res") && !!$("#qz-score")', /button|Finish|kw-|qz-|"(?:Not right|No answer|Answer)/]]],
+      ['#/quizzes', async (page) => { await toQuiz('like:16')(page); for (let k = 0; k < 2; k++) await page.click('#qz-bar ' + q('finish')); await done(page); }, [['I got it', q('self', 1), on('self', 1) + ' && !!$(".kw-ok")', /Right|Not marked|Marked|button|p\.m|p\.kw|Finish|Score|Time|glass|All quizzes/], ['I missed it', q('self', 0), on('self', 0), /Right|Not marked|Marked|button|p\.m|p\.kw|Finish|Score|Time|glass|All quizzes/]]],
+      ['#/m5', null, [['Expand all', '[data-action="expand-all"]', '$$(".type-box").filter((b) => b.getClientRects().length).length > 1'], ['Collapse all', '[data-action="expand-all"]', '$$(".type-box").filter((b) => b.getClientRects().length).length === 1'], ['a new problem', '[data-action="new-problem"]', 'window.__p !== (window.__p = $("#prob-m5").textContent)'], ['a question type', ['[data-action="ptype"]', 2], 'window.__p !== (window.__p = $("#prob-m5").textContent)'],
+        ['More', '[data-action="intro-more"]', '$(".mintro-wrap").classList.contains("is-open")'], ['Less', '[data-action="intro-more"]', '!$(".mintro-wrap").classList.contains("is-open")']]],
+      ['#/exam', async (page) => { await page.selectOption('[data-ex="timer"]', '60'); await page.click('[data-ex="new"]'); await page.waitForSelector('#ex-clock'); await done(page); await stillScroll(page); }, [['a locked answer', '#exq-0 summary', '/Finish/.test($("#ex-msg").textContent)'], ['Finish a paper', '[data-ex="finish"]', '/answers are open/.test($("#ex-stat").textContent)']]],
+      ['#/lab/transform', null, [['Rotation', '[data-p="rotation"]', '!$("#tf-rot").hidden'], ['Shear', '[data-p="shear"]', '$("#tf-rot").hidden && $$(".cell").map((c) => c.value).join() === "1,1,0,1"']]],
+      ['#/lab/rref', null, [['Random', '[data-rr="rand"]', 'window.__r !== (window.__r = $("#rr-out").textContent)'], ['four rows', ['[data-rr="m"]', 3], '$$("#rr-grid .cell").length === 16'], ['a matrix, not a system', '[data-rr="aug"]', '$$("#rr-grid .cell").length === 12 && /matrix/.test($("#lab-rr .sec-h").textContent) && document.activeElement === $(`[data-rr="aug"]`)', /button|label|h2|Random|Clear/], ['Clear', '[data-rr="clear"]', '$$("#rr-grid .cell").every((c) => !c.value)']]],
+      ['#/lab/det', null, [['Random invertible', '[data-dt="rand"]', 'window.__r !== (window.__r = $("#dt-det").textContent)'], ['four by four', ['[data-dt="n"]', 3], '$$("#dt-grid .cell").length === 16'], ['by row reduction', ['[data-dt="method"]', 1], '$("#dt-line-box").hidden'], ['by cofactors', ['[data-dt="method"]', 0], '!$("#dt-line-box").hidden'], ['along row 2', ['[data-dt="line"]', 2], 'window.__r !== (window.__r = $("#dt-det").textContent)']]]
+    ];
+    const HIST = { theme: 'dark', quiz: { hist: Array.from({ length: 12 }, (_, i) => ({ id: 1000 + i, at: new Date(Date.UTC(2026, 11, 20 - i, 3)).toISOString(), tpl: 'like:11', seed: 77 + i, title: 'Like Quiz 11', got: 5, total: 10, secs: 500, timer: 20, timeUp: false })), prefs: { tpl: 'like:11', mode: 'practice', timer: 20 } } };
+    const fresh = async (page, r, prep) => { await page.goto(BASE + '#/m9'); await settle(page); await page.evaluate((h) => { localStorage.setItem('cla1-la-app', JSON.stringify(h)); }, HIST); await page.goto(BASE + r); await page.reload(); await settle(page); if (prep) await prep(page); await page.evaluate(() => { window.$ = (s) => document.querySelector(s); window.$$ = (s) => [...document.querySelectorAll(s)]; const p = $('#prob-m5'), r = $('#rr-out') || $('#dt-det'); window.__p = p && p.textContent; window.__r = r && r.textContent; }); };
+    const PRESS = ([sel, i]) => { const e = document.querySelector(sel); if (i == null) e.click(); else { e.selectedIndex = i; e.dispatchEvent(new Event('change', { bubbles: true })); } };
+    let pressed = 0;
+    const runs = [[1280, 800, true, false], [390, 844, false, false], [390, 844, true, true]].flatMap((v) => (v[3] ? [PAGES] : [PAGES.slice(0, 2), PAGES.slice(2)]).map((pages) => [...v, pages]));
+    await Promise.all(runs.map(async ([w, h, dark, reduce, pages]) => {
+      const mobile = w < 800, { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce, mobile }), tag = w + (dark ? ' dark' : '') + (reduce ? ', reduced motion' : ''); await page.addInitScript(HOLD); await page.reload().catch(() => {});
+      for (const [r, prep, acts] of pages) {
+        await fresh(page, r, prep);
+        for (const [name, how, then, but = /button|\.lbl/] of acts) {
+          const at = Array.isArray(how) ? how : [how, null], where = tag + ', ' + name; if (/^(More|Less)$/.test(name) && !mobile) continue;
+          if (!(await page.$(at[0]))) { bad(where + ': nothing to press (' + at[0] + ')'); continue; }
+          await page.evaluate((s) => { const e = document.querySelector(s), b = e.getBoundingClientRect(); if (b.top < 150 || b.bottom > innerHeight * 0.6) window.scrollTo({ top: scrollY + b.top - innerHeight * 0.35, behavior: 'instant' }); document.activeElement.blur(); e.focus({ preventScroll: true }); }, at[0]); await stillScroll(page); await frames(page); pressed++;
+          if (reduce) { // all of it at once, in the same moment
+            const x = await page.evaluate(([f, a, t]) => { (0, eval)('(' + f + ')')(a); return { ok: !!(0, eval)(t), n: document.getAnimations().length }; }, [String(PRESS), at, then]); if (!x.ok || x.n) bad(where + ': should be done at once, without a motion ' + JSON.stringify(x)); await done(page); continue;
+          }
+          const a = await page.evaluate(LOOK); await page.evaluate(() => { window.__keys.clear(); window.__held = []; window.__hold = true; }); await page.evaluate(PRESS, at); await frames(page, 1); const soft = await page.evaluate(() => document.getAnimations().some((y) => y instanceof CSSTransition && y.effect.target.closest('#main button'))); /* a pressed pill takes its colours by a transition */ await frames(page, 2);
+          // Held at its first moment it all stands as before the press. Then each part of the motion (a fade out, then the change of height; two of them side by side) goes to its last moment
+          // and ends: what stands there stays, and what starts next starts from it
+          let ran = 0, wrong = same(a, await page.evaluate(LOOK), but), part = ''; const say = () => { if (wrong.length) bad(where + part + ': ' + wrong.slice(0, 4).join('; ') + (wrong.length > 4 ? ' and ' + (wrong.length - 4) + ' more' : '')); }; say();
+          for (let k = 0; k < 6; k++) {
+            const held = await page.evaluate(() => { const l = window.__held.filter((y) => y.playState === 'paused'); l.forEach((y) => { y.currentTime = y.effect.getComputedTiming().endTime - 0.01; }); return l.length; }); if (!held) break; ran += held; await frames(page, 2);
+            const last = await page.evaluate(LOOK); await page.evaluate(() => { const l = window.__held; window.__held = []; l.forEach((y) => { if (y.playState === 'paused') y.finish(); }); }); await frames(page);
+            wrong = same(last, await page.evaluate(LOOK), but); part = ', as part ' + (k + 1) + ' of its motion ends'; say();
+          }
+          await page.evaluate(() => { window.__hold = false; window.__held.forEach((y) => { if (y.playState === 'paused') y.finish(); }); window.__held = []; }); await done(page); await frames(page, 2);
+          if (!ran && !soft) bad(where + ': nothing moves'); const e = await page.evaluate((t) => ({ ok: !!(0, eval)(t), keys: [...window.__keys] }), then); if (!e.ok) bad(where + ': not done at the end (' + then + ')'); const odd = e.keys.filter((k) => !OK.includes(k)); if (odd.length) bad(where + ' animates ' + odd.join(', '));
+          if (!(await page.waitForFunction((f) => Object.values((0, eval)('(' + f + ')')()).every((v) => !v), String(LEFT), { timeout: 6000, polling: 50 }).then(() => true, () => false))) bad(where + ': something is left behind ' + JSON.stringify(await page.evaluate(LEFT)));
+        }
+        for (const e of page.errors.splice(0)) bad(tag + ' ' + r + ': ' + e);
+      }
+      await ctx.close();
+    }));
+    if (pressed < 95) bad('only ' + pressed + ' actions were looked at'); console.log('  ' + pressed + ' presses looked at');
+
+    // Finish keeps the questions: the same cards, words and labels, each where it was (the one under the bar, once that is at the top), nothing waiting for its maths on the screen; on a phone and a wide screen
+    await Promise.all([[1280, 800, true], [390, 844, false]].map(async ([w, h, dark]) => {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, mobile: w < 800 }), tag = 'Finish at ' + w; await page.goto(BASE + '#/quizzes'); await settle(page); await toQuiz('tf')(page);
+      for (const deep of [false, true]) {
+        if (deep) { await page.click(q('retry')); await settle(page); await page.evaluate(() => window.scrollTo({ top: scrollY + document.querySelector('#qq-5').getBoundingClientRect().top - 60, behavior: 'instant' })); await stillScroll(page); }
+        await page.click('#qz-bar ' + q('finish')); await done(page); await frames(page);
+        const r = await page.evaluate(async (d) => { const S = (s) => [...document.querySelectorAll(s)], keep = { cards: S('#qz-run > section'), words: S('#qz-run > section > .prose-la'), labels: S('#qz-run .kw > p:first-child'), head: S('#main .hd') }, bar = document.getElementById('qz-bar').getBoundingClientRect().bottom, one = keep.cards.find((c) => c.getBoundingClientRect().bottom > bar + 40), y = one.getBoundingClientRect().top, y0 = scrollY;
+          document.querySelector('#qz-bar [data-qz="finish"]').click(); await new Promise((f) => requestAnimationFrame(() => setTimeout(() => setTimeout(f)))); while (!document.getElementById('qz-state')) await new Promise((f) => setTimeout(f, 5)); const wait = S('#qz-run .tex-wait').filter((e) => { const b = e.getBoundingClientRect(); return b.height && b.top < innerHeight && b.bottom > 0; }).length; await new Promise((f) => setTimeout(f, 700));
+          return { kept: Object.entries(keep).filter(([, l]) => !l.length || !l.every((e) => e.isConnected)).map(([k]) => k), wait, dy: Math.round(one.getBoundingClientRect().top - y), sc: scrollY - y0, open: S('#qz-run details:not([open])').length, marks: S('#qz-run .kw-res').length, id: one.id }; }, deep);
+        if (r.kept.length || r.wait || r.open || r.marks < 12) bad(tag + ': the questions should stay, with their marks and answers in them ' + JSON.stringify(r)); if (deep ? Math.abs(r.dy) > 1.5 : r.sc) bad(tag + (deep ? ': the question being read should stay where it is ' : ': at the top the page should not scroll ') + JSON.stringify(r)); await settle(page);
+      }
+      for (const e of page.errors.splice(0)) bad(tag + ': ' + e); await ctx.close();
+    }));
+
+    // A press during the page's cross-fade (held for 3 s here): it ends the fade and counts, on a link, a button and an answer; and without one the fade goes on
+    {
+      const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }, { dark: true }); await page.goto(BASE + '#/quizzes'); await settle(page); await page.addStyleTag({ content: '::view-transition-old(root), ::view-transition-new(root) { animation-duration: 3s !important; }' });
+      const to = async (h) => { await page.evaluate((x) => { location.hash = x; }, h); await page.waitForFunction((x) => document.querySelector('#main').dataset.route === x, h); await page.waitForTimeout(250); return page.evaluate(() => document.documentElement.classList.contains('vt')); }, over = () => page.evaluate(() => document.documentElement.classList.contains('vt')), hit = async (sel) => { const b = await page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel); await page.mouse.click(...b); await page.waitForTimeout(250); };
+      const f1 = await to('#/m5'); await hit('#main [data-action="toggle-done"]'); const b1 = { fading: f1, over: !(await over()), did: await page.$eval('#main [data-action="toggle-done"]', (b) => b.getAttribute('aria-pressed')) }; if (!b1.fading || !b1.over || b1.did !== 'true') bad('a press on a button during the page\'s fade should end it and count ' + JSON.stringify(b1));
+      const f2 = await to('#/quizzes'); await hit('#sidebar a[href="#/m3"]'); await page.waitForFunction(() => document.querySelector('#main').dataset.route === '#/m3', null, { timeout: 5000 }).catch(() => bad('a press on a link during the page\'s fade should lead there')); if (!f2) bad('the page change should fade');
+      await page.waitForFunction(() => !document.documentElement.classList.contains('vt'), null, { timeout: 8000 }); const f3 = await to('#/quizzes/14'); await page.evaluate(() => document.querySelector('#main details > summary').scrollIntoView({ block: 'center', behavior: 'instant' })); await hit('#main details > summary'); if (!f3 || !(await page.$eval('#main details', (d) => d.open))) bad('a press on an answer during the page\'s fade should open it');
+      for (const e of page.errors.splice(0)) bad('a press during the fade: ' + e); await ctx.close();
+    }
+
+    // The lab's picture turns from the matrix it shows to the next one (many pictures on the way), t glides; typed entries show at once; with reduced motion each is one step
+    for (const reduce of [false, true]) {
+      const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }, { dark: true, reduce }); await page.goto(BASE + '#/lab/transform'); await settle(page);
+      const film = (f) => page.evaluate(async (g) => { const cv = document.querySelector('#tf-canvas'), seen = [], pic = () => { const s = cv.toDataURL(); if (seen.at(-1) !== s) seen.push(s); }; pic(); (0, eval)('(' + g + ')')(); const t = performance.now(); while (performance.now() - t < 750) { await new Promise((r) => requestAnimationFrame(r)); pic(); } return seen.length - 1; }, String(f));
+      const n = [await film(() => document.querySelector('[data-p="rotation"]').click()), await film(() => document.querySelector('[data-p="singular"]').click()), await film(() => document.querySelector('[data-tf="t0"]').click())], typed = await film(() => { const c = document.querySelector('.cell'); document.querySelector('[data-tf="t1"]').click; c.value = '3'; c.dispatchEvent(new Event('input', { bubbles: true })); });
+      if (reduce ? n.some((v) => v !== 1) : n.some((v) => v < 6) || typed > 1) bad('the lab\'s picture' + (reduce ? ' with reduced motion' : '') + ': pictures drawn on the way ' + n.join(', ') + ', after a typed entry ' + typed); await ctx.close();
+    }
+
+    // At a phone's speed (4 times slower) a press shows within two frames, before the work it asks for
+    {
+      const { ctx, page } = await newPage(browser, { width: 390, height: 844 }, { dark: true, mobile: true }), cdp = await ctx.newCDPSession(page), slow = (rate) => cdp.send('Emulation.setCPUThrottlingRate', { rate });
+      const quick = async (what, r, prep, sel) => { await slow(1); await page.goto(BASE + r); await settle(page); if (prep) await prep(page); await page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: 'center', behavior: 'instant' }), sel); await stillScroll(page); await slow(4);
+        const x = await page.evaluate(async (s) => { const b = document.querySelector(s), old = new Set(document.getAnimations()), was = b.outerHTML, t = performance.now(); b.click(); const took = performance.now() - t; await new Promise((f) => requestAnimationFrame(f)); return { took: Math.round(took), at: Math.round(performance.now() - t), shows: b.classList.contains('is-busy') || b.outerHTML !== was || document.getAnimations().some((a) => !old.has(a)) }; }, sel); if (!x.shows || x.took > 70) bad('at a phone\'s speed, ' + what + ' should show in the next frame ' + JSON.stringify(x)); await slow(1); await settle(page).catch(() => {}); await page.waitForTimeout(500); };
+      await quick('New quiz', '#/quizzes', (p) => p.click(q('tpl', 'review')), q('new')); await quick('Finish', '#/quizzes', async (p) => { await toQuiz('like:12')(p); await p.click('#qz-bar ' + q('finish')); await done(p); }, '#qz-bar ' + q('finish')); await quick('a new problem', '#/m5', null, '[data-action="new-problem"]'); await quick('Expand all', '#/m5', null, '[data-action="expand-all"]'); await quick('a template', '#/quizzes', null, q('tpl', 'tf')); await quick('the theme', '#/m5', async (p) => { await p.click('#menu-btn'); await p.waitForTimeout(400); }, '#sidebar [data-action="theme"]');
+      for (const e of page.errors.splice(0)) bad('at a phone\'s speed: ' + e); await ctx.close();
+    }
+  }
+
+  console.log('Japanese names beside the titles: every page and section has its own (LA.JA), whole, beside the title or at the edge of a line of its own; a tap (a 44 px target on a phone; Enter or Space on a keyboard) shows each reading by its kanji, clear of everything around it, and moves nothing; a second press takes it away; a turned screen, a page change, reduced motion, print; the search by name and by reading, and typing with Japanese input');
+  {
+    // Every title on the page with its name, against LA.JA: the words, the readings (hidden or shown), where the name stands, and where each reading does
+    const NAMES = (shown) => { const R = LA.ROUTE.parse(location.hash), kept = LA.UI.store.last, h1Key = { home: LA.HOME.headline(LA.HOME.today(), LA.UI.store.dates).ja, map: 'map', module: R.id, lab: 'lab-' + R.id, exam: 'exam', missing: 'missing', quizzes: R.sub === 'run' ? (/^Christmas exam/.test(document.querySelector('#main h1').textContent) ? 'exam' : 'quizzes') : 'quizzes' }[R.page];
+      const out = { keys: [], bad: [], n: 0, alone: 0, low: 0 }, say = (k, w, d) => out.bad.push(k + ' ' + w + (d ? ' ' + JSON.stringify(d) : '')), r1 = (r) => [r.left, r.top, r.right, r.bottom].map((v) => Math.round(v * 10) / 10);
+      for (const h of document.querySelectorAll('#main h1, #main .sec-h, #main .hm-h')) {
+        const sec = h.closest('section'), key = h.tagName === 'H1' ? h1Key : sec && sec.id === 'hm-last' && !(kept && LA.HOME.place(kept.href)) ? 'hm-first' : sec && sec.id === 'hm-asked' && sec.querySelector('.hm-fill') ? 'hm-ready' : sec ? sec.id : '', want = LA.JA.parts(key), all = h.querySelectorAll('.jn'), b = all[0];
+        if (all.length !== (want.length ? 1 : 0)) { say(key, 'has ' + all.length + ' names'); continue; } if (!b) continue;
+        out.keys.push(key); out.n++;
+        const rts = [...b.querySelectorAll('.jt')], text = [...b.childNodes].map((n) => (n.nodeType === 1 ? n.firstChild.data : n.data)).join(''), cs = getComputedStyle(b), r = b.getBoundingClientRect(), size = parseFloat(cs.fontSize);
+        if (text !== LA.JA.name(key) || rts.map((e) => e.textContent).join() !== want.filter((p) => p[1]).map((p) => p[1]).join() || b.lang !== 'ja' || b.type !== 'button' || b.getAttribute('aria-pressed') !== String(shown)) say(key, 'reads ' + b.textContent);
+        // the title's last letter: the name beside it, or at the left edge of the next line
+        const tx = h.querySelector('.sec-t') || h, w = document.createTreeWalker(tx, NodeFilter.SHOW_TEXT, (n) => (n.parentElement.closest('.jn, .jn-gap') ? 2 : 1)); let last = null; for (let t; (t = w.nextNode());) if (t.data.trim()) last = t;
+        const rg = document.createRange(); rg.setStart(last, last.data.trimEnd().length - 1); rg.setEnd(last, last.data.trimEnd().length); const q = rg.getBoundingClientRect(), box = b.parentElement.getBoundingClientRect(), inline = r.top > q.top - 2 && r.bottom < q.bottom + 2 && r.left - q.right > 4 && r.left - q.right < 14, own = r.top > q.bottom - 6 && Math.abs(r.left - box.left) < 1;
+        if (!inline && !own) say(key, 'stands neither beside its title nor at the edge of a line of its own', { name: r1(r), letter: r1(q), box: r1(box) }); if (own) out.alone++;
+        if (Math.abs(r.height - size) > 1.5 || r.right > innerWidth - 8 || r.left < 8) say(key, 'does not stand whole on one line of the page', { name: r1(r), size }); if (size < 13) say(key, 'is only ' + size + ' px');
+        let prev = null; if (b.classList.contains('is-low')) out.low++;
+        rts.forEach((e) => { const c = getComputedStyle(e), t = e.getBoundingClientRect(), k = e.parentElement.getBoundingClientRect(), vis = c.visibility === 'visible' && +c.opacity === 1 && c.clipPath === 'inset(0px)';
+          if (shown ? !vis : c.visibility !== 'hidden' || +c.opacity !== 0) say(key, e.textContent + ' is ' + c.visibility + ', opacity ' + c.opacity + ', ' + c.clipPath); if (!shown) return;
+          if (parseFloat(c.fontSize) < 10) say(key, e.textContent + ' is only ' + c.fontSize);
+          const mid = Math.abs((t.left + t.right - k.left - k.right) / 2) < 1, start = Math.abs(t.left - k.left) < 1, above = t.bottom <= k.top + 0.5 && k.top - t.bottom < 4, below = t.top >= k.bottom - 0.5 && t.top - k.bottom < 4;
+          if (!(mid || start) || !(above || (below && b.classList.contains('is-low'))) || t.left < 4 || t.right > innerWidth - 4) say(key, e.textContent + ' stands away from its kanji or off the page', { reading: r1(t), kanji: r1(k) });
+          if (prev && t.left - prev.right < 2) say(key, 'its readings touch', { before: r1(prev), after: r1(t) }); prev = t; });
+      }
+      return out; };
+    // Every other box on the page, to see that a reading moves nothing
+    const BOXES = () => [document.documentElement.scrollHeight, ...[...document.querySelectorAll('#main *, #topbar, #sidebar')].filter((e) => !e.closest('.jt, .katex')).flatMap((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top + scrollY, r.width, r.height]; })];
+    // The picture with the readings against the one without: each reading is drawn, and where it is drawn (1 px more all round) there is nothing but the page's own colour
+    const FLAT = '#mod-glow, #sky, .sky, .hz { display: none !important; } .no-jt .jt { visibility: hidden !important; }';
+    const CLEAR = async ([off, on]) => { const px = async (s) => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); return g; };
+      const a = await px(off), b = await px(on), z = a.canvas.width / innerWidth, t = document.createElement('i'), out = []; t.style.background = 'var(--page)'; document.body.append(t); const page = getComputedStyle(t).backgroundColor.match(/\d+/g).map(Number); t.remove();
+      document.querySelectorAll('#main .jt').forEach((e) => { if (!e.parentElement.offsetWidth) return; /* 夜光雲, in light mode */ const r = e.getBoundingClientRect(), x = Math.floor((r.left - 2) * z), y = Math.floor((r.top + scrollY - 2) * z), w = Math.ceil((r.width + 4) * z), h = Math.ceil((r.height + 4) * z), p = a.getImageData(x, y, w, h).data, q = b.getImageData(x, y, w, h).data; let ink = 0, hit = 0;
+        const is = (X, Y) => { if (X < 0 || Y < 0 || X >= w || Y >= h) return false; const i = (Y * w + X) * 4; return Math.abs(p[i] - q[i]) + Math.abs(p[i + 1] - q[i + 1]) + Math.abs(p[i + 2] - q[i + 2]) > 60; };
+        for (let Y = 0; Y < h; Y++) for (let X = 0; X < w; X++) { if (is(X, Y)) ink++; const i = (Y * w + X) * 4; if (Math.abs(p[i] - page[0]) + Math.abs(p[i + 1] - page[1]) + Math.abs(p[i + 2] - page[2]) > 40 && (is(X, Y) || is(X - 1, Y) || is(X + 1, Y) || is(X, Y - 1) || is(X, Y + 1))) hit++; }
+        if (ink < 25 || hit) out.push(e.textContent + ' over ' + e.parentElement.firstChild.data + ': ' + ink + ' px of ink, ' + hit + ' on something else'); });
+      return out; };
+    const rested = (page) => page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === 'running')); // the page has faded in, the bars and the names are where they go
+    const press = (page, on) => page.evaluate((on) => document.querySelectorAll('#main .jn').forEach((b) => { if ((b.getAttribute('aria-pressed') === 'true') !== on) b.click(); }), on);
+    const pair = async (page) => { await page.evaluate(() => { document.activeElement.blur(); document.documentElement.classList.add('no-jt'); }); const off = (await page.screenshot({ fullPage: true })).toString('base64'); await page.evaluate(() => document.documentElement.classList.remove('no-jt')); const on = (await page.screenshot({ fullPage: true })).toString('base64'); return page.evaluate(CLEAR, [off, on]); };
+    const clear = async (page, at) => { let l = await pair(page); if (l.length) { await page.waitForTimeout(300); l = await pair(page); } for (const x of l.slice(0, 6)) bad(at + ': ' + x); }; // twice: on a busy machine a part of a long picture may not be drawn yet
+    const PAGES = ['#/', '#/map', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/lab/transform', '#/lab/rref', '#/lab/det', '#/exam', '#/quizzes', '#/quizzes/17', '#/nowhere', '#/'], seen = new Set(), count = { names: 0, alone: 0, low: 0 };
+    await Promise.all([[1280, 800, true, false], [820, 1180, false, false], [390, 844, true, false], [360, 780, false, true]].map(async ([w, h, dark, reduce]) => {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce, mobile: w < 800 }), tag = w + (dark ? ' dark' : '') + (reduce ? ', reduced motion' : '');
+      for (const [pi, p] of PAGES.entries()) {
+        const at = p + ' names at ' + tag; if (pi === PAGES.length - 1) await page.evaluate(() => LA.UI.log('names', [['m5.det3', 1, 1]])); // the home screen again, with some practice behind it
+        await page.goto(BASE + p); await settle(page); await done(page); await page.evaluate(() => document.fonts.ready); await rested(page);
+        const rest = await page.evaluate(NAMES, false); for (const x of rest.bad) bad(at + ': ' + x); if (!rest.n) bad(at + ': no name at all'); rest.keys.forEach((k) => seen.add(k)); count.names += rest.n; count.alone += rest.alone;
+        if (w < 800) for (const x of await page.evaluate(() => [...document.querySelectorAll('#main .jn')].filter((b) => b.offsetWidth).map((b) => { b.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = b.getBoundingClientRect(), x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2, far = (i, j) => { let k = 0; for (; k < 60; k++) { const e = document.elementFromPoint(x + i * k, y + j * k); if (!e || e.closest('.jn') !== b) break; } return k; }, wide = far(-1, 0) + far(1, 0), high = far(0, -1) + far(0, 1); return wide < 43 || high < 43 ? b.textContent + ' ' + wide + ' × ' + high : ''; }).filter(Boolean))) bad(at + ': a finger has too little to press: ' + x);
+        await contrast(page, at, '#main'); await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' })); await page.waitForFunction(() => scrollY === 0 && !document.documentElement.classList.contains('bar-away')); await rested(page);
+        const was = await page.evaluate(BOXES); await press(page, true);
+        if (reduce) { const now = await page.evaluate(NAMES, true); for (const x of now.bad.slice(0, 4)) bad(at + ': not there at once: ' + x); if (await page.evaluate(() => document.getAnimations().some((a) => a.effect.target.closest('.jn')))) bad(at + ': something moves'); }
+        await rested(page); const s = await page.evaluate(NAMES, true); for (const x of s.bad) bad(at + ', pressed: ' + x); count.low += s.low;
+        const now = await page.evaluate(BOXES), off = now.findIndex((v, i) => Math.abs(v - was[i]) > 0.01); if (now.length !== was.length || off >= 0) bad(at + ': a reading moved something (' + (off < 0 ? was.length + ' boxes, then ' + now.length : 'box ' + Math.floor((off - 1) / 4) + ': ' + was[off] + ' then ' + now[off]) + ')');
+        await contrast(page, at + ', pressed', '#main'); const flat = await page.addStyleTag({ content: FLAT }); await clear(page, at); await flat.evaluate((e) => e.remove());
+        await press(page, false); await rested(page); const back = await page.evaluate(NAMES, false); for (const x of back.bad.slice(0, 4)) bad(at + ', pressed again: ' + x);
+        await audit(page, at);
+      }
+      { // the keyboard, the motion, a turned phone, a page change, print
+        await page.goto(BASE + '#/m6'); await settle(page); await page.focus('h1 .jn'); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab'); const on = () => page.$eval('h1 .jn', (b) => [document.activeElement === b, b.getAttribute('aria-pressed'), parseFloat(getComputedStyle(b).outlineWidth), getComputedStyle(b).outlineStyle].join());
+        const k = [await on()]; await page.keyboard.press('Enter'); k.push(await on()); await page.keyboard.press('Space'); k.push(await on()); if (k.join(' ') !== 'true,false,2,solid true,true,2,solid true,false,2,solid') bad(tag + ': Tab, Enter and Space on a name: ' + k.join(' '));
+        await page.waitForTimeout(250); const mid = await page.evaluate(() => new Promise((res) => { const b = document.querySelector('h1 .jn'), rt = b.querySelector('.jt'); b.click(); requestAnimationFrame(() => { const l = document.getAnimations().filter((a) => a.effect.target.closest('.jn')); l.forEach((a) => { a.pause(); a.currentTime = 120; }); const c = getComputedStyle(rt), cut = c.clipPath;
+          res({ n: l.length, props: [...new Set(l.map((a) => a.transitionProperty))].sort().join(), ms: Math.max(0, ...l.map((a) => a.effect.getComputedTiming().endTime)), cut, vis: c.visibility }); l.forEach((a) => a.play()); }); }));
+        if (reduce ? mid.n : !/^(clip-path|color|opacity|visibility|,)+$/.test(mid.props) || !/clip-path/.test(mid.props) || mid.ms > 350 || !/^inset\(0px [\d.]+% 0px 0px\)$/.test(mid.cut) || mid.vis !== 'visible') bad(tag + ': the reading should come in from left to right within 0.35 s ' + JSON.stringify(mid));
+        await page.waitForTimeout(80); await page.evaluate(() => document.querySelector('h1 .jn').click()); await rested(page); const gone = await page.evaluate(NAMES, false); if (gone.bad.length) bad(tag + ': pressed again half way, the reading should go: ' + gone.bad[0]);
+        if (w === 390) for (const p of ['#/m6', '#/lab/det', '#/quizzes/17']) { await page.goto(BASE + p); await settle(page); await done(page); await press(page, true); await page.setViewportSize({ width: 844, height: 390 }); await page.waitForTimeout(900); let t = await page.evaluate(NAMES, true); for (const x of t.bad) bad(p + ' turned to 844 with the readings shown: ' + x); await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(900); t = await page.evaluate(NAMES, true); for (const x of t.bad) bad(p + ' turned back to 390: ' + x); }
+        await page.goto(BASE + '#/m5'); await settle(page); await press(page, true); await page.evaluate(() => { location.hash = '#/m3'; }); await settle(page); await page.evaluate(() => { location.hash = '#/m5'; }); await settle(page); const next = await page.evaluate(NAMES, false); if (next.bad.length) bad(tag + ': a new page starts with its readings hidden: ' + next.bad[0]);
+        await page.emulateMedia({ media: 'print' }); const pr = await page.evaluate(() => { const b = document.querySelector('h1 .jn'), c = getComputedStyle(b); return { c: c.color, v: c.visibility, dots: getComputedStyle(b, '::before').display, w: b.offsetWidth }; }); if (pr.c !== 'rgb(63, 63, 70)' || pr.v !== 'visible' || pr.dots !== 'none' || pr.w < 40) bad(tag + ': on paper the name is dark, without its dotted line ' + JSON.stringify(pr));
+        await page.emulateMedia({ media: null });
+      }
+      if (w === 1280) { // a quiz of its own, and the search: by the name, by its reading, and while a word is still being typed with Japanese input
+        for (const [t, want] of [['xmas', '模擬試験'], ['mixed', '小テスト']]) { await page.goto(BASE + '#/quizzes'); await settle(page); await page.click('[data-qz="tpl"][data-v="' + t + '"]'); await done(page); await page.click('[data-qz="new"]'); await page.waitForFunction(() => location.hash === '#/quizzes/run'); await settle(page); const r = await page.evaluate(NAMES, false), got = await page.$eval('h1 .jn', (b) => [...b.childNodes].map((n) => (n.nodeType === 1 ? n.firstChild.data : n.data)).join('')); if (r.bad.length || got !== want) bad('a new quiz (' + t + ') is called ' + got + ' ' + r.bad.join('; ')); }
+        await page.goto(BASE + '#/'); await settle(page); const cdp = await ctx.newCDPSession(page), list = () => page.evaluate(() => ({ q: (document.querySelector('#ov-q') || {}).value, at: location.hash, open: !!document.querySelector('#ov-results:not([hidden])'), first: (document.querySelector('.ov-opt-t') || {}).innerHTML || '', n: document.querySelectorAll('.ov-opt').length }));
+        await page.focus('#ov-q'); const compose = async (t) => { await cdp.send('Input.imeSetComposition', { text: t, selectionStart: t.length, selectionEnd: t.length }); await page.waitForTimeout(60); return list(); };
+        const half = await compose('ぎょうれt'), whole = await compose('ぎょうれつしき'); if (!half.n || !/Determinants <span class="ov-opt-j" lang="ja">行列式<\/span>/.test(whole.first)) bad('the search while a word is being typed: ' + JSON.stringify([half, whole]));
+        for (const key of ['Enter', 'ArrowDown', 'Escape']) for (const how of [{ isComposing: true }, { keyCode: 229 }]) await page.evaluate(([key, how]) => { const q = document.querySelector('#ov-q'); if (q) q.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...how })); }, [key, how]);
+        const still = await list(); if (still.at !== '#/' || !still.open || still.q !== 'ぎょうれつしき') { bad('the keys that choose a word in Japanese input should not open, move or clear the results ' + JSON.stringify(still)); await page.goto(BASE + '#/'); await settle(page); await page.focus('#ov-q'); }
+        await cdp.send('Input.insertText', { text: '行列式' }); await page.waitForTimeout(60); const name = await list(); if (name.q !== '行列式' || !/^Determinants <span class="ov-opt-j" lang="ja"><mark>行列式<\/mark><\/span>$/.test(name.first)) bad('the search by a Japanese name: ' + JSON.stringify(name));
+        await contrast(page, 'the search results with Japanese names', '.ov-top'); await page.keyboard.press('Enter'); await settle(page); if ((await page.evaluate(() => location.hash)) !== '#/m5') bad('Enter on 行列式 should open Module 5');
+      }
+      for (const e of page.errors.splice(0)) bad(tag + ' names: ' + e);
+      await ctx.close();
+    }));
+    const inApp = await (async () => { const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }); await page.goto(BASE + '#/'); await settle(page); const k = await page.evaluate(() => Object.keys(LA.JA.names)); await ctx.close(); return k; })();
+    for (const k of inApp) if (!seen.has(k) && !['xmas', 'final', 'home'].includes(k)) bad('the Japanese name of ' + k + ' is on no page');
+    console.log('  ' + count.names + ' names looked at, ' + count.alone + ' on a line of their own, ' + count.low + ' with the reading below'); if (count.alone < 8 || count.low < 3) bad('the names should have been seen on lines of their own, and with the reading below');
+  }
+
   console.log('One colour on every page: ultramarine in light mode, a light blue in dark (the number badges, the open tabs, the section icons, links, the focus ring), the page\'s colour and light mode\'s faint glow behind the title; the dark bars in the page\'s colour; dark mode\'s blue never the ink of light mode; AA contrast in light and dark; a change of page keeps the colours; print without tint or glow');
   {
     const MODIDS = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9'];
-    const ROUTES18 = ['#/', ...MODIDS.map((m) => '#/' + m), '#/quizzes', '#/exam', '#/lab/det', '#/lab/transform', '#/nope'];
+    const ROUTES18 = ['#/', '#/map', ...MODIDS.map((m) => '#/' + m), '#/quizzes', '#/exam', '#/lab/det', '#/lab/transform', '#/nope'];
     const WANT = { light: { ac: [46, 74, 209, 1], page: [248, 249, 253, 1], glow: [46, 74, 209] }, dark: { ac: [126, 183, 255, 1], page: [9, 13, 22, 1], glow: [46, 74, 209] } };
     // the old accents (indigo, until 22 Dec 2026, and aqua, that morning) are gone from the page: its classes and its values
     { const old = /indigo|violet|aqua|8CEAEF|140, ?234, ?239|140 234 239|#(4F46E5|4338CA|818CF8|A5B4FC|6366F1|3730A3)|79, ?70, ?229|129, ?140, ?248|67 56 202|165 180 252|99 102 241/i.exec(readFileSync(join(ROOT, 'index.html'), 'utf8')); if (old) bad('the old accent is still in the page: ' + old[0]); }
@@ -2220,7 +2693,7 @@ try {
       const isPale = (c) => !!c && c[3] > 0 && Math.abs(c[0] - 126) + Math.abs(c[1] - 183) + Math.abs(c[2] - 255) < 12;
       r.pale = document.documentElement.classList.contains('dark') ? [] : [...document.querySelectorAll('body *')].filter((e) => { if (!e.getClientRects().length) return false; const cs = getComputedStyle(e);
         return isPale(parse(cs.color)) || (parseFloat(cs.borderTopWidth) > 0 && isPale(parse(cs.borderTopColor))) || (cs.outlineStyle !== 'none' && isPale(parse(cs.outlineColor))); }).map((e) => e.tagName + '.' + String(e.className.baseVal ?? e.className).slice(0, 40));
-      { const b = q('#main button, #main a') || q('#sidebar a'), o = document.activeElement; b.focus({ focusVisible: true, preventScroll: true }); r.ring = parse(getComputedStyle(b).outlineColor); if (o && o.focus) o.focus({ preventScroll: true }); else b.blur(); }
+      { const b = [...document.querySelectorAll('#main button, #main a')].find((e) => e.offsetWidth) || q('#sidebar a'), o = document.activeElement; b.focus({ focusVisible: true, preventScroll: true }); r.ring = parse(getComputedStyle(b).outlineColor); if (o && o.focus) o.focus({ preventScroll: true }); else b.blur(); }
       const tb = q('#topbar'); if (tb && tb.getClientRects().length) r.places.topbar = { bg: col(tb, 'backgroundColor') };
       // the glow: from the top of the page to before the section nav (the first thing after the title), behind the title
       const g = glowEl.getBoundingClientRect(), h1 = q('#main h1'), head = q('#main .mhead') || (h1 && h1.closest('header'));
@@ -2327,15 +2800,17 @@ try {
       console.log('  ' + w + ' px: the glow ends ' + Math.min(...room) + ' to ' + Math.max(...room) + ' px above the section nav');
       await ctx.close();
     }
-    // a theme switch changes the colours at once, without a transition
+    // a theme switch: the button shows the press at once, then the page cross-fades (once) to its other colours, which change together, the button's words with them, with no transition of their own
     {
       const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }, {});
       await page.goto(BASE + '#/m5'); await settle(page);
-      const th = await page.evaluate(() => new Promise((res) => {
-        document.querySelector('#sidebar [data-action="theme"]').click();
-        requestAnimationFrame(() => res({ page: getComputedStyle(document.body).backgroundColor, trans: document.getAnimations().filter((a) => a.transitionProperty === 'background-color' && a.effect.target === document.body).length }));
-      }));
-      if (th.trans || th.page !== 'rgb(9, 13, 22)') bad('a theme switch should change the colours at once ' + JSON.stringify(th));
+      const th = await page.evaluate(async () => {
+        const root = document.documentElement, own = document.startViewTransition, b = document.querySelector('#sidebar [data-action="theme"]'), t = performance.now(); let fades = 0; document.startViewTransition = function (f) { fades++; return own.call(document, f); };
+        b.click(); const busy = b.classList.contains('is-busy'); while (!root.classList.contains('dark') && performance.now() - t < 4000) await new Promise((r) => setTimeout(r, 4));
+        return { busy, words: b.querySelector('.lbl > span').textContent, fades, page: getComputedStyle(document.body).backgroundColor, trans: document.getAnimations().filter((a) => a.transitionProperty === 'background-color' && a.effect.target === document.body).length };
+      });
+      if (!th.busy || th.words !== 'Light mode' || th.fades !== 1 || th.trans || th.page !== 'rgb(9, 13, 22)') bad('a theme switch should show the press at once and cross-fade the page to its other colours, its own words with them ' + JSON.stringify(th));
+      await settle(page);
       await ctx.close();
     }
     // Print: no tint and no glow, the accent in its light ink (dark mode or not)
@@ -2351,7 +2826,7 @@ try {
 
   console.log('The sky (dark mode): a glow band with a sharp horizon under every title, the haze along the bottom edge and the grain over the page: text on them at 4.5:1 against its real pixels, none on the cards, the bars or the map, still while the page scrolls or fades; none in light mode (nor its room) or in print; a theme switch keeps the reading place');
   {
-    const SKIES = ['#/', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/quizzes', '#/quizzes/17', '#/exam', '#/lab/det', '#/lab/transform', '#/lab/rref', '#/nope'];
+    const SKIES = ['#/', '#/map', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/quizzes', '#/quizzes/17', '#/exam', '#/lab/det', '#/lab/transform', '#/lab/rref', '#/nope'];
     const go = async (page, route) => { await page.evaluate((r) => { location.hash = r; window.scrollTo(0, 0); }, route); await settle(page); };
     // Where the band is. The horizon's top (.hz's own top edge: the arc touches it in the middle) sits below the last line of the heading, and the
     // band ends before what follows the heading (a module's section nav, the Overview's search or canvas) and before the first card
@@ -2362,7 +2837,7 @@ try {
       const walk = document.createTreeWalker(hd, NodeFilter.SHOW_TEXT);
       for (let t = walk.nextNode(); t; t = walk.nextNode()) { if (!t.nodeValue.trim() || !t.parentElement.getClientRects().length) continue; const g = document.createRange(); g.selectNodeContents(t); const c = cut(t.parentElement); for (const b of g.getClientRects()) if (b.top + b.height / 2 < c) text = Math.max(text, Math.min(b.bottom, c)); }
       for (const b of hd.querySelectorAll('button')) if (b.getClientRects().length) { const n = b.querySelector('span') || b; text = Math.max(text, n.getBoundingClientRect().bottom); }
-      const next = hd.nextElementSibling, card = [...document.querySelectorAll('#main .glass, #main .ccard, #main .ov-canvas')].find((e) => e.getClientRects().length);
+      let next = hd.nextElementSibling; while (next && getComputedStyle(next).position === 'absolute') next = next.nextElementSibling; /* the home screen's search stands beside its title */ const card = [...document.querySelectorAll('#main .glass, #main .ccard, #main .ov-canvas')].find((e) => e.getClientRects().length);
       return { text: Y(text), horizon: Y(h.top), low: Y(h.bottom), end: Y(s.bottom), next: Y(next.getBoundingClientRect().top), nextIs: next.id || next.className, card: card ? Y(card.getBoundingClientRect().top) : null,
         left: s.left - area.left, right: area.right - s.right, hzLeft: h.left - area.left, hzRight: area.right - h.right, sideways: document.documentElement.scrollWidth - innerWidth, hd: Math.round(hd.getBoundingClientRect().height * 10) / 10 };
     };
@@ -2385,16 +2860,19 @@ try {
         const light = await page.evaluate(() => { const c = document.documentElement.classList, pad = () => getComputedStyle(document.querySelector('#main .hd')).paddingBottom, glow = () => getComputedStyle(document.getElementById('mod-glow')).display, dark = { pad: pad(), glow: glow() }; c.remove('dark'); const l = { pad: pad(), glow: glow(), shown: [...document.querySelectorAll('.sky, .hz, #sky')].filter((e) => getComputedStyle(e).display !== 'none').length }; c.add('dark'); return { dark, light: l }; });
         if (light.light.shown || light.light.pad !== '0px' || light.light.glow === 'none' || light.dark.glow !== 'none') bad(tag + ': light mode should have its faint glow, no sky and no room for one ' + JSON.stringify(light));
         // the whole intro open (phones): the band goes down with it
-        if (w < 640 && (await page.evaluate(() => { const b = document.querySelector('#main .mmore button, #main button.mmore'); if (!b || !b.getClientRects().length) return false; b.click(); return true; }))) { await page.waitForTimeout(60); place(tag + ' with the whole intro', await page.evaluate(GEO)); }
+        if (w < 640 && (await page.evaluate(() => { const b = document.querySelector('#main .mmore button, #main button.mmore'); if (!b || !b.getClientRects().length) return false; b.click(); return true; }))) { await done(page); if (!(await page.$('#main .mintro-wrap.is-open'))) bad(tag + ': the intro did not open'); place(tag + ' with the whole intro', await page.evaluate(GEO)); }
       }
       console.log('  ' + w + ' px: the horizon runs ' + Math.min(...gaps).toFixed(0) + ' to ' + Math.max(...gaps).toFixed(0) + ' px below the heading\'s text, the band ends ' + Math.min(...room).toFixed(0) + ' to ' + Math.max(...room).toFixed(0) + ' px before what follows');
       // the heading is taller in dark mode: a theme switch part way down keeps what is being read where it is, there and back
       await go(page, '#/m5'); await page.evaluate(() => window.scrollTo(0, 1500)); await page.waitForTimeout(150);
-      const spot = await page.evaluate(() => { const el = [...document.querySelectorAll('#main [data-card], #main section')].find((e) => { const t = e.getBoundingClientRect().top; return t > 120 && t < innerHeight; }), top = () => Math.round(el.getBoundingClientRect().top * 10) / 10, press = () => document.querySelector('#sidebar [data-action="theme"]').click(), out = [top()]; press(); out.push(top()); press(); out.push(top()); return { out, dark: document.documentElement.classList.contains('dark') }; });
-      if (!spot.dark || spot.out.some((v) => Math.abs(v - spot.out[0]) > 1)) bad(w + ' dark: a theme switch should keep the reading place ' + JSON.stringify(spot));
+      const spot = await page.evaluate(async () => {
+        const root = document.documentElement, el = [...document.querySelectorAll('#main [data-card], #main section')].find((e) => { const t = e.getBoundingClientRect().top; return t > 120 && t < innerHeight; }), top = () => Math.round(el.getBoundingClientRect().top * 10) / 10, out = [top()], went = [];
+        const press = async () => { const was = root.classList.contains('dark'), t = performance.now(); document.querySelector('#sidebar [data-action="theme"]').click(); while ((root.classList.contains('dark') === was || root.classList.contains('vt')) && performance.now() - t < 5000) await new Promise((r) => setTimeout(r, 20)); went.push(root.classList.contains('dark') !== was); out.push(top()); };
+        await press(); await press(); return { out, went, dark: root.classList.contains('dark') }; });
+      if (!spot.dark || spot.went.join() !== 'true,true' || spot.out.some((v) => Math.abs(v - spot.out[0]) > 1)) bad(w + ' dark: a theme switch should keep the reading place ' + JSON.stringify(spot));
       if (w >= 768) { // the map's canvas takes the height the heading leaves, in both modes (900 px at most)
-        await go(page, '#/'); const fits = async () => page.evaluate(() => { const b = document.querySelector('.ov-canvas').getBoundingClientRect(), gap = Math.round(innerHeight - b.bottom); return Math.round(b.height) === 900 && gap > 20 ? 20 : gap; }), d = await fits();
-        await page.evaluate(() => document.querySelector('#sidebar [data-action="theme"]').click()); await page.waitForTimeout(250); const l = await fits();
+        await go(page, '#/map'); const fits = async () => page.evaluate(() => { const b = document.querySelector('.ov-canvas').getBoundingClientRect(), gap = Math.round(innerHeight - b.bottom); return Math.round(b.height) === 900 && gap > 20 ? 20 : gap; }), d = await fits();
+        await page.evaluate(() => document.querySelector('#sidebar [data-action="theme"]').click()); await done(page); await settle(page); const l = await fits();
         if (Math.abs(d - 20) > 1 || Math.abs(l - 20) > 1) bad(w + ' #/: the map should end 20 px above the window\'s bottom in both modes (dark ' + d + ', light ' + l + ')');
       }
       for (const e of page.errors.splice(0)) bad(w + ' sky: ' + e);
@@ -2448,7 +2926,7 @@ try {
           const hd = document.querySelector('#main .hd'), out = [], walk = document.createTreeWalker(hd, NodeFilter.SHOW_TEXT);
           for (let t = walk.nextNode(); t; t = walk.nextNode()) {
             const el = t.parentElement; if (!t.nodeValue.trim() || !el.getClientRects().length || el.closest('.sr-only')) continue; let cut = 1e9; for (let e = el; e && e !== hd; e = e.parentElement) if (getComputedStyle(e).overflowY !== 'visible') cut = Math.min(cut, e.getBoundingClientRect().bottom);
-            const g = document.createRange(); g.selectNodeContents(t); for (const b of g.getClientRects()) if (b.width > 2 && b.height > 4 && b.top + b.height / 2 < cut) out.push({ t: t.nodeValue.trim().slice(0, 30), c: getComputedStyle(el).color.match(/[\d.]+/g).map(Number), x: b.left, y: b.top, w: b.width, h: Math.min(b.bottom, cut) - b.top });
+            const g = document.createRange(); g.selectNodeContents(t); for (const b of g.getClientRects()) if (b.width > 2 && b.height > 4 && b.top + b.height / 2 < cut) out.push({ t: t.nodeValue.trim().slice(0, 30), own: !!el.closest('.btn-1'), c: getComputedStyle(el).color.match(/[\d.]+/g).map(Number), x: b.left, y: b.top, w: b.width, h: Math.min(b.bottom, cut) - b.top });
           }
           const z = hd.querySelector('.hz').getBoundingClientRect(), s = hd.querySelector('.sky').getBoundingClientRect(); return { out, z: { x: z.left, y: z.top, w: z.width, h: z.height }, s: { y: s.top, b: s.bottom } };
         });
@@ -2456,10 +2934,10 @@ try {
         const band = await see(page, await page.screenshot({ clip: { x: 0, y: 0, width: w, height: Math.min(h, Math.ceil(lines.s.b) + 2) } }), (im, a, lum) => {
           const { d, w, h } = im[0], k = a.dsf, box = (x, y, bw, bh) => { const X = Math.max(0, Math.floor(x * k)), Y = Math.max(0, Math.floor(y * k)), X1 = Math.min(w, Math.ceil((x + bw) * k)), Y1 = Math.min(h, Math.ceil((y + bh) * k)); let best = -1, px = null, s = [0, 0, 0], n = 0; for (let j = Y; j < Y1; j++) for (let i = X; i < X1; i++) { const o = (j * w + i) * 4, L = lum(d[o], d[o + 1], d[o + 2]); s[0] += d[o]; s[1] += d[o + 1]; s[2] += d[o + 2]; n++; if (L > best) { best = L; px = [d[o], d[o + 1], d[o + 2]]; } } return { best, px, mean: s.map((v) => Math.round(v / n)) }; };
           const arc = (t) => a.z.y + a.z.h * (1 - 4 * t * (1 - t)), X = (t) => a.z.x + a.z.w * t; // the horizon's height at t (0 to 1) of its width
-          return { lines: a.out.map((l) => { const b = box(l.x, l.y, l.w, l.h); return { t: l.t, r: (lum(...l.c) + 0.05) / (b.best + 0.05), px: b.px }; }), glow: box(X(0.6) - 20, arc(0.6) - 7, 40, 3).mean, line: box(X(0.5) - 3, arc(0.5) - 1, 6, 3).best, under: box(X(0.5) - 60, a.s.b - 3, 120, 3).mean };
+          return { lines: a.out.map((l) => { const b = box(l.x, l.y, l.w, l.h); return { t: l.t, own: l.own, r: (lum(...l.c) + 0.05) / (b.best + 0.05), px: b.px }; }), glow: box(X(0.6) - 20, arc(0.6) - 7, 40, 3).mean, line: box(X(0.5) - 3, arc(0.5) - 1, 6, 3).best, under: box(X(0.5) - 60, a.s.b - 3, 120, 3).mean };
         }, { ...lines, dsf });
         await style(page, '');
-        for (const l of band.lines) { if (l.r < low) { low = l.r; lowAt = route + ' "' + l.t + '"'; } if (l.r < 4.5) bad(t + ': the heading\'s "' + l.t + '" reads at ' + l.r.toFixed(2) + ':1 over the band (' + l.px + ')'); }
+        for (const l of band.lines) { if (l.own) continue; /* a button with a fill of its own (the Contrast block reads it) */ if (l.r < low) { low = l.r; lowAt = route + ' "' + l.t + '"'; } if (l.r < 4.5) bad(t + ': the heading\'s "' + l.t + '" reads at ' + l.r.toFixed(2) + ':1 over the band (' + l.px + ')'); }
         if (!(band.glow[2] >= 150 && band.glow[2] > 1.7 * band.glow[0])) bad(t + ': the band should be a bright ultramarine just above the horizon, it is ' + band.glow);
         if (band.line < 0.55) bad(t + ': the horizon should be a bright aqua line (its brightest pixel has a luminance of ' + band.line.toFixed(2) + ')');
         if (Math.max(...band.under) > 60) bad(t + ': it should be dark under the horizon, it is ' + band.under);
@@ -2541,7 +3019,7 @@ try {
       const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }, { dark, reduce: true }), tag = dark ? 'dark' : 'light';
       await page.goto(BASE + '#/m5'); await settle(page); await page.click('#m5-short-3 .ccard-btn'); await page.waitForTimeout(200);
       const m = await page.evaluate(LEVELS);
-      await page.evaluate(() => { location.hash = '#/'; }); await settle(page); await page.click('#ov-q'); await page.keyboard.type('Cramer'); await page.waitForTimeout(200);
+      await page.evaluate(() => { location.hash = '#/map'; }); await settle(page); await page.click('#ov-q'); await page.keyboard.type('Cramer'); await page.waitForTimeout(200);
       const o = await page.evaluate(LEVELS), t = JSON.stringify({ ...m, list: o.list, node: o.node });
       if (!m.card || !m.box || !m.wellCard || !m.wellBox || !o.list || !o.node) bad(tag + ': surfaces missing ' + t);
       else if (dark) {
@@ -2556,7 +3034,7 @@ try {
     // Every box inside a card, against what holds it (the card, or a box inside it): its radius is the holder's minus the gap at its sides, at
     // least 4 px. One that stands further in (a code cell in a numbered step, a chip in a row) has the radius of the card's other boxes
     const CORNERS = () => {
-      const INNER = '.inset, .tint, .warn, .bad, .sc-ex, .mcode, .mout, .kw', out = []; let n = 0;
+      const INNER = '.inset, .tint, .warn, .bad, .sc-ex, .mcode, .mout, .kw, .hm-well', out = []; let n = 0;
       const vis = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden', zoom = (e) => { let z = 1; for (let p = e; p && p.nodeType === 1; p = p.parentElement) z *= parseFloat(getComputedStyle(p).zoom) || 1; return z; };
       const rad = (e) => parseFloat(getComputedStyle(e).borderTopLeftRadius) * zoom(e);
       for (const box of document.querySelectorAll('#main :is(' + INNER + ')')) {
@@ -2571,15 +3049,15 @@ try {
     await Promise.all([[390, 844], [820, 1180], [1440, 900]].map(async ([w, h]) => {
       const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark: true, mobile: w < 800, reduce: true }), sizes = new Set(); let total = 0;
       const look = async (t) => { await page.evaluate(() => { document.querySelectorAll('#main details').forEach((d) => { d.open = true; }); LA.UI.flush(); }); const r = await page.evaluate(CORNERS); total += r.n; r.cards.forEach((c) => sizes.add(c)); for (const x of r.out.slice(0, 5)) bad(w + ' ' + t + ': a corner off its card\'s: ' + x); return r.n; };
-      for (const route of ['#/', '#/m1', '#/m5', '#/m8', '#/m9', '#/quizzes', '#/quizzes/17', '#/lab/transform', '#/lab/det', '#/lab/rref']) { await page.goto(BASE + route); await settle(page); await look(route); }
+      for (const route of ['#/', '#/map', '#/m1', '#/m5', '#/m8', '#/m9', '#/quizzes', '#/quizzes/17', '#/lab/transform', '#/lab/det', '#/lab/rref']) { await page.goto(BASE + route); await settle(page); await look(route); }
       for (const id of ['m5-short-1', 'm5-check-1', 'm9-core-1', 'm1-rule-3']) { await page.goto('about:blank'); await page.goto(BASE + '#/' + id.slice(0, 2) + '/' + id); await settle(page); await page.waitForTimeout(150); await look('#/' + id + ' in its big view'); }
       await page.goto(BASE + '#/exam'); await settle(page); await page.click('[data-ex="new"]'); await page.waitForTimeout(900); await settle(page); if (!(await look('an exam paper'))) bad(w + ': no box to check in the exam paper');
       await page.goto(BASE + '#/quizzes'); await settle(page); await page.click('[data-qz="tpl"][data-v="like:12"]'); await page.click('[data-qz="mode"][data-v="test"]'); await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await settle(page);
       if ((await look('a quiz as a test')) < 3) bad(w + ': no answer boxes to check in a test');
       for (let k = 0; k < 2; k++) await page.click('#qz-bar [data-qz="finish"]'); // empty boxes: Finish asks twice
-      await page.waitForTimeout(200); await look('a marked test');
+      await done(page); await look('a marked test');
       if (w >= 768) { // the map: the canvas, and at its corners the search box and the zoom buttons; on the list, its options and their badges
-        await page.goto(BASE + '#/'); await settle(page); await page.click('#ov-q'); await page.keyboard.type('LDU'); await page.waitForTimeout(200);
+        await page.goto(BASE + '#/map'); await settle(page); await page.click('#ov-q'); await page.keyboard.type('LDU'); await page.waitForTimeout(200);
         const o = await page.evaluate(() => { const q = (s) => document.querySelector(s), r = (e) => parseFloat(getComputedStyle(e).borderTopLeftRadius), b = (e) => e.getBoundingClientRect(), cv = q('.ov-canvas'), z = q('.ov-zbtn'), s = q('.ov-search'), l = q('#ov-results'), op = q('.ov-opt'), bd = q('.ov-opt-b'), k = q('.ov-kbd');
           return { zoom: [r(z), r(cv) - (b(z).left - b(cv).left)], search: [r(s), r(cv) - (b(s).top - b(cv).top)], option: [r(op), r(l) - (b(op).left - b(l).left)], badge: [r(bd), Math.max(4, r(op) - (b(op).right - b(bd).right))], key: [r(k), Math.max(4, r(s) - (b(s).right - b(k).right))] }; });
         for (const [k, [got, want]] of Object.entries(o)) if (Math.abs(got - want) > 0.6) bad(w + ' the map: the ' + k + '\'s corners are ' + got + ' px, not ' + want.toFixed(1));
@@ -2625,7 +3103,7 @@ try {
         await page.goto(BASE + h); await settle(page); await page.waitForTimeout(150);
         await nested(page, tag + ' ' + h);
       }
-      await page.goto(BASE + '#/'); await settle(page); await nested(page, tag + ' the Overview\'s cards', '.ov-after');
+      await page.goto(BASE + '#/map'); await settle(page); await nested(page, tag + ' the map page\'s cards', '.ov-after'); await page.goto(BASE + '#/'); await settle(page); await nested(page, tag + ' the home screen');
       // the big box is the only card of its section: what it shows sits in wells, its tabs are chips
       await page.goto(BASE + '#/m5'); await settle(page);
       for (const c of ['#m5-short-1', '#m5-core-2', '#m5-check-1', '#m5-rule-5']) {
@@ -2637,7 +3115,7 @@ try {
       await page.goto(BASE + '#/quizzes'); await settle(page);
       await page.click('[data-qz="tpl"][data-v="mixed"]'); await page.click('[data-qz="mode"][data-v="test"]'); await page.selectOption('[data-qz="timer"]', '0');
       await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar'));
-      await page.click('#qz-bar [data-qz="finish"]'); await page.click('#qz-bar [data-qz="finish"]'); await page.waitForTimeout(250);
+      await page.click('#qz-bar [data-qz="finish"]'); await page.click('#qz-bar [data-qz="finish"]'); await done(page);
       await nested(page, tag + ' a marked quiz');
       await page.goto(BASE + '#/exam'); await settle(page);
       await page.selectOption('[data-ex="timer"]', '0'); await page.click('[data-ex="new"]'); await page.waitForTimeout(300);
@@ -2664,7 +3142,7 @@ try {
       await page.hover(card); await page.waitForTimeout(400);
       const s1 = await page.$eval(card, (a) => ({ sh: getComputedStyle(document.querySelector('.tilt-plate.is-on') || a).boxShadow, tf: getComputedStyle(a).transform }));
       if (s1.sh === s0 || s1.tf === 'none') bad(tag + ': a quiz card does not lift with a deeper shadow on hover ' + JSON.stringify(s1));
-      await page.goto(BASE + '#/'); await settle(page); await page.waitForTimeout(150);
+      await page.goto(BASE + '#/map'); await settle(page); await page.waitForTimeout(150);
       const z = await page.evaluate(() => [getComputedStyle(document.querySelector('.ov-zbtn')).boxShadow, getComputedStyle(document.querySelector('.mnode')).boxShadow, getComputedStyle(document.documentElement).getPropertyValue('--pop-shadow').trim()]);
       if (z[0] === 'none' || z[0] === z[1]) bad(tag + ': the zoom buttons should have the stronger shadow ' + JSON.stringify(z));
       await page.hover('.mnode[data-node="m3"]'); await page.waitForTimeout(400);
@@ -2752,10 +3230,10 @@ try {
       if (i.lines !== 2 || !i.cut || i.exp !== 'false' || !i.ctl || !i.shown || i.text !== 'More' || i.h < 44) bad('phone: the intro should show two lines and a More button ' + JSON.stringify(i));
       await page.focus('[data-action="toggle-done"]'); await page.keyboard.press('Tab');
       if (!(await page.evaluate(() => document.activeElement.classList.contains('mmore')))) bad('phone: Tab from Mark module complete does not reach More');
-      await page.keyboard.press('Enter'); await page.waitForTimeout(80);
+      await page.keyboard.press('Enter'); await done(page);
       i = await intro();
       if (i.cut || i.exp !== 'true' || i.lines < 3 || i.text !== 'Less') bad('phone: Enter on More does not open the whole intro ' + JSON.stringify(i));
-      await page.keyboard.press('Space'); await page.waitForTimeout(80);
+      await page.keyboard.press('Space'); await done(page);
       i = await intro();
       if (!i.cut || i.exp !== 'false' || i.lines !== 2) bad('phone: Space on Less does not close the intro again ' + JSON.stringify(i));
       // every module: More shows exactly when two lines cut the intro short
@@ -2822,7 +3300,7 @@ try {
       }
       // a theme switch: the strip and theme-color take the new colour, and the strip is a new element (the system looks again only at a new one)
       const old = await page.evaluateHandle(() => [document.querySelector('.sb-edge'), document.querySelector('.sb-cap')]);
-      await page.evaluate(() => document.querySelector('#sidebar [data-action="theme"]').click()); await page.waitForTimeout(80);
+      await page.evaluate(() => document.querySelector('#sidebar [data-action="theme"]').click()); await done(page); await settle(page);
       const sw = await page.evaluate(([o, c]) => ({ fresh: document.querySelector('.sb-edge') !== o, gone: !o.isConnected, cap: document.querySelector('.sb-cap') !== c && !c.isConnected, capAfter: document.querySelector('.sb-edge').nextElementSibling === document.querySelector('.sb-cap') }), old);
       const e2 = await page.evaluate(EDGE);
       if (!sw.fresh || !sw.gone || !sw.cap || !sw.capAfter || !edgeOK(e2) || e2.dark === dark) bad(tag + ': after a theme switch the strip (and the cap) is ' + JSON.stringify([sw, e2]));
@@ -2870,7 +3348,7 @@ try {
 
   console.log('Contrast of the text (every page, light and dark, desktop and phone) and the focus ring');
   {
-    const PAGES = ['#/', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/lab/transform', '#/lab/rref', '#/lab/det', '#/exam', '#/quizzes', '#/quizzes/12'];
+    const PAGES = ['#/', '#/map', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/lab/transform', '#/lab/rref', '#/lab/det', '#/exam', '#/quizzes', '#/quizzes/12'];
     for (const dark of [false, true]) for (const vp of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
       const tag = vp.width + 'px ' + (dark ? 'dark' : 'light');
       const { ctx, page } = await newPage(browser, vp, { dark, reduce: true });
@@ -2881,7 +3359,7 @@ try {
         await page.waitForTimeout(40);
         n += await contrast(page, tag + ' ' + h);
         if (await page.$('#types [data-action="expand-all"]')) { // every question type, not only the one shown
-          await page.click('#types [data-action="expand-all"]'); await page.waitForTimeout(40);
+          await page.click('#types [data-action="expand-all"]'); await done(page);
           n += await contrast(page, tag + ' ' + h + ' every question type', '#types');
         }
       }
@@ -2894,7 +3372,7 @@ try {
         await page.keyboard.press('Escape'); await page.waitForTimeout(150);
       }
       // the search list, with its highlights and the chosen option
-      await page.goto(BASE + '#/'); await settle(page);
+      await page.goto(BASE + '#/map'); await settle(page);
       await page.click('#ov-q'); await page.keyboard.type('Cramer'); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(100);
       n += await contrast(page, tag + ' search list', '#ov-results');
       // a module ticked done: its badge and its border
@@ -2913,7 +3391,7 @@ try {
     // the focus ring: a node reached with Tab, the search box, a button and a link on a module page
     for (const dark of [false, true]) {
       const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }, { dark });
-      await page.goto(BASE + '#/'); await settle(page);
+      await page.goto(BASE + '#/map'); await settle(page);
       const ring = (sel) => page.$eval(sel, (el) => { const s = getComputedStyle(el); return { style: s.outlineStyle, width: parseFloat(s.outlineWidth), color: s.outlineColor, fv: el.matches(':focus-visible') || el.matches(':focus-within') }; });
       await page.click('#ov-q'); let r = await ring('.ov-search');
       if (r.style === 'none' || r.width < 2) bad((dark ? 'dark' : 'light') + ': the search box shows no focus ring ' + JSON.stringify(r));
@@ -2957,7 +3435,7 @@ try {
     if (!(await page.$eval('#sidebar', (s) => s.classList.contains('-translate-x-full')))) bad('Esc did not close the drawer');
     const before = await page.evaluate(() => document.documentElement.classList.contains('dark'));
     await page.click('#menu-btn'); await page.waitForTimeout(350);
-    await page.click('#sidebar [data-action="theme"]');
+    await page.click('#sidebar [data-action="theme"]'); await done(page); await settle(page);
     const after = await page.evaluate(() => document.documentElement.classList.contains('dark'));
     if (before === after) bad('theme toggle did nothing');
     await page.keyboard.press('Escape');
@@ -2975,6 +3453,37 @@ try {
     await ctx.close();
   }
 
+  console.log('Without a connection: nothing of the app is saved unless it is asked for; saved, it opens and works with no network at all, renews itself, stands in for a slow network, and goes away on request; the study site\'s own worker leaves it alone');
+  {
+    const TOP = join(ROOT, '..'), APP = '/y1-s1/linear-algebra-app/', site = { delay: 0, page: '', miss: '' }, wait = (ms) => new Promise((r) => setTimeout(r, ms)); // the whole site, at its address on GitHub Pages
+    const srv = createServer(async (req, res) => { const p = decodeURIComponent(new URL(req.url, 'http://x').pathname); let f = join(TOP, p.replace(/^\/y1-s1\//, '')); if (p.endsWith('/')) f = join(f, 'index.html'); if (!p.startsWith('/y1-s1/') || !f.startsWith(TOP) || !existsSync(f) || (site.miss && p.includes(site.miss))) { res.writeHead(404); res.end(); return; }
+      if (p === APP && site.delay) await wait(site.delay); res.writeHead(200, { 'content-type': f.endsWith('.json') ? 'application/json' : TYPES[extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache' }); res.end(p === APP && site.page ? site.page : readFileSync(f)); });
+    const until = async (page, fn, what) => { for (let i = 0; i < 100; i++) { if (await page.evaluate(fn)) return; await wait(200); } bad('offline: waited in vain for ' + what); }; // for what the page only tells later
+    await new Promise((r) => srv.listen(0, '127.0.0.1', r)); const URL0 = 'http://localhost:' + srv.address().port + '/y1-s1/', URL1 = URL0 + 'linear-algebra-app/';
+    const held = (page) => page.evaluate(async () => { const out = {}; for (const k of await caches.keys()) out[k] = (await (await caches.open(k)).keys()).map((r) => r.url); return { caches: out, workers: (await navigator.serviceWorker.getRegistrations()).map((r) => r.scope).sort() }; }), row = (page) => page.$eval('.hm-offt .sec-t', (e) => e.textContent), says = (page, t) => page.waitForFunction((x) => { const b = document.querySelector('.hm-offt .sec-t'); return b && b.textContent === x; }, t, { timeout: 20000 });
+    const works = async (page, tag) => { for (const h of ['#/m5', '#/m9', '#/lab/vis', '#/quizzes', '#/exam', '#/map', '#/']) { await page.evaluate((x) => { location.hash = x; }, h); await settle(page); await audit(page, tag + ' ' + h); } const f = await page.evaluate(async () => { await document.fonts.ready; return { bad: [...document.fonts].filter((x) => x.status === 'error').map((x) => x.family), main: [...document.fonts].some((x) => x.family.replace(/"/g, '') === 'KaTeX_Main' && x.status === 'loaded') }; }); if (f.bad.length || !f.main) bad(tag + ': the maths fonts ' + JSON.stringify(f)); for (const e of page.errors.splice(0)) bad(tag + ': ' + e); };
+    { // nothing before the button is pressed; then all of it, and the size it says
+      const { ctx, page } = await newPage(browser, { width: 390, height: 844 }, { dark: true, mobile: true }), tag = 'offline'; await page.goto(URL1 + '#/m5'); await settle(page); await page.evaluate(() => { location.hash = '#/'; }); await settle(page); await page.waitForTimeout(300);
+      const none = await held(page); if (Object.keys(none.caches).length || none.workers.length || (await row(page)) !== 'Use it without internet') bad(tag + ': something was saved without being asked for: ' + JSON.stringify(none));
+      const b = await page.$eval('#hm-off [data-hm="off"]', (e) => { e.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = e.getBoundingClientRect(), l = document.querySelector('.hm-offt').getBoundingClientRect(); return { h: r.height, in: r.left >= 0 && r.right <= innerWidth, apart: r.top >= l.bottom - 1 || r.left >= l.right - 1 }; }); if (!b.in || !b.apart) bad(tag + ': the row\'s button ' + JSON.stringify(b));
+      site.miss = 'katex/fonts/KaTeX_Size4'; await page.click('#hm-off [data-hm="off"]'); await says(page, 'It could not be saved'); await page.waitForTimeout(300); const part = await held(page); if (Object.keys(part.caches).length || part.workers.length) bad(tag + ': after a save that failed something is left: ' + JSON.stringify(part)); page.errors.length = 0; site.miss = '';
+      await page.click('#hm-off [data-hm="off"]'); await says(page, 'Saved on this device'); const all = await held(page), l = all.caches['la-app-v1'] || []; if (Object.keys(all.caches).join() !== 'la-app-v1' || all.workers.join() !== URL1 || l.length !== 17 || !l.includes(URL1)) bad(tag + ': what is saved: ' + JSON.stringify(all));
+      const mb = await page.evaluate(async () => { const c = await caches.open('la-app-v1'); let n = 0; for (const r of await c.keys()) n += (await (await c.match(r)).blob()).size; return n / 1e6; }); if (Math.abs(mb - 2) > 0.4) bad(tag + ': the row says about 2 MB, and it is ' + mb.toFixed(2)); await page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === 'running')); await contrast(page, tag + ', saved', '#hm-off');
+      // no network at all: this page again, and a new tab
+      await ctx.setOffline(true); await page.reload(); await settle(page); await works(page, 'offline, reloaded'); if ((await row(page)) !== 'Saved on this device') bad(tag + ': the row after a reload says ' + (await row(page)));
+      const two = await ctx.newPage(); two.errors = []; two.on('pageerror', (e) => two.errors.push(e.message)); await two.goto(URL1 + '#/m5/m5-rule-4'); await settle(two); if (!(await two.evaluate(() => document.querySelectorAll('.katex').length > 50 && LA.UI.big.state().sec === 'rules'))) bad(tag + ': a link into a module, in a new tab'); await two.close();
+      // online again, a newer page: it shows at once, and is what opens offline next time; a slow network: the copy stands in
+      const html = readFileSync(join(ROOT, 'index.html'), 'utf8'); site.page = html.replace('<title>', '<meta name="x-version" content="2"><title>'); await ctx.setOffline(false); await page.reload(); await settle(page); const v = () => page.evaluate(() => (document.querySelector('meta[name="x-version"]') || { content: '1' }).content); if ((await v()) !== '2') bad(tag + ': online, the newer page should show'); await until(page, async () => /x-version/.test(await (await (await caches.open('la-app-v1')).match(location.href.split('#')[0])).text()), 'the copy to be renewed');
+      site.page = html; site.delay = 9000; const t0 = Date.now(); await page.reload(); await settle(page); const took = Date.now() - t0; if ((await v()) !== '2' || took > 8000 || took < 3000) bad(tag + ': with a slow network the copy should stand in after 3.5 s: ' + took + ' ms, version ' + (await v())); site.delay = 0; await ctx.setOffline(true); await page.reload(); await settle(page); if ((await v()) !== '2') bad(tag + ': the renewed copy should open offline'); await ctx.setOffline(false); page.errors.length = 0;
+      // the study site's own worker: it neither saves the app nor removes the app's copy; removed on request, the app says what it needs
+      await page.goto(URL0); await until(page, async () => { const r = (await navigator.serviceWorker.getRegistrations()).find((x) => x.scope === location.href); return !!(r && r.active && r.active.state === 'activated'); }, 'the study site\'s worker'); await page.goto(URL1 + '#/'); await settle(page); await page.waitForTimeout(400); const both = await held(page), site0 = Object.entries(both.caches).filter(([k]) => k.startsWith('study-notes-')); if (!both.caches['la-app-v1'] || site0.length !== 1 || site0[0][1].some((u) => u.includes('linear-algebra-app')) || both.workers.length !== 2) bad(tag + ': beside the study site\'s worker: ' + JSON.stringify([Object.keys(both.caches), both.workers, site0.flatMap((x) => x[1]).filter((u) => u.includes('linear-algebra-app'))]));
+      await page.click('#hm-off [data-hm="off"]'); await says(page, 'Use it without internet'); const gone = await held(page); if (gone.caches['la-app-v1'] || gone.workers.join() !== URL0) bad(tag + ': after Remove: ' + JSON.stringify([Object.keys(gone.caches), gone.workers])); await page.goto(URL0); await page.waitForTimeout(300); await ctx.setOffline(true); await page.goto(URL1); if (!/needs a connection here/.test(await page.textContent('body'))) bad(tag + ': removed and offline, the note should say so: ' + (await page.textContent('body')).slice(0, 120)); await page.click('a'); await page.waitForFunction(() => document.querySelector('#la-app-link')); await ctx.setOffline(false);
+      // a copy the browser has cleared by itself: the row notices
+      await page.goto(URL1 + '#/'); await settle(page); await page.click('#hm-off [data-hm="off"]'); await says(page, 'Saved on this device'); await page.evaluate(() => caches.delete('la-app-v1')); await page.reload(); await settle(page); await says(page, 'Use it without internet'); await ctx.close();
+    }
+    srv.close();
+  }
+
   console.log('Blocked storage and a missing KaTeX');
   {
     const { ctx, page } = await newPage(browser, { width: 390, height: 844 }, {
@@ -2984,12 +3493,12 @@ try {
     if ((await page.$eval('#prog-text', (e) => e.textContent)) !== '1/9 modules done') bad('progress should still work in memory without storage');
     await page.goto(BASE + '#/quizzes/11'); await settle(page);
     await page.click('[data-qz="take"][data-v="fu:11:B"]'); await page.waitForFunction(() => document.getElementById('qz-bar'));
-    await page.click('#qz-bar [data-qz="finish"]'); await page.click('#qz-bar [data-qz="finish"]'); await page.waitForTimeout(200);
+    await page.click('#qz-bar [data-qz="finish"]'); await page.click('#qz-bar [data-qz="finish"]'); await done(page);
     await page.goto(BASE + '#/quizzes'); await settle(page);
     if ((await page.$$('#qz-hist li')).length !== 1) bad('without storage, the score should still be listed for this visit');
     for (const e of page.errors.splice(0)) bad('blocked storage: ' + e);
     await ctx.close();
-    if (ASSETS) {
+    if (!CDN) {
       const n = await newPage(browser, { width: 390, height: 844 }, { noKatex: true });
       await n.page.goto(BASE + '#/m1'); await settle(n.page);
       const warn = await n.page.evaluate(() => /KaTeX\) did not load/.test(document.body.textContent));
@@ -3002,9 +3511,9 @@ try {
 
   if (SHOTS) {
     console.log('Screenshots → ' + SHOTS);
-    const shots = [['desktop-overview-dark.png', { width: 1280, height: 800 }, true, '#/', false], ['desktop-overview-light.png', { width: 1280, height: 800 }, false, '#/', false],
+    const shots = [['desktop-home-dark.png', { width: 1536, height: 736 }, true, '#/', false], ['desktop-home-light.png', { width: 1536, height: 736 }, false, '#/', false], ['desktop-map-dark.png', { width: 1536, height: 736 }, true, '#/map', false], ['desktop-map-light.png', { width: 1280, height: 800 }, false, '#/map', false],
       ['desktop-search-dark.png', { width: 1280, height: 800 }, true, '#/', 'search'], ['desktop-search-light.png', { width: 1280, height: 800 }, false, '#/', 'search'],
-      ['phone-overview-light.png', { width: 390, height: 844 }, false, '#/', false], ['phone-overview-dark.png', { width: 390, height: 844 }, true, '#/', false],
+      ['phone-home-light.png', { width: 390, height: 844 }, false, '#/', false], ['phone-home-dark.png', { width: 390, height: 844 }, true, '#/', false], ['phone-map-light.png', { width: 390, height: 844 }, false, '#/map', false],
       ['desktop-answer-dark.png', { width: 1280, height: 800 }, true, '#/m1', 'answer'], ['desktop-answer-light.png', { width: 1280, height: 800 }, false, '#/m1', 'answer'],
       ['desktop-m1-dark.png', { width: 1280, height: 900 }, true, '#/m1', false], ['phone-practice.png', { width: 390, height: 844 }, false, '#/m1', 'practice'],
       ['phone-worked-dark.png', { width: 390, height: 844 }, true, '#/m1', 'worked'], ['desktop-types.png', { width: 1280, height: 900 }, false, '#/m1', 'types'],
@@ -3016,7 +3525,7 @@ try {
     // the compact pass: the Overview, Module 5 (top and scrolled), Quizzes and the exam page, at 1440×900 and 390×844, light and dark
     for (const [w, h] of [[1440, 900], [390, 844]]) for (const dark of [false, true]) {
       const t = w + '-' + (dark ? 'dark' : 'light');
-      shots.push(['compact-overview-' + t + '.png', { width: w, height: h }, dark, '#/', false], ['compact-m5-top-' + t + '.png', { width: w, height: h }, dark, '#/m5', false],
+      shots.push(['compact-home-' + t + '.png', { width: w, height: h }, dark, '#/', false], ['compact-m5-top-' + t + '.png', { width: w, height: h }, dark, '#/m5', false],
         ['compact-m5-scrolled-' + t + '.png', { width: w, height: h }, dark, '#/m5', 'shortcuts'], ['compact-quizzes-' + t + '.png', { width: w, height: h }, dark, '#/quizzes', false],
         ['compact-exam-' + t + '.png', { width: w, height: h }, dark, '#/exam', false]);
     }
@@ -3029,7 +3538,7 @@ try {
     }
     // the module colours: three modules and the Overview at 390×844 and 1440×900, light and dark
     for (const [w, h] of [[390, 844], [1440, 900]]) for (const dark of [false, true]) for (const r of ['#/', '#/m2', '#/m5', '#/m7']) {
-      shots.push(['colours-' + (r === '#/' ? 'overview' : r.slice(2)) + '-' + w + '-' + (dark ? 'dark' : 'light') + '.png', { width: w, height: h }, dark, r, false]);
+      shots.push(['colours-' + (r === '#/' ? 'home' : r.slice(2)) + '-' + w + '-' + (dark ? 'dark' : 'light') + '.png', { width: w, height: h }, dark, r, false]);
     }
     shots.push(['hover-desktop-dark.png', { width: 1280, height: 800 }, true, '#/m5', 'hover:#m5-short-2'], ['hover-desktop-light.png', { width: 1280, height: 800 }, false, '#/m5', 'hover:#m5-short-2'],
       ['grid-1440-m4-rules-light.png', { width: 1440, height: 900 }, false, '#/m4', 'grid:rules'], ['grid-1440-m7-core-dark.png', { width: 1440, height: 900 }, true, '#/m7', 'grid:core'],
