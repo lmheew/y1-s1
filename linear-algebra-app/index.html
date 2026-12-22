@@ -257,6 +257,7 @@
   .btn-2 { background: var(--btn2-bg); color: var(--btn2-fg); border: 1px solid var(--btn2-line); box-shadow: var(--btn2-shadow); }
   .btn-2:hover { color: var(--btn2-hover-fg); border-color: var(--btn2-line-hover); transform: translateY(-1px); }
   .btn-2[aria-pressed="true"] { color: var(--fg-strong); border-color: var(--accent-line); }
+  .btn-2.mark-btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); } /* the mark given to a question */
   .btn-1:active, .btn-2:active { transform: none; }
   .btn-1:disabled, .btn-2:disabled { opacity: .55; cursor: not-allowed; transform: none; }
   .icon-chip { background: var(--ac-soft); border: 1px solid var(--ac-line); color: var(--ac); } /* a section's icon */
@@ -329,7 +330,7 @@
   details > summary { cursor: pointer; list-style: none; }
   details > summary::-webkit-details-marker { display: none; }
   details > summary .chev { transition: transform .2s ease; }
-  details[open] > summary .chev { transform: rotate(90deg); }
+  details.is-opening > summary .chev, details[open]:not(.is-shutting) > summary .chev { transform: rotate(90deg); } /* is-opening, is-shutting: pressed, and its box follows (foldBox) */
 
   /* Numbered solution steps */
   ol.steps { counter-reset: st; list-style: none; padding: 0; margin: 0; }
@@ -409,6 +410,8 @@
      out and the new one fades in */
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .32s; }
   @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .arrive { animation: arrive .36s var(--ease) both; animation-delay: calc(var(--i, 0) * 50ms); } /* what a press made (a paper's questions): one after another from the top */
+  @keyframes arrive { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 
   /* A section reached by a deep link (#/m5/m5-rule-3) pulses its border once; it takes the focus without a ring */
   .la-target:focus { outline: none; }
@@ -544,8 +547,14 @@
   .past-fold-btn[aria-expanded="true"] svg { transform: rotate(-90deg); }
   @media (prefers-reduced-motion: reduce) { .past-fold-btn svg { transition: none; } }
   /* option cards (a choice of template, mode or exam): the chosen one has an accent edge */
-  .opt { display: block; width: 100%; text-align: left; padding: .75rem 1rem; min-width: 0; --r-card: 18px; } /* a low card: smaller corners */
+  .opt { display: flex; flex-direction: column; justify-content: flex-start; width: 100%; text-align: left; padding: .75rem 1rem; min-width: 0; --r-card: 18px; } /* a low card: smaller corners; its words start at the top, so the titles of a row line up */
+  .opt.opt-row { justify-content: center; }
   .opt[aria-pressed="true"] { border-color: var(--accent); box-shadow: var(--card-shadow), 0 0 0 1px var(--accent); }
+  /* Another one is chosen: its edge glides over from the one before (pick()); until it arrives the chosen card has none of its own */
+  .opts { position: relative; }
+  .opt[aria-pressed="true"]:is(.is-arriving, .is-arriving:hover, .is-arriving.tilt-plate.is-on) { border-color: var(--card-line); box-shadow: var(--card-shadow); }
+  .is-copy { position: absolute !important; z-index: -1; margin: 0 !important; pointer-events: none; } /* a copy of what a press pushed away, fading where it was (renew()) */
+  .opt-edge { position: absolute; z-index: 1; pointer-events: none; border: 1px solid var(--accent); border-radius: 18px; box-shadow: 0 0 0 1px var(--accent); transform-origin: 0 0; }
   .opt[aria-pressed="true"]:hover { box-shadow: var(--card-shadow-hover), 0 0 0 1px var(--accent); }
   /* a typed answer in a quiz: a well, tinted green or red once it is marked */
   .kw { min-width: 0; padding: .75rem; border-radius: var(--r-in); }
@@ -799,7 +808,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .secnav a, .secnav a::before, .mmore .chev { transition: none; }
-    .fade-in { animation: none; } #sidebar { transition: none; } details > summary .chev { transition: none; }
+    .fade-in, .arrive { animation: none; } #sidebar { transition: none; } details > summary .chev { transition: none; }
     .btn-1, .btn-2, a.glass, button.glass, .mnode, .mnode-ic, .ov-world, .ov-world.is-anim, .ov-canvas.is-anim, .ov-wire, .ov-anchor, .ov-zbtn { transition: none; }
     .btn-1:hover, .btn-2:hover, a.glass:hover, a.glass:focus-visible, button.glass:hover, .mnode:hover, .mnode:focus-visible { transform: none; }
     .la-pulse { animation: none; border-color: var(--pulse); box-shadow: 0 0 0 1px var(--pulse); }
@@ -11776,7 +11785,7 @@ function refit(root) { // root: an element, or a list of them
     todo = todo.filter((t) => t.alts.length && !fits(t.span));
   }
 }
-document.addEventListener('toggle', (e) => { if (e.target.open) { texNow(e.target); refit(e.target); } }, true);
+document.addEventListener('toggle', (e) => { const d = e.target; if (d._set) { d._set = false; return; } if (d.open) { texNow(d); refit(d); } }, true); // _set: foldBox has done it already
 let lastW = window.innerWidth, rT = 0;
 window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { if (Math.abs(window.innerWidth - lastW) > 30) { lastW = window.innerWidth; refit(document.getElementById('main')); } }, 250); });
 
@@ -12155,6 +12164,84 @@ function stripTo(strip, el, smooth) {
 }
 // The focus goes to a tab without a scroll of the browser's own: that would stop the row's glide to it (stripTo), and the last tab stayed out of sight
 const focusTab = (root, sel) => root.querySelector(sel).focus({ preventScroll: true });
+// An answer, a solution, a how-box (every <details>) opens and closes in place. The box and the cards around it take their new height at once and are
+// uncovered from their old bottom edge down (clip-path, with their own round corners), while what follows on the page glides down beside that edge;
+// closing plays it the other way and shuts the box at the end. A press while it moves turns it round from where it is; another box ends the one still
+// moving. Transforms, opacity and clip-path only: no frame lays the page out. With reduced motion the browser opens and shuts it at once
+let unfolding = null; // the box on the move
+function foldBox(d, open, ms = 320) {
+  if (unfolding) { if (unfolding.d === d) { unfolding.turn(); return; } unfolding.end(); }
+  const skins = [d], after = [], y0 = window.scrollY, vh = window.innerHeight, sum = d.querySelector(':scope > summary');
+  for (let p = d.parentElement; p && p.id !== 'main'; p = p.parentElement) if (p.matches('.glass, .r-in, .bv-box')) skins.push(p);
+  for (let p = d; p && p.parentElement && p !== document.body; p = p.parentElement) for (let n = p.nextElementSibling; n; n = n.nextElementSibling) {
+    if (n.tagName !== 'SCRIPT' && n.tagName !== 'STYLE' && !/none|fixed|absolute/.test(getComputedStyle(n).display + getComputedStyle(n).position)) after.push(n); }
+  const look = () => ({ y: window.scrollY, h: skins.map((e) => e.getBoundingClientRect().height), r: after.map((e) => { const b = e.getBoundingClientRect(); return [b.top, b.bottom]; }) });
+  const was = look();
+  d.open = open; d._set = true; if (open) { texNow(d); refit(d); }
+  const now = look();
+  if (!open) { d.open = true; if (now.y !== y0) window.scrollTo({ top: y0, behavior: 'instant' }); } // the closed page is measured, then the box stays open until it is covered
+  const opt = { duration: ms, easing: EASE, fill: 'both' }, way = (a, b) => (open ? [a, b] : [b, a]), moved = [], anims = [];
+  skins.forEach((e, i) => { const cut = Math.abs(now.h[i] - was.h[i]); if (cut < 0.5) return;
+    const r = getComputedStyle(e).borderBottomLeftRadius || '0px', ins = (b) => 'inset(-40px -40px ' + b + 'px -40px round 0 0 ' + r + ' ' + r + ')'; anims.push(e.animate(way({ clipPath: ins(cut) }, { clipPath: ins(0) }), opt)); });
+  after.forEach((e, i) => { const by = (now.r[i][0] + now.y) - (was.r[i][0] + was.y); // how far it goes down the page
+    if (Math.abs(by) < 0.5 || (Math.min(was.r[i][0], now.r[i][0]) > vh) || (Math.max(was.r[i][1], now.r[i][1]) < 0)) return;
+    e.style.willChange = 'transform'; moved.push(e); anims.push(e.animate(way({ transform: 'translateY(' + (open ? -by : by) + 'px)' }, { transform: 'none' }), opt)); });
+  Array.from(d.children).forEach((e) => { if (e !== sum) anims.push(e.animate(open ? [{ opacity: 0 }, { opacity: 1, offset: 0.6 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0, offset: 0.6 }, { opacity: 0 }], opt)); });
+  const run = unfolding = { d, open,
+    turn() { run.open = !run.open; d.classList.toggle('is-shutting', !run.open); anims.forEach((a) => a.reverse()); },
+    end() { if (unfolding !== run) return; unfolding = null; if (d.open !== run.open) { d._set = true; d.open = run.open; } d.classList.remove('is-shutting'); anims.forEach((a) => { a.onfinish = null; a.cancel(); }); moved.forEach((e) => { e.style.willChange = ''; }); } };
+  d.classList.toggle('is-shutting', !open);
+  if (anims.length) anims[0].onfinish = run.end; else run.end();
+  if (!open && now.y !== y0) (function step() { // closed, the page ends sooner than where it is scrolled to: it scrolls up with the motion (and back, if that turns round), not all at once at its end
+    if (unfolding !== run) return;
+    window.scrollTo({ top: y0 + (now.y - y0) * (anims[0].effect.getComputedTiming().progress || 0), behavior: 'instant' }); track.jumped(window.scrollY); requestAnimationFrame(step);
+  })();
+}
+document.addEventListener('click', (e) => { // on the document, after a page's own handler, which may keep a box shut (a timed paper's answers)
+  const sum = e.target.closest ? e.target.closest('summary') : null, d = sum && sum.parentElement;
+  if (!d || d.tagName !== 'DETAILS' || e.defaultPrevented || reduced() || !d.animate || e.target.closest('summary a, summary button')) return;
+  e.preventDefault();
+  if (d._soon) { d._soon = 0; d.classList.remove('is-opening'); return; } // pressed again before it opened
+  if (d.open || unfolding && unfolding.d === d) { foldBox(d, false); return; }
+  d._soon = 1; d.classList.add('is-opening'); // the arrow turns in the next frame, then the box is laid out and its maths set, which can hold a phone for a moment; the arrow goes on turning meanwhile
+  requestAnimationFrame(() => setTimeout(() => { if (!d._soon) return; d._soon = 0; d.classList.remove('is-opening'); if (d.isConnected && !d.open) foldBox(d, true); }));
+});
+// One of a few option cards is pressed (.opt, in an .opts grid): the edge around the chosen one glides over to it. The cards stay, so the focus does too
+function pick(to) {
+  const grid = to.parentElement, all = Array.from(grid.querySelectorAll(':scope > .opt')), from = all.find((b) => b.getAttribute('aria-pressed') === 'true');
+  if (from === to) return false;
+  const old = grid.querySelector(':scope > .opt-edge'), A = (old || from || to).getBoundingClientRect(); // an edge still on its way goes on from where it is
+  const now = (f) => { all.forEach((b) => { b.style.transition = 'none'; }); f(); void grid.offsetWidth; all.forEach((b) => { b.style.transition = ''; }); }; // the cards' own edges change with no fade of their own: there is one edge at a time
+  if (reduced() || !from || !to.animate || !A.width) { all.forEach((b) => b.setAttribute('aria-pressed', String(b === to))); return true; }
+  if (old) old.remove();
+  now(() => all.forEach((b) => { b.setAttribute('aria-pressed', String(b === to)); b.classList.toggle('is-arriving', b === to); }));
+  const B = to.getBoundingClientRect(), base = grid.getBoundingClientRect(), edge = document.createElement('span');
+  edge.className = 'opt-edge'; edge.setAttribute('aria-hidden', 'true');
+  Object.assign(edge.style, { left: B.left - base.left + 'px', top: B.top - base.top + 'px', width: B.width + 'px', height: B.height + 'px' });
+  grid.append(edge);
+  edge.animate([{ transform: 'translate(' + (A.left - B.left) + 'px, ' + (A.top - B.top) + 'px) scale(' + A.width / B.width + ', ' + A.height / B.height + ')' }, { transform: 'none' }], { duration: 300, easing: EASE })
+    .finished.catch(() => {}).then(() => { if (!edge.isConnected) return; now(() => document.querySelectorAll('.is-arriving').forEach((b) => b.classList.remove('is-arriving'))); edge.remove(); }); // its tilting surface too
+  return true;
+}
+// Something that takes the page a moment to make (a new paper and its maths): what is there now fades away first, so the press is answered in the next frame,
+// not after the work; the fade and the button's turning icon run on while the page is busy. Pressed again meanwhile, only the last one is made
+function renew(box, draw, btn) {
+  if (reduced() || !box.animate) { draw(); return; }
+  const job = box._renew = {}, ic = btn && btn.querySelector('svg');
+  if (ic) ic.animate([{ transform: 'none' }, { transform: 'rotate(360deg)' }], { duration: 600, easing: EASE });
+  const out = box.animate([{ opacity: +getComputedStyle(box).opacity }, { opacity: 0 }], { duration: 100, easing: 'ease-in', fill: 'forwards' });
+  out.finished.catch(() => {}).then(() => {
+    if (box._renew !== job) return;
+    box._renew = null;
+    const fs = followers(box), at = fs.map((f) => f.getBoundingClientRect()), copies = fs.map((f) => f.cloneNode(true)), main = mainEl();
+    draw(); box.getAnimations().forEach((a) => a.cancel());
+    // what followed on the screen and is pushed far away: a copy of it fades where it was, while the new content comes in over it
+    fs.forEach((f, i) => { const g = copies[i], r = at[i]; if (Math.abs(f.getBoundingClientRect().top - r.top) < window.innerHeight / 2) return;
+      g.removeAttribute('id'); g.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id')); g.classList.remove('fade-in'); g.classList.add('is-copy'); g.setAttribute('aria-hidden', 'true'); g.inert = true;
+      main.append(g); const o = g.offsetParent.getBoundingClientRect(); Object.assign(g.style, { left: r.left - o.left + 'px', top: r.top - o.top + 'px', width: r.width + 'px' });
+      g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {}).then(() => g.remove()); });
+  });
+}
 // Switching what a box shows (a big view's card, a question type), with the study site's feel (.view-in, .view-rise): the old content fades
 // out quickly, then the box's height eases to the new content, which fades in over .3 s while its title rises 8 px. A switch asked for while
 // the old content is still fading out only changes what comes next. With reduced motion: at once
@@ -12672,7 +12759,7 @@ function initModule(main) {
   };
 }
 
-LA.UI = { card, group, plural, pageHead, SKY, lbl, setLabel, ico, fromIcon, toast, reduced, btnPrimary, btnGlass, svg, IC, fold, typeset, typesetSteps: (el) => typesetPage(el, window.innerHeight), flush: typesetAll, esc, store, save, render, cardGrid, cardBtn, typeView, selectType, fitCards,
+LA.UI = { card, group, plural, pageHead, SKY, lbl, setLabel, ico, fromIcon, toast, reduced, btnPrimary, btnGlass, svg, IC, fold, pick, renew, swapIn, typeset, typesetSteps: (el) => typesetPage(el, window.innerHeight), flush: typesetAll, esc, store, save, render, cardGrid, cardBtn, typeView, selectType, fitCards,
   big: { open: bigOpen, close: bigClose, show: bigSwitch, state: () => ({ sec: big.sec ? big.sec.id : null, i: big.i }) }, track };
 
 /* ---------- Practice problems ---------- */
@@ -13300,8 +13387,8 @@ const small = U.btnGlass + ' !px-3 !py-1 text-[13px]';
 function questionHTML(x, i, inPaper) {
   const lock = inPaper && st.running ? ' data-locked="1"' : '';
   const marks = inPaper ? '<div class="flex flex-wrap items-center gap-1.5 mt-3 no-print" role="group" aria-label="Mark question ' + (i + 1) + '"><span class="text-sm text-zinc-600 dark:text-zinc-400 mr-1">Mark it yourself:</span>' +
-    [[1, 'Full marks'], [0.5, 'Half'], [0, 'Missed']].map(([v, t]) => '<button type="button" data-ex="mark" data-q="' + i + '" data-v="' + v + '" aria-pressed="' + (st.marks[i] === v) + '" class="' + small + (st.marks[i] === v ? ' ring-2 ring-accent' : '') + '">' + t + '</button>').join('') + '</div>' : '';
-  return '<section class="glass p-3.5 sm:p-5 mt-3 min-w-0 fade-in" id="' + (inPaper ? 'exq-' : 'exb-') + i + '">' +
+    [[1, 'Full marks'], [0.5, 'Half'], [0, 'Missed']].map(([v, t]) => '<button type="button" data-ex="mark" data-q="' + i + '" data-v="' + v + '" aria-pressed="' + (st.marks[i] === v) + '" class="mark-btn ' + small + '">' + t + '</button>').join('') + '</div>' : '';
+  return '<section class="glass p-3.5 sm:p-5 mt-3 min-w-0 arrive"' + (inPaper ? ' style="--i:' + Math.min(i + 1, 5) + '"' : '') + ' id="' + (inPaper ? 'exq-' : 'exb-') + i + '">' +
     '<div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="m-0 text-lg font-semibold tracking-[-0.02em]">' + (inPaper ? (x.label ? x.label + ' ' : 'Q' + (i + 1) + '. ') : '') + x.title + '</h2>' +
       (inPaper ? '<span class="shrink-0 inline-flex rounded-full bg-accent-soft text-accent-ink px-2.5 py-0.5 text-xs font-semibold">' + x.pts + ' pt</span>' : '') + '</div>' +
     (x.starter ? '<p class="m-0 mt-2 inline-block rounded-lg warn px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-200">Starter topic: may or may not be on the final.</p>' : '') +
@@ -13313,7 +13400,7 @@ function questionHTML(x, i, inPaper) {
 function scoreText() {
   const qs = st.paper.questions, marked = qs.filter((_, i) => st.marks[i] != null);
   const got = qs.reduce((s, x, i) => s + (st.marks[i] != null ? x.pts * st.marks[i] : 0), 0);
-  return 'Self-marked: <strong>' + (Math.round(got * 10) / 10) + ' / ' + (st.paper.total || 100) + '</strong> · ' + marked.length + ' of ' + U.plural(qs.length, 'question') + ' marked';
+  return 'Self-marked: <strong class="inline-block">' + (Math.round(got * 10) / 10) + ' / ' + (st.paper.total || 100) + '</strong> · ' + marked.length + ' of ' + U.plural(qs.length, 'question') + ' marked';
 }
 function barStatus() {
   if (st.running) return '<span id="ex-clock" class="font-mono text-lg font-semibold tabular-nums">' + fmt(st.endAt - Date.now()) + '</span><span class="text-xs text-zinc-600 dark:text-zinc-400">answers open when you finish</span><button type="button" data-ex="finish" class="' + U.btnPrimary + ' !px-3 !py-1 ml-auto">Finish</button>';
@@ -13322,22 +13409,24 @@ function barStatus() {
 function paperHTML() {
   if (!st.paper) return '<p class="mt-4 text-sm text-zinc-600 dark:text-zinc-400">Choose a mode and press <strong>New paper</strong>.</p>';
   const p = st.paper;
-  return '<div id="ex-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-4 r-card border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + (p.mode === 'past' ? esc(p.title) : NAME[p.mode] + ' paper') + '</span><span class="text-sm text-zinc-600 dark:text-zinc-400">' + U.plural(p.questions.length, 'question') + ' · ' + (p.total || 100) + ' pt</span>' + barStatus() + '<span id="ex-msg" class="w-full text-xs text-rose-700 dark:text-rose-400" aria-live="polite"></span></div>' +
+  return '<div id="ex-bar" class="arrive sticky top-[4.25rem] lg:top-3 z-20 mt-4 r-card border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + (p.mode === 'past' ? esc(p.title) : NAME[p.mode] + ' paper') + '</span><span class="text-sm text-zinc-600 dark:text-zinc-400">' + U.plural(p.questions.length, 'question') + ' · ' + (p.total || 100) + ' pt</span>' + barStatus() + '<span id="ex-msg" class="w-full text-xs text-rose-700 dark:text-rose-400" aria-live="polite"></span></div>' +
     (p.focus ? '<p class="mt-3 mb-0 text-sm text-zinc-600 dark:text-zinc-400">' + esc(p.focus) + '</p>' : '') +
     p.questions.map((x, i) => questionHTML(x, i, true)).join('') +
     '<div id="ex-score" class="glass p-3.5 sm:p-5 mt-3 text-[15px]">' + scoreText() + '</div>';
 }
-function setupHTML() {
-  const pool = EX.pool(st.mode), sel = 'inset rounded-full pl-3 pr-7 py-1.5 text-sm font-medium';
+function setupHTML() { // the two papers, and what the chosen one takes (drawn again on a switch)
   const modeBtn = (k, t, sub) => '<button type="button" data-ex="mode" data-m="' + k + '" aria-pressed="' + (st.mode === k) + '" class="opt glass"><span class="block font-semibold">' + t + '</span><span class="block text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">' + sub + '</span></button>';
+  return '<div class="opts grid sm:grid-cols-2 gap-2.5">' + modeBtn('xmas', 'Christmas exam', 'Four problems, laid out like the last two Christmas exams (25 Dec, 60 min)') + modeBtn('final', 'Final', 'Everything: also LDU, the Application starters and MATLAB') + '</div><div id="ex-opts">' + optsHTML() + '</div>';
+}
+function optsHTML() {
+  const pool = EX.pool(st.mode), sel = 'inset rounded-full pl-3 pr-7 py-1.5 text-sm font-medium';
   const cnt = [4, 6, 99].map((v) => '<option value="' + v + '"' + (st.count === v ? ' selected' : '') + '>' + (v === 99 ? 'All ' + pool.length : v) + '</option>').join(''), xmas = st.mode === 'xmas';
   const tim = [[0, 'Off'], [60, '60 minutes'], [90, '90 minutes']].map(([v, t]) => '<option value="' + v + '"' + (st.timer === v ? ' selected' : '') + '>' + t + '</option>').join('');
-  return '<div class="grid sm:grid-cols-2 gap-2.5">' + modeBtn('xmas', 'Christmas exam', 'Four problems, laid out like the last two Christmas exams (25 Dec, 60 min)') + modeBtn('final', 'Final', 'Everything: also LDU, the Application starters and MATLAB') + '</div>' +
-    '<div class="flex flex-wrap items-end gap-3 mt-3">' + (xmas ? '' : '<label class="text-sm"><span class="block mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Questions</span><select data-ex="count" class="' + sel + '">' + cnt + '</select></label>') +
+  return '<div><div class="flex flex-wrap items-end gap-3 mt-3">' + (xmas ? '' : '<label class="text-sm"><span class="block mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Questions</span><select data-ex="count" class="' + sel + '">' + cnt + '</select></label>') +
     '<label class="text-sm"><span class="block mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Timer</span><select data-ex="timer" class="' + sel + '">' + tim + '</select></label>' +
     '<button type="button" data-ex="new" class="' + U.btnPrimary + '">' + U.svg('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>', 'w-4 h-4') + 'New paper</button></div>' +
     '<p class="mt-3 mb-0 text-xs text-zinc-600 dark:text-zinc-400">' + (xmas ? 'The paper: ' + EX.layout.xmas.map(([id, label]) => label + ' ' + pool.find((t) => t.id === id).title).join(' · ') + ', with new numbers every time'
-      : NAME[st.mode] + ' questions: ' + pool.map((t) => t.title.replace(/ \(starter topic\)/, '')).join(' · ')) + '. With a timer, the answers stay closed until you press Finish or the time runs out; afterwards, mark each question yourself.</p>';
+      : NAME[st.mode] + ' questions: ' + pool.map((t) => t.title.replace(/ \(starter topic\)/, '')).join(' · ')) + '. With a timer, the answers stay closed until you press Finish or the time runs out; afterwards, mark each question yourself.</p></div>';
 }
 function bankHTML() {
   return '<p class="sec-intro">One question of a chosen type, with its answer open at once:</p><div class="flex flex-wrap gap-1.5">' +
@@ -13355,7 +13444,7 @@ const EXUI = LA.EXAMUI = {
     let tick = 0;
     const paperEl = () => root.querySelector('#ex-paper');
     const drawPaper = () => { paperEl().innerHTML = paperHTML(); U.typesetSteps(paperEl()); }; // a whole paper: its first screen at once, the rest in steps
-    const drawSetup = () => { const b = root.querySelector('#ex-setup-body'); b.innerHTML = setupHTML(); U.typeset(b); };
+    const drawOpts = () => { const b = root.querySelector('#ex-opts'); U.swapIn(b, b.firstElementChild, () => b.firstElementChild, () => { b.innerHTML = optsHTML(); U.typeset(b); }); };
     const finish = (timeUp) => {
       st.running = false; st.finished = true; st.timeUp = !!timeUp; clearInterval(tick); tick = 0;
       root.querySelectorAll('details[data-locked]').forEach((d) => d.removeAttribute('data-locked'));
@@ -13379,25 +13468,27 @@ const EXUI = LA.EXAMUI = {
       }
       const b = e.target.closest('[data-ex]'); if (!b || b.tagName === 'SELECT') return;
       const a = b.dataset.ex;
-      if (a === 'mode') { st.mode = b.dataset.m; drawSetup(); }
+      if (a === 'mode') { if (U.pick(b)) { st.mode = b.dataset.m; drawOpts(); } }
       else if (a === 'new' || a === 'past') {
-        const paper = a === 'past' ? pastPaper(b.dataset.id) : EX.paper(st.mode, st.count, (Math.random() * 4294967296) >>> 0);
-        if (!paper) return;
-        const mins = a === 'past' ? (LA.QUIZ.papers.find((x) => x.id === b.dataset.id) || {}).minutes || 0 : st.timer; // a past paper keeps its own time
-        st.paper = paper; st.marks = {}; st.timeUp = false; st.paperTimer = mins;
-        st.running = mins > 0; st.finished = !st.running; st.endAt = Date.now() + mins * 60000;
-        drawPaper(); if (st.running) runClock(); else clearInterval(tick);
-        root.querySelector('#ex-paper').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+        const mode = st.mode, count = st.count, mins = a === 'past' ? (LA.QUIZ.papers.find((x) => x.id === b.dataset.id) || {}).minutes || 0 : st.timer; // a past paper keeps its own time
+        U.renew(paperEl(), () => { // the paper before fades away, then this one is made and arrives from the top
+          if (!root.contains(paperEl())) return; // the page was left meanwhile
+          const paper = a === 'past' ? pastPaper(b.dataset.id) : EX.paper(mode, count, (Math.random() * 4294967296) >>> 0);
+          if (!paper) return;
+          st.paper = paper; st.marks = {}; st.timeUp = false; st.paperTimer = mins;
+          st.running = mins > 0; st.finished = !st.running; st.endAt = Date.now() + mins * 60000;
+          drawPaper(); if (st.running) runClock(); else clearInterval(tick);
+          paperEl().scrollIntoView({ behavior: U.reduced() ? 'auto' : 'smooth', block: 'start' });
+        }, b);
       } else if (a === 'finish') finish(false);
       else if (a === 'mark') {
         const i = +b.dataset.q, v = +b.dataset.v; st.marks[i] = st.marks[i] === v ? undefined : v; if (st.marks[i] === undefined) delete st.marks[i];
-        b.parentElement.querySelectorAll('[data-ex="mark"]').forEach((x) => { const on = st.marks[i] === +x.dataset.v; x.setAttribute('aria-pressed', String(on)); x.classList.toggle('ring-2', on); x.classList.toggle('ring-accent', on); });
-        const sc = root.querySelector('#ex-score'); if (sc) sc.innerHTML = scoreText();
+        b.parentElement.querySelectorAll('[data-ex="mark"]').forEach((x) => { const on = st.marks[i] === +x.dataset.v; x.setAttribute('aria-pressed', String(on)); });
+        const sc = root.querySelector('#ex-score'); if (sc) { sc.innerHTML = scoreText(); const n = sc.querySelector('strong'); if (n && n.animate && !U.reduced()) n.animate([{ transform: 'none' }, { transform: 'scale(1.16)', offset: 0.35 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' }); }
       } else if (a === 'bank') {
         const t = EX.types.find((x) => x.id === b.dataset.t), q = EX.question(t, LA.rng((Math.random() * 4294967296) >>> 0));
-        const box = root.querySelector('#ex-bank');
-        box.innerHTML = q ? questionHTML({ title: t.title, starter: t.starter, q }, 0, false) : '<p class="text-sm">Could not make a question just now; try again.</p>';
-        U.typeset(box);
+        const box = root.querySelector('#ex-bank'), put = () => { box.innerHTML = q ? questionHTML({ title: t.title, starter: t.starter, q }, 0, false) : '<p class="text-sm">Could not make a question just now; try again.</p>'; U.typeset(box); };
+        if (box.firstElementChild) U.swapIn(box, box.firstElementChild, () => box.firstElementChild, () => { put(); box.firstElementChild.classList.remove('arrive'); }); else put();
       }
     };
     const onChange = (e) => {
