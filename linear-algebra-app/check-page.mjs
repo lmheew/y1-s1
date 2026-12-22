@@ -1358,14 +1358,14 @@ try {
       await page.evaluate(() => { const el = document.getElementById('types'), nb = document.querySelector('.secnav').getBoundingClientRect().bottom; scrollTo(0, el.getBoundingClientRect().top + scrollY - nb - 8); }); await page.waitForTimeout(150);
       let t = await page.evaluate(TV, 'm5-tview');
       if (t.cur !== 0 || t.shown !== 1 || t.sel !== 0 || t.stops !== 1 || t.prev || !t.next || !t.list || !t.aria || !t.inView || t.wide) bad(tag + ': the question types at first ' + JSON.stringify(t));
-      if (t.pos !== 'static,static' || !t.ends) bad(tag + ': < and > should sit at the two ends of the tab row, not sticky ' + JSON.stringify(t));
+      if (/sticky|fixed|absolute/.test(t.pos) || !t.ends) bad(tag + ': < and > should sit at the two ends of the tab row, not sticky ' + JSON.stringify(t));
       if (phone && t.targets < 44) bad(tag + ': the question types\' tabs and buttons are under 44 px (' + t.targets + ')');
       // scrolling: the arrows keep their place by the tab row and move with the page
       const rel0 = t.rel, top0 = t.top;
       for (const dy of [120, 300]) {
         await page.evaluate((d) => scrollBy(0, d), dy); await page.waitForTimeout(120);
         const u = await page.evaluate(TV, 'm5-tview');
-        if (u.rel !== rel0 || u.pos !== 'static,static') bad(tag + ': scrolled ' + dy + ' px, the arrows moved against the tab row: ' + u.rel + ' (was ' + rel0 + ')');
+        if (u.rel !== rel0 || /sticky|fixed|absolute/.test(u.pos)) bad(tag + ': scrolled ' + dy + ' px, the arrows moved against the tab row: ' + u.rel + ' (was ' + rel0 + ')');
         if (Math.abs(u.top - (top0 - dy)) > 1) bad(tag + ': scrolled ' + dy + ' px, an arrow moved ' + (top0 - u.top) + ' px: it should move with the page');
         await page.evaluate((d) => scrollBy(0, -d), dy); await page.waitForTimeout(120);
       }
@@ -1889,6 +1889,77 @@ try {
       // two quick presses: the second change goes on from the first, and nothing is left of either
       const quick = await page.evaluate(() => new Promise((res) => { const b = document.querySelector('[data-qz="pastfold"]'); b.click(); setTimeout(() => { b.click(); const t0 = performance.now(), end = () => { if (b.querySelector('.lbl').dataset.old && performance.now() - t0 < 1500) setTimeout(end, 30); else res({ text: b.querySelector('.lbl').textContent, old: b.querySelector('.lbl').dataset.old || '', n: b.querySelectorAll('.lbl > *').length }); }; setTimeout(end, 230); }, 60); }));
       if (quick.text !== 'Show more' || quick.old || quick.n !== 1) bad(tag + ': two quick presses ' + JSON.stringify(quick));
+      for (const e of page.errors.splice(0)) bad(tag + ': ' + e);
+      await ctx.close();
+    }
+  }
+
+  console.log('Copy buttons and the toast: Copy on every MATLAB cell and Copy link in a big view\'s bar (what they copy, the tick, the card that stays shut), the toast (in 250 ms, out 150 ms, gone after about 2 s, no focus, no taps), "Saved" at Finish only when the score is kept, the old way of copying, and the search list growing out of its box');
+  {
+    const clip = (page) => page.evaluate(() => navigator.clipboard.readText());
+    // Watch the toast from now on: what it said, its animations, and when it came and went
+    const WATCH = () => { const t0 = performance.now(), log = window.__toast = { said: [], ms: [], from: 0, to: 0, most: 0 }, box = document.getElementById('toast'); let last = ''; clearInterval(window.__tw);
+      window.__tw = setInterval(() => { const b = box.firstElementChild, t = b ? b.textContent : '', now = performance.now() - t0; log.most = Math.max(log.most, box.children.length); if (b) { b.getAnimations().forEach((a) => { const d = a.effect.getTiming().duration; if (!log.ms.includes(d)) log.ms.push(d); }); log.to = now; if (!log.from) log.from = now; } if (t && t !== last) log.said.push(t); last = t; }, 8); };
+    const gone = async (page) => { await page.waitForFunction(() => window.__toast.from && !document.getElementById('toast').firstElementChild, null, { timeout: 6000 }).catch(() => {}); return page.evaluate(() => { clearInterval(window.__tw); const l = window.__toast; return { said: l.said, ms: l.ms, most: l.most, life: Math.round(l.to - l.from) }; }); };
+    for (const [w, h, dark, reduce] of [[390, 844, true, false], [1280, 800, false, false], [360, 760, false, true]]) {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce, mobile: w < 800 }), tag = w + (dark ? ' dark' : '') + (reduce ? ', reduced motion' : '');
+      await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE.slice(0, -1) });
+      await page.goto(BASE + '#/m9'); await settle(page);
+      const cells = await page.evaluate(() => { document.querySelectorAll('#main details').forEach((d) => { d.open = true; }); LA.UI.flush();
+        return [...document.querySelectorAll('#main .mcode')].map((p) => { const c = p.parentElement, b = c.querySelectorAll('.mcopy'), r = b[0] && b[0].getBoundingClientRect(), k = c.getBoundingClientRect(), hit = b[0] ? parseFloat(getComputedStyle(b[0], '::before').width) : 0; return { ok: c.className === 'mcell' && b.length === 1 && b[0].type === 'button' && !!b[0].getAttribute('aria-label'), shown: !!r.width, in: !r.width || (r.right <= k.right && r.top >= k.top && r.bottom <= k.bottom + 1), hit: !r.width || hit >= 44 }; }); });
+      if (cells.length < 15 || cells.some((c) => !c.ok || !c.in || !c.hit)) bad(tag + ': every code cell should have its Copy button, inside the cell, with a 44 px target ' + JSON.stringify([cells.length, cells.find((c) => !c.ok || !c.in || !c.hit)]));
+      // a cell in a card of a grid: its code is copied, the card stays shut, the icon turns into a tick and back
+      const code = await page.$eval('#rules .mcode', (e) => e.textContent); await page.evaluate(WATCH);
+      await page.evaluate(() => { const t0 = performance.now(), read = () => { const b = document.querySelector('#rules .mcopy'), an = [...b.querySelectorAll('svg')].flatMap((e) => e.getAnimations()).map((a) => a.effect.getTiming().duration + (a.effect.getKeyframes().some((k) => /blur/.test(k.filter || '')) ? ' blur' : '')); return { an: an.join(), on: b.classList.contains('is-copied'), tick: /12\.5l4\.2/.test(b.querySelector('svg').innerHTML), open: LA.UI.big.state().sec, focus: document.activeElement === b, toast: document.getElementById('toast').textContent, live: document.getElementById('toast').getAttribute('role') }; };
+        window.__first = new Promise((res) => { const tick = () => (document.querySelector('#rules .mcopy.is-copied') || performance.now() - t0 > 3000 ? res(read()) : requestAnimationFrame(tick)); tick(); }); }); // the first frame after the copy is made
+      await page.click('#rules .mcopy'); const during = await page.evaluate(() => window.__first);
+      if ((await clip(page)) !== code || code.length < 20) bad(tag + ': Copy should copy the cell\'s code');
+      if (!during.on || !during.tick || during.open || !during.focus || during.toast !== 'Copied' || during.live !== 'status' || during.an !== (reduce ? '' : '150 blur,150 blur')) bad(tag + ': after Copy ' + JSON.stringify(during));
+      await page.waitForFunction(() => { const b = document.querySelector('.toast-b'); return !b || !b.getAnimations().length; }); // once it is in
+      const under = await page.evaluate(() => { const r = document.querySelector('.toast-b').getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { hit: !!e && !!e.closest('#toast'), w: Math.round(r.width), mid: Math.round((r.left + r.right) / 2), low: Math.round(innerHeight - r.bottom), wide: document.documentElement.scrollWidth - innerWidth }; });
+      if (under.hit || under.w > 200 || under.low < 12 || under.low > 60 || under.wide > 0) bad(tag + ': the toast should be small, near the bottom, and take no taps ' + JSON.stringify(under));
+      const t = await gone(page);
+      if (t.said.join() !== 'Copied' || t.most !== 1 || t.ms.slice().sort((a, b) => b - a).join() !== (reduce ? '' : '250,150') || t.life < 1500 || t.life > 2900) bad(tag + ': the toast ' + JSON.stringify(t));
+      const back = await page.evaluate(() => { const b = document.querySelector('#rules .mcopy'); return { on: b.classList.contains('is-copied'), copy: /<rect/.test(b.querySelector('svg').innerHTML), n: b.querySelectorAll('svg').length }; });
+      if (back.on || !back.copy || back.n !== 1) bad(tag + ': the Copy icon should come back ' + JSON.stringify(back));
+      // two copies in a row: one toast, there for its time from the second
+      await page.evaluate(WATCH); await page.click('#rules .mcopy'); await page.waitForTimeout(900); await page.evaluate(() => document.querySelectorAll('#rules .mcopy')[1].click()); const two = await gone(page);
+      if (two.most !== 1 || two.life < 2400 || two.life > 4000) bad(tag + ': a second copy should keep one toast, for its time again ' + JSON.stringify(two));
+      // Copy link in a big view's bar: the card it shows; the link opens that card
+      await page.goto(BASE + '#/m5'); await settle(page); await page.click('#m5-rule-4 .ccard-btn'); await page.waitForTimeout(500);
+      const bar = await page.evaluate(() => { const b = document.querySelector('.sec.is-big .tab-bar'), r = [...b.querySelectorAll('button')].filter((e) => !e.closest('.tab-row') && e.getClientRects().length).map((e) => e.getBoundingClientRect()); return { small: Math.round(Math.min(...r.map((x) => Math.min(x.width, x.height)))), out: Math.round(Math.max(...r.map((x) => x.right)) - innerWidth), row: Math.round(b.querySelector('.tab-row').getBoundingClientRect().width), n: b.querySelectorAll('[data-copy="link"]').length }; });
+      if (bar.n !== 1 || bar.small < 44 || bar.out > 0 || bar.row < 100) bad(tag + ': the big view\'s bar with Copy link ' + JSON.stringify(bar));
+      await page.click('.sec.is-big [data-copy="link"]'); await page.waitForTimeout(60); const link = await clip(page);
+      if (link !== BASE + '#/m5/m5-rule-4' || (await page.evaluate(() => LA.UI.big.state().sec)) !== 'rules') bad(tag + ': Copy link should copy the card\'s link and leave it open: ' + link);
+      await page.click('.sec.is-big .bv-next'); await page.waitForTimeout(500); await page.click('.sec.is-big [data-copy="link"]'); await page.waitForTimeout(60);
+      if ((await clip(page)) !== BASE + '#/m5/m5-rule-5') bad(tag + ': Copy link after > should copy the next card\'s link: ' + (await clip(page)));
+      await page.goto('about:blank'); await page.goto(link); await settle(page); await stillScroll(page); const l = await page.evaluate(LANDED, 'm5-rule-4'); if (!l.ok) bad(tag + ': the copied link should open its card ' + JSON.stringify(l));
+      await page.emulateMedia({ media: 'print' }); await page.goto(BASE + '#/m9'); await settle(page); if (await page.evaluate(() => [...document.querySelectorAll('.mcopy, #toast')].some((e) => getComputedStyle(e).display !== 'none'))) bad(tag + ': neither the Copy buttons nor the toast should print'); await page.emulateMedia({ media: 'screen' });
+      // "Saved" when a test's score is kept, at Finish: not before, and not in Practice
+      const start = async (mode) => { await page.goto(BASE + '#/quizzes'); await settle(page); await page.click('[data-qz="tpl"][data-v="like:12"]'); await page.click('[data-qz="mode"][data-v="' + mode + '"]'); await page.evaluate(WATCH); await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await settle(page); };
+      await start('practice'); await page.waitForTimeout(200); if ((await page.evaluate(() => window.__toast.said.length))) bad(tag + ': Practice saves no score and says nothing');
+      await start('test'); await page.click('#qz-bar [data-qz="finish"]'); await page.waitForTimeout(120); if (await page.evaluate(() => window.__toast.said.length)) bad(tag + ': nothing is saved while Finish warns about empty boxes');
+      await page.click('#qz-bar [data-qz="finish"]'); const sv = await gone(page), hist = await page.evaluate(() => (JSON.parse(localStorage.getItem('cla1-la-app')).quiz || {}).hist.length);
+      if (sv.said.join() !== 'Saved' || hist !== 1) bad(tag + ': Finish should save the score and say so ' + JSON.stringify([sv, hist]));
+      for (const e of page.errors.splice(0)) bad(tag + ' copy: ' + e);
+      await ctx.close();
+    }
+    { // storage blocked: no "Saved". No clipboard: the old way copies; nothing works: it says so, without a tick
+      const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }, { initScript: () => { Storage.prototype.setItem = () => { throw new Error('blocked'); }; Object.defineProperty(navigator, 'clipboard', { value: undefined }); const run = document.execCommand.bind(document); document.execCommand = (c) => { if (window.__deny) return false; window.__old = c === 'copy' && document.activeElement.tagName === 'TEXTAREA' ? document.activeElement.value : ''; return run(c); }; } });
+      await page.goto(BASE + '#/m9'); await settle(page); await page.evaluate(WATCH); await page.click('#rules .mcopy'); await page.waitForTimeout(80);
+      const o = await page.evaluate(() => ({ same: window.__old === document.querySelector('#rules .mcode').textContent, said: window.__toast.said.join(), left: document.querySelectorAll('textarea').length, focus: document.activeElement === document.querySelector('#rules .mcopy') })); if (!o.same || o.said !== 'Copied' || o.left || !o.focus) bad('without the clipboard, the old way should copy ' + JSON.stringify(o));
+      await page.evaluate(() => { window.__deny = true; }); await page.waitForTimeout(2300); await page.evaluate(WATCH); await page.click('#rules .mcopy'); await page.waitForTimeout(80);
+      const n = await page.evaluate(() => ({ said: window.__toast.said.join(), on: document.querySelector('#rules .mcopy').classList.contains('is-copied') })); if (n.said !== 'Could not copy' || n.on) bad('a copy that fails should say so ' + JSON.stringify(n));
+      await page.goto(BASE + '#/quizzes'); await settle(page); await page.click('[data-qz="mode"][data-v="test"]'); await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await page.waitForTimeout(2300); await page.evaluate(WATCH); await page.click('#qz-bar [data-qz="finish"]'); await page.click('#qz-bar [data-qz="finish"]'); await page.waitForTimeout(300);
+      const q = await page.evaluate(() => ({ said: window.__toast.said.join(), done: LA.QUIZUI.state().finished })); if (q.said || !q.done) bad('with storage blocked, Finish should mark without saying Saved ' + JSON.stringify(q));
+      await ctx.close();
+    }
+    for (const [w, reduce] of [[1280, false], [390, false], [1280, true]]) { // the search list: it grows out of the box when it shows, not while typing goes on
+      const { ctx, page } = await newPage(browser, { width: w, height: 800 }, { dark: true, reduce, mobile: w < 800 }), tag = 'search list at ' + w + (reduce ? ', reduced motion' : '');
+      await page.goto(BASE + '#/'); await settle(page); await page.click('#ov-q');
+      const type = async (k) => { await page.keyboard.press(k); return page.evaluate(() => { const l = document.getElementById('ov-results'); return { shown: !l.hidden, an: l.getAnimations().map((a) => a.effect.getTiming().duration + ' ' + (a.effect.getKeyframes().some((k) => /inset/.test(k.clipPath || '')) ? 'clip' : '')).join() }; }); };
+      const a = await type('l'), done = async () => { await page.waitForFunction(() => !document.getElementById('ov-results').getAnimations().length); }; await done(); const b = await type('d'); await done(); await page.keyboard.press('Escape'); const c = await type('c');
+      if (!a.shown || !b.shown || !c.shown || a.an !== (reduce ? '' : '260 clip') || b.an || c.an !== a.an) bad(tag + ': ' + JSON.stringify([a, b, c]));
       for (const e of page.errors.splice(0)) bad(tag + ': ' + e);
       await ctx.close();
     }
