@@ -1518,10 +1518,6 @@ try {
             if (r.rowScroll && r.row !== 6) bad(tag + ' ' + vp.width + ': the question types\' tab row shows a ' + r.row + ' px bar, not 6');
             if (r.navScroll && r.nav !== 0) bad(tag + ' ' + vp.width + ': the section nav shows a scrollbar');
             if (vp.width < 640 && !r.rowScroll) bad(tag + ': the tab row does not scroll at 390 px, so its bar is not tested');
-            if (vp.height >= 600) { // whatever scrolls sideways in a page (long code, a wide formula) has the thin bar too, not the system's 15 px one with arrows
-              await page.goto(BASE + '#/m9'); await settle(page); const c = await page.evaluate(() => { document.querySelectorAll('#main details').forEach((d) => { d.open = true; }); LA.UI.flush(); return [...document.querySelectorAll('#main *')].filter((e) => e.getClientRects().length && /auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1).map((e) => [String(e.className).split(' ')[0], Math.round(e.offsetHeight - e.clientHeight - parseFloat(getComputedStyle(e).borderTopWidth) - parseFloat(getComputedStyle(e).borderBottomWidth))]); });
-              if (c.filter((x) => x[0] === 'mcode').length < 3) bad(tag + ' ' + vp.width + ': too few long code cells to test ' + JSON.stringify(c)); if (c.some((x) => x[1] > 6)) bad(tag + ' ' + vp.width + ': a thick scrollbar in the MATLAB corner ' + JSON.stringify(c.filter((x) => x[1] > 6).slice(0, 5)));
-            }
             // its colours: the track is the page's own colour; the thumb the app's grey (rgba over the page), no arrows at the ends
             if (vp.width >= 1024 && vp.height >= 600) {
               const png = await page.screenshot({ clip: { x: vp.width - 10, y: 0, width: 10, height: vp.height } });
@@ -1534,6 +1530,10 @@ try {
               if (!near(px.top, bg) || !near(px.bottom, bg)) bad(tag + ': the scrollbar\'s ends should show the page (no arrows): ' + px.top + ' / ' + px.bottom + ', the page ' + bg);
               if (!keys.some((k) => near(k, thumb, 6))) bad(tag + ': no thumb in the app\'s grey (' + thumb + '): ' + JSON.stringify(px.seen));
               if (keys.some((k) => !near(k, bg, 6) && !near(k, thumb, 8) && px.seen[k] > 3)) bad(tag + ': colours in the scrollbar that are neither the page nor the thumb: ' + JSON.stringify(px.seen));
+            }
+            if (vp.height >= 600) { // whatever scrolls sideways in a page (long code, a wide formula) has the thin bar too, not the system's 15 px one with arrows
+              await page.goto(BASE + '#/m9'); await settle(page); const c = await page.evaluate(() => { document.querySelectorAll('#main details').forEach((d) => { d.open = true; }); LA.UI.flush(); return [...document.querySelectorAll('#main *')].filter((e) => e.getClientRects().length && /auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1).map((e) => [String(e.className).split(' ')[0], Math.round(e.offsetHeight - e.clientHeight - parseFloat(getComputedStyle(e).borderTopWidth) - parseFloat(getComputedStyle(e).borderBottomWidth))]); });
+              if (c.filter((x) => x[0] === 'mcode').length < 3) bad(tag + ' ' + vp.width + ': too few long code cells to test ' + JSON.stringify(c)); if (c.some((x) => x[1] > 6)) bad(tag + ' ' + vp.width + ': a thick scrollbar in the MATLAB corner ' + JSON.stringify(c.filter((x) => x[1] > 6).slice(0, 5)));
             }
             await ctx.close();
           }
@@ -1986,7 +1986,7 @@ try {
         const p = await page.evaluate(PROG); seen++;
         if (p.text !== want + ' of ' + of + ' answered' || p.now !== String(want)) bad(tag + ': the count says "' + p.text + '", ' + want + ' question(s) have every box filled');
         if (p.pop !== (want > last && !reduce ? '300' : '')) bad(tag + ': the number should pop only as it goes up (from ' + last + ' to ' + want + ': "' + p.pop + '")');
-        if (p.marks) bad(tag + ': something says right or wrong before Finish'); last = want; if (p.pop) await page.waitForTimeout(320); return want; };
+        if (p.marks) bad(tag + ': something says right or wrong before Finish'); last = want; if (p.pop) await page.waitForFunction(() => !document.querySelector('#qz-prog .qz-n').getAnimations().length); return want; };
       let n = 0;
       for (const { i, j, type, fixed, want } of plan) {
         const sel = (x) => '[data-q="' + i + '"][data-k="' + j + '"]' + x, bent = wrong && wrong(n++, type), put = async (f, v) => { await page.fill(sel('[data-f="' + f + '"]'), bent ? '97' : String(v)); await look(); };
@@ -2006,7 +2006,7 @@ try {
       const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce, mobile: w < 800 }), tag = tpl + ' at ' + w + (reduce ? ', reduced motion' : '');
       await start(page, tpl);
       const { plan } = await fillAll(page, tag, reduce, (n, type) => n === 1 && type !== 'choice');
-      await page.click('#qz-bar [data-qz="finish"]'); const m = await page.evaluate(MARKS), z = await page.evaluate(() => ({ done: LA.QUIZUI.state().finished, prog: !!document.getElementById('qz-prog'), track: !!document.querySelector('.qz-track') }));
+      const m = await page.evaluate((f) => { document.querySelector('#qz-bar [data-qz="finish"]').click(); return (0, eval)('(' + f + ')')(); }, String(MARKS)), z = await page.evaluate(() => ({ done: LA.QUIZUI.state().finished, prog: !!document.getElementById('qz-prog'), track: !!document.querySelector('.qz-track') }));
       if (!z.done || z.prog || z.track) bad(tag + ': Finish should mark the test, and its progress goes ' + JSON.stringify(z));
       const at = Math.max(0, m.findIndex((r) => r.low > 0)), // the first box on the screen starts
          want = m.map((r, n) => (reduce || r.kind === 'none' ? '' : (r.kind === 'tick' ? 'strokeDashoffset 260' : 'transform 340') + ' ' + Math.min(1400, Math.max(0, n - at) * 70)));
