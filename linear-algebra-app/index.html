@@ -905,6 +905,7 @@
   .totop:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   .totop svg { width: 20px; height: 20px; }
   html.dark .totop { border-color: rgba(255, 255, 255, .2); }
+  @media screen and (max-width: 1279px) { footer { padding-right: 4.5rem !important; } } /* at the end of the page the button stands beside the footer's words, not on them */
   @media (min-width: 860px) { .totop { right: max(24px, calc(env(safe-area-inset-right, 0px) + 10px)); bottom: max(24px, calc(env(safe-area-inset-bottom, 0px) + 10px)); } }
 
   @media (prefers-reduced-motion: reduce) {
@@ -14548,7 +14549,7 @@ function worldHTML(L) {
 }
 function topHTML() {
   const n = doneCount();
-  return '<div class="ov-top">' + LA.FINDUI.html() +
+  return '<div class="ov-top">' + LA.FINDUI.html(wideMQ.matches ? undefined : 'Search, e.g. LDU or 行列式') +
     '<span class="ov-pill" id="ov-progress" title="Modules marked complete on this device">' + U.svg(U.IC.check, 'w-3.5 h-3.5 text-accent') + '<span><b>' + n + '</b>/' + MODS.length + ' modules done</span></span>' +
   '</div>';
 }
