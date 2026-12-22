@@ -259,6 +259,7 @@
   .btn-2[aria-pressed="true"] { color: var(--fg-strong); border-color: var(--accent-line); }
   .btn-2.mark-btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); } /* the mark given to a question */
   .btn-1:active, .btn-2:active { transform: none; }
+  .is-busy { opacity: .6; } /* pressed, and what it asked for is on its way (answer()) */
   .btn-1:disabled, .btn-2:disabled { opacity: .55; cursor: not-allowed; transform: none; }
   .icon-chip { background: var(--ac-soft); border: 1px solid var(--ac-line); color: var(--ac); } /* a section's icon */
   .logo-chip { background: var(--btn1-bg); color: var(--btn1-fg); }
@@ -554,6 +555,8 @@
   .opts { position: relative; }
   .opt[aria-pressed="true"]:is(.is-arriving, .is-arriving:hover, .is-arriving.tilt-plate.is-on) { border-color: var(--card-line); box-shadow: var(--card-shadow); }
   .is-copy { position: absolute !important; z-index: -1; margin: 0 !important; pointer-events: none; } /* a copy of what a press pushed away, fading where it was (renew()) */
+  .swap, .kw-more { display: flow-root; } /* a place whose content changes: its margins are inside it, so its height is all of its room */
+  .btn-2.is-asking { color: var(--fg-strong); border-color: #F43F5E; box-shadow: 0 0 0 1px #F43F5E; } /* press again to clear the scores */
   .opt-edge { position: absolute; z-index: 1; pointer-events: none; border: 1px solid var(--accent); border-radius: 18px; box-shadow: 0 0 0 1px var(--accent); transform-origin: 0 0; }
   .opt[aria-pressed="true"]:hover { box-shadow: var(--card-shadow-hover), 0 0 0 1px var(--accent); }
   /* a typed answer in a quiz: a well, tinted green or red once it is marked */
@@ -768,7 +771,7 @@
   .tview > .tab-bar { margin-bottom: .5rem; }
   .types-list { min-width: 0; }
   .tview:not(.is-all) .types-list > .type-box:not(.is-cur) { display: none; }
-  .tview.is-all > .tab-bar { display: none; }
+  .tview.is-all > .tab-bar, .types-list > .type-box[hidden] { display: none; }
   html.is-print .types-list > .type-box { display: block !important; }
   .types-list > .type-box + .type-box { margin-top: .5rem; }
   .type-box { min-width: 0; }
@@ -11596,7 +11599,8 @@ function partsOf(root) {
     (function split(el) {
       const n = mathIn(el);
       if (!n) return;
-      if (n <= 48 || !el.children.length || Array.from(el.childNodes).some((c) => c.nodeType === 3 && c.nodeValue.includes('$'))) { const u = { el, top: tops.length }; units.push(u); g.units.push(el); g.n++; return; }
+      if ((n <= 48 && !el.querySelector('.katex')) || !el.children.length || // (a part that holds maths typeset before is split, so only what is new waits)
+         Array.from(el.childNodes).some((c) => c.nodeType === 3 && c.nodeValue.includes('$'))) { const u = { el, top: tops.length }; units.push(u); g.units.push(el); g.n++; return; }
       Array.from(el.children).forEach(split);
     })(top);
     if (g.n) tops.push(g);
@@ -11677,15 +11681,19 @@ function laterStep() {
   if (later.root) later.timer = setTimeout(laterStep, 0);
 }
 // The section holding el (or the last one inside it), and every section above it: typeset, shown and laid out now
-function typesetTo(el) {
+function typesetTo(el, still) { // still: what is on the screen shows at once, without a fade
   if (!later.root || !el) return;
   let j = -1;
   later.tops.forEach((g, k) => { if (g.el === el || g.el.contains(el) || el.contains(g.el) || (g.el.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) j = k; });
+  const fades = later.shown; if (still) later.shown = false;
   if (j >= 0) laterRun((u) => u.top <= j);
+  if (later.root) later.shown = fades;
 }
+const stillAll = () => Array.from(moves.values()).forEach((m) => m.end());
+function flush() { for (let k = 0; soon.size && k < 9; k++) Array.from(soon).forEach((f) => f()); stillAll(); typesetAll(); } // whatever is still on its way, at once (print, and checks)
 function typesetAll() { later.shown = false; if (later.root) laterRun(() => true); texAllNow(); } // at once, without a fade (print, and checks)
 // root: the page (#main, whose sections are its children, or a module page's) or a part of it whose children are its sections (an exam paper)
-function typesetPage(root, first) { // first: how far down (px) the sections typeset before it shows may start
+function typesetPage(root, first, wait = 320) { // first: how far down (px) the sections typeset before it shows may start; wait: when the rest begins (after the page's fade)
   laterReset();
   codeCells(root);
   if (typeof window.renderMathInElement !== 'function') { mainEl().dataset.ready = '1'; return; }
@@ -11708,7 +11716,7 @@ function typesetPage(root, first) { // first: how far down (px) the sections typ
       { rootMargin: '50% 0px 50% 0px' });
     rest.forEach((g) => later.io.observe(g.el));
   }
-  later.timer = setTimeout(laterStep, reduced() ? 0 : 320); // after the page's fade
+  later.timer = setTimeout(laterStep, reduced() ? 0 : wait);
 }
 
 /* ---------- Punctuation right after inline maths stays on its line ("$0$," never leaves the comma at the start of the next line) ---------- */
@@ -11812,6 +11820,8 @@ function fromIcon(box, old) { // box: an .ico that shows its new icon; old: the 
   old.animate([on, off], { duration: 150, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {}).then(() => old.remove());
 }
 function fromButton(now, was) {
+  const cls = now.className; was.classList.remove('is-busy');
+  if (was.className !== cls && !reduced()) { now.className = was.className; void now.offsetWidth; now.className = cls; } // from the old one's colours to its own
   const i = now.querySelector('.ico'), j = was.querySelector('.ico > svg'), l = now.querySelector('.lbl'), m = was.querySelector('.lbl > span');
   if (i && j) fromIcon(i, j.cloneNode(true));
   if (l && m && m.textContent !== l.textContent) fromLabel(l, m.textContent);
@@ -11931,8 +11941,8 @@ function renderSidebar() {
       '<a href="#/" class="flex items-center gap-3 rounded-xl"><span class="logo-chip grid place-items-center w-9 h-9 rounded-xl">' + svg(IC.logo, 'w-5 h-5') + '</span>' +
         '<span class="min-w-0"><span class="block font-semibold tracking-[-0.02em] leading-tight">CLA1 · Linear Algebra</span><span class="block text-xs text-zinc-600 dark:text-zinc-400">Exam-prep study app</span></span></a>' +
       '<div class="mt-4 rounded-2xl inset px-3 py-2.5">' +
-        '<div class="flex items-center justify-between text-xs"><span class="font-medium text-zinc-600 dark:text-zinc-400">Progress</span><span id="prog-text" class="font-semibold text-accent-ink">' + n + '/' + MODS.length + ' modules done</span></div>' +
-        '<div class="mt-2 h-2 rounded-full bg-zinc-500/15 overflow-hidden" role="progressbar" aria-label="Modules done" aria-valuemin="0" aria-valuemax="' + MODS.length + '" aria-valuenow="' + n + '"><div class="h-full rounded-full bg-accent transition-all" style="width:' + pct + '%"></div></div>' +
+        '<div class="flex items-center justify-between text-xs"><span class="font-medium text-zinc-600 dark:text-zinc-400">Progress</span><span id="prog-text" class="inline-block font-semibold text-accent-ink">' + n + '/' + MODS.length + ' modules done</span></div>' +
+        '<div class="mt-2 h-2 rounded-full bg-zinc-500/15 overflow-hidden" role="progressbar" aria-label="Modules done" aria-valuemin="0" aria-valuemax="' + MODS.length + '" aria-valuenow="' + n + '"><div id="prog-fill" class="h-full rounded-full bg-accent" style="transform:translateX(' + (pct - 100) + '%)"></div></div>' +
       '</div>' +
     '</div>' +
     '<nav class="flex-1 overflow-y-auto px-2.5 pb-4" aria-label="Modules, labs and practice">' +
@@ -11952,6 +11962,11 @@ function renderSidebar() {
     '</div>';
   $('#top-progress').textContent = n + '/' + MODS.length + ' done';
   markCurrent();
+}
+function progressFrom(n0) { // a module has just been marked, or unmarked: the sidebar's bar slides on from n0, and the counts pop
+  const f = $('#prog-fill'), at = (n) => 'translateX(' + (100 * n / MODS.length - 100) + '%)';
+  if (f && f.animate && !reduced()) f.animate([{ transform: at(n0) }, { transform: at(doneCount()) }], { duration: 400, easing: EASE });
+  pop($('#prog-text')); pop($('#top-progress'));
 }
 function markCurrent() { // a deep link (#/m5/m5-rule-3) marks its module; #/exam/xmas marks the exam page
   const key = LA.ROUTE.navKey(location.hash);
@@ -12065,7 +12080,7 @@ function practiceCard(mid) {
       '<button type="button" data-action="new-problem" data-mod="' + mid + '" class="' + btnPrimary + '">' + svg(IC.refresh, 'w-4 h-4') + 'New problem</button></div>';
   return card('practice', 'dice', 'Practice generator',
     '<p class="mt-0">Fresh numbers every time, chosen so the answer works out by hand. Try it on paper first, then open the answer and the steps.</p>' +
-    '<div id="prob-' + mid + '" class="mt-3" aria-live="polite"></div>', controls);
+    '<div id="prob-' + mid + '" class="mt-3 swap" aria-live="polite"></div>', controls);
 }
 
 /* ---------- Module pages with the 80/20 layer: a sticky section nav, Core 20%, Exam shortcuts, Fast checks, then the full material ---------- */
@@ -12164,51 +12179,89 @@ function stripTo(strip, el, smooth) {
 }
 // The focus goes to a tab without a scroll of the browser's own: that would stop the row's glide to it (stripTo), and the last tab stayed out of sight
 const focusTab = (root, sel) => root.querySelector(sel).focus({ preventScroll: true });
-// An answer, a solution, a how-box (every <details>) opens and closes in place. The box and the cards around it take their new height at once and are
-// uncovered from their old bottom edge down (clip-path, with their own round corners), while what follows on the page glides down beside that edge;
-// closing plays it the other way and shuts the box at the end. A press while it moves turns it round from where it is; another box ends the one still
-// moving. Transforms, opacity and clip-path only: no frame lays the page out. With reduced motion the browser opens and shuts it at once
-let unfolding = null; // the box on the move
-function foldBox(d, open, ms = 320) {
-  if (unfolding) { if (unfolding.d === d) { unfolding.turn(); return; } unfolding.end(); }
-  const skins = [d], after = [], y0 = window.scrollY, vh = window.innerHeight, sum = d.querySelector(':scope > summary');
-  for (let p = d.parentElement; p && p.id !== 'main'; p = p.parentElement) if (p.matches('.glass, .r-in, .bv-box')) skins.push(p);
-  for (let p = d; p && p.parentElement && p !== document.body; p = p.parentElement) for (let n = p.nextElementSibling; n; n = n.nextElementSibling) {
-    if (n.tagName !== 'SCRIPT' && n.tagName !== 'STYLE' && !/none|fixed|absolute/.test(getComputedStyle(n).display + getComputedStyle(n).position)) after.push(n); }
-  const look = () => ({ y: window.scrollY, h: skins.map((e) => e.getBoundingClientRect().height), r: after.map((e) => { const b = e.getBoundingClientRect(); return [b.top, b.bottom]; }) });
-  const was = look();
-  d.open = open; d._set = true; if (open) { texNow(d); refit(d); }
-  const now = look();
-  if (!open) { d.open = true; if (now.y !== y0) window.scrollTo({ top: y0, behavior: 'instant' }); } // the closed page is measured, then the box stays open until it is covered
-  const opt = { duration: ms, easing: EASE, fill: 'both' }, way = (a, b) => (open ? [a, b] : [b, a]), moved = [], anims = [];
-  skins.forEach((e, i) => { const cut = Math.abs(now.h[i] - was.h[i]); if (cut < 0.5) return;
-    const r = getComputedStyle(e).borderBottomLeftRadius || '0px', ins = (b) => 'inset(-40px -40px ' + b + 'px -40px round 0 0 ' + r + ' ' + r + ')'; anims.push(e.animate(way({ clipPath: ins(cut) }, { clipPath: ins(0) }), opt)); });
-  after.forEach((e, i) => { const by = (now.r[i][0] + now.y) - (was.r[i][0] + was.y); // how far it goes down the page
-    if (Math.abs(by) < 0.5 || (Math.min(was.r[i][0], now.r[i][0]) > vh) || (Math.max(was.r[i][1], now.r[i][1]) < 0)) return;
-    e.style.willChange = 'transform'; moved.push(e); anims.push(e.animate(way({ transform: 'translateY(' + (open ? -by : by) + 'px)' }, { transform: 'none' }), opt)); });
-  Array.from(d.children).forEach((e) => { if (e !== sum) anims.push(e.animate(open ? [{ opacity: 0 }, { opacity: 1, offset: 0.6 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0, offset: 0.6 }, { opacity: 0 }], opt)); });
-  const run = unfolding = { d, open,
-    turn() { run.open = !run.open; d.classList.toggle('is-shutting', !run.open); anims.forEach((a) => a.reverse()); },
-    end() { if (unfolding !== run) return; unfolding = null; if (d.open !== run.open) { d._set = true; d.open = run.open; } d.classList.remove('is-shutting'); anims.forEach((a) => { a.onfinish = null; a.cancel(); }); moved.forEach((e) => { e.style.willChange = ''; }); } };
-  d.classList.toggle('is-shutting', !open);
-  if (anims.length) anims[0].onfinish = run.end; else run.end();
-  if (!open && now.y !== y0) (function step() { // closed, the page ends sooner than where it is scrolled to: it scrolls up with the motion (and back, if that turns round), not all at once at its end
-    if (unfolding !== run) return;
-    window.scrollTo({ top: y0 + (now.y - y0) * (anims[0].effect.getComputedTiming().progress || 0), behavior: 'instant' }); track.jumped(window.scrollY); requestAnimationFrame(step);
-  })();
+/* ---------- A change of height anywhere on a page: an answer that opens, a choice that shows more, a new problem. The page is measured before and
+   after it. The box and the cards and wells around it are uncovered at their bottom edge (or covered) with clip-path and their own round corners, and what
+   comes after them on the page glides beside that edge. Transforms, opacity and clip-path only: no frame lays the page out. Changes in
+   different places run side by side (their glides add up); a new one of the same box first ends the one before. With reduced motion everything changes at once ---------- */
+const BOXES = '.glass, .r-in, .r-card, .kw, .bv-box';
+const moves = new Map(); // the changes on their way: box → { end() }, and for a box that opens or shuts also turn() and open
+const soon = new Set(); // changes that wait for what is there to fade away (swapIn, renew): flush() makes them at once
+function around(...els) { // what a change of their height moves: their own lower edges and those of the boxes they are in (skins), and everything after them on the page
+  const skins = new Set(els), after = new Set();
+  els.forEach((el) => {
+    for (let p = el.parentElement; p && p.id !== 'main'; p = p.parentElement) if (p.matches(BOXES)) skins.add(p);
+    for (let p = el; p && p.parentElement && p !== document.body; p = p.parentElement) for (let n = p.nextElementSibling; n; n = n.nextElementSibling) {
+      if (n.tagName !== 'SCRIPT' && n.tagName !== 'STYLE' && !/none|fixed|absolute/.test(getComputedStyle(n).display + getComputedStyle(n).position)) after.add(n); }
+    if (el.closest('.hd')) el.closest('.hd').querySelectorAll(':scope > .sky, :scope > .hz').forEach((e) => after.add(e)); // in a heading: the sky's band and horizon
+  });
+  const A = { skins: Array.from(skins), after: Array.from(after), look: () => ({ y: window.scrollY, h: A.skins.map((e) => e.getBoundingClientRect().height), r: A.after.map((e) => { const b = e.getBoundingClientRect(); return [b.top, b.bottom, b.left]; }) }) };
+  return A;
+}
+// From how it was to how it is now, while the page lies as mid (as it is now, unless a box that gets shorter keeps its old height until its edge has gone up)
+function glideTo(A, was, now, mid, ms) {
+  const opt = { duration: ms, easing: EASE, fill: 'both' }, vh = window.innerHeight, moved = [], anims = [];
+  A.skins.forEach((e, i) => { const a = mid.h[i] - was.h[i], b = mid.h[i] - now.h[i]; if (Math.abs(a) < 0.5 && Math.abs(b) < 0.5) return;
+    const r = getComputedStyle(e.matches(BOXES) ? e : e.querySelector(':scope > .is-cur') || e).borderBottomLeftRadius || '0px', ins = (v) => 'inset(-40px -40px ' + v + 'px -40px round 0 0 ' + r + ' ' + r + ')';
+    anims.push(e.animate([{ clipPath: ins(a) }, { clipPath: ins(b) }], opt)); });
+  // how far each thing after them is from where the page lies (the sky: its lower end), without what the thing that holds it goes itself
+  const place = (m, i) => [m.r[i][2], m.r[i][A.after[i].matches('.sky') ? 1 : 0] + m.y], off = (m, i) => { const p = place(m, i), q = place(mid, i); return [p[0] - q[0], p[1] - q[1]]; };
+  const holder = (e) => { for (let p = e.parentElement; p; p = p.parentElement) { const i = A.after.indexOf(p); if (i >= 0) return i; } return -1; };
+  // composite add: two motions at once add up, and a transform that adds up is moved by the page itself, as clip-path is, not by the screen's own thread: an edge and what follows it never part
+  A.after.forEach((e, i) => { let a = off(was, i), b = off(now, i); const h = holder(e); if (h >= 0) { const c = off(was, h), d = off(now, h); a = [a[0] - c[0], a[1] - c[1]]; b = [b[0] - d[0], b[1] - d[1]]; }
+    if (a.concat(b).every((v) => Math.abs(v) < 0.5) || Math.min(was.r[i][0], now.r[i][0]) > vh || Math.max(was.r[i][1], now.r[i][1]) < 0) return;
+    e.style.willChange = 'transform'; moved.push(e); anims.push(e.animate([{ transform: 'translate(' + a[0] + 'px, ' + a[1] + 'px)' }, { transform: 'translate(' + b[0] + 'px, ' + b[1] + 'px)' }], { ...opt, composite: 'add' })); });
+  return { anims, stop() { anims.forEach((a) => { a.onfinish = null; a.cancel(); }); moved.forEach((e) => { e.style.willChange = ''; }); } };
+}
+function scrollWith(run, y0, y1, anim) { // the page ends sooner than where it is scrolled to: it scrolls up with the motion (and back, if that turns round), not all at once at its end
+  if (y0 !== y1 && anim) (function step() { if (moves.get(run.el) !== run) return;
+    window.scrollTo({ top: y0 + (y1 - y0) * (anim.effect.getComputedTiming().progress || 0), behavior: 'instant' }); track.jumped(window.scrollY); requestAnimationFrame(step); })();
+}
+// A box opens or shuts in place: every <details> (an answer, a solution, a how-box), or, with how, any box: is() tells whether it is open and set(open) opens
+// or shuts it. A press while it moves turns it round from where it is
+function foldBox(d, open, how, ms = 320) {
+  const on = moves.get(d); if (on && on.turn) { if (!how || on.open !== open) on.turn(); return; } if (on) on.end();
+  const is = how ? how.is : () => d.open, set = how ? how.set : (o) => { d._set = true; d.open = o; }; // _set: the toggle listener has nothing left to do
+  noAnchor(ms); const A = around(d), y0 = window.scrollY;
+  const was = A.look(); set(open); if (open) { if (!how) texNow(d); refit(d); }
+  const now = A.look();
+  if (!open) { set(true); if (now.y !== y0) window.scrollTo({ top: y0, behavior: 'instant' }); } // the closed page is measured, then the box stays open until it is covered
+  const g = glideTo(A, was, now, open ? now : was, ms), opt = { duration: ms * 0.75, easing: 'ease-out', fill: 'both' };
+  Array.from(d.children).forEach((e) => { if (e.tagName !== 'SUMMARY') g.anims.push(e.animate(open ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], opt)); });
+  const run = { el: d, open,
+    turn() { run.open = !run.open; d.classList.toggle('is-shutting', !run.open); g.anims.forEach((a) => a.reverse()); },
+    end() { if (moves.get(d) !== run) return; moves.delete(d); if (is() !== run.open) set(run.open); d.classList.remove('is-shutting'); g.stop(); } };
+  moves.set(d, run); d.classList.toggle('is-shutting', !open);
+  if (g.anims.length) g.anims[0].onfinish = run.end; else run.end();
+  if (!open) scrollWith(run, y0, now.y, g.anims[0]);
+}
+const fold = (box, open) => { if (reduced() || !box.animate) box.hidden = !open; else foldBox(box, open, { is: () => !box.hidden, set: (o) => { box.hidden = !o; } }); };
+// What a box holds (or several of them) changes at once (apply), and its new height follows. One that is shorter now keeps its old height until its edge has gone
+// up, then lets go in the same frame
+function change(box, apply, ms = 300) {
+  const boxes = [].concat(box);
+  if (reduced() || !boxes[0].animate || !boxes[0].isConnected) { apply(); return; }
+  boxes.forEach((b) => { if (moves.has(b)) moves.get(b).end(); });
+  noAnchor(ms); const A = around(...boxes), y0 = window.scrollY, was = A.look(); apply();
+  const now = A.look(), less = boxes.filter((b, i) => now.h[i] < was.h[i] - 0.5); let mid = now;
+  if (less.length) { less.forEach((b) => { b.style.minHeight = was.h[boxes.indexOf(b)] + 'px'; b.style.alignContent = 'flex-start'; }); if (now.y !== y0) window.scrollTo({ top: y0, behavior: 'instant' }); mid = A.look(); }
+  const g = glideTo(A, was, now, mid, ms), run = { el: boxes[0], end() { if (moves.get(boxes[0]) !== run) return; boxes.forEach((b) => moves.delete(b)); less.forEach((b) => { b.style.minHeight = b.style.alignContent = ''; }); g.stop(); } };
+  boxes.forEach((b) => moves.set(b, run));
+  if (g.anims.length) g.anims[0].onfinish = run.end; else run.end();
+  if (less.length) scrollWith(run, y0, now.y, g.anims[0]);
 }
 document.addEventListener('click', (e) => { // on the document, after a page's own handler, which may keep a box shut (a timed paper's answers)
   const sum = e.target.closest ? e.target.closest('summary') : null, d = sum && sum.parentElement;
   if (!d || d.tagName !== 'DETAILS' || e.defaultPrevented || reduced() || !d.animate || e.target.closest('summary a, summary button')) return;
   e.preventDefault();
   if (d._soon) { d._soon = 0; d.classList.remove('is-opening'); return; } // pressed again before it opened
-  if (d.open || unfolding && unfolding.d === d) { foldBox(d, false); return; }
+  if (d.open || moves.has(d)) { foldBox(d, false); return; }
   d._soon = 1; d.classList.add('is-opening'); // the arrow turns in the next frame, then the box is laid out and its maths set, which can hold a phone for a moment; the arrow goes on turning meanwhile
   requestAnimationFrame(() => setTimeout(() => { if (!d._soon) return; d._soon = 0; d.classList.remove('is-opening'); if (d.isConnected && !d.open) foldBox(d, true); }));
 });
-// One of a few option cards is pressed (.opt, in an .opts grid): the edge around the chosen one glides over to it. The cards stay, so the focus does too
+// One of a few option cards is pressed (.opt, in an .opts box: one grid of them, or several): the edge around the chosen one glides over to it. The cards
+// stay, so the focus does too
 function pick(to) {
-  const grid = to.parentElement, all = Array.from(grid.querySelectorAll(':scope > .opt')), from = all.find((b) => b.getAttribute('aria-pressed') === 'true');
+  const grid = to.closest('.opts'), all = Array.from(grid.querySelectorAll('.opt')), from = all.find((b) => b.getAttribute('aria-pressed') === 'true');
   if (from === to) return false;
   const old = grid.querySelector(':scope > .opt-edge'), A = (old || from || to).getBoundingClientRect(); // an edge still on its way goes on from where it is
   const now = (f) => { all.forEach((b) => { b.style.transition = 'none'; }); f(); void grid.offsetWidth; all.forEach((b) => { b.style.transition = ''; }); }; // the cards' own edges change with no fade of their own: there is one edge at a time
@@ -12223,68 +12276,94 @@ function pick(to) {
     .finished.catch(() => {}).then(() => { if (!edge.isConnected) return; now(() => document.querySelectorAll('.is-arriving').forEach((b) => b.classList.remove('is-arriving'))); edge.remove(); }); // its tilting surface too
   return true;
 }
+const glideFrom = (el, a) => { const b = el.getBoundingClientRect(); if (el.animate && !reduced() && Math.abs(a.left - b.left) + Math.abs(a.top - b.top) > 0.5) el.animate([{ transform: 'translate(' + (a.left - b.left) + 'px, ' + (a.top - b.top) + 'px)' }, { transform: 'none' }], { duration: 300, easing: EASE }); }; // el, from where it was (a) to where it is now
+// What a press made comes in from the top, one after another (as .arrive does, for what is on the page already)
+function arrive(els) { if (!reduced()) els.filter((e) => e.animate && e.getBoundingClientRect().top < window.innerHeight).forEach((e, i) => { e.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 360, delay: Math.min(i, 5) * 50, easing: EASE, fill: 'backwards' }); }); }
+const spin = (btn) => { const ic = btn && btn.querySelector('svg'); if (ic && ic.animate && !reduced()) ic.animate([{ transform: 'none' }, { transform: 'rotate(360deg)' }], { duration: 600, easing: EASE }); };
+const pop = (el) => { if (el && el.animate && !reduced()) el.animate([{ transform: 'none' }, { transform: 'scale(1.16)', offset: 0.35 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' }); }; // a number that has just changed
+// A press that takes a moment to answer (a new page, much of this one drawn again): the button looks pressed and its icon turns in the next frame, and only then
+// does the work start. The button is drawn again with the page; if the work says false, it is not, and looks as before
+function answer(btn, work, still) { // still: the icon doesn't turn
+  if (reduced()) { work(); return; }
+  if (!still) spin(btn); btn.classList.add('is-busy');
+  later1(btn, () => { if (work() === false) btn.classList.remove('is-busy'); });
+}
+// job runs in the frame after the next one, so that what a press changed at once (a label, a button) shows before the work starts; asked again meanwhile, only the last one runs
+function later1(box, job) {
+  if (reduced()) { job(); return; }
+  if (box._then) { box._then.job = job; return; }
+  const run = box._then = { job }, go = () => { if (box._then !== run) return; box._then = null; soon.delete(go); if (box.isConnected) run.job(); };
+  soon.add(go); requestAnimationFrame(() => setTimeout(go));
+}
+// The same page drawn again with more on it (a quiz once it is marked). keep: a selector for the parts that are there before and after, each with its id: they glide
+// from where they were and are uncovered from their old bottom edge down (one that is shorter now is covered up to its new one), each inside the one that holds it; fresh: a selector for what is new, which fades in
+function regrow(keep, fresh, draw, ms = 420) {
+  const all = () => Array.from(document.querySelectorAll(keep)), vh = window.innerHeight, ink = (e) => getComputedStyle(e).backgroundColor, was = new Map(all().map((e) => [e.id, e.getBoundingClientRect()])), inks = new Map(all().map((e) => [e.id, ink(e)]));
+  noAnchor(ms); draw(); if (reduced()) return;
+  const now = new Map(all().map((e) => [e, e.getBoundingClientRect()])), by = (e) => (e && was.has(e.id) ? was.get(e.id).top - now.get(e).top : 0), opt = { duration: ms, easing: EASE };
+  now.forEach((b, e) => {
+    const a = was.get(e.id); if (!a || !e.animate || (b.top > vh && a.top > vh) || (b.bottom < 0 && a.bottom < 0)) return;
+    const up = e.parentElement.closest(keep), dy = by(e) - by(up), cut = b.height - a.height, r = getComputedStyle(e).borderBottomLeftRadius || '0px', ins = (v) => 'inset(-40px -40px ' + v + 'px -40px round 0 0 ' + r + ' ' + r + ')';
+    if (Math.abs(dy) >= 0.5) e.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'translateY(0px)' }], { ...opt, composite: 'add' });
+    if (cut >= 0.5) e.animate([{ clipPath: ins(cut) }, { clipPath: ins(0) }], opt);
+    if (cut <= -0.5) { // as tall as it was until its edge is up, without a push on what follows
+      Object.assign(e.style, { minHeight: a.height + 'px', marginBottom: cut + 'px', alignContent: 'flex-start' });
+      e.animate([{ clipPath: ins(0) }, { clipPath: ins(-cut) }], { ...opt, fill: 'forwards' }).onfinish = (f) => { e.style.minHeight = e.style.marginBottom = e.style.alignContent = ''; f.target.cancel(); };
+    }
+    if (inks.get(e.id) !== ink(e)) e.animate([{ backgroundColor: inks.get(e.id) }, {}], { duration: 300, easing: 'ease-out' });
+  });
+  document.querySelectorAll(fresh).forEach((e) => { const r = e.getBoundingClientRect(); if (e.animate && r.top < vh && r.bottom > 0) e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 60, easing: 'ease-out', fill: 'backwards' }); });
+}
+// What is on the screen fades away (100 ms, kept going by the screen while the page works), then job runs, once. Asked again meanwhile, only the last job runs
+function fadeThen(box, els, job, ms) {
+  const go = () => { if (box._then !== run) return; box._then = null; soon.delete(go); outs.forEach((a) => { a.onfinish = null; }); if (box.isConnected) run.job(() => outs.forEach((a) => a.cancel())); }; // not on a page left meanwhile
+  if (box._then) { box._then.job = job; return; }
+  const run = box._then = { job }, outs = els.filter((e) => e && e.isConnected && e.offsetHeight).map((e) => e.animate([{ opacity: +getComputedStyle(e).opacity }, { opacity: 0 }], { duration: ms, easing: 'ease-in', fill: 'forwards' }));
+  soon.add(go);
+  if (outs.length) outs[0].onfinish = go; else go(); // nothing there to fade
+}
+// els: things on the page that a change (apply) may move, hide or show. What it moves a little way glides there; what it hides, or moves more than half a screen,
+// fades where it was (a copy of it), and what it shows, or brings from that far, fades in where it is now. Returns what came in
+function regroup(els, apply) {
+  const vh = window.innerHeight, on = (r) => r.height > 0 && r.top < vh && r.bottom > 0, main = mainEl(), came = [];
+  noAnchor(320); const was = els.map((e) => { const r = e.getBoundingClientRect(); return { r, copy: on(r) ? e.cloneNode(true) : null }; });
+  apply();
+  const now = els.map((e) => e.getBoundingClientRect());
+  els.forEach((e, i) => {
+    const a = was[i].r, b = now[i], g = was[i].copy, here = on(b), by = b.top - a.top, near = a.height > 0 && b.height > 0 && Math.abs(by) < vh / 2;
+    if (near) { if ((g || here) && Math.abs(by) >= 0.5) glideFollowers([e], -by, 300); return; }
+    if (here) came.push(e);
+    if (!g) return;
+    [g, ...g.querySelectorAll('[id]')].forEach((x) => x.removeAttribute('id'));
+    g.classList.remove('fade-in'); g.classList.add('is-copy'); g.setAttribute('aria-hidden', 'true'); g.inert = true;
+    main.append(g); const o = g.offsetParent.getBoundingClientRect(); Object.assign(g.style, { left: a.left - o.left + 'px', top: a.top - o.top + 'px', width: a.width + 'px' });
+    g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {}).then(() => g.remove());
+  });
+  return came;
+}
 // Something that takes the page a moment to make (a new paper and its maths): what is there now fades away first, so the press is answered in the next frame,
-// not after the work; the fade and the button's turning icon run on while the page is busy. Pressed again meanwhile, only the last one is made
+// not after the work; the fade and the button's turning icon run on while the page is busy
 function renew(box, draw, btn) {
   if (reduced() || !box.animate) { draw(); return; }
-  const job = box._renew = {}, ic = btn && btn.querySelector('svg');
-  if (ic) ic.animate([{ transform: 'none' }, { transform: 'rotate(360deg)' }], { duration: 600, easing: EASE });
-  const out = box.animate([{ opacity: +getComputedStyle(box).opacity }, { opacity: 0 }], { duration: 100, easing: 'ease-in', fill: 'forwards' });
-  out.finished.catch(() => {}).then(() => {
-    if (box._renew !== job) return;
-    box._renew = null;
-    const fs = followers(box), at = fs.map((f) => f.getBoundingClientRect()), copies = fs.map((f) => f.cloneNode(true)), main = mainEl();
-    draw(); box.getAnimations().forEach((a) => a.cancel());
-    // what followed on the screen and is pushed far away: a copy of it fades where it was, while the new content comes in over it
-    fs.forEach((f, i) => { const g = copies[i], r = at[i]; if (Math.abs(f.getBoundingClientRect().top - r.top) < window.innerHeight / 2) return;
-      g.removeAttribute('id'); g.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id')); g.classList.remove('fade-in'); g.classList.add('is-copy'); g.setAttribute('aria-hidden', 'true'); g.inert = true;
-      main.append(g); const o = g.offsetParent.getBoundingClientRect(); Object.assign(g.style, { left: r.left - o.left + 'px', top: r.top - o.top + 'px', width: r.width + 'px' });
-      g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {}).then(() => g.remove()); });
-  });
+  spin(btn);
+  fadeThen(box, [box], (clear) => regroup(around(box).after, () => { draw(); clear(); }).forEach((e) => e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' })), 100);
 }
-// Switching what a box shows (a big view's card, a question type), with the study site's feel (.view-in, .view-rise): the old content fades
-// out quickly, then the box's height eases to the new content, which fades in over .3 s while its title rises 8 px. A switch asked for while
-// the old content is still fading out only changes what comes next. With reduced motion: at once
-function swapIn(box, oldEl, newEl, apply) {
+// Switching what a box shows (a big view's card, a question type, a new problem), with the study site's feel (.view-in, .view-rise): the old content fades
+// out quickly, then the box's height follows the new content, which fades in over .3 s while its title rises 8 px. oldEl, newEl(): what fades, one element or
+// several; boxes: those whose height may change. A switch asked for while the old content is still fading out only changes what comes next. With reduced motion: at once
+function swapIn(boxes, oldEl, newEl, apply) {
+  const box = [].concat(boxes)[0];
   if (reduced() || !box.animate) { apply(); return; }
-  if (box._swap) { Object.assign(box._swap, { newEl, apply }); return; }
-  const st = box._swap = { newEl, apply };
-  if (box._resized) box._resized(); // a change of height still under way ends where it was going
-  box.getAnimations().forEach((a) => a.cancel());
-  const h0 = box.getBoundingClientRect().height, o0 = +getComputedStyle(oldEl).opacity;
-  const out = oldEl.animate([{ opacity: o0 }, { opacity: 0 }], { duration: 110, easing: 'ease-in', fill: 'forwards' });
-  out.finished.catch(() => {}).then(() => {
-    box._swap = null;
-    st.apply(); out.cancel();
-    const el = st.newEl(), h1 = box.getBoundingClientRect().height;
-    if (Math.abs(h1 - h0) > 1) resizeGlide(box, h0, h1, 300);
-    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
-    const t = el.querySelector('[data-card-title], .type-h');
-    if (t) t.animate([{ transform: 'translateY(8px)' }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2, .7, .2, 1)' });
-  });
-}
-// A box whose content changed goes from height h0 to h1 with clip-path and transforms only, so no frame lays the page out again: the page
-// below glides, and the box's bottom edge (rounded like the card) is uncovered or covered as it goes. A taller box is laid out at once and
-// the page below glides down from where it was; a shorter one keeps its old height until the end (min-height), while the page below glides
-// up over the part that goes, and then both are let go in the same frame
-function resizeGlide(box, h0, h1, ms) {
-  const fs = followers(box, h0 - h1), card = box.matches('.glass') ? box : (box.querySelector('.is-cur') || box);
-  const r = getComputedStyle(card).borderBottomLeftRadius || '0px', opt = { duration: ms, easing: EASE };
-  const ins = (b) => 'inset(-40px -40px ' + b + 'px -40px round 0 0 ' + r + ' ' + r + ')';
-  if (h1 > h0) {
-    box.animate([{ clipPath: ins(h1 - h0) }, { clipPath: ins(0) }], opt);
-    glideFollowers(fs, h0 - h1, ms);
-    return;
-  }
-  box.style.minHeight = h0 + 'px';
-  const a = box.animate([{ clipPath: ins(0) }, { clipPath: ins(h0 - h1) }], { ...opt, fill: 'forwards' });
-  const gs = fs.map((f) => { f.style.willChange = 'transform'; return f.animate([{ transform: 'none' }, { transform: 'translateY(' + (h1 - h0) + 'px)' }], { ...opt, fill: 'forwards' }); });
-  const end = box._resized = () => {
-    if (box._resized !== end) return;
-    box._resized = null; box.style.minHeight = '';
-    a.cancel(); gs.forEach((g) => g.cancel()); fs.forEach((f) => { if (!f._glide) f.style.willChange = ''; });
-  };
-  a.finished.catch(() => {}).then(end);
+  if (!box._then) { if (moves.has(box)) moves.get(box).end(); box.getAnimations().forEach((a) => a.cancel()); } // a change of height still under way ends where it was going
+  fadeThen(box, [].concat(oldEl), (clear) => {
+    change(boxes, () => { apply(); clear(); });
+    [].concat(newEl()).forEach((el) => {
+      if (!el) return;
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
+      const t = el.querySelector('[data-card-title], .type-h');
+      if (t) t.animate([{ transform: 'translateY(8px)' }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2, .7, .2, 1)' });
+    });
+  }, 110);
 }
 function selectType(tv, i, anim) {
   const boxes = Array.from(tv.querySelectorAll('.type-box')), tabs = Array.from(tv.querySelectorAll('[data-ttab]'));
@@ -12301,13 +12380,25 @@ function selectType(tv, i, anim) {
   return true;
 }
 const curType = (tv) => Array.from(tv.querySelectorAll('.type-box')).findIndex((b) => b.classList.contains('is-cur'));
-function showAllTypes(tv, all) { // Expand all: every box listed open; Collapse all: one box again
-  typesetTo(tv);
-  tv.classList.toggle('is-all', all);
-  tv.querySelectorAll('.type-box').forEach((b) => { if (all) { b.removeAttribute('role'); } else b.setAttribute('role', 'tabpanel'); });
-  const btn = tv.closest('section').querySelector('[data-action="expand-all"]');
+function showAllTypes(tv, all) { // Expand all: every box listed open, the one shown gliding to its place and the others coming in from the top; Collapse all: one box again
+  const btn = tv.closest('section').querySelector('[data-action="expand-all"]'), boxes = Array.from(tv.querySelectorAll('.type-box'));
   if (btn) { setLabel(btn.querySelector('.lbl'), all ? 'Collapse all' : 'Expand all'); btn.setAttribute('aria-pressed', String(all)); }
-  refit(tv);
+  const draw = () => {
+    if (reduced()) return apply();
+    if (moves.has(tv.querySelector('.types-list'))) moves.get(tv.querySelector('.types-list')).end();
+    arrive(regroup([tv.querySelector('.tab-bar'), ...boxes, ...around(tv).after], apply));
+  };
+  const apply = () => {
+    typesetTo(tv); tv.classList.toggle('is-all', all);
+    boxes.forEach((b) => { if (all) b.removeAttribute('role'); else b.setAttribute('role', 'tabpanel'); b.hidden = false; });
+    if (!all || reduced()) { refit(tv); return; }
+    // the boxes down to the end of the screen now, and the others once these have come in: laying them all out can hold a phone for a moment
+    const rest = boxes.slice(); rest.forEach((b) => { b.hidden = true; });
+    while (rest.length) { const b = rest.shift(); b.hidden = false; refit(b); if (b.getBoundingClientRect().bottom > window.innerHeight) break; }
+    const show = () => { clearTimeout(timer); soon.delete(show); if (tv.classList.contains('is-all')) { rest.forEach((b) => { b.hidden = false; }); refit(rest); } }, timer = setTimeout(show, 600);
+    soon.add(show);
+  };
+  later1(tv, draw);
 }
 // A key that scrolls a long formula, or moves in a box, never switches
 function sidewaysScroller(el, stop) {
@@ -12423,32 +12514,6 @@ function glideFollowers(fs, dy, ms) {
     const a = f._glide = f.animate([{ transform: 'translateY(' + from + 'px)' }, { transform: 'none' }], { duration: ms, easing: EASE });
     a.finished.catch(() => {}).then(() => { if (f._glide === a) { f._glide = null; f.style.willChange = ''; } });
   });
-}
-// A fold that opens or closes in place (the earlier years' quizzes), with no layout during the motion. Opening: the box takes its whole
-// height at once and is uncovered from the top down (clip-path) while the page below glides down from where it was. Closing: the box
-// keeps its height while it is covered from the bottom up and the page below glides up over it; then the box is hidden and the page
-// below let go in the same frame. A fold still running is finished first. With reduced motion it opens and closes at once.
-function fold(box, open, ms = MOVE) {
-  if (box._fold) box._fold();
-  if (open) {
-    box.hidden = false;
-    const h = box.offsetHeight;
-    if (reduced() || !h) return;
-    box.animate([{ clipPath: 'inset(0 0 ' + h + 'px 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: ms, easing: EASE });
-    glideFollowers(followers(box, -h), -h, ms);
-    return;
-  }
-  const h = box.offsetHeight;
-  if (reduced() || !h || box.hidden) { box.hidden = true; return; }
-  const fs = followers(box, h), opt = { duration: ms, easing: EASE, fill: 'forwards' };
-  const a = box.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 ' + h + 'px 0)' }], opt);
-  const gs = fs.map((f) => { f.style.willChange = 'transform'; return f.animate([{ transform: 'none' }, { transform: 'translateY(' + -h + 'px)' }], opt); });
-  const end = box._fold = () => {
-    if (box._fold !== end) return;
-    box._fold = null; box.hidden = true;
-    a.cancel(); gs.forEach((g) => g.cancel()); fs.forEach((f) => { if (!f._glide) f.style.willChange = ''; });
-  };
-  a.finished.catch(() => {}).then(end);
 }
 // While an element grows from h0 to h1, what is below its old height stays hidden, as if it grew (clip-path, not height: no layout)
 function growClip(el, h0, h1, ms) {
@@ -12759,7 +12824,7 @@ function initModule(main) {
   };
 }
 
-LA.UI = { card, group, plural, pageHead, SKY, lbl, setLabel, ico, fromIcon, toast, reduced, btnPrimary, btnGlass, svg, IC, fold, pick, renew, swapIn, typeset, typesetSteps: (el) => typesetPage(el, window.innerHeight), flush: typesetAll, esc, store, save, render, cardGrid, cardBtn, typeView, selectType, fitCards,
+LA.UI = { card, group, plural, pageHead, SKY, lbl, setLabel, ico, fromIcon, toast, reduced, btnPrimary, btnGlass, svg, IC, fold, pick, renew, regrow, swapIn, change, answer, pop, glideFrom, crossfade, go: (after) => crossfade(() => { render(); if (after) after(); }), typeset, typesetTo, typesetSteps: (el, first = window.innerHeight, wait) => typesetPage(el, first, wait), flush, esc, store, save, render, cardGrid, cardBtn, typeView, selectType, fitCards,
   big: { open: bigOpen, close: bigClose, show: bigSwitch, state: () => ({ sec: big.sec ? big.sec.id : null, i: big.i }) }, track };
 
 /* ---------- Practice problems ---------- */
@@ -12798,6 +12863,10 @@ function newProblem(mid, withPage) {
   renderProblem(mid, withPage);
 }
 
+function nextProblem(mid) { // asked for by a press: the one there fades away, and the new one takes its place
+  const box = document.getElementById('prob-' + mid); if (!box) return;
+  swapIn(box, box.firstElementChild, () => box.firstElementChild, () => newProblem(mid));
+}
 function modulePage(id) {
   const m = MODS.find((x) => x.id === id);
   const c = C[id];
@@ -12863,6 +12932,7 @@ function render() {
   document.title = title;
   if (r.page === 'module' && C[r.id]) { if (!current[r.id]) newProblem(r.id, true); else renderProblem(r.id, true); }
   if (r.page === 'module' || r.page === 'home') typesetPage(main, window.innerHeight * 1.5);
+  else if (r.page === 'quizzes' && r.sub) { const run = $('#qz-run'); if (run) { laterReset(); typeset(main.firstElementChild); } typesetPage(run || main, window.innerHeight); } // a quiz or a sheet: its questions
   else { laterReset(); typeset(main); main.dataset.ready = '1'; }
   if (r.page === 'home' && LA.MAPUI) labCleanup = LA.MAPUI.init(main) || null;
   if (r.page === 'module' && C[r.id]) { labCleanup = initModule(main); watchCards(main); }
@@ -12872,8 +12942,9 @@ function render() {
   markCurrent();
   closeDrawer(false);
   const target = r.page === 'module' && r.anchor ? document.getElementById(r.anchor) : null;
+  const land = r.page === 'quizzes' && LA.QUIZUI ? LA.QUIZUI.landing() : null;
   if (target && main.contains(target)) goAnchor(target);
-  else { window.scrollTo(0, 0); main.focus({ preventScroll: true }); }
+  else { window.scrollTo(0, 0); if (land) land.scrollIntoView({ block: 'start', behavior: 'instant' }); main.focus({ preventScroll: true }); }
 }
 
 /* ---------- Events ---------- */
@@ -12882,32 +12953,32 @@ document.addEventListener('click', (e) => {
   if (go && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) { const t = document.getElementById(go.getAttribute('data-goto')); if (t && $('#main').contains(t)) { e.preventDefault(); goAnchor(t, true); return; } }
   const el = e.target.closest('[data-action]'); if (!el) return;
   const a = el.getAttribute('data-action'), mid = el.getAttribute('data-mod');
-  if (a === 'theme') {
+  if (a === 'theme') answer(el, () => crossfade(() => { // the page fades over to its other colours, the button's words and icon with it
     const dark = !document.documentElement.classList.contains('dark'), hd = $('#main .hd'), low = () => (hd ? hd.getBoundingClientRect().bottom : 0), was = low();
     noAnchor(0);
-    const btn0 = sidebar.querySelector('[data-action="theme"]');
     document.documentElement.classList.toggle('dark', dark);
+    el.classList.remove('is-busy'); el.querySelector('.ico').innerHTML = svg(dark ? IC.sun : IC.moon, 'w-4 h-4'); el.querySelector('.lbl > span').textContent = dark ? 'Light mode' : 'Dark mode';
     // dark mode's heading is taller (the sky's room): once it is off the screen, what is being read stays where it is
     if (was <= Math.max(0, $('#topbar').getBoundingClientRect().bottom) && low() !== was) { window.scrollBy({ top: low() - was, behavior: 'instant' }); track.jumped(window.scrollY); }
-    store.theme = dark ? 'dark' : 'light'; save(); renderSidebar();
+    store.theme = dark ? 'dark' : 'light'; save();
     const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute('content', dark ? '#090D16' : '#FAFAFA');
     document.querySelectorAll('.sb-edge, .sb-cap').forEach((e) => e.replaceWith(e.cloneNode())); // iPadOS reads the strip's colour again only from a new element
-    const b = sidebar.querySelector('[data-action="theme"]'); if (b) { if (btn0) fromButton(b, btn0); b.focus({ preventScroll: true }); }
-  } else if (a === 'toggle-done') {
+  }), true); else if (a === 'toggle-done') {
+    const n0 = doneCount();
     store.done[mid] = !store.done[mid]; if (!store.done[mid]) delete store.done[mid];
-    save(); renderSidebar();
+    save(); renderSidebar(); progressFrom(n0);
     const m = MODS.find((x) => x.id === mid), old = $('#main [data-action="toggle-done"]');
     if (old) { const tmp = document.createElement('div'); tmp.innerHTML = doneBtn(m); const now = tmp.firstChild; old.replaceWith(now); fromButton(now, old); }
     const nb = document.querySelector('[data-action="toggle-done"]'); if (nb) nb.focus({ preventScroll: true });
   } else if (a === 'intro-more') {
-    const wrap = el.closest('.mintro-wrap'), open = !wrap.classList.contains('is-open');
-    wrap.classList.toggle('is-open', open); el.setAttribute('aria-expanded', String(open));
-    setLabel(el.querySelector('.lbl'), open ? 'Less' : 'More');
+    const wrap = el.closest('.mintro-wrap'), open = el.getAttribute('aria-expanded') !== 'true';
+    el.setAttribute('aria-expanded', String(open));
+    swapIn(wrap.parentElement, wrap, () => wrap, () => { wrap.classList.toggle('is-open', open); el.querySelector('.lbl > span').textContent = open ? 'Less' : 'More'; }); // its lines break elsewhere without the button beside them: the text fades over
   } else if (a === 'new-problem') {
-    newProblem(mid);
+    nextProblem(mid);
   } else if (a === 'expand-all') {
     const tv = el.closest('section').querySelector('[data-tview]');
-    if (tv) showAllTypes(tv, !tv.classList.contains('is-all'));
+    if (tv) showAllTypes(tv, el.getAttribute('aria-pressed') !== 'true');
   }
 });
 // A click on a card, or on its Show more, opens it in its section's big view, unless the click was on a link or a control inside it, or ended
@@ -12975,27 +13046,38 @@ document.addEventListener('change', (e) => {
   const el = e.target.closest('[data-action="ptype"]'); if (!el) return;
   const mid = el.getAttribute('data-mod');
   store.ptype = store.ptype || {}; store.ptype[mid] = el.value; save();
-  newProblem(mid);
+  nextProblem(mid);
 });
 // A page change fades: the browser keeps a picture of the old page, builds the new one behind it, and cross-fades the two on the compositor
 // (a view transition), so nothing waits for the fade. html.vt marks the fade while it runs. Not with reduced motion, nor in a browser
 // without view transitions (Safari before 18): the new page's sections still fade in there, as before
-let vtRuns = 0;
-function go() {
-  if (typeof document.startViewTransition !== 'function' || reduced() || document.visibilityState === 'hidden') { render(); return; }
+let vtRuns = 0, vtNow = null, vtPress = false;
+function crossfade(draw) { // draw: draws the page (a new one, or this one with much of it changed)
+  stillAll();
+  if (typeof document.startViewTransition !== 'function' || reduced() || document.visibilityState === 'hidden') { draw(); return; }
   vtRuns++; rootEl.classList.add('vt');
   // the bars end any slide first (a tap right after a scroll), so the picture of the old page never holds a bar half way
   document.querySelectorAll('#topbar, .secnav').forEach((el) => el.getAnimations().forEach((a) => a.finish()));
-  const t = document.startViewTransition(render);
+  const t = vtNow = document.startViewTransition(draw);
   t.ready.catch(() => {}); // a page change during the fade skips it (the new page is drawn all the same): not an error
-  t.finished.catch(() => {}).then(() => { if (--vtRuns === 0) rootEl.classList.remove('vt'); });
+  t.finished.catch(() => {}).then(() => { if (vtNow === t) vtNow = null; if (--vtRuns === 0) rootEl.classList.remove('vt'); });
 }
+const go = () => { markCurrent(); crossfade(render); };
+// A press during the fade lands on the fade, not on the page: it ends the fade there and then, and counts for what is under it
+document.addEventListener('pointerdown', (e) => { vtPress = !!vtNow && e.isTrusted; if (vtPress) vtNow.skipTransition(); }, true);
+document.addEventListener('click', (e) => {
+  if (!vtPress || !e.isTrusted) return;
+  vtPress = false;
+  const x = e.clientX, y = e.clientY, on = () => { const el = document.elementFromPoint(x, y); return el && el.closest('a, button, summary, label, input, select, [data-card]'); };
+  const press = (to) => { if (!to || to.contains(e.target)) return; if (to.matches('input, select')) to.focus(); to.click(); };
+  if (on()) press(on()); else requestAnimationFrame(() => requestAnimationFrame(() => press(on())));
+}, true);
 window.addEventListener('hashchange', go);
 // Printing: dark ink on white in either theme. The print styles set the light tokens; this also takes off the dark: utilities while printing
 let printDark = false;
 window.addEventListener('beforeprint', () => {
   printDark = document.documentElement.classList.contains('dark'); if (printDark) document.documentElement.classList.remove('dark');
-  typesetAll();
+  flush();
   document.documentElement.classList.add('is-print'); document.querySelectorAll('[data-tview]').forEach((tv) => refit(tv)); // every question type shows
 });
 window.addEventListener('afterprint', () => { if (printDark) document.documentElement.classList.add('dark'); printDark = false; document.documentElement.classList.remove('is-print'); });
@@ -13048,6 +13130,13 @@ function markErrors(root, errors, errBox) {
 }
 const resize = (cells, m, n) => Array.from({ length: m }, (_, r) => Array.from({ length: n }, (_, c) => (cells[r] && cells[r][c] != null ? cells[r][c] : '')));
 const toCells = (A) => A.map((r) => r.map((x) => x.toString()));
+// New numbers in the boxes after a press: the boxes stay, and the numbers come in one after another from the top left
+function setCellsIn(grid, cells) {
+  grid.querySelectorAll('input.cell').forEach((el) => {
+    const v = (cells[+el.dataset.r] || [])[+el.dataset.c], was = el.value; if (v == null) return; el.value = v; // (none: the grid is about to be drawn smaller)
+    if (v !== was && el.animate && !reduceMotion()) el.animate([{ color: 'transparent' }, {}], { duration: 260, delay: (+el.dataset.r + +el.dataset.c) * 24, easing: 'ease-out', fill: 'backwards' });
+  });
+}
 const debounce = (fn, ms) => { let t = 0; const f = (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; f.cancel = () => clearTimeout(t); return f; };
 const rngNow = () => LA.rng((Math.random() * 4294967296) >>> 0);
 const exactText = (v) => { // a value as something the entry boxes read back
@@ -13079,7 +13168,7 @@ UI.transform = {
   html() {
     const S = state.tf;
     const lede = 'Type a 2×2 matrix and slide ' + M('t') + ' from ' + M('0') + ' (the identity) to ' + M('1') + ' (the matrix ' + M('A') + '). The picture shows ' + M('(1-t)I + tA') + ' acting on the plane.';
-    const pres = PRESETS.map(([k, t]) => '<button type="button" data-tf="preset" data-p="' + k + '" aria-pressed="' + (S.preset === k) + '" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]' + (S.preset === k ? ' ring-2 ring-accent' : '') + '">' + t + '</button>').join('');
+    const pres = PRESETS.map(([k, t]) => '<button type="button" data-tf="preset" data-p="' + k + '" aria-pressed="' + (S.preset === k) + '" class="' + U.btnGlass + ' mark-btn !px-3 !py-1 text-[13px]">' + t + '</button>').join('');
     const legend = [['#ef4444', 'T(e₁): column 1'], ['#16a34a', 'T(e₂): column 2'], ['#0ea5e9', 'image of the unit square'], ['#f59e0b', 'eigenvector lines (dashed)']]
       .map(([c, t]) => '<span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-sm" style="background:' + c + '"></span>' + t + '</span>').join('');
     const body = '<div class="grid md:grid-cols-[minmax(0,1fr)_15.5rem] gap-5 items-start">' +
@@ -13092,7 +13181,7 @@ UI.transform = {
           '<div class="flex flex-wrap gap-1.5 mt-1.5"><button type="button" data-tf="play" class="' + U.btnPrimary + ' !px-3 !py-1">' + U.svg('<path d="M7 5l12 7-12 7z"/>', 'w-4 h-4') + 'Play</button>' +
           '<button type="button" data-tf="t0" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">t = 0</button><button type="button" data-tf="t1" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">t = 1</button></div></div>' +
         '<div>' + label('Presets') + '<div class="flex flex-wrap gap-1.5">' + pres + '</div></div>' +
-        '<div id="tf-rot" class="' + (S.preset === 'rotation' ? '' : 'hidden') + '"><label for="tf-ang" class="flex justify-between text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400"><span>Angle θ</span><span id="tf-angv" class="normal-case tracking-normal">' + S.angle + '°</span></label>' +
+        '<div id="tf-rot"' + (S.preset === 'rotation' ? '' : ' hidden') + '><label for="tf-ang" class="flex justify-between text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400"><span>Angle θ</span><span id="tf-angv" class="normal-case tracking-normal">' + S.angle + '°</span></label>' +
           '<input id="tf-ang" type="range" min="-180" max="180" step="1" value="' + S.angle + '" class="w-full accent-accent mt-1.5"><p class="m-0 mt-1 text-xs text-zinc-600 dark:text-zinc-400">Multiples of 30° and 45° give exact entries.</p></div>' +
         '<p class="m-0 text-xs text-zinc-600 dark:text-zinc-400">Entries: integers, fractions (<code class="inl">1/2</code>), decimals, surds (<code class="inl">√3/2</code>, <code class="inl">sqrt(2)</code>) or <code class="inl">cos 40</code>, <code class="inl">sin 40</code> in degrees.</p>' +
       '</div></div>';
@@ -13106,7 +13195,7 @@ UI.transform = {
   init(root) {
     const S = state.tf, cv = root.querySelector('#tf-canvas'), box = root.querySelector('#tf-box'), ctx = cv.getContext('2d');
     const grid = root.querySelector('#tf-grid'), err = root.querySelector('#tf-err'), slider = root.querySelector('#tf-t'), tv = root.querySelector('#tf-tv');
-    let G = null, an = null, Rng = 3, raf = 0;
+    let G = null, an = null, Rng = 3, raf = 0, V = null, vraf = 0; // V: what the picture shows (the matrix, its range, its eigenvector lines and how strong each is)
     const read = () => {
       S.cells = readCells(grid, 2, 2);
       const g = L.parseGrid(S.cells, {});
@@ -13118,9 +13207,21 @@ UI.transform = {
       Rng = Math.min(12, Math.max(2.4, Math.ceil(mx * 1.2 + 0.4)));
       return true;
     };
-    const Mt = (t) => { const [[a, b], [c, d]] = G.N; return [[1 + t * (a - 1), t * b], [t * c, 1 + t * (d - 1)]]; };
+    const Mt = (t, N = G.N) => { const [[a, b], [c, d]] = N; return [[1 + t * (a - 1), t * b], [t * c, 1 + t * (d - 1)]]; };
+    // The picture shows the matrix that was read; from (a press, not a typed entry): it goes there from what it shows, in 0.45 s
+    function show(from) {
+      cancelAnimationFrame(vraf); if (!G) return;
+      const to = { N: G.N, R: Rng, vecs: an.vecs.map((v, i) => [v, i, 1]) }, A = V;
+      if (!from || !A || reduceMotion()) { V = to; draw(); return; }
+      const t0 = performance.now(), mix = (a, b, k) => a + (b - a) * k;
+      vraf = requestAnimationFrame(function step(now) {
+        const u = Math.min(1, Math.max(0, (now - t0) / 450)), k = 1 - Math.pow(1 - u, 4);
+        V = u === 1 ? to : { N: A.N.map((r, i) => r.map((x, j) => mix(x, to.N[i][j], k))), R: mix(A.R, to.R, k), vecs: A.vecs.map(([v, i, o]) => [v, i, o * (1 - k)]).concat(to.vecs.map(([v, i]) => [v, i, k])) };
+        draw(); if (u < 1) vraf = requestAnimationFrame(step);
+      });
+    }
     function draw() {
-      if (!G) return;
+      if (!G || !V) return;
       const w = Math.max(220, Math.round(box.clientWidth)), h = w, dpr = Math.min(window.devicePixelRatio || 1, 2.5);
       if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
       cv.style.height = h + 'px';
@@ -13128,20 +13229,20 @@ UI.transform = {
       const dk = isDark();
       const C = dk ? { grid: 'rgba(148,163,184,.16)', axis: 'rgba(203,213,225,.55)', tgrid: 'rgba(56,189,248,.30)', fill: 'rgba(56,189,248,.20)', edge: '#38bdf8', e1: '#f87171', e2: '#4ade80', eig: ['#fbbf24', '#e879f9'], text: '#e2e8f0' }
         : { grid: 'rgba(100,116,139,.16)', axis: 'rgba(51,65,85,.55)', tgrid: 'rgba(14,165,233,.32)', fill: 'rgba(14,165,233,.16)', edge: '#0284c7', e1: '#dc2626', e2: '#16a34a', eig: ['#d97706', '#c026d3'], text: '#0f172a' };
-      const s = w / (2 * Rng), P = (x, y) => [w / 2 + x * s, h / 2 - y * s];
-      const Tm = Mt(S.t), ap = (x, y) => [Tm[0][0] * x + Tm[0][1] * y, Tm[1][0] * x + Tm[1][1] * y];
+      const R = V.R, s = w / (2 * R), P = (x, y) => [w / 2 + x * s, h / 2 - y * s];
+      const Tm = Mt(S.t, V.N), ap = (x, y) => [Tm[0][0] * x + Tm[0][1] * y, Tm[1][0] * x + Tm[1][1] * y];
       const seg = (p, q) => { ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); };
-      const step = Rng > 7 ? 2 : 1, R0 = Math.ceil(Rng) + 1;
+      const step = R > 7 ? 2 : 1, R0 = Math.ceil(R) + 1;
       ctx.lineWidth = 1; ctx.strokeStyle = C.grid;
       for (let k = -R0; k <= R0; k += step) { seg(P(k, -R0), P(k, R0)); seg(P(-R0, k), P(R0, k)); }
       ctx.strokeStyle = C.axis; ctx.lineWidth = 1.3; seg(P(-R0, 0), P(R0, 0)); seg(P(0, -R0), P(0, R0));
       ctx.strokeStyle = C.tgrid; ctx.lineWidth = 1;
-      const Lr = Rng * 8, K = Math.ceil(Rng * 3);
+      const Lr = R * 8, K = Math.ceil(R * 3);
       for (let k = -K; k <= K; k += step) { seg(P(...ap(k, -Lr)), P(...ap(k, Lr))); seg(P(...ap(-Lr, k)), P(...ap(Lr, k))); }
       // eigenvector lines of A
       ctx.setLineDash([7, 6]); ctx.lineWidth = 2;
-      an.vecs.forEach((v, i) => { ctx.strokeStyle = C.eig[i % 2]; seg(P(-v[0] * Rng * 3, -v[1] * Rng * 3), P(v[0] * Rng * 3, v[1] * Rng * 3)); });
-      ctx.setLineDash([]);
+      V.vecs.forEach(([v, i, o]) => { ctx.globalAlpha = o; ctx.strokeStyle = C.eig[i % 2]; seg(P(-v[0] * R * 3, -v[1] * R * 3), P(v[0] * R * 3, v[1] * R * 3)); });
+      ctx.globalAlpha = 1; ctx.setLineDash([]);
       // the image of the unit square
       const sq = [ap(0, 0), ap(1, 0), ap(1, 1), ap(0, 1)].map((p) => P(...p));
       ctx.beginPath(); sq.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath();
@@ -13171,9 +13272,10 @@ UI.transform = {
       if (window.katex) window.katex.render('t = ' + t + ':\\quad ' + texM, box2, { displayMode: true, throwOnError: false });
       else box2.textContent = 't = ' + S.t.toFixed(2);
     };
-    function readouts() {
+    function readouts(from) { // from: after a press they fade over; after a typed entry they change at once
       if (!G) return;
       const out = root.querySelector('#tf-read');
+      if (from === true) { U.swapIn(out, out, () => out, () => readouts()); return; }
       const ent = G.M.map((r, i) => r.map((e, j) => L.valTeX(e, G.N[i][j])));
       const detT = an.det != null ? tex(an.det) : L.snapTeX(an.detN).tex, trT = an.tr != null ? tex(an.tr) : L.snapTeX(an.trN).tex;
       const absT = an.det != null ? tex(an.det.abs()) : L.snapTeX(Math.abs(an.detN)).tex;
@@ -13192,14 +13294,20 @@ UI.transform = {
       U.typeset(out);
     }
     const readoutsSoon = debounce(readouts, 160);
-    const setCells = (cells) => { S.cells = cells; grid.querySelectorAll('input.cell').forEach((el) => { el.value = cells[+el.dataset.r][+el.dataset.c]; }); };
+    const setCells = (cells) => { S.cells = cells; grid.querySelectorAll('input.cell').forEach((el) => { el.value = cells[+el.dataset.r][+el.dataset.c]; }); }; // while the angle slides
     const setPreset = (p) => {
       S.preset = p;
-      root.querySelectorAll('[data-tf="preset"]').forEach((b) => { const on = b.dataset.p === p; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('ring-2', on); b.classList.toggle('ring-accent', on); });
-      root.querySelector('#tf-rot').classList.toggle('hidden', p !== 'rotation');
+      root.querySelectorAll('[data-tf="preset"]').forEach((b) => { const on = b.dataset.p === p; b.setAttribute('aria-pressed', String(on)); });
+      const rot = root.querySelector('#tf-rot'); if (rot.hidden !== (p !== 'rotation')) U.fold(rot, p === 'rotation');
     };
-    const update = () => { if (read()) { draw(); mtRender(); readoutsSoon(); } };
+    const update = (from) => { if (read()) { show(from); mtRender(); if (from) { readoutsSoon.cancel(); readouts(true); } else readoutsSoon(); } };
     const stop = () => { cancelAnimationFrame(raf); raf = 0; };
+    function glideT(from, to, dur) { // t goes from one value to another, with its slider, the picture and M(t)
+      stop();
+      if (reduceMotion() || from === to) { S.t = to; slider.value = to; draw(); mtRender(); return; }
+      const t0 = performance.now();
+      raf = requestAnimationFrame(function step(now) { const u = Math.min(1, Math.max(0, (now - t0) / dur)); S.t = Math.round((from + (to - from) * (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2)) * 100) / 100; slider.value = S.t; draw(); mtRender(); raf = u < 1 ? requestAnimationFrame(step) : 0; });
+    }
     const onInput = (e) => {
       if (e.target.matches('input.cell')) { setPreset(null); update(); }
       else if (e.target.id === 'tf-t') { stop(); S.t = +e.target.value; draw(); mtRender(); }
@@ -13210,21 +13318,15 @@ UI.transform = {
       const a = b.dataset.tf;
       if (a === 'preset') {
         const p = PRESETS.find((x) => x[0] === b.dataset.p);
-        setPreset(p[0]); setCells(p[0] === 'rotation' ? rotationCells(S.angle) : p[2].map((r) => r.slice())); update();
-      } else if (a === 't0' || a === 't1') { stop(); S.t = a === 't0' ? 0 : 1; slider.value = S.t; draw(); mtRender(); }
-      else if (a === 'play') {
-        stop();
-        if (reduceMotion()) { S.t = 1; slider.value = 1; draw(); mtRender(); return; }
-        const t0 = performance.now(), dur = 1600;
-        const tick = (now) => { const u = Math.min(1, (now - t0) / dur); S.t = Math.round((u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2) * 100) / 100; slider.value = S.t; draw(); mtRender(); if (u < 1) raf = requestAnimationFrame(tick); else raf = 0; };
-        S.t = 0; raf = requestAnimationFrame(tick);
-      }
+        S.cells = p[0] === 'rotation' ? rotationCells(S.angle) : p[2].map((r) => r.slice()); setCellsIn(grid, S.cells); update(true); setPreset(p[0]);
+      } else if (a === 't0' || a === 't1') glideT(S.t, a === 't0' ? 0 : 1, 350);
+      else if (a === 'play') glideT(0, 1, 1600);
     };
     root.addEventListener('input', onInput); root.addEventListener('click', onClick);
     const ro = new ResizeObserver(() => draw()); ro.observe(box);
     const mo = new MutationObserver(() => draw()); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    if (read()) { draw(); mtRender(); readouts(); }
-    return () => { stop(); ro.disconnect(); mo.disconnect(); readoutsSoon.cancel(); root.removeEventListener('input', onInput); root.removeEventListener('click', onClick); };
+    if (read()) { show(); mtRender(); readouts(); }
+    return () => { stop(); cancelAnimationFrame(vraf); ro.disconnect(); mo.disconnect(); readoutsSoon.cancel(); root.removeEventListener('input', onInput); root.removeEventListener('click', onClick); };
   }
 };
 
@@ -13232,6 +13334,7 @@ UI.transform = {
    Lab 2: step-by-step RREF / system solver
    ================================================================= */
 UI.rref = {
+  grid() { const S = state.rr; return gridHTML('rr-grid', resize(S.cells, S.m, S.n + (S.aug ? 1 : 0)), S.aug ? S.n : null); },
   html() {
     const S = state.rr, maxN = S.aug ? 4 : 5;
     const opt = (k, v, max) => Array.from({ length: max }, (_, i) => '<option value="' + (i + 1) + '"' + (v === i + 1 ? ' selected' : '') + '>' + (i + 1) + '</option>').join('');
@@ -13244,7 +13347,7 @@ UI.rref = {
         ? ['unique', 'indeterminate', 'none'].map((k) => '<button type="button" data-rr="rand" data-k="' + k + '" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">' + U.svg('<path d="M4 7h3l10 10h3M4 17h3L17 7h3"/>', 'w-4 h-4') + 'Random: ' + (k === 'none' ? 'no roots' : k) + '</button>').join('')
         : '<button type="button" data-rr="rand" data-k="matrix" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">Random matrix</button>') +
       '<button type="button" data-rr="clear" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">Clear</button></div>';
-    const body = controls + '<div class="mt-3">' + gridHTML('rr-grid', resize(S.cells, S.m, S.n + (S.aug ? 1 : 0)), S.aug ? S.n : null) + '</div>' +
+    const body = '<div id="rr-ctl">' + controls + '</div><div id="rr-cells" class="mt-3">' + UI.rref.grid() + '</div>' +
       '<p id="rr-err" class="m-0 mt-1 text-sm text-rose-700 dark:text-rose-400" aria-live="polite"></p>' +
       '<p class="m-0 mt-1 text-xs text-zinc-600 dark:text-zinc-400">Entries: integers, fractions, decimals or complex numbers such as <code class="inl">2-i</code>. Empty boxes count as ' + M('0') + '. Everything is computed exactly.</p>';
     return U.pageHead('Interactive lab', 'RREF and system solver', 'Every row operation of Gauss–Jordan elimination, in exact fractions, up to 4 equations and 4 unknowns (or a 4×5 matrix). It ends with the ranks, the kind of roots and the roots themselves.') +
@@ -13252,35 +13355,43 @@ UI.rref = {
   },
   init(root) {
     const S = state.rr;
+    const cols = () => S.n + (S.aug ? 1 : 0), at = (sel) => root.querySelector(sel);
+    const read = () => { S.cells = resize(readCells(at('#rr-grid'), S.m, cols()), S.m, cols()); };
     const run = () => {
-      const g = root.querySelector('#rr-grid'), nc = S.n + (S.aug ? 1 : 0);
-      S.cells = resize(readCells(g, S.m, nc), S.m, nc);
-      const p = L.parseGrid(S.cells, { complex: true }), out = root.querySelector('#rr-out');
-      markErrors(g, p.errors, root.querySelector('#rr-err'));
+      read();
+      const p = L.parseGrid(S.cells, { complex: true }), out = at('#rr-out');
+      markErrors(at('#rr-grid'), p.errors, at('#rr-err'));
       if (!p.ok) { out.innerHTML = '<p class="text-sm">Fix the highlighted entr' + (p.errors.length > 1 ? 'ies' : 'y') + ' to see the steps.</p>'; return; }
       out.innerHTML = L.rrefReport(p.M, S.aug).html;
       U.typeset(out);
     };
     const runSoon = debounce(run, 300);
-    const rebuild = () => { const fresh = UI.rref.html(); const tmp = document.createElement('div'); tmp.innerHTML = fresh; root.querySelector('#lab-rr').replaceWith(tmp.querySelector('#lab-rr')); U.typeset(root.querySelector('#lab-rr')); run(); };
+    const steps = () => { const out = at('#rr-out'); runSoon.cancel(); U.swapIn(out, out, () => out, run); }; // after a press the steps fade over; after a typed entry they change at once
     const onInput = (e) => { if (e.target.matches('input.cell')) runSoon(); };
     const onChange = (e) => {
       const k = e.target.dataset && e.target.dataset.rr; if (!k) return;
+      read(); // what was typed a moment ago, too
       if (k === 'm') S.m = +e.target.value;
       if (k === 'n') S.n = +e.target.value;
       if (k === 'aug') { S.aug = e.target.checked; if (S.aug && S.n > 4) S.n = 4; }
-      S.cells = resize(S.cells, S.m, S.n + (S.aug ? 1 : 0));
-      rebuild();
+      S.cells = resize(S.cells, S.m, cols());
+      const card = at('#lab-rr'), box = at('#rr-cells'), ctl = at('#rr-ctl'), parts = (k === 'aug' ? [card.querySelector('.sec-h'), ctl, box] : [box]).concat(at('#rr-out'));
+      U.swapIn(k === 'aug' ? [box, ctl, at('#rr-out')] : [box, at('#rr-out')], parts, () => parts, () => {
+        if (k !== 'aug') { box.innerHTML = UI.rref.grid(); run(); return; }
+        const t = document.createElement('div'); t.innerHTML = UI.rref.html(); // a system or a matrix: other words, columns and buttons
+        [card.querySelector('.sec-h'), ctl, box].forEach((el, i) => { el.innerHTML = t.querySelector(['#lab-rr .sec-h', '#rr-ctl', '#rr-cells'][i]).innerHTML; }); U.typeset(ctl);
+        at('[data-rr="aug"]').focus({ preventScroll: true }); run();
+      });
     };
     const onClick = (e) => {
       const b = e.target.closest('[data-rr]'); if (!b || b.tagName === 'SELECT' || b.tagName === 'INPUT') return;
-      if (b.dataset.rr === 'clear') S.cells = resize([], S.m, S.n + (S.aug ? 1 : 0));
+      if (b.dataset.rr === 'clear') S.cells = resize([], S.m, cols());
       if (b.dataset.rr === 'rand') {
         let A = null;
         for (let t = 0; t < 30 && !A; t++) A = S.aug ? L.randomSystem(rngNow(), S.m, S.n, b.dataset.k) : L.randomMatrix(rngNow(), S.m, S.n);
         if (A) S.cells = toCells(A);
       }
-      rebuild();
+      setCellsIn(at('#rr-grid'), S.cells); steps();
     };
     root.addEventListener('input', onInput); root.addEventListener('change', onChange); root.addEventListener('click', onClick);
     run();
@@ -13292,47 +13403,56 @@ UI.rref = {
    Lab 3: determinant and inverse stepper
    ================================================================= */
 UI.det = {
-  html() {
-    const S = state.dt, sel = 'inset rounded-full pl-3 pr-7 py-1.5 text-sm font-medium';
+  lines() { // the rows and columns to expand along
+    const S = state.dt;
     const lines = ['<option value="best"' + (S.line === 'best' ? ' selected' : '') + '>Most zeros</option>'];
     for (let i = 1; i <= S.n; i++) lines.push('<option value="r' + i + '"' + (S.line === 'r' + i ? ' selected' : '') + '>Row ' + i + '</option>');
     for (let j = 1; j <= S.n; j++) lines.push('<option value="c' + j + '"' + (S.line === 'c' + j ? ' selected' : '') + '>Column ' + j + '</option>');
-    const controls = '<div class="flex flex-wrap items-end gap-3">' +
+    return lines.join('');
+  },
+  html() {
+    const S = state.dt, sel = 'inset rounded-full pl-3 pr-7 py-1.5 text-sm font-medium';
+    const controls = '<div id="dt-ctl" class="flex flex-wrap items-end gap-3">' +
       '<label class="text-sm">' + label('Size') + '<select data-dt="n" class="' + sel + '">' + [1, 2, 3, 4].map((k) => '<option value="' + k + '"' + (S.n === k ? ' selected' : '') + '>' + k + ' × ' + k + '</option>').join('') + '</select></label>' +
       '<label class="text-sm">' + label('Determinant by') + '<select data-dt="method" class="' + sel + '"><option value="cofactor"' + (S.method === 'cofactor' ? ' selected' : '') + '>Cofactor expansion</option><option value="rows"' + (S.method === 'rows' ? ' selected' : '') + '>Row reduction</option></select></label>' +
-      '<label class="text-sm' + (S.method === 'cofactor' && S.n >= 3 ? '' : ' hidden') + '" id="dt-line-box">' + label('Expand along') + '<select data-dt="line" class="' + sel + '">' + lines.join('') + '</select></label></div>' +
+      '<label class="text-sm"' + (S.method === 'cofactor' && S.n >= 3 ? '' : ' hidden') + ' id="dt-line-box">' + label('Expand along') + '<select data-dt="line" class="' + sel + '">' + UI.det.lines() + '</select></label></div>' +
       '<div class="flex flex-wrap gap-1.5 mt-3"><button type="button" data-dt="rand" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">Random invertible</button><button type="button" data-dt="rand-sing" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">Random singular</button><button type="button" data-dt="clear" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">Clear</button></div>';
-    const body = controls + '<div class="mt-3">' + gridHTML('dt-grid', resize(S.cells, S.n, S.n), null) + '</div><p id="dt-err" class="m-0 mt-1 text-sm text-rose-700 dark:text-rose-400" aria-live="polite"></p>' +
+    const body = controls + '<div id="dt-cells" class="mt-3">' + gridHTML('dt-grid', resize(S.cells, S.n, S.n), null) + '</div><p id="dt-err" class="m-0 mt-1 text-sm text-rose-700 dark:text-rose-400" aria-live="polite"></p>' +
       '<p class="m-0 mt-1 text-xs text-zinc-600 dark:text-zinc-400">Entries: integers, fractions, decimals or complex numbers. Empty boxes count as ' + M('0') + '.</p>';
     return U.pageHead('Interactive lab', 'Determinant and inverse stepper', 'Up to 4×4, in exact fractions: the determinant by cofactor expansion along any row or column, or by row reduction, and the inverse by Gauss–Jordan on ' + M('[A\\,|\\,I]') + ' and by the adjugate.') +
       U.card('lab-dt', 'flask', 'The matrix', body) + U.card('lab-dt-det', 'book', 'Determinant', '<div id="dt-det"></div>') + U.card('lab-dt-inv', 'pencil', 'Inverse', '<div id="dt-inv"></div>');
   },
   init(root) {
     const S = state.dt;
+    const at = (sel) => root.querySelector(sel), read = () => { S.cells = resize(readCells(at('#dt-grid'), S.n, S.n), S.n, S.n); };
     const run = () => {
-      const g = root.querySelector('#dt-grid');
-      S.cells = resize(readCells(g, S.n, S.n), S.n, S.n);
-      const p = L.parseGrid(S.cells, { complex: true }), dBox = root.querySelector('#dt-det'), iBox = root.querySelector('#dt-inv');
-      markErrors(g, p.errors, root.querySelector('#dt-err'));
+      read();
+      const p = L.parseGrid(S.cells, { complex: true }), dBox = at('#dt-det'), iBox = at('#dt-inv');
+      markErrors(at('#dt-grid'), p.errors, at('#dt-err'));
       if (!p.ok) { dBox.innerHTML = iBox.innerHTML = '<p class="text-sm">Fix the highlighted entr' + (p.errors.length > 1 ? 'ies' : 'y') + ' first.</p>'; return; }
       dBox.innerHTML = L.detReport(p.M, { method: S.method, line: S.line }).html;
       iBox.innerHTML = L.invReport(p.M).html;
       U.typeset([dBox, iBox]);
     };
     const runSoon = debounce(run, 300);
-    const rebuild = () => { const tmp = document.createElement('div'); tmp.innerHTML = UI.det.html(); root.querySelector('#lab-dt').replaceWith(tmp.querySelector('#lab-dt')); U.typeset(root.querySelector('#lab-dt')); run(); };
+    const steps = (det) => { runSoon.cancel(); const d = at('#dt-det'), out = det ? [d] : [d, at('#dt-inv')]; U.swapIn(out, out, () => out, run); }; // det: the inverse stays the same
+    const lineBox = () => { const b = at('#dt-line-box'), off = !(S.method === 'cofactor' && S.n >= 3); if (b.hidden !== off) U.fold(b, !off); };
     const onInput = (e) => { if (e.target.matches('input.cell')) runSoon(); };
     const onChange = (e) => {
       const k = e.target.dataset && e.target.dataset.dt; if (!k) return;
-      if (k === 'n') { S.n = +e.target.value; S.cells = resize(S.cells, S.n, S.n); if (/^[rc]\d$/.test(S.line) && +S.line.slice(1) > S.n) S.line = 'best'; rebuild(); return; }
-      if (k === 'method') { S.method = e.target.value; rebuild(); return; }
-      if (k === 'line') { S.line = e.target.value; run(); }
+      if (k === 'n') {
+        read(); S.n = +e.target.value; S.cells = resize(S.cells, S.n, S.n); if (/^[rc]\d$/.test(S.line) && +S.line.slice(1) > S.n) S.line = 'best';
+        const box = at('#dt-cells'), out = [box, at('#dt-det'), at('#dt-inv')];
+        U.swapIn(out.concat(at('#dt-ctl')), out, () => out, () => { box.innerHTML = gridHTML('dt-grid', S.cells, null); at('[data-dt="line"]').innerHTML = UI.det.lines(); at('#dt-line-box').hidden = !(S.method === 'cofactor' && S.n >= 3); run(); });
+      }
+      if (k === 'method') { S.method = e.target.value; lineBox(); steps(true); }
+      if (k === 'line') { S.line = e.target.value; steps(true); }
     };
     const onClick = (e) => {
       const b = e.target.closest('[data-dt]'); if (!b || b.tagName === 'SELECT') return;
       if (b.dataset.dt === 'clear') S.cells = resize([], S.n, S.n);
       if (b.dataset.dt === 'rand' || b.dataset.dt === 'rand-sing') S.cells = toCells(L.randomSquare(rngNow(), S.n, b.dataset.dt === 'rand-sing'));
-      rebuild();
+      setCellsIn(at('#dt-grid'), S.cells); steps();
     };
     root.addEventListener('input', onInput); root.addEventListener('change', onChange); root.addEventListener('click', onClick);
     run();
@@ -13409,7 +13529,7 @@ function barStatus() {
 function paperHTML() {
   if (!st.paper) return '<p class="mt-4 text-sm text-zinc-600 dark:text-zinc-400">Choose a mode and press <strong>New paper</strong>.</p>';
   const p = st.paper;
-  return '<div id="ex-bar" class="arrive sticky top-[4.25rem] lg:top-3 z-20 mt-4 r-card border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + (p.mode === 'past' ? esc(p.title) : NAME[p.mode] + ' paper') + '</span><span class="text-sm text-zinc-600 dark:text-zinc-400">' + U.plural(p.questions.length, 'question') + ' · ' + (p.total || 100) + ' pt</span>' + barStatus() + '<span id="ex-msg" class="w-full text-xs text-rose-700 dark:text-rose-400" aria-live="polite"></span></div>' +
+  return '<div id="ex-bar" class="arrive sticky top-[4.25rem] lg:top-3 z-20 mt-4 r-card border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + (p.mode === 'past' ? esc(p.title) : NAME[p.mode] + ' paper') + '</span><span class="text-sm text-zinc-600 dark:text-zinc-400">' + U.plural(p.questions.length, 'question') + ' · ' + (p.total || 100) + ' pt</span><span id="ex-stat" class="flex flex-auto flex-wrap items-center gap-x-3 gap-y-1">' + barStatus() + '</span><span id="ex-msg" class="w-full text-xs text-rose-700 dark:text-rose-400" aria-live="polite"></span></div>' +
     (p.focus ? '<p class="mt-3 mb-0 text-sm text-zinc-600 dark:text-zinc-400">' + esc(p.focus) + '</p>' : '') +
     p.questions.map((x, i) => questionHTML(x, i, true)).join('') +
     '<div id="ex-score" class="glass p-3.5 sm:p-5 mt-3 text-[15px]">' + scoreText() + '</div>';
@@ -13448,8 +13568,8 @@ const EXUI = LA.EXAMUI = {
     const finish = (timeUp) => {
       st.running = false; st.finished = true; st.timeUp = !!timeUp; clearInterval(tick); tick = 0;
       root.querySelectorAll('details[data-locked]').forEach((d) => d.removeAttribute('data-locked'));
-      const bar = root.querySelector('#ex-bar');
-      if (bar) { const tmp = document.createElement('div'); tmp.innerHTML = paperHTML(); bar.replaceWith(tmp.querySelector('#ex-bar')); }
+      const bar = root.querySelector('#ex-stat'), m = root.querySelector('#ex-msg');
+      if (bar) U.swapIn([bar, m], [bar, m], () => bar, () => { bar.innerHTML = barStatus(); m.textContent = ''; });
     };
     const runClock = () => {
       clearInterval(tick);
@@ -13463,7 +13583,7 @@ const EXUI = LA.EXAMUI = {
       const sum = e.target.closest('summary');
       if (sum && sum.parentElement.hasAttribute('data-locked') && st.running) {
         e.preventDefault();
-        const m = root.querySelector('#ex-msg'); if (m) m.textContent = 'Answers open when you press Finish or the time is up.';
+        const m = root.querySelector('#ex-msg'); if (m && !m.textContent) U.swapIn(m, m, () => m, () => { m.textContent = 'Answers open when you press Finish or the time is up.'; });
         return;
       }
       const b = e.target.closest('[data-ex]'); if (!b || b.tagName === 'SELECT') return;
@@ -13484,7 +13604,7 @@ const EXUI = LA.EXAMUI = {
       else if (a === 'mark') {
         const i = +b.dataset.q, v = +b.dataset.v; st.marks[i] = st.marks[i] === v ? undefined : v; if (st.marks[i] === undefined) delete st.marks[i];
         b.parentElement.querySelectorAll('[data-ex="mark"]').forEach((x) => { const on = st.marks[i] === +x.dataset.v; x.setAttribute('aria-pressed', String(on)); });
-        const sc = root.querySelector('#ex-score'); if (sc) { sc.innerHTML = scoreText(); const n = sc.querySelector('strong'); if (n && n.animate && !U.reduced()) n.animate([{ transform: 'none' }, { transform: 'scale(1.16)', offset: 0.35 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' }); }
+        const sc = root.querySelector('#ex-score'); if (sc) { sc.innerHTML = scoreText(); U.pop(sc.querySelector('strong')); }
       } else if (a === 'bank') {
         const t = EX.types.find((x) => x.id === b.dataset.t), q = EX.question(t, LA.rng((Math.random() * 4294967296) >>> 0));
         const box = root.querySelector('#ex-bank'), put = () => { box.innerHTML = q ? questionHTML({ title: t.title, starter: t.starter, q }, 0, false) : '<p class="text-sm">Could not make a question just now; try again.</p>'; U.typeset(box); };
@@ -13510,8 +13630,8 @@ const EXUI = LA.EXAMUI = {
       go.disabled = false; go.textContent = 'Unlock';
       if (!key) { pw.focus(); pw.select(); return; }
       try { keepPaperKey(await Q.rawOf(key), form.querySelector('input[name="remember"]').checked); } catch (err) { /* open for this visit only */ }
-      const body = root.querySelector('#ex-past-body'); body.innerHTML = pastHTML(); U.typeset(body);
-      const first = body.querySelector('[data-ex="past"]'); if (first) first.focus();
+      const body = root.querySelector('#ex-past-body');
+      U.swapIn(body, body, () => body, () => { body.innerHTML = pastHTML(); U.typeset(body); const first = body.querySelector('[data-ex="past"]'); if (first) first.focus({ preventScroll: true }); });
     };
     root.addEventListener('click', onClick); root.addEventListener('change', onChange); root.addEventListener('toggle', onToggle, true); root.addEventListener('submit', onSubmit);
     if (st.running) { if (st.endAt <= Date.now()) finish(true); else runClock(); }
@@ -13569,8 +13689,8 @@ let opening = false;
   opening = true;
   const done = () => {
     opening = false;
-    if (/^#\/quizzes(\/(?!run$)[\w-]+)?$/.test(location.hash)) U.render(); // the hub or a sheet: draw it again, opened or not
-    else if (/^#\/exam(\/(xmas|final))?$/.test(location.hash) && !(LA.EXAMUI && LA.EXAMUI.busy())) U.render(); // the exam page's past papers
+    if (/^#\/quizzes(\/(?!run$)[\w-]+)?$/.test(location.hash)) U.go(); // the hub or a sheet: draw it again, opened or not
+    else if (/^#\/exam(\/(xmas|final))?$/.test(location.hash) && !(LA.EXAMUI && LA.EXAMUI.busy())) U.go(); // the exam page's past papers
   };
   Q.keyFromRaw(raw).then((k) => Q.openWith(k)).then(done, done); // a key for other files (an older salt): the form stays
 })();
@@ -13591,7 +13711,7 @@ function answerHTML(q, open) {
 function qHead(q) {
   return '<div class="flex flex-wrap items-center gap-2"><h2 class="m-0 text-lg font-semibold tracking-[-0.02em]">' + (q.label || 'Question') + '</h2>' + (q.tag ? pill(esc(q.tag), 'bg-accent-soft text-accent-ink') : '') + '</div>';
 }
-const sectionQ = (id, inner, cls = 'glass p-3.5 sm:p-5 mt-3') => '<section id="' + id + '" class="' + cls + ' min-w-0 fade-in">' + inner + '</section>';
+const sectionQ = (id, inner) => '<section id="' + id + '" class="glass p-3.5 sm:p-5 mt-3 min-w-0 fade-in">' + inner + '</section>';
 const promptHTML = (q) => '<div class="prose-la mt-2 text-[15px] leading-relaxed min-w-0">' + q.prompt + '</div>';
 
 /* ---------- Answer boxes ---------- */
@@ -13603,19 +13723,21 @@ function sizeCtl(i, j, s, done) {
   if (done) return '';
   const b = (d, t, lab) => '<button type="button" data-qz="dim" data-d="' + d + '" data-q="' + i + '" data-k="' + j + '" class="grid place-items-center w-8 h-8 rounded-full hover:bg-zinc-500/15 text-base font-semibold" aria-label="' + lab + '">' + t + '</button>';
   const one = (dim, n, word) => '<span class="inline-flex items-center rounded-full inset">' + b(dim + '-', '−', 'One ' + word + ' fewer') +
-    '<span class="min-w-[1.5rem] text-center tabular-nums font-semibold" aria-label="' + n + ' ' + word + (n === 1 ? '' : 's') + '">' + n + '</span>' + b(dim + '+', '+', 'One ' + word + ' more') + '</span>';
+    '<span data-n="' + dim + '" class="inline-block min-w-[1.5rem] text-center tabular-nums font-semibold" aria-label="' + n + ' ' + word + (n === 1 ? '' : 's') + '">' + n + '</span>' + b(dim + '+', '+', 'One ' + word + ' more') + '</span>';
   return '<div class="flex flex-wrap items-center gap-1.5 mb-2 text-sm"><span class="text-zinc-600 dark:text-zinc-400 mr-0.5">Size</span>' + one('r', s.r, 'row') + '<span class="text-zinc-500 dark:text-zinc-400">×</span>' + one('c', s.c, 'column') + '</div>';
 }
-function matWidget(i, j, s, fixed, done, cells, lab, pre) {
-  const ctl = fixed ? '' : sizeCtl(i, j, s, done);
+const gridCells = (i, j, s, done, cells, lab) => { // a matrix's boxes
   let body = '';
-  for (let r = 0; r < s.r; r++) for (let c = 0; c < s.c; c++) body += box(i, j, (pre || 'm') + r + '_' + c, (s.cells[r] || [])[c], lab + ', row ' + (r + 1) + ', column ' + (c + 1), cells && cells[r] ? cells[r][c] : undefined, done);
-  return ctl + '<div class="scroll-x py-1"><div class="matwrap" style="grid-template-columns:repeat(' + s.c + ',auto)">' + body + '</div></div>';
+  for (let r = 0; r < s.r; r++) for (let c = 0; c < s.c; c++) body += box(i, j, 'm' + r + '_' + c, (s.cells[r] || [])[c], lab + ', row ' + (r + 1) + ', column ' + (c + 1), cells && cells[r] ? cells[r][c] : undefined, done);
+  return body;
+};
+function matWidget(i, j, s, fixed, done, cells, lab) {
+  return (fixed ? '' : sizeCtl(i, j, s, done)) + '<div class="scroll-x py-1"><div class="matwrap" style="grid-template-columns:repeat(' + s.c + ',auto)">' + gridCells(i, j, s, done, cells, lab) + '</div></div>';
 }
 function toggle(i, j, s, done, labels) {
   return '<div class="flex flex-wrap gap-1.5 mb-2" role="group">' + labels.map(([v, t]) => {
     const on = s.def === v;
-    return '<button type="button" data-qz="def" data-v="' + (v ? 1 : 0) + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + on + '" class="' + small + (on ? ' ring-2 ring-accent tint' : '') + '"' + (done ? ' disabled' : '') + '>' + t + '</button>';
+    return '<button type="button" data-qz="def" data-v="' + (v ? 1 : 0) + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + on + '" class="mark-btn ' + small + '"' + (done ? ' disabled' : '') + '>' + t + '</button>';
   }).join('') + '</div>';
 }
 function widget(k, s, i, j, done, mk) {
@@ -13626,24 +13748,24 @@ function widget(k, s, i, j, done, mk) {
     case 'vec': return '<div class="flex flex-wrap items-center gap-1.5"><span class="text-2xl font-light">(</span>' + s.map((v, t) => box(i, j, t, v, lab + ' component ' + (t + 1), cells ? cells[t] : undefined, done) + (t < s.length - 1 ? '<span>,</span>' : '')).join('') + '<span class="text-2xl font-light">)</span></div>';
     case 'size': return '<div class="flex flex-wrap items-center gap-2">' + box(i, j, 0, s[0], lab + ' rows', cells ? cells[0] : undefined, done) + '<span>×</span>' + box(i, j, 1, s[1], lab + ' columns', cells ? cells[1] : undefined, done) + '<span>matrix</span></div>';
     case 'mat': return matWidget(i, j, s, k.fixed, done, cells, lab);
-    case 'prod': return toggle(i, j, s, done, [[true, k.defs ? k.defs[0] : 'Defined'], [false, k.defs ? k.defs[1] : 'Not defined']]) + (s.def === true ? matWidget(i, j, s.mat, false, done, cells, lab) : '');
-    case 'psize': return toggle(i, j, s, done, [[true, 'Defined'], [false, 'Not defined']]) + (s.def === true ? '<div class="flex flex-wrap items-center gap-2">' + box(i, j, 's0', s.size[0], lab + ' rows', cells ? cells[0] : undefined, done) + '<span>×</span>' + box(i, j, 's1', s.size[1], lab + ' columns', cells ? cells[1] : undefined, done) + '<span>matrix</span></div>' : '');
-    case 'choice': return '<div class="flex flex-wrap gap-1.5" role="group">' + k.options.map((o, t) => '<button type="button" data-qz="choice" data-v="' + t + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + (s === t) + '" class="' + small + (s === t ? ' ring-2 ring-accent tint' : '') + '"' + (done ? ' disabled' : '') + '>' + o + '</button>').join('') + '</div>';
+    case 'prod': return toggle(i, j, s, done, [[true, k.defs ? k.defs[0] : 'Defined'], [false, k.defs ? k.defs[1] : 'Not defined']]) + '<div class="kw-more">' + (s.def === true ? matWidget(i, j, s.mat, false, done, cells, lab) : '') + '</div>';
+    case 'psize': return toggle(i, j, s, done, [[true, 'Defined'], [false, 'Not defined']]) + '<div class="kw-more">' + (s.def === true ? '<div class="flex flex-wrap items-center gap-2">' + box(i, j, 's0', s.size[0], lab + ' rows', cells ? cells[0] : undefined, done) + '<span>×</span>' + box(i, j, 's1', s.size[1], lab + ' columns', cells ? cells[1] : undefined, done) + '<span>matrix</span></div>' : '') + '</div>';
+    case 'choice': return '<div class="flex flex-wrap gap-1.5" role="group">' + k.options.map((o, t) => '<button type="button" data-qz="choice" data-v="' + t + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + (s === t) + '" class="mark-btn ' + small + '"' + (done ? ' disabled' : '') + '>' + o + '</button>').join('') + '</div>';
     default: // self
       if (!done) return '<p class="m-0 text-sm text-zinc-600 dark:text-zinc-400">Work this part on paper. After you finish, compare it with the solution and mark it yourself.</p>';
-      return '<div class="flex flex-wrap gap-1.5" role="group" aria-label="Mark it yourself">' + [[1, 'I got it'], [0, 'I missed it']].map(([v, t]) => { const cur = st.self[i + '-' + j], on = cur !== undefined && cur === !!v; return '<button type="button" data-qz="self" data-v="' + v + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + on + '" class="' + small + (on ? ' ring-2 ring-accent tint' : '') + '">' + t + '</button>'; }).join('') + '</div>';
+      return '<div class="flex flex-wrap gap-1.5" role="group" aria-label="Mark it yourself">' + [[1, 'I got it'], [0, 'I missed it']].map(([v, t]) => { const cur = st.self[i + '-' + j], on = cur !== undefined && cur === !!v; return '<button type="button" data-qz="self" data-v="' + v + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + on + '" class="mark-btn ' + small + '">' + t + '</button>'; }).join('') + '</div>';
   }
 }
 const TICK = '<svg class="kw-tick" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 12.5l4.2 4.2L19 7"/></svg>', CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>';
 // Boxes just marked: each right one's tick draws in, one after another from the first on the screen, and each wrong one gives one gentle shake
 // (one ticked by hand later does neither until then). With reduced motion the marks just show
-function showMarks(rows) {
+function showMarks(rows, wait = 200) { // wait: until the marks have been uncovered
   if (U.reduced() || !rows.length || !rows[0].animate) return;
   const first = Math.max(0, rows.findIndex((r) => r.getBoundingClientRect().bottom > 0));
   rows.forEach((r, n) => {
-    const delay = Math.min(1400, Math.max(0, n - first) * 70), tick = r.querySelector('.kw-tick path');
+    const delay = wait + Math.min(1400, Math.max(0, n - first) * 70), tick = r.querySelector('.kw-tick path');
     if (tick) tick.animate([{ strokeDashoffset: 1.04 }, { strokeDashoffset: 0 }], { duration: 260, delay, easing: 'ease-out', fill: 'backwards' });
-    else if (r.querySelector('.kw-no')) r.animate([0, -4, 4, -3, 2, 0].map((x) => ({ transform: 'translateX(' + x + 'px)' })), { duration: 340, delay, easing: 'ease-in-out' });
+    else if (r.querySelector('.kw-no')) r.animate([0, -4, 4, -3, 2, 0].map((x) => ({ transform: 'translateX(' + x + 'px)' })), { duration: 340, delay, easing: 'ease-in-out', composite: 'add' }); // on top of the box's own glide
   });
 }
 function keyRow(i, j) {
@@ -13659,41 +13781,42 @@ function keyRow(i, j) {
 }
 
 /* ---------- Pages ---------- */
-function templateBtn(t) {
-  const on = st.tpl === t.id;
-  return '<button type="button" data-qz="tpl" data-v="' + t.id + '" aria-pressed="' + on + '" class="opt glass"><span class="block font-semibold">' + esc(t.label) + '</span><span class="block text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">' + esc(t.sub) + '</span></button>';
+const capt = (t, cls) => '<p class="m-0 ' + cls + 'mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">' + t + '</p>';
+const optBtn = (act, v, on, t, sub) => '<button type="button" data-qz="' + act + '" data-v="' + v + '" aria-pressed="' + on + '" class="opt glass"><span class="block font-semibold">' + t + '</span><span class="block text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">' + sub + '</span></button>';
+function pastDescHTML() { // what the chosen earlier quiz asks
+  const s = Q.sheet(st.pastId);
+  return s ? '<p id="qz-pastdesc" class="m-0 mt-2 text-xs text-zinc-600 dark:text-zinc-400">' + esc(s.name) + ' (' + esc(s.covers) + ', ' + esc(s.date) + '): ' + U.plural(s.shape.length, 'question') + ' on ' + esc(s.topics.charAt(0).toLowerCase() + s.topics.slice(1)) + '</p>' : '';
 }
+const MORE = { // the templates that take one more choice
+  tf: () => capt('Claims about', 'mt-3 ') + '<div id="qz-tf" class="opts grid sm:grid-cols-2 gap-2">' + Q.tfTopics.map((t) => optBtn('tftopic', t.id, st.tfTopic === t.id, esc(t.label) + ' <span class="font-normal text-zinc-600 dark:text-zinc-400">· ' + t.count + ' claims</span>', esc(t.sub))).join('') + '</div>',
+  past: () => {
+    const btn = (p) => '<button type="button" data-qz="pastpick" data-v="' + p.id + '" aria-pressed="' + (st.pastId === p.id) + '" aria-label="' + esc(p.name + ', ' + p.covers) + '" class="opt opt-row glass"><span class="font-semibold">Quiz ' + esc(p.no) + '</span> <span class="text-zinc-600 dark:text-zinc-400">· ' + esc(p.covers.replace(/^Classes /, '')) + '</span></button>';
+    return capt('Like which', 'mt-3 ') + '<div id="qz-pastpick" class="opts">' + Q.pastYears().map((y) => '<p class="past-yr">' + esc(y) + '</p><div class="grid grid-cols-2 sm:grid-cols-3 gap-2" role="group" aria-label="' + esc(y) + '">' + Q.pastOf(y).map(btn).join('') + '</div>').join('') + '</div><div id="qz-pastwhat" class="swap">' + pastDescHTML() + '</div>';
+  }
+};
+const moreHTML = () => (MORE[st.tpl] ? MORE[st.tpl]() : '');
+const timerHTML = () => (st.mode !== 'test' ? '' : '<label class="block mt-3 text-sm"><span class="block mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Timer</span><select data-qz="timer" class="inset rounded-full pl-3 pr-7 py-1.5 text-sm font-medium">' +
+  TIMERS.map((v) => '<option value="' + v + '"' + (st.timer === v ? ' selected' : '') + '>' + (v ? v + ' minutes' : 'Off') + '</option>').join('') + '</select></label>');
 function setupHTML() {
-  const sel = 'inset rounded-full pl-3 pr-7 py-1.5 text-sm font-medium';
-  const modeBtn = (k, t, sub) => '<button type="button" data-qz="mode" data-v="' + k + '" aria-pressed="' + (st.mode === k) + '" class="opt glass"><span class="block font-semibold">' + t + '</span><span class="block text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">' + sub + '</span></button>';
   const cont = st.quiz && !st.finished ? '<a href="#/quizzes/run" class="' + U.btnGlass + '">Back to the current quiz' + (st.running ? ' (running)' : '') + '</a>' : '';
-  const pastBtn = (p) => '<button type="button" data-qz="pastpick" data-v="' + p.id + '" aria-pressed="' + (st.pastId === p.id) + '" aria-label="' + esc(p.name + ', ' + p.covers) + '" class="opt opt-row glass"><span class="font-semibold">Quiz ' + esc(p.no) + '</span> <span class="text-zinc-600 dark:text-zinc-400">· ' + esc(p.covers.replace(/^Classes /, '')) + '</span></button>';
-  const pastCur = Q.sheet(st.pastId), pastDesc = pastCur ? '<p id="qz-pastdesc" class="m-0 mt-2 text-xs text-zinc-600 dark:text-zinc-400">' + esc(pastCur.name) + ' (' + esc(pastCur.covers) + ', ' + esc(pastCur.date) + '): ' + U.plural(pastCur.shape.length, 'question') + ' on ' + esc(pastCur.topics.charAt(0).toLowerCase() + pastCur.topics.slice(1)) + '</p>' : '';
-  const tfBtn = (t) => '<button type="button" data-qz="tftopic" data-v="' + t.id + '" aria-pressed="' + (st.tfTopic === t.id) + '" class="opt glass"><span class="block font-semibold">' + esc(t.label) + ' <span class="font-normal text-zinc-600 dark:text-zinc-400">· ' + t.count + ' claims</span></span><span class="block text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">' + esc(t.sub) + '</span></button>';
-  return '<p class="m-0 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Template</p><div class="grid sm:grid-cols-3 gap-2">' + Q.templates().map(templateBtn).join('') + '</div>' +
-    (st.tpl === 'tf' ? '<p class="m-0 mt-3 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Claims about</p><div id="qz-tf" class="grid sm:grid-cols-2 gap-2">' + Q.tfTopics.map(tfBtn).join('') + '</div>' : '') +
-    (st.tpl === 'past' ? '<p class="m-0 mt-3 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Like which</p><div id="qz-pastpick">' +
-      Q.pastYears().map((y) => '<p class="past-yr">' + esc(y) + '</p><div class="grid grid-cols-2 sm:grid-cols-3 gap-2" role="group" aria-label="' + esc(y) + '">' + Q.pastOf(y).map(pastBtn).join('') + '</div>').join('') + '</div>' + pastDesc : '') +
-    '<p class="m-0 mt-3 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Mode</p><div class="grid sm:grid-cols-2 gap-2">' +
-      modeBtn('practice', 'Practice', 'A step-by-step solution under each question') + modeBtn('test', 'Test', 'Type each final answer; it is marked when you finish') + '</div>' +
-    (st.mode === 'test' ? '<label class="block mt-3 text-sm"><span class="block mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Timer</span><select data-qz="timer" class="' + sel + '">' +
-      TIMERS.map((v) => '<option value="' + v + '"' + (st.timer === v ? ' selected' : '') + '>' + (v ? v + ' minutes' : 'Off') + '</option>').join('') + '</select></label>' : '') +
+  return capt('Template', '') + '<div class="opts grid sm:grid-cols-3 gap-2">' + Q.templates().map((t) => optBtn('tpl', t.id, st.tpl === t.id, esc(t.label), esc(t.sub))).join('') + '</div><div id="qz-more" class="swap">' + moreHTML() + '</div>' +
+    capt('Mode', 'mt-3 ') + '<div class="opts grid sm:grid-cols-2 gap-2">' + optBtn('mode', 'practice', st.mode === 'practice', 'Practice', 'A step-by-step solution under each question') + optBtn('mode', 'test', st.mode === 'test', 'Test', 'Type each final answer; it is marked when you finish') + '</div><div id="qz-time" class="swap">' + timerHTML() + '</div>' +
     '<div class="flex flex-wrap items-center gap-2 mt-3"><button type="button" data-qz="new" class="' + U.btnPrimary + '">' + U.svg(U.IC.refresh, 'w-4 h-4') + 'New quiz</button>' + cont + '</div>' +
     '<p class="m-0 mt-3 text-xs text-zinc-600 dark:text-zinc-400">Every question is checked against its own numbers before it is shown. In Test mode, type fractions as <code class="inl">-3/2</code>, roots as <code class="inl">sqrt(29)</code> and complex numbers as <code class="inl">2-3i</code>; a matrix goes in a grid of boxes, and you set its size.</p>';
 }
+const allText = () => (st.showAll ? 'Show fewer' : 'Show all ' + QS.hist.length);
 function historyHTML() {
   if (!QS.hist.length) return '<p class="m-0 text-sm text-zinc-600 dark:text-zinc-400">No scores yet. Take a quiz in Test mode: its score and date are saved here, on this device.</p>';
-  const shown = QS.hist.slice(0, st.showAll ? HMAX : 8);
-  const rows = shown.map((h) => {
+  const older = QS.hist.length > 8, row = (h) => {
     const pct = h.total ? Math.round((100 * h.got) / h.total) : 0, tone = pct >= 80 ? 'text-emerald-700 dark:text-emerald-400' : pct >= 50 ? 'text-amber-700 dark:text-amber-300' : 'text-rose-700 dark:text-rose-400';
     return '<li class="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-2.5 border-t border-zinc-500/15 first:border-t-0">' +
       '<span class="flex-1 min-w-[10rem]"><span class="block font-medium">' + esc(h.title) + '</span><span class="block text-xs text-zinc-600 dark:text-zinc-400 tabular-nums">' + when(h.at) + ' · ' + fmt((h.secs || 0) * 1000) + (h.timer ? ' of ' + h.timer + ' min' : '') + (h.timeUp ? ' · time ran out' : '') + '</span></span>' +
       '<span class="font-semibold tabular-nums ' + tone + '">' + h.got + '/' + h.total + ' · ' + pct + '%</span>' +
       '<button type="button" data-qz="retake" data-id="' + h.id + '" class="' + small + '">Retake</button></li>';
-  }).join('');
-  return '<ul class="list-none pl-0 m-0">' + rows + '</ul><div class="flex flex-wrap gap-2 mt-3">' +
-    (QS.hist.length > 8 ? '<button type="button" data-qz="showall" class="' + small + '">' + (st.showAll ? 'Show fewer' : 'Show all ' + QS.hist.length) + '</button>' : '') +
-    '<button type="button" data-qz="clear" class="' + small + (st.clearArmed ? ' ring-2 ring-rose-500' : '') + '">' + (st.clearArmed ? 'Press again to clear' : 'Clear scores') + '</button></div>';
+  };
+  return '<div><ul class="list-none pl-0 m-0">' + QS.hist.slice(0, 8).map(row).join('') + '</ul>' + (older ? '<ul id="qz-older" class="list-none pl-0 m-0 border-t border-zinc-500/15"' + (st.showAll ? '' : ' hidden') + '>' + QS.hist.slice(8, HMAX).map(row).join('') + '</ul>' : '') + '<div class="flex flex-wrap gap-2 mt-3">' +
+    (older ? '<button type="button" data-qz="showall" aria-expanded="' + st.showAll + '" aria-controls="qz-older" class="' + small + '">' + U.lbl(allText()) + '</button>' : '') +
+    '<button type="button" data-qz="clear" class="' + small + (st.clearArmed ? ' is-asking' : '') + '">' + U.lbl(st.clearArmed ? 'Press again to clear' : 'Clear scores') + '</button></div></div>';
 }
 function hubHTML() {
   const list = Q.sheets.map((s) => '<a href="#/quizzes/' + s.no + '" class="glass px-4 py-3 sm:px-5 sm:py-3.5 block min-w-0 no-underline">' +
@@ -13704,14 +13827,14 @@ function hubHTML() {
   const pastRow = (s) => '<a href="#/quizzes/' + s.id + '" class="past-row" aria-label="' + esc(s.name + ', ' + s.covers + ', ' + s.date + (s.qs ? '' : ', opens with the site password')) + '">' +
     '<span class="pr-no">Quiz ' + esc(s.no) + '</span><span class="pr-cls">' + esc(s.covers) + '</span><span class="pr-date">' + esc(s.date) + '</span>' +
     (s.qs ? '' : U.svg(U.IC.lock, 'w-3.5 h-3.5 shrink-0 text-accent-ink')) + '</a>';
-  const past = '<div id="qz-past-fold"' + (st.pastOpen ? '' : ' hidden') + '>' + Q.pastYears().map((y) => '<p class="past-yr">' + esc(y) + '</p><div class="glass past-list">' + Q.pastOf(y).map(pastRow).join('') + '</div>').join('') + '</div>' +
-    '<button type="button" data-qz="pastfold" aria-expanded="' + st.pastOpen + '" aria-controls="qz-past-fold" class="' + small + ' past-fold-btn' + (st.pastOpen ? ' mt-3' : '') + '">' + U.svg(U.IC.chev, 'w-4 h-4') +
+  const past = '<div id="qz-past-fold" class="pb-3"' + (st.pastOpen ? '' : ' hidden') + '>' + Q.pastYears().map((y) => '<p class="past-yr">' + esc(y) + '</p><div class="glass past-list">' + Q.pastOf(y).map(pastRow).join('') + '</div>').join('') + '</div>' +
+    '<button type="button" data-qz="pastfold" aria-expanded="' + st.pastOpen + '" aria-controls="qz-past-fold" class="' + small + ' past-fold-btn">' + U.svg(U.IC.chev, 'w-4 h-4') +
       U.lbl(st.pastOpen ? 'Show less' : 'Show more') + '<span class="text-zinc-600 dark:text-zinc-300">· ' + (Q.past.length + (Q.past.length === 1 ? ' quiz' : ' quizzes')) + '</span></button>';
   return U.pageHead('Practice', 'Quizzes', 'The real in-class quizzes with worked answers and their follow-ups, and new quizzes in the same style. Practise with the steps open, or take one as a test: type each answer and get it marked.') +
     U.group('qz-sheets', 'list', 'In-class quizzes', '<div class="sec-list">' + list + '</div><p class="mt-2.5 mb-0 text-sm text-zinc-600 dark:text-zinc-400">Each one is added here, retyped with worked answers, after it is handed out.</p>') +
     (Q.past.length ? U.group('qz-past', 'list', 'Earlier years’ quizzes', past + '<p class="mt-2.5 mb-0 text-sm text-zinc-600 dark:text-zinc-400">The ' + Q.pastYears().slice().reverse().join(' and ') + ' quizzes on <span class="whitespace-nowrap">' + Q.pastSpan() + '</span>, the January classes included, retyped with worked answers. Each sheet opens with the site password.</p>') : '') +
     U.group('qz-new', 'dice', 'New quiz', '<div id="qz-setup">' + setupHTML() + '</div>') +
-    U.card('qz-history', 'clock', 'Scores', '<div id="qz-hist">' + historyHTML() + '</div>');
+    U.card('qz-history', 'clock', 'Scores', '<div id="qz-hist" class="swap">' + historyHTML() + '</div>');
 }
 function sheetHTML(no) {
   const s = Q.sheet(no);
@@ -13740,7 +13863,7 @@ function lockPanel(s) {
     : '<form id="qz-unlock" class="mt-3" novalidate><div class="flex flex-wrap items-center gap-2">' +
       '<span class="relative flex-1 min-w-[11rem] max-w-xs"><label class="sr-only" for="qz-pw">Password</label>' +
         '<input id="qz-pw" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Password" class="w-full inset rounded-full pl-4 pr-16 py-2 text-base">' +
-        '<button type="button" data-qz="showpw" aria-pressed="false" aria-controls="qz-pw" class="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full px-2.5 py-1 text-xs font-semibold hover:bg-zinc-500/10">Show</button></span>' +
+        '<button type="button" data-qz="showpw" aria-pressed="false" aria-controls="qz-pw" class="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full px-2.5 py-1 text-xs font-semibold hover:bg-zinc-500/10">' + U.lbl('Show') + '</button></span>' +
       '<button type="submit" class="' + U.btnPrimary + '">Unlock</button></div>' +
       '<p id="qz-umsg" class="m-0 mt-2 min-h-[1.25rem] text-sm" role="status" aria-live="polite">' + (opening ? 'Opening…' : '') + '</p>' +
       '<label class="mt-1 inline-flex items-center gap-2 text-sm"><input type="checkbox" name="remember" class="w-4 h-4 accent-accent"><span>Remember on this device</span></label></form>';
@@ -13759,10 +13882,10 @@ function barHTML() {
     if (of) track = '<span class="qz-track" aria-hidden="true"><i style="--p:' + (p.done / p.of).toFixed(4) + '"></i></span>';
     status = '<span class="inline-flex items-baseline gap-1.5"><span id="qz-clock" class="font-mono text-lg font-semibold tabular-nums">' + (st.endAt ? fmt(st.endAt - Date.now()) : fmt(Date.now() - st.startAt)) + '</span><span class="text-xs text-zinc-600 dark:text-zinc-400">' + (st.endAt ? 'left' : 'so far') + '</span></span>' +
       (of ? '<span id="qz-prog" class="text-sm text-zinc-600 dark:text-zinc-400" role="progressbar" aria-label="Questions answered" aria-valuemin="0" aria-valuemax="' + p.of + '" aria-valuenow="' + p.done + '"><span class="qz-n">' + p.done + '</span> of ' + p.of + ' answered</span>' : '') +
-      '<button type="button" data-qz="finish" class="' + U.btnPrimary + ' !px-3 !py-1 ml-auto">' + (st.armed ? 'Finish anyway' : 'Finish') + '</button>';
+      '<button type="button" data-qz="finish" class="' + U.btnPrimary + ' !px-3 !py-1 ml-auto" data-t="Finish">' + U.lbl(st.armed ? 'Finish anyway' : 'Finish') + '</button>';
   } else if (st.finished) {
     const { got, total } = score();
-    status = '<span id="qz-state" class="text-sm font-semibold text-accent-ink">' + (st.timeUp ? 'Time is up. ' : '') + 'Marked: ' + got + ' of ' + total + ' right</span>';
+    status = '<span id="qz-state" class="text-sm font-semibold text-accent-ink">' + (st.timeUp ? 'Time is up. ' : '') + 'Marked: <span class="qz-got inline-block">' + got + '</span> of ' + total + ' right</span>';
   } else status = '<span class="text-sm text-zinc-600 dark:text-zinc-400">Practice: open the answer and the steps under each question.</span>';
   return '<div id="qz-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-4 r-card border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + esc(z.title) + '</span><span class="text-sm text-zinc-600 dark:text-zinc-400">' + U.plural(z.questions.length, 'question') + (st.mode0 === 'test' ? ' · ' + U.plural(nk, 'answer') : '') + '</span>' + status + track + '<span id="qz-msg" class="w-full text-xs text-rose-700 dark:text-rose-400" aria-live="polite"></span></div>';
 }
@@ -13770,10 +13893,10 @@ function scoreHTML() {
   const z = st.quiz, again = '<button type="button" data-qz="again" class="' + U.btnPrimary + '">' + U.svg(U.IC.refresh, 'w-4 h-4') + (z.real ? 'New quiz like it' : 'New quiz, same template') + '</button>';
   const back = '<a href="#/quizzes" class="' + U.btnGlass + '">All quizzes</a>';
   if (st.mode0 !== 'test') return '<div class="mt-4 flex flex-wrap gap-2 no-print">' + again + '<button type="button" data-qz="astest" class="' + U.btnGlass + '">' + U.svg(U.IC.clock, 'w-4 h-4') + 'Take these as a test</button>' + back + '</div>';
-  if (!st.finished) return '<div class="mt-4 flex flex-wrap gap-2 no-print"><button type="button" data-qz="finish" class="' + U.btnPrimary + '">' + (st.armed ? 'Finish anyway' : 'Finish and mark') + '</button>' + back + '</div>';
+  if (!st.finished) return '<div class="mt-4 flex flex-wrap gap-2 no-print"><button type="button" data-qz="finish" class="' + U.btnPrimary + '" data-t="Finish and mark">' + U.lbl(st.armed ? 'Finish anyway' : 'Finish and mark') + '</button>' + back + '</div>';
   const { got, total } = score(), pct = total ? Math.round((100 * got) / total) : 0;
   const per = z.questions.map((q, i) => { const m = st.marks[i], g = m.filter((x) => x.ok).length; return '<span class="inline-flex items-center rounded-full inset px-2.5 py-0.5 text-sm tabular-nums">' + (q.label || 'Question') + ' ' + g + '/' + m.length + '</span>'; }).join(' ');
-  return '<div id="qz-score" class="glass p-3.5 sm:p-5 mt-4 min-w-0"><p class="m-0 text-lg">Score: <strong class="tabular-nums">' + got + ' / ' + total + '</strong> <span class="text-zinc-600 dark:text-zinc-400">(' + pct + '%)</span></p>' +
+  return '<div id="qz-score" class="glass p-3.5 sm:p-5 mt-4 min-w-0"><p class="m-0 text-lg">Score: <strong class="qz-got inline-block tabular-nums">' + got + ' / ' + total + '</strong> <span class="text-zinc-600 dark:text-zinc-400">(' + pct + '%)</span></p>' +
     '<p class="m-0 mt-1 text-sm text-zinc-600 dark:text-zinc-400">Time: ' + fmt(st.usedSecs * 1000) + (st.timer0 ? ' of ' + st.timer0 + ' minutes' : '') + (st.timeUp ? ' (the time ran out)' : '') + '. Saved with today’s date under Scores.</p>' +
     '<div class="mt-3 flex flex-wrap gap-1.5">' + per + '</div>' +
     '<div class="mt-4 flex flex-wrap gap-2 no-print">' + again + '<button type="button" data-qz="retry" class="' + U.btnGlass + '">Retake the same questions</button>' + back + '</div></div>';
@@ -13804,7 +13927,7 @@ function begin(quiz, mode, timer) {
     startAt: Date.now(), timer0: mode === 'test' ? timer : 0, usedSecs: 0, histId: 0, armed: false });
   st.endAt = st.timer0 ? st.startAt + st.timer0 * 60000 : 0;
   if (st.running) tick = setInterval(onTick, 500);
-  if (location.hash === '#/quizzes/run') U.render(); else location.hash = '#/quizzes/run';
+  if (location.hash === '#/quizzes/run') U.go(); else location.hash = '#/quizzes/run';
 }
 function onTick() {
   if (!st.running) { clearInterval(tick); tick = 0; return; }
@@ -13835,20 +13958,47 @@ function finish(timeUp) {
   clearInterval(tick); tick = 0;
   st.usedSecs = Math.max(0, Math.round((Math.min(Date.now(), st.endAt || Infinity) - st.startAt) / 1000));
   markAll(); const kept = saveScore();
-  const run = document.getElementById('qz-run');
-  if (run && kept) U.toast('Saved'); // not when storage is blocked
-  if (run) { const y = window.scrollY; run.parentElement.innerHTML = runHTML(); U.typeset(document.getElementById('main')); window.scrollTo(0, y); const b = document.getElementById('qz-bar'); if (b) b.scrollIntoView({ block: 'nearest' }); showMarks(Array.from(document.querySelectorAll('#main .kw'))); }
+  const run = document.getElementById('qz-run'); if (!run) return;
+  if (kept) U.toast('Saved'); // not when storage is blocked
+  const tops = new Map(Array.from(run.children).map((e) => [e, e.getBoundingClientRect().top])), bar = document.getElementById('qz-bar').getBoundingClientRect(), floor = bar.bottom, stuck = run.getBoundingClientRect().top < bar.top - 30, at = !stuck ? null : Array.from(run.querySelectorAll('section[id^="qq-"]')).find((q) => q.getBoundingClientRect().bottom > floor + 40), y = at && at.getBoundingClientRect().top;
+  U.regrow('#qz-bar, #qz-run > section, #qz-run .kw, #qz-end', '.kw-res, .kw-res ~ p, #qz-run > section > details, #qz-state, #qz-score', () => { // with the bar at the top of the screen, the question being read stays where it is, and gets its marks and its answer there
+    st.quiz.questions.forEach((q, i) => { // the questions stay as they are; their boxes come back marked, with their labels, and the answers after them
+      q.keys.forEach((_, j) => { const kw = kwOf(i, j), now = one(keyRow(i, j)); now.replaceChild(kw.firstElementChild, now.firstElementChild); kw.replaceWith(now); });
+      document.getElementById('qq-' + i).insertAdjacentHTML('beforeend', answerHTML(q, true));
+    });
+    document.getElementById('qz-bar').replaceWith(one(barHTML())); document.getElementById('qz-end').innerHTML = scoreHTML();
+    U.typesetSteps(run, 0, 600); // the maths of the questions on the screen now, the rest in steps once this has unfolded
+    let last = at || run.firstElementChild; // the last one that was on the screen, or is now
+    for (let n = last; n; n = n.nextElementSibling) if (tops.get(n) < window.innerHeight) last = n;
+    U.typesetTo(last, true);
+    if (at) window.scrollBy({ top: at.getBoundingClientRect().top - y, behavior: 'instant' });
+  });
+  showMarks(Array.from(document.querySelectorAll('#main .kw')));
 }
 function emptyCount() {
   let n = 0;
   st.quiz.questions.forEach((q, i) => q.keys.forEach((k, j) => { if (k.type !== 'self' && Q.mark(k, st.inputs[i][j]).msg === 'No answer.') n++; }));
   return n;
 }
-function redrawKey(i, j, focusSel) {
-  const el = document.getElementById('kw-' + i + '-' + j); if (!el) return;
-  const tmp = document.createElement('div'); tmp.innerHTML = keyRow(i, j);
-  const nw = tmp.firstChild; el.replaceWith(nw); U.typeset(nw);
-  if (focusSel) { const f = nw.querySelector(focusSel); if (f) f.focus({ preventScroll: true }); }
+const one = (html) => { const t = document.createElement('div'); t.innerHTML = html; return t.firstElementChild; };
+const kwOf = (i, j) => document.getElementById('kw-' + i + '-' + j);
+const press = (b) => b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); // one of a row of buttons
+const put = (el, html) => { if (el) U.swapIn(el, el, () => el, () => { el.innerHTML = html(); U.typeset(el); }); }; // what a place holds fades over to something else
+function drawGrid(i, j, s) { // a row or a column of boxes more or fewer: the others stay, a new one comes in, and one that goes fades away first
+  const kw = kwOf(i, j), wrap = kw.querySelector('.matwrap'), C0 = +wrap.style.gridTemplateColumns.match(/\d+/)[0], R0 = wrap.children.length / C0, lab = 'Question ' + (i + 1) + ' ' + plain(st.quiz.questions[i].keys[j].label), out = [];
+  [['r', s.r, 'row'], ['c', s.c, 'column']].forEach(([d, n, word]) => { const e = kw.querySelector('[data-n="' + d + '"]'); if (+e.textContent !== n) { e.textContent = n; e.setAttribute('aria-label', n + ' ' + word + (n === 1 ? '' : 's')); U.pop(e); } });
+  Array.from(wrap.children).forEach((b, t) => { if (Math.floor(t / C0) >= s.r || t % C0 >= s.c) out.push(b); });
+  U.swapIn(wrap.parentElement, out, () => Array.from(wrap.children).filter((b, t) => Math.floor(t / s.c) >= R0 || t % s.c >= C0), () => {
+    const w0 = wrap.offsetWidth; wrap.style.gridTemplateColumns = 'repeat(' + s.c + ',auto)'; wrap.innerHTML = gridCells(i, j, s, false, null, lab); const dx = w0 - wrap.offsetWidth;
+    if (dx && wrap.animate && !U.reduced()) wrap.animate([{ transform: 'translateX(' + dx + 'px)' }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', pseudoElement: '::after' }); // its right bracket goes with the last column
+  });
+}
+function askFinish(n) { // Finish with n boxes still empty: the bar says so, and the buttons ask once more; 0: as before
+  if (!n && !st.armed) return;
+  st.armed = n > 0;
+  const bar = document.getElementById('qz-bar'), m = document.getElementById('qz-msg'), b = bar && bar.querySelector('[data-qz="finish"]'), t = n ? n + (n === 1 ? ' answer is' : ' answers are') + ' still empty. Press Finish again to mark anyway.' : '';
+  const say = () => document.querySelectorAll('[data-qz="finish"] .lbl').forEach((l) => U.setLabel(l, n ? 'Finish anyway' : l.parentElement.dataset.t));
+  if (bar) U.swapIn(bar, m, () => m, () => { const at = b.getBoundingClientRect(); say(); m.textContent = t; U.glideFrom(b, at); }); else say(); // on a phone the longer words can put the button on a line of its own
 }
 function drawProgress() { // after an answer changes: the count, which pops as it goes up, and the track. Nothing says right or wrong before Finish
   const el = document.getElementById('qz-prog'), i = document.querySelector('.qz-track > i'); if (!el || !i || !st.running) return;
@@ -13869,73 +14019,79 @@ function setField(i, j, f, val) {
 LA.QUIZUI = {
   title(sub) { const s = sub && sub !== 'run' ? Q.sheet(sub) : null; return (sub === 'run' && st.quiz ? st.quiz.title : s ? Q.nameOf(s) : sub && sub !== 'run' ? 'Quiz ' + sub : 'Quizzes') + ' · CLA1 Linear Algebra'; },
   html(sub) { return !sub ? hubHTML() : sub === 'run' ? runHTML() : sheetHTML(sub); },
+  landing() { const id = st.scrollTo; st.scrollTo = ''; return id ? document.getElementById(id) : null; }, // where the page opens, if not at its top
   init(root) {
     if (st.running && st.endAt && Date.now() >= st.endAt) finish(true);
-    if (st.scrollTo) { const t = root.querySelector('#' + st.scrollTo); st.scrollTo = ''; if (t) setTimeout(() => t.scrollIntoView({ block: 'start' }), 0); }
-    const drawSetup = () => { const b = root.querySelector('#qz-setup'); if (b) { b.innerHTML = setupHTML(); U.typeset(b); } };
-    const drawHist = () => { const b = root.querySelector('#qz-hist'); if (b) { b.innerHTML = historyHTML(); U.typeset(b); } };
-    const drawEnd = () => { const b = root.querySelector('#qz-end'); if (b) { b.innerHTML = scoreHTML(); U.typeset(b); } const bar = root.querySelector('#qz-bar'); if (bar) { const t = document.createElement('div'); t.innerHTML = barHTML(); bar.replaceWith(t.firstChild); } };
+    const at = (sel) => root.querySelector(sel);
+    const drawEnd = (was) => { // the score after a part is marked by hand; was: what it was before
+      const b = at('#qz-end'), bar = at('#qz-bar');
+      if (b) { b.innerHTML = scoreHTML(); U.typeset(b); }
+      if (bar) bar.replaceWith(one(barHTML()));
+      if (score().got !== was) root.querySelectorAll('.qz-got').forEach(U.pop);
+    };
     const onClick = (e) => {
       const b = e.target.closest('[data-qz]'); if (!b || b.tagName === 'SELECT') return;
-      const a = b.dataset.qz, i = +b.dataset.q, j = +b.dataset.k;
-      if (a === 'tpl') { st.tpl = b.dataset.v; if (st.tpl === 'xmas') st.timer = 60; savePrefs(); drawSetup(); root.querySelector('[data-qz="tpl"][data-v="' + st.tpl + '"]').focus({ preventScroll: true }); }
-      else if (a === 'mode') { st.mode = b.dataset.v; savePrefs(); drawSetup(); root.querySelector('[data-qz="mode"][data-v="' + st.mode + '"]').focus({ preventScroll: true }); }
-      else if (a === 'tftopic') { st.tfTopic = b.dataset.v; savePrefs(); drawSetup(); root.querySelector('[data-qz="tftopic"][data-v="' + st.tfTopic + '"]').focus({ preventScroll: true }); }
-      else if (a === 'pastpick') { st.pastId = b.dataset.v; savePrefs(); drawSetup(); root.querySelector('[data-qz="pastpick"][data-v="' + st.pastId + '"]').focus({ preventScroll: true }); }
+      const a = b.dataset.qz, i = +b.dataset.q, j = +b.dataset.k, v = b.dataset.v;
+      if (a === 'tpl' || a === 'mode' || a === 'tftopic' || a === 'pastpick') { // one card of a few: the edge glides to it, and what it needs takes its place below
+        if (!U.pick(b)) return;
+        const had = MORE[st.tpl];
+        if (a === 'tpl') { st.tpl = v; if (v === 'xmas') { st.timer = 60; const t = at('[data-qz="timer"]'); if (t) t.value = '60'; } if (had || MORE[v]) put(at('#qz-more'), moreHTML); }
+        else if (a === 'mode') { st.mode = v; put(at('#qz-time'), timerHTML); }
+        else if (a === 'tftopic') st.tfTopic = v;
+        else { st.pastId = v; put(at('#qz-pastwhat'), pastDescHTML); }
+        savePrefs();
+      }
       else if (a === 'pastfold') { // the earlier years' quizzes, opened or closed in place
         st.pastOpen = !st.pastOpen;
-        b.setAttribute('aria-expanded', String(st.pastOpen)); U.setLabel(b.querySelector('.lbl'), st.pastOpen ? 'Show less' : 'Show more'); b.classList.toggle('mt-3', st.pastOpen);
-        U.fold(root.querySelector('#qz-past-fold'), st.pastOpen);
+        b.setAttribute('aria-expanded', String(st.pastOpen)); U.setLabel(b.querySelector('.lbl'), st.pastOpen ? 'Show less' : 'Show more');
+        U.fold(at('#qz-past-fold'), st.pastOpen);
       }
-      else if (a === 'new' || a === 'again') {
+      else if (a === 'new' || a === 'again') U.answer(b, () => {
         const tpl = a === 'again' ? (st.quiz.real ? 'like:' + st.quiz.tpl.split(':')[1] : st.quiz.tpl) : tplFor();
         const mode = a === 'again' ? st.mode0 : st.mode, timer = a === 'again' ? st.timer0 : st.timer;
         const z = makeQuiz(tpl);
-        if (!z) { const m = root.querySelector('#qz-msg') || root.querySelector('#qz-setup'); if (m) m.insertAdjacentHTML('beforeend', '<p class="text-sm text-rose-700 dark:text-rose-400">Could not make a quiz just now. Press the button again.</p>'); return; }
+        if (!z) { const m = at('#qz-msg') || at('#qz-setup'); if (m) m.insertAdjacentHTML('beforeend', '<p class="text-sm text-rose-700 dark:text-rose-400">Could not make a quiz just now. Press the button again.</p>'); return false; }
         begin(z, mode, mode === 'test' ? timer : 0);
-      } else if (a === 'take') { const z = Q.make(b.dataset.v, 0); if (z) begin(z, 'test', st.timer); else location.hash = '#/quizzes/' + b.dataset.v.split(':')[1]; }
-      else if (a === 'showpw') { const pw = root.querySelector('#qz-pw'), show = pw.type === 'password'; pw.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide' : 'Show'; b.setAttribute('aria-pressed', String(show)); pw.focus(); }
+      }); else if (a === 'take') U.answer(b, () => { const z = Q.make(v, 0); if (z) begin(z, 'test', st.timer); else location.hash = '#/quizzes/' + v.split(':')[1]; });
+      else if (a === 'showpw') { const pw = at('#qz-pw'), show = pw.type === 'password'; pw.type = show ? 'text' : 'password'; U.setLabel(b.querySelector('.lbl'), show ? 'Hide' : 'Show'); b.setAttribute('aria-pressed', String(show)); pw.focus(); }
       else if (a === 'lockagain') { forgetKey(); location.reload(); }
       else if (a === 'like') {
-        const p = Q.past.find((x) => 'like:' + x.id === b.dataset.v); // an earlier year's: its template, with that sheet chosen
-        if (p) { st.tpl = 'past'; st.pastId = p.id; } else st.tpl = b.dataset.v;
+        const p = Q.past.find((x) => 'like:' + x.id === v); // an earlier year's: its template, with that sheet chosen
+        if (p) { st.tpl = 'past'; st.pastId = p.id; } else st.tpl = v;
         savePrefs(); st.scrollTo = 'qz-new'; location.hash = '#/quizzes';
       }
-      else if (a === 'astest') { const z = st.quiz.real ? Q.make(st.quiz.tpl, 0) : Q.make(st.quiz.tpl, st.quiz.seed); if (z) begin(z, 'test', st.timer); }
-      else if (a === 'retry') { const z = st.quiz.real ? Q.make(st.quiz.tpl, 0) : Q.make(st.quiz.tpl, st.quiz.seed); if (z) begin(z, 'test', st.timer0); }
-      else if (a === 'retake') {
+      else if (a === 'astest' || a === 'retry') U.answer(b, () => { const z = st.quiz.real ? Q.make(st.quiz.tpl, 0) : Q.make(st.quiz.tpl, st.quiz.seed); if (z) begin(z, 'test', a === 'retry' ? st.timer0 : st.timer); });
+      else if (a === 'retake') U.answer(b, () => {
         const h = QS.hist.find((x) => String(x.id) === b.dataset.id), z = h && Q.make(h.tpl, h.seed);
         if (z) begin(z, 'test', TIMERS.includes(h.timer) ? h.timer : 0); else if (h && /^sheet:/.test(h.tpl)) location.hash = '#/quizzes/' + h.tpl.split(':')[1];
-      }
-      else if (a === 'showall') { st.showAll = !st.showAll; drawHist(); }
+      });
+      else if (a === 'showall') { st.showAll = !st.showAll; b.setAttribute('aria-expanded', String(st.showAll)); U.setLabel(b.querySelector('.lbl'), allText()); U.fold(at('#qz-older'), st.showAll); }
       else if (a === 'clear') {
-        if (!st.clearArmed) { st.clearArmed = true; drawHist(); const c = root.querySelector('[data-qz="clear"]'); if (c) c.focus({ preventScroll: true }); return; }
-        QS.hist = []; st.clearArmed = false; U.save(); drawHist();
+        if (!st.clearArmed) { st.clearArmed = true; b.classList.add('is-asking'); U.setLabel(b.querySelector('.lbl'), 'Press again to clear'); return; }
+        QS.hist = []; st.clearArmed = false; U.save(); put(at('#qz-hist'), historyHTML);
       } else if (a === 'finish') {
         if (!st.running) return;
         const empty = emptyCount();
-        if (empty && !st.armed) {
-          st.armed = true; drawEnd();
-          const m = root.querySelector('#qz-msg'); if (m) m.textContent = empty + (empty === 1 ? ' answer is' : ' answers are') + ' still empty. Press Finish again to mark anyway.';
-          const f = root.querySelector('#qz-bar [data-qz="finish"]'); if (f) f.focus({ preventScroll: true });
-          return;
-        }
-        finish(false);
+        if (empty && !st.armed) { askFinish(empty); return; }
+        U.answer(b, () => finish(false));
       } else if (a === 'dim' && st.running) {
-        const k = st.quiz.questions[i].keys[j], s = k.type === 'prod' ? st.inputs[i][j].mat : st.inputs[i][j], d = b.dataset.d;
-        const key = d[0] === 'r' ? 'r' : 'c'; s[key] = Math.max(1, Math.min(Q.MAXDIM, s[key] + (d[1] === '+' ? 1 : -1)));
-        redrawKey(i, j, '[data-qz="dim"][data-d="' + d + '"]'); drawProgress();
-      } else if (a === 'def' && st.running) { st.inputs[i][j].def = b.dataset.v === '1'; redrawKey(i, j, '[data-qz="def"][data-v="' + b.dataset.v + '"]'); drawProgress(); }
-      else if (a === 'choice' && st.running) { st.inputs[i][j] = +b.dataset.v; redrawKey(i, j, '[data-qz="choice"][data-v="' + b.dataset.v + '"]'); drawProgress(); }
+        const k = st.quiz.questions[i].keys[j], s = k.type === 'prod' ? st.inputs[i][j].mat : st.inputs[i][j], d = b.dataset.d, key = d[0] === 'r' ? 'r' : 'c', n = Math.max(1, Math.min(Q.MAXDIM, s[key] + (d[1] === '+' ? 1 : -1)));
+        if (n !== s[key]) { s[key] = n; drawGrid(i, j, s); drawProgress(); }
+      } else if (a === 'def' && st.running) {
+        const s = st.inputs[i][j], was = s.def; s.def = v === '1'; press(b); drawProgress();
+        if (s.def !== was) put(kwOf(i, j).querySelector('.kw-more'), () => one('<div>' + widget(st.quiz.questions[i].keys[j], s, i, j, false, null) + '</div>').querySelector('.kw-more').innerHTML);
+      } else if (a === 'choice' && st.running) { st.inputs[i][j] = +v; press(b); drawProgress(); }
       else if (a === 'self' && st.finished) {
-        st.self[i + '-' + j] = b.dataset.v === '1'; markAll(); saveScore(); redrawKey(i, j, '[data-qz="self"][data-v="' + b.dataset.v + '"]'); drawEnd();
-        const row = document.getElementById('kw-' + i + '-' + j); if (row) showMarks([row]);
+        const was = score().got; st.self[i + '-' + j] = v === '1'; press(b); markAll(); saveScore(); drawEnd(was);
+        const kw = kwOf(i, j), now = one(keyRow(i, j));
+        U.change(kw, () => { while (kw.lastChild && kw.lastChild.nodeName === 'P') kw.lastChild.remove(); kw.className = now.className; kw.append(...Array.from(now.children).slice(kw.children.length)); }); // its mark takes the place of the one before
+        showMarks([kw], 0);
       }
     };
     const onInput = (e) => {
       const el = e.target.closest('.qz-in'); if (!el || !st.running) return;
       setField(+el.dataset.q, +el.dataset.k, el.dataset.f, el.value);
-      if (st.armed) { st.armed = false; drawEnd(); }
+      askFinish(0);
       drawProgress();
     };
     const onSubmit = async (e) => {
@@ -13951,8 +14107,7 @@ LA.QUIZUI = {
       go.disabled = false; go.textContent = 'Unlock';
       if (!key) { pw.focus(); pw.select(); return; }
       try { keepKey(await Q.rawOf(key), form.querySelector('input[name="remember"]').checked); } catch (err) { /* open for this visit only */ }
-      U.render();
-      const t = document.getElementById('sq-0'); if (t) { t.tabIndex = -1; t.focus({ preventScroll: true }); t.scrollIntoView({ block: 'start' }); }
+      U.go(() => { const t = document.getElementById('sq-0'); if (t) { t.tabIndex = -1; t.focus({ preventScroll: true }); t.scrollIntoView({ block: 'start', behavior: 'instant' }); } });
     };
     const onChange = (e) => { if (e.target.dataset && e.target.dataset.qz === 'timer') { st.timer = +e.target.value; savePrefs(); } };
     const onKey = (e) => {

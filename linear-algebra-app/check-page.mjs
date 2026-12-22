@@ -67,6 +67,9 @@ async function settle(page) {
   await page.waitForFunction(() => { const m = document.querySelector('#main'), c = document.documentElement.classList; return m.children.length > 0 && m.dataset.route === location.hash && m.dataset.ready === '1' && !c.contains('vt') && !c.contains('mod-glide'); });
   await page.waitForTimeout(60);
 }
+// What a press started is at its end: the app does at once whatever still waits for a fade or a frame, ends its glides, and sets the maths that is left (as it does
+// before printing). For checks of what a page says; the motion itself has checks of its own, which wait for it
+const done = (page) => page.evaluate(() => LA.UI.flush());
 async function audit(page, where) {
   const r = await page.evaluate(() => {
     document.querySelectorAll('#main details').forEach((d) => { d.open = true; });
@@ -211,12 +214,12 @@ try {
     const tag = vp.width + 'px';
     const { ctx, page } = await newPage(browser, vp);
     // Lab 1: the visualizer
-    await page.goto(BASE + '#/lab/transform'); await settle(page); await page.waitForTimeout(200);
+    await page.goto(BASE + '#/lab/transform'); await settle(page); await done(page);
     const painted = async () => page.$eval('#tf-canvas', (c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 0) k++; return { w: c.clientWidth, h: c.clientHeight, k }; });
     let pc = await painted();
     if (pc.w < 200 || Math.abs(pc.w - pc.h) > 2 || pc.k < 500) bad(tag + ' visualizer canvas not drawn: ' + JSON.stringify(pc));
     for (const pr of ['identity', 'rotation', 'shear', 'reflect', 'project', 'scale', 'singular']) {
-      await page.click('[data-tf="preset"][data-p="' + pr + '"]'); await page.waitForTimeout(250);
+      await page.click('[data-tf="preset"][data-p="' + pr + '"]'); await done(page);
       const txt = await page.$eval('#tf-read', (e) => e.textContent);
       const want = { identity: /every line/, rotation: /Complex eigenvalues/, shear: /only one/, reflect: /Two real/, project: /Two real/, scale: /Two real/, singular: /Two real/ }[pr];
       if (!want.test(txt)) bad(tag + ' preset ' + pr + ': readout says "' + txt.slice(0, 120) + '"');
@@ -224,16 +227,16 @@ try {
       await audit(page, tag + ' visualizer ' + pr);
     }
     await page.click('[data-tf="preset"][data-p="rotation"]');
-    await page.$eval('#tf-ang', (e) => { e.value = '37'; e.dispatchEvent(new Event('input', { bubbles: true })); }); await page.waitForTimeout(250);
+    await page.$eval('#tf-ang', (e) => { e.value = '37'; e.dispatchEvent(new Event('input', { bubbles: true })); }); await done(page);
     if ((await page.$eval('#tf-grid input[data-r="0"][data-c="0"]', (e) => e.value)) !== 'cos 37') bad(tag + ' rotation by 37° should fill cos 37');
-    await page.$eval('#tf-ang', (e) => { e.value = '60'; e.dispatchEvent(new Event('input', { bubbles: true })); }); await page.waitForTimeout(250);
+    await page.$eval('#tf-ang', (e) => { e.value = '60'; e.dispatchEvent(new Event('input', { bubbles: true })); }); await done(page);
     if ((await page.$eval('#tf-grid input[data-r="1"][data-c="0"]', (e) => e.value)) !== '√3/2') bad(tag + ' rotation by 60° should fill √3/2');
     await page.click('[data-tf="play"]'); await page.waitForTimeout(1900);
     if ((await page.$eval('#tf-t', (e) => e.value)) !== '1') bad(tag + ' play did not finish at t = 1');
-    await page.fill('#tf-grid input[data-r="0"][data-c="1"]', 'abc'); await page.waitForTimeout(150);
+    await page.fill('#tf-grid input[data-r="0"][data-c="1"]', 'abc'); await done(page);
     if (!(await page.$eval('#tf-err', (e) => /not a number/.test(e.textContent)))) bad(tag + ' no message for a bad entry');
     if (!(await page.$('#tf-grid .cell-bad'))) bad(tag + ' bad entry not highlighted');
-    await page.fill('#tf-grid input[data-r="0"][data-c="1"]', '1/2'); await page.waitForTimeout(250);
+    await page.fill('#tf-grid input[data-r="0"][data-c="1"]', '1/2'); await done(page);
     if (await page.$('#tf-grid .cell-bad')) bad(tag + ' highlight stays after fixing the entry');
     await page.evaluate(() => document.documentElement.classList.toggle('dark')); await page.waitForTimeout(120);
     pc = await painted(); if (pc.k < 500) bad(tag + ' canvas blank after a theme change');
@@ -243,34 +246,34 @@ try {
     await page.goto(BASE + '#/lab/rref'); await settle(page); await page.waitForTimeout(400);
     if (!(await page.$eval('#rr-out', (e) => /rank/.test(e.textContent)))) bad(tag + ' RREF lab shows no result for the example');
     for (const [m, n] of [[4, 4], [2, 3], [3, 2], [1, 1]]) {
-      await page.selectOption('[data-rr="m"]', String(m)); await page.waitForTimeout(150);
-      await page.selectOption('[data-rr="n"]', String(n)); await page.waitForTimeout(150);
+      await page.selectOption('[data-rr="m"]', String(m)); await done(page);
+      await page.selectOption('[data-rr="n"]', String(n)); await done(page);
       for (const k of ['unique', 'indeterminate', 'none']) {
-        await page.click('[data-rr="rand"][data-k="' + k + '"]'); await page.waitForTimeout(250);
+        await page.click('[data-rr="rand"][data-k="' + k + '"]'); await done(page);
         const txt = await page.$eval('#rr-out', (e) => e.textContent);
         if (!/rank A/.test(txt)) bad(tag + ' RREF ' + m + '×' + n + ' ' + k + ': no ranks');
         await audit(page, tag + ' RREF ' + m + '×' + n + ' ' + k);
       }
     }
-    await page.click('[data-rr="aug"]'); await page.waitForTimeout(250);
-    await page.selectOption('[data-rr="m"]', '4'); await page.waitForTimeout(150); await page.selectOption('[data-rr="n"]', '5'); await page.waitForTimeout(150);
-    for (let i = 0; i < 3; i++) { await page.click('[data-rr="rand"][data-k="matrix"]'); await page.waitForTimeout(250); await audit(page, tag + ' RREF matrix 4×5 #' + i); }
+    await page.click('[data-rr="aug"]'); await done(page);
+    await page.selectOption('[data-rr="m"]', '4'); await done(page); await page.selectOption('[data-rr="n"]', '5'); await done(page);
+    for (let i = 0; i < 3; i++) { await page.click('[data-rr="rand"][data-k="matrix"]'); await done(page); await audit(page, tag + ' RREF matrix 4×5 #' + i); }
     if ((await page.$$('#rr-grid input.cell')).length !== 20) bad(tag + ' 4×5 grid should have 20 boxes');
     await page.fill('#rr-grid input[data-r="0"][data-c="0"]', '1/0'); await page.waitForTimeout(450);
     if (!(await page.$eval('#rr-err', (e) => /divides by zero/.test(e.textContent)))) bad(tag + ' RREF: no message for 1/0');
     await page.click('[data-rr="clear"]'); await page.waitForTimeout(400);
     if (!(await page.$eval('#rr-out', (e) => /rank/.test(e.textContent)))) bad(tag + ' RREF: the zero matrix should still give a rank');
     await audit(page, tag + ' RREF cleared');
-    await page.click('[data-rr="aug"]'); await page.waitForTimeout(250);
+    await page.click('[data-rr="aug"]'); await done(page);
     // Lab 3: determinants and inverses
     await page.goto(BASE + '#/lab/det'); await settle(page); await page.waitForTimeout(400);
     for (const n of [1, 2, 3, 4]) {
-      await page.selectOption('[data-dt="n"]', String(n)); await page.waitForTimeout(200);
+      await page.selectOption('[data-dt="n"]', String(n)); await done(page);
       for (const method of ['cofactor', 'rows']) {
-        await page.selectOption('[data-dt="method"]', method); await page.waitForTimeout(200);
+        await page.selectOption('[data-dt="method"]', method); await done(page);
         for (const which of ['rand', 'rand-sing']) {
           if (n === 1 && which === 'rand-sing') continue;
-          await page.click('[data-dt="' + which + '"]'); await page.waitForTimeout(300);
+          await page.click('[data-dt="' + which + '"]'); await done(page);
           const dTxt = await page.$eval('#dt-det', (e) => e.textContent), iTxt = await page.$eval('#dt-inv', (e) => e.textContent);
           if (which === 'rand-sing' && !/singular/.test(dTxt + iTxt)) bad(tag + ' det ' + n + ' ' + method + ': singular matrix not reported');
           if (which === 'rand' && !/Check/.test(iTxt)) bad(tag + ' det ' + n + ' ' + method + ': no inverse shown');
@@ -278,8 +281,8 @@ try {
         }
       }
       if (n >= 3) {
-        await page.selectOption('[data-dt="method"]', 'cofactor'); await page.waitForTimeout(200);
-        for (const line of ['r2', 'c' + n, 'best']) { await page.selectOption('[data-dt="line"]', line); await page.waitForTimeout(250); await audit(page, tag + ' det ' + n + ' along ' + line); }
+        await page.selectOption('[data-dt="method"]', 'cofactor'); await done(page);
+        for (const line of ['r2', 'c' + n, 'best']) { await page.selectOption('[data-dt="line"]', line); await done(page); await audit(page, tag + ' det ' + n + ' along ' + line); }
       }
     }
     await page.goto(BASE + '#/m1'); await settle(page); await audit(page, tag + ' leaving the labs');
@@ -380,7 +383,7 @@ try {
       for (const { i, j, type, fixed, want } of plan) {
         const sel = (x) => '[data-q="' + i + '"][data-k="' + j + '"]' + x;
         const setSize = async (r, c) => {
-          for (let g = 0; g < 8; g++) { const z = await cur(i, j); if (z.r === r && z.c === c) return; await page.click(sel('[data-d="' + (z.r !== r ? 'r' : 'c') + ((z.r !== r ? z.r < r : z.c < c) ? '+' : '-') + '"]')); }
+          for (let g = 0; g < 8; g++) { const z = await cur(i, j); if (z.r === r && z.c === c) return done(page); await page.click(sel('[data-d="' + (z.r !== r ? 'r' : 'c') + ((z.r !== r ? z.r < r : z.c < c) ? '+' : '-') + '"]')); }
         };
         const cells = async (m) => { for (let r = 0; r < m.r; r++) for (let c = 0; c < m.c; c++) await page.fill(sel('[data-f="m' + r + '_' + c + '"]'), m.cells[r][c]); };
         if (type === 'num') await page.fill(sel('[data-f="v"]'), want);
@@ -395,7 +398,7 @@ try {
       return plan;
     }
     async function finishAndCheck(page, tag, plan) {
-      await page.click('#qz-bar [data-qz="finish"]'); await page.waitForTimeout(300);
+      await page.click('#qz-bar [data-qz="finish"]'); await done(page);
       for (const { i, j, type } of plan) if (type === 'self') await page.click('[data-q="' + i + '"][data-k="' + j + '"][data-qz="self"][data-v="1"]');
       const z = await qstate(page), txt = await page.$eval('#qz-state', (e) => e.textContent), sc = await page.$eval('#qz-score', (e) => e.textContent);
       if (!z.finished || txt !== 'Marked: ' + z.n + ' of ' + z.n + ' right' || !sc.includes(z.n + ' / ' + z.n)) bad(tag + ' ' + z.title + ' #' + z.seed + ': right answers typed in, but "' + txt + '"');
@@ -410,7 +413,7 @@ try {
       if (past) await page.click('[data-qz="pastpick"][data-v="' + tpl.split(':')[1] + '"]');
       await page.click('[data-qz="mode"][data-v="' + mode + '"]');
       if (mode === 'test') await page.selectOption('[data-qz="timer"]', String(timer));
-      await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await page.waitForTimeout(150);
+      await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await settle(page);
     };
     for (const [label, vp, dark] of [['phone 360', { width: 360, height: 760 }, false], ['phone 360 dark', { width: 360, height: 760 }, true], ['phone 390', { width: 390, height: 844 }, false],
       ['phone 390 dark', { width: 390, height: 844 }, true], ['desktop', { width: 1280, height: 900 }, false], ['desktop dark', { width: 1280, height: 900 }, true]]) {
@@ -509,20 +512,20 @@ try {
     const REAL = (RAW ? ['sheet:11', 'sheet:12', 'sheet:p25-14', 'sheet:p24-10', 'sheet:p25-15', 'sheet:p24-11', 'sheet:p24-07', 'sheet:p25-12', 'sheet:p24-08', 'sheet:p25-13', 'sheet:p24-09', 'sheet:p24-12', 'sheet:17'] : []).concat(['fu:11:A', 'fu:11:B', 'fu:12:A', 'fu:12:B', 'fu:17:A', 'fu:17:B']);
     for (const v of REAL) {
       await page.goto(BASE + '#/quizzes/' + v.split(':')[1]); await settle(page);
-      await page.click('[data-qz="take"][data-v="' + v + '"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await page.waitForTimeout(150);
+      await page.click('[data-qz="take"][data-v="' + v + '"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await settle(page);
       await finishAndCheck(page, 'phone 390 ' + v, await answerAll(page));
     }
     // slips are named, empty answers need a second Finish, answers survive leaving the page
     await page.goto(BASE + '#/quizzes/11'); await settle(page);
-    await page.click('[data-qz="take"][data-v="fu:11:B"]'); await page.waitForFunction(() => document.getElementById('qz-bar'));
+    await page.click('[data-qz="take"][data-v="fu:11:B"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await settle(page);
     await page.fill('[data-q="0"][data-k="0"][data-f="0"]', '2'); await page.fill('[data-q="0"][data-k="0"][data-f="1"]', '3');
     await page.fill('[data-q="1"][data-k="0"][data-f="v"]', '−3');
     await page.goto(BASE + '#/m1'); await settle(page); await page.goto(BASE + '#/quizzes/run'); await settle(page);
     if ((await page.$eval('[data-q="1"][data-k="0"][data-f="v"]', (e) => e.value)) !== '−3') bad('a typed answer was lost after leaving the page');
-    await page.click('#qz-bar [data-qz="finish"]'); await page.waitForTimeout(150);
+    await page.click('#qz-bar [data-qz="finish"]'); await done(page);
     if (!/still empty/.test(await page.$eval('#qz-msg', (e) => e.textContent))) bad('no warning about empty answers');
     if ((await qstate(page)).finished) bad('marked although answers were empty and Finish was pressed once');
-    await page.click('#qz-bar [data-qz="finish"]'); await page.waitForTimeout(300);
+    await page.click('#qz-bar [data-qz="finish"]'); await done(page);
     const k0 = await page.$eval('#kw-0-0', (e) => e.textContent), k1 = await page.$eval('#kw-1-0', (e) => e.textContent);
     if (!/Rows come first/.test(k0)) bad('a swapped size is not named: ' + k0);
     if (!/scalar triple product itself/.test(k1)) bad('a negative volume is not named: ' + k1);
@@ -540,18 +543,21 @@ try {
     }
     // scores are kept after a reload; Retake starts the same quiz; Clear asks twice
     await page.reload(); await settle(page); await page.goto(BASE + '#/quizzes'); await settle(page);
-    const nh = await page.evaluate(() => LA.UI.store.quiz.hist.length), rows = await page.$$eval('#qz-hist li', (l) => l.length);
+    const nh = await page.evaluate(() => LA.UI.store.quiz.hist.length), shown = () => page.$$eval('#qz-hist li', (l) => l.filter((x) => x.getClientRects().length).length), rows = await shown();
     if (nh < TPLS.length + REAL.length + 2) bad('scores not kept after a reload: ' + nh);
     if (rows !== 8) bad('the Scores list should show the newest 8 at first, shows ' + rows);
-    await page.click('[data-qz="showall"]'); if ((await page.$$('#qz-hist li')).length !== nh) bad('Show all does not list every score');
+    const lab = () => page.$eval('[data-qz="showall"]', (b) => b.textContent + ' ' + b.getAttribute('aria-expanded'));
+    if ((await lab()) !== 'Show all ' + nh + ' false') bad('the button for the older scores: ' + (await lab()));
+    await page.click('[data-qz="showall"]'); await done(page); if ((await shown()) !== nh || (await lab()) !== 'Show fewer true') bad('Show all does not list every score: ' + (await shown()) + ', ' + (await lab()));
+    await page.click('[data-qz="showall"]'); await done(page); if ((await shown()) !== 8) bad('Show fewer should leave the newest 8: ' + (await shown())); await page.click('[data-qz="showall"]'); await done(page);
     if (page.clock && !/time ran out/.test(await page.$eval('#qz-hist li', (e) => e.textContent))) bad('the newest score should say the time ran out');
     const first = await page.$eval('#qz-hist li', (e) => e.textContent);
     await page.click('#qz-hist [data-qz="retake"]'); await page.waitForFunction(() => document.getElementById('qz-bar'));
     const z = await qstate(page);
     if (!z.running || !first.startsWith(z.title)) bad('Retake did not start "' + first.slice(0, 30) + '" (got ' + z.title + ')');
     await page.goto(BASE + '#/quizzes'); await settle(page);
-    await page.click('[data-qz="clear"]'); if ((await page.$$('#qz-hist li')).length === 0) bad('scores cleared on the first press');
-    await page.click('[data-qz="clear"]'); if ((await page.$$('#qz-hist li')).length !== 0) bad('scores not cleared on the second press');
+    await page.click('[data-qz="clear"]'); await done(page); if ((await page.$$('#qz-hist li')).length === 0 || !/Press again/.test(await page.$eval('[data-qz="clear"]', (b) => b.textContent))) bad('scores cleared on the first press, or it does not ask again');
+    await page.click('[data-qz="clear"]'); await done(page); if ((await page.$$('#qz-hist li')).length !== 0) bad('scores not cleared on the second press');
     // choices are kept
     await page.click('[data-qz="tpl"][data-v="mistakes"]'); await page.click('[data-qz="mode"][data-v="test"]'); await page.selectOption('[data-qz="timer"]', '30');
     await page.reload(); await settle(page);
@@ -579,7 +585,7 @@ try {
       await audit(page, label + ' true or false, its topics');
       await page.reload(); await settle(page);
       if ((await page.$eval('[data-qz="tpl"][aria-pressed="true"]', (b) => b.dataset.v)) !== 'tf' || (await page.$eval('#qz-tf [aria-pressed="true"]', (b) => b.dataset.v)) !== 'det') bad(label + ': True or false and its topic not kept after a reload');
-      await page.click('[data-qz="tpl"][data-v="mixed"]');
+      await page.click('[data-qz="tpl"][data-v="mixed"]'); await done(page);
       if (await page.$('#qz-tf')) bad(label + ': the topics stay after another template is chosen');
       await page.click('[data-qz="tpl"][data-v="tf"]');
       await page.click('[data-qz="mode"][data-v="practice"]'); await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await settle(page);
@@ -597,7 +603,7 @@ try {
       const plan = await answerAll(page), w = 1 - plan[0].want;
       await page.click('[data-q="0"][data-k="0"][data-qz="choice"][data-v="' + w + '"]');
       if ((await page.$eval('[data-q="0"][data-k="0"][data-qz="choice"][data-v="' + w + '"]', (b) => b.getAttribute('aria-pressed'))) !== 'true') bad(label + ': the tapped choice is not shown pressed');
-      await page.click('#qz-bar [data-qz="finish"]'); await page.waitForTimeout(300);
+      await page.click('#qz-bar [data-qz="finish"]'); await done(page);
       const st = await page.$eval('#qz-state', (e) => e.textContent);
       if (st !== 'Marked: 9 of 10 right') bad(label + ': one wrong claim of ten: "' + st + '"');
       const k0 = await page.$eval('#kw-0-0', (e) => e.textContent);
@@ -987,10 +993,10 @@ try {
           nav: [...document.querySelectorAll('#types .tview-nav')].filter(shown).length, panels: boxes.filter((x) => x.getAttribute('role') === 'tabpanel').length }; });
       let e0 = await ea();
       if (e0.label !== 'Expand all' || e0.pressed !== 'false' || e0.shown !== 1 || !e0.tabs || e0.panels !== e0.n) bad(tag + ': the question types before Expand all ' + JSON.stringify(e0));
-      await page.click('#types [data-action="expand-all"]'); await page.waitForTimeout(150);
+      await page.click('#types [data-action="expand-all"]'); await done(page);
       e0 = await ea();
       if (e0.label !== 'Collapse all' || e0.pressed !== 'true' || e0.shown !== e0.n || e0.tabs || e0.nav || e0.panels) bad(tag + ': Expand all ' + JSON.stringify(e0));
-      await page.click('#types [data-action="expand-all"]'); await page.waitForTimeout(150);
+      await page.click('#types [data-action="expand-all"]'); await done(page);
       e0 = await ea();
       if (e0.label !== 'Expand all' || e0.pressed !== 'false' || e0.shown !== 1 || !e0.tabs || e0.panels !== e0.n) bad(tag + ': Collapse all ' + JSON.stringify(e0));
       await audit(page, tag);
@@ -1386,10 +1392,10 @@ try {
       t = await page.evaluate(TV, 'm5-tview');
       if (t.cur !== t.n - 2) bad(tag + ': the arrow keys switch the question types from outside their section (now ' + t.cur + ')');
       if ((await page.evaluate(BV)).open) bad(tag + ': an arrow key opened a big view');
-      await page.click('#types [data-action="expand-all"]');
+      await page.click('#types [data-action="expand-all"]'); await done(page);
       await page.focus('#m5-type-2'); await page.keyboard.press('ArrowRight'); t = await page.evaluate(TV, 'm5-tview');
       if (t.shown !== t.n || t.cur !== t.n - 2) bad(tag + ': with every box open the arrow keys should do nothing ' + JSON.stringify(t));
-      await page.click('#types [data-action="expand-all"]'); t = await page.evaluate(TV, 'm5-tview');
+      await page.click('#types [data-action="expand-all"]'); await done(page); t = await page.evaluate(TV, 'm5-tview');
       if (t.shown !== 1 || t.cur !== t.n - 2) bad(tag + ': Collapse all should show the box that was shown ' + JSON.stringify(t));
       await audit(page, tag + ' after the question types');
       await ctx.close();
@@ -1888,8 +1894,13 @@ try {
       await page.goto(BASE + '#/m5'); await settle(page); await page.evaluate(() => document.fonts.ready);
       await press('#types [data-action="expand-all"]', 'Expand all', 'Collapse all'); await press('#types [data-action="expand-all"]', 'Collapse all', 'Expand all');
       await press('[data-action="toggle-done"]', 'Mark module complete', 'Completed', true); await press('[data-action="toggle-done"]', 'Completed', 'Mark module complete', true);
-      await press('#sidebar [data-action="theme"]', 'Light mode', 'Dark mode', true); await press('#sidebar [data-action="theme"]', 'Dark mode', 'Light mode', true);
-      if (w < 640) { await press('#main .mmore', 'More', 'Less'); await press('#main .mmore', 'Less', 'More'); }
+      // the theme's words and icon, and on a phone the intro's More, change with what they change (the page's cross-fade; the text, which fades over): the press shows at once, and old and new words never stand over each other
+      const over = async (sel, from, to, icon) => {
+        const r = await page.evaluate(([q, f]) => new Promise((res) => { const b = document.querySelector(q), l = b.querySelector('.lbl'), t0 = performance.now(); b.click(); const shows = b.classList.contains('is-busy') || !!b.closest('.mintro-wrap') && b.closest('.mintro-wrap').getAnimations().length > 0, both = []; const tick = () => { if (l.dataset.old || l.childElementCount > 1) both.push(l.dataset.old); if ((l.textContent === f || document.getAnimations().some((a) => a.effect.target && a.effect.target.contains && a.effect.target.contains(b)) || b.classList.contains('is-busy')) && performance.now() - t0 < 4000) requestAnimationFrame(tick); else res({ shows, both: both.length, text: l.textContent, op: +getComputedStyle(b).opacity, svgs: b.querySelectorAll('.ico > svg').length }); }; tick(); }), [sel, from]);
+        if (r.text !== to || r.both || r.op !== 1 || (!reduce && !r.shows) || (icon && r.svgs !== 1)) bad(tag + ': "' + from + '" to "' + to + '" with what it changes ' + JSON.stringify(r)); await done(page); await settle(page);
+      };
+      await over('#sidebar [data-action="theme"]', 'Light mode', 'Dark mode', true); await over('#sidebar [data-action="theme"]', 'Dark mode', 'Light mode', true);
+      if (w < 640) { await over('#main .mmore', 'More', 'Less'); await over('#main .mmore', 'Less', 'More'); }
       await page.goto(BASE + '#/quizzes'); await settle(page);
       await press('[data-qz="pastfold"]', 'Show more', 'Show less'); await press('[data-qz="pastfold"]', 'Show less', 'Show more');
       // two quick presses: the second change goes on from the first, and nothing is left of either
@@ -2001,15 +2012,15 @@ try {
       return { plan, seen, of };
     };
     // What the marks do: per box, its animation (the tick's or the box's), its time and its delay
-    const MARKS = () => [...document.querySelectorAll('#main .kw')].map((r) => { const t = r.querySelector('.kw-tick path'), a = (t || r).getAnimations()[0], g = a && a.effect.getTiming(); return { id: r.id, low: Math.round(r.getBoundingClientRect().bottom), kind: t ? 'tick' : r.querySelector('.kw-no') ? 'cross' : 'none', an: a ? Object.keys(a.effect.getKeyframes()[0]).filter((p) => !/offset$|easing|composite|computed/i.test(p) || p === 'strokeDashoffset').join() + ' ' + g.duration : '', delay: g ? g.delay : -1, n: r.getAnimations({ subtree: true }).length, far: a && !t ? Math.max(...a.effect.getKeyframes().map((k) => Math.abs(parseFloat((k.transform || '').replace(/[^\d.-]/g, '')) || 0))) : 0 }; });
+    const MARKS = () => [...document.querySelectorAll('#main .kw')].map((r) => { const t = r.querySelector('.kw-tick path'), own = (t ? t.getAnimations() : []).concat(r.getAnimations().filter((x) => x.effect.getKeyframes().length === 6)), a = own[0], g = a && a.effect.getTiming(); /* the mark's own animation, not the box's as it opens */ return { id: r.id, low: Math.round(r.getBoundingClientRect().bottom), kind: t ? 'tick' : r.querySelector('.kw-no') ? 'cross' : 'none', an: a ? Object.keys(a.effect.getKeyframes()[0]).filter((p) => !/offset$|easing|composite|computed/i.test(p) || p === 'strokeDashoffset').join() + ' ' + g.duration : '', delay: g ? g.delay : -1, n: own.length, far: a && !t ? Math.max(...a.effect.getKeyframes().map((k) => Math.abs(parseFloat((k.transform || '').replace(/[^\d.-]/g, '')) || 0))) : 0 }; });
     await Promise.all([[390, 844, true, false, 'like:13'], [1280, 800, false, false, 'like:12'], [390, 844, false, true, 'like:11'], [1280, 800, true, false, 'xmas']].map(async ([w, h, dark, reduce, tpl]) => {
       const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce, mobile: w < 800 }), tag = tpl + ' at ' + w + (reduce ? ', reduced motion' : '');
       await start(page, tpl);
       const { plan } = await fillAll(page, tag, reduce, (n, type) => n === 1 && type !== 'choice');
-      const m = await page.evaluate((f) => { document.querySelector('#qz-bar [data-qz="finish"]').click(); return (0, eval)('(' + f + ')')(); }, String(MARKS)), z = await page.evaluate(() => ({ done: LA.QUIZUI.state().finished, prog: !!document.getElementById('qz-prog'), track: !!document.querySelector('.qz-track') }));
+      const m = await page.evaluate((f) => { document.querySelector('#qz-bar [data-qz="finish"]').click(); LA.UI.flush(); return (0, eval)('(' + f + ')')(); }, String(MARKS)), z = await page.evaluate(() => ({ done: LA.QUIZUI.state().finished, prog: !!document.getElementById('qz-prog'), track: !!document.querySelector('.qz-track') }));
       if (!z.done || z.prog || z.track) bad(tag + ': Finish should mark the test, and its progress goes ' + JSON.stringify(z));
       const at = Math.max(0, m.findIndex((r) => r.low > 0)), // the first box on the screen starts
-         want = m.map((r, n) => (reduce || r.kind === 'none' ? '' : (r.kind === 'tick' ? 'strokeDashoffset 260' : 'transform 340') + ' ' + Math.min(1400, Math.max(0, n - at) * 70)));
+         want = m.map((r, n) => (reduce || r.kind === 'none' ? '' : (r.kind === 'tick' ? 'strokeDashoffset 260' : 'transform 340') + ' ' + (200 + Math.min(1400, Math.max(0, n - at) * 70)))); // 0.2 s: until its box has opened
       const off = m.map((r, n) => [r, want[n]]).filter(([r, x], n) => (r.an ? r.an + ' ' + r.delay : '') !== x && Math.abs(n - at) > 1);
       if (m.length !== plan.length || off.length || m.some((r) => r.n > 1 || r.far > 6)) bad(tag + ': each right box\'s tick should draw in and each wrong box shake once, one after another ' + JSON.stringify(off.slice(0, 3).concat(m.slice(0, 3))));
       const self = plan.filter((p) => p.type === 'self').length; if (m.filter((r) => r.kind === 'none').length !== self || (!m.some((r) => r.kind === 'cross') && plan.length > 1 && plan[1].type !== 'choice' && plan[1].type !== 'self')) bad(tag + ': a box ticked by hand has no mark yet, the wrong one a cross ' + JSON.stringify(m.map((r) => r.kind)));
@@ -2181,7 +2192,7 @@ try {
   {
     const KEYS = () => [...new Set(document.getAnimations().filter((a) => a.effect && a.effect.getKeyframes && !(a instanceof CSSTransition)).flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k))).filter((k) => !/offset|easing|composite/i.test(k)))];
     const LEFT = () => ({ edges: document.querySelectorAll('.opt-edge').length, arriving: document.querySelectorAll('.is-arriving').length, copies: document.querySelectorAll('.is-copy').length, shut: document.querySelectorAll('.is-shutting, .is-opening').length, will: [...document.querySelectorAll('#main *')].filter((e) => e.style.willChange).length, run: document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity).length });
-    const clean = async (page, what) => { await page.waitForFunction((f) => Object.values((0, eval)('(' + f + ')')()).every((v) => !v), String(LEFT), { timeout: 6000, polling: 50 }).catch(() => {}); const l = await page.evaluate(LEFT); /* the motion has ended: waited for, not timed, as a busy machine starts it late */ if (Object.values(l).some(Boolean)) bad(what + ': something is left behind ' + JSON.stringify(l)); };
+    const clean = async (page, what) => { if (!(await page.waitForFunction((f) => Object.values((0, eval)('(' + f + ')')()).every((v) => !v), String(LEFT), { timeout: 6000, polling: 50 }).then(() => true, () => false))) bad(what + ': something is left behind ' + JSON.stringify(await page.evaluate(LEFT))); }; // the motion has ended: waited for, not timed, as a busy machine starts it late
     const only = (k, what) => { const x = k.filter((p) => !['transform', 'opacity', 'clipPath'].includes(p)); if (x.length) bad(what + ' animates ' + x.join(', ')); };
     const EDGE = () => { const all = [...document.querySelectorAll('.opts .opt')], ac = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(), probe = document.createElement('i'); probe.style.color = ac; document.body.append(probe); const acc = getComputedStyle(probe).color; probe.remove(); const e = document.querySelector('.opt-edge'), r = (x) => { const b = x.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map((v) => Math.round(v)); };
       return { on: all.map((b) => b.getAttribute('aria-pressed') === 'true'), own: all.map((b) => getComputedStyle(b).borderTopColor === acc), focus: all.indexOf(document.activeElement), edge: e && r(e), cards: all.map(r), titles: all.map((b) => Math.round(b.querySelector('span').getBoundingClientRect().top - b.getBoundingClientRect().top)), count: !!document.querySelector('#ex-opts [data-ex="count"]') }; };
@@ -2235,6 +2246,131 @@ try {
       await page.goto(BASE + '#/exam'); await settle(page); await press('[data-ex="new"]'); await page.evaluate(() => { location.hash = '#/m2'; }); await settle(page); await page.waitForTimeout(500); if (await page.$('#ex-bar')) bad(tag + ': a paper drawn on another page');
       for (const x of page.errors.splice(0)) bad(tag + ' smooth: ' + x); await ctx.close();
     }));
+  }
+
+  console.log('Every action moves: on the quiz, module, exam and lab pages. With every motion held at its first moment nothing has jumped, popped in or gone (what goes fades first, or a copy of it does); only transforms, opacity, clip-path and colours move; nothing is left behind; with reduced motion it is all done at once; Finish keeps the questions where they are; a press during the page\'s cross-fade counts; a press shows at once at a phone\'s speed');
+  {
+    // The app's own animations are held at their first moment (window.__hold) until the check lets the held ones end; their properties are kept
+    const HOLD = () => { const own = Element.prototype.animate; window.__held = []; window.__keys = new Set(); Element.prototype.animate = function (k, o) { const a = own.call(this, k, o); a.effect.getKeyframes().forEach((f) => Object.keys(f).forEach((x) => { if (!/offset|easing|composite/i.test(x)) window.__keys.add(x); })); if (window.__hold) { a.pause(); a.currentTime = 0; window.__held.push(a); } return a; }; };
+    // What is on the screen: how far down each thing is, where its visible lower edge is (clip-path counted, its own and those around it) and how strongly it shows
+    const LOOK = () => {
+      const ids = window.__ids = window.__ids || new WeakMap(), out = {}, fading = new Set((window.__held || []).filter((a) => { const k = a.effect.getKeyframes(); return a.playState === 'paused' && +k[0].opacity > 0.5 && +k[k.length - 1].opacity === 0; }).map((a) => a.effect.target));
+      const cutOf = (e) => { const m = /^inset\(([^r)]*)/.exec(getComputedStyle(e).clipPath), v = m ? m[1].trim().split(/\s+/).map(parseFloat) : null; return v ? (v.length > 2 ? v[2] : v[0]) : null; };
+      document.querySelectorAll('#main :is(.glass, .kw, h1, h2, p, button, select, label, summary, details, li, .matwrap, #qz-bar, #ex-bar, .hz)').forEach((e) => {
+        const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.top > innerHeight || e.closest('.opt-edge, .tilt-plate, .sr-only') || !e.checkVisibility()) return; // (what a shut answer holds has a size, but doesn't show)
+        let o = 1, bottom = r.bottom, fade = false; for (let p = e; p && p.id !== 'main'; p = p.parentElement) { o *= +getComputedStyle(p).opacity; if (fading.has(p)) fade = true; const c = cutOf(p); if (c != null) bottom = Math.min(bottom, p.getBoundingClientRect().bottom - c); }
+        const own = e.id || (ids.has(e) ? ids.get(e) : (ids.set(e, '~' + (window.__n = (window.__n || 0) + 1)), ids.get(e)));
+        out[(e.closest('.is-copy') ? 'copy ' : '') + own] = { t: r.top, b: Math.max(bottom, r.top), o, fade, copy: !!e.closest('.is-copy'), face: e.matches('.glass, .kw, #qz-bar, #ex-bar, .inset, .tint'), what: e.tagName.toLowerCase() + '.' + String(e.className).split(' ')[0] + ' "' + e.textContent.trim().slice(0, 24) + '"' };
+      });
+      return out;
+    };
+    const LEFT = () => ({ parts: document.querySelectorAll('.opt-edge, .is-arriving, .is-copy, .is-opening, .is-shutting, .is-busy').length, styles: [...document.querySelectorAll('#main :not(.katex *)')].filter((e) => e.style.willChange || e.style.minHeight || e.style.marginBottom || e.style.alignContent).length, late: document.querySelectorAll('.type-box[hidden]').length, run: document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity && !(a instanceof CSSTransition)).length });
+    const frames = (page, n = 3) => page.evaluate((k) => new Promise((res) => { const f = () => (k-- > 0 ? requestAnimationFrame(f) : setTimeout(res)); f(); }), n);
+    const OK = ['transform', 'opacity', 'clipPath', 'color', 'backgroundColor', 'filter', 'strokeDashoffset'];
+    // Held at its first moment, a motion leaves everything as it was (a), or shows what goes as a copy and what comes not yet (b). but: what a press may change at once
+    const same = (a, b, but) => {
+      const out = [], hasCopy = Object.values(b).filter((x) => x.copy);
+      for (const [k, x] of Object.entries(a)) { const y = b[k]; if (x.o < 0.1 || x.b - x.t < 3) continue; // gone to nothing first, or covered: it may come back anywhere
+        if (!y) { if (!x.fade && !hasCopy.some((c) => Math.abs(c.t - x.t) < 1.5) && !but.test(x.what + ' ' + k)) out.push('gone at once: ' + x.what); continue; }
+        if (Math.abs(y.t - x.t) > 1.5) out.push(x.what + ' jumps ' + Math.round(y.t - x.t) + ' px'); else if (x.face && Math.abs(Math.min(y.b, 900) - Math.min(x.b, 900)) > 2) out.push(x.what + ': its lower edge jumps ' + Math.round(y.b - x.b) + ' px');
+        else if (y.o < x.o - 0.08 && !x.fade) out.push(x.what + ' dims at once to ' + y.o.toFixed(2)); }
+      for (const [k, y] of Object.entries(b)) { const x = a[k]; if ((!x || x.o < 0.02 || x.b - x.t < 3) && !y.copy && y.o > 0.08 && y.b - y.t > 3 && !but.test(y.what + ' ' + k)) out.push('pops in: ' + y.what); } // it wasn't there, or was faded or covered
+      return out;
+    };
+    const q = (act, v) => '[data-qz="' + act + '"]' + (v == null ? '' : '[data-v="' + v + '"]'), on = (act, v) => '!!$(`' + q(act, v) + '[aria-pressed="true"]`)', row = (n) => '[data-q="0"][data-k="' + n + '"]';
+    const toQuiz = (tpl) => async (page) => { await page.click(q('tpl', tpl)); await page.click(q('mode', 'test')); await done(page); await page.click(q('new')); await page.waitForFunction(() => document.getElementById('qz-bar')); await settle(page); };
+    // the page, what to do first, and each press: what it is called, what is pressed (or chosen in a menu), what must be true once it is done, and what may change at once (its own words)
+    const PAGES = [
+      ['#/quizzes', null, [['a template', q('tpl', 'mixed'), on('tpl', 'mixed')], ['True or false', q('tpl', 'tf'), '!!$("#qz-tf")'], ['its claims', q('tftopic', 'mat'), on('tftopic', 'mat')], ['like an earlier year\'s quiz', q('tpl', 'past'), '!!$("#qz-pastpick") && !$("#qz-tf")'],
+        ['one of the other year', q('pastpick', 'p24-08'), on('pastpick', 'p24-08') + ' && /AY2024 Quiz 8/.test($("#qz-pastdesc").textContent)'], ['the Christmas exam', q('tpl', 'xmas'), '!$("#qz-pastpick")'], ['Test', q('mode', 'test'), '$(`[data-qz="timer"]`).value === "60"'], ['Practice', q('mode', 'practice'), '!$(`[data-qz="timer"]`)'],
+        ['the earlier years\' quizzes', q('pastfold'), '!$("#qz-past-fold").hidden'], ['folded again', q('pastfold'), '$("#qz-past-fold").hidden'], ['every score', q('showall'), '!$("#qz-older").hidden'], ['the newest scores', q('showall'), '$("#qz-older").hidden'],
+        ['Clear scores, once', q('clear'), '$(`[data-qz="clear"]`).classList.contains("is-asking")'], ['Clear scores, twice', q('clear'), '!$("#qz-hist li")']]],
+      ['#/quizzes', toQuiz('xmas'), [['True', row(0) + q('choice', 0), '!!$(`' + row(0) + q('choice', 0) + '[aria-pressed="true"]`)'], ['Exists', row(3) + q('def', 1), '$$(`' + row(3) + '.qz-in`).length === 4'], ['a row more', row(3) + '[data-d="r+"]', '$$(`' + row(3) + '.qz-in`).length === 6'], ['a column more', row(3) + '[data-d="c+"]', '$$(`' + row(3) + '.qz-in`).length === 9'],
+        ['a row fewer', row(3) + '[data-d="r-"]', '$$(`' + row(3) + '.qz-in`).length === 6'], ['a column fewer', row(3) + '[data-d="c-"]', '$$(`' + row(3) + '.qz-in`).length === 4'], ['Not defined', row(3) + q('def', 0), '!$(`' + row(3) + '.qz-in`)'],
+        ['Finish with boxes empty', '#qz-bar ' + q('finish'), '/still empty/.test($("#qz-msg").textContent) && /anyway/.test($(`#qz-bar [data-qz="finish"]`).textContent)'], ['Finish', '#qz-bar ' + q('finish'), '!!$("#qz-state") && !!$(".kw-res") && !!$("#qz-score")', /button|Finish|kw-|qz-|"(?:Not right|No answer|Answer)/]]],
+      ['#/quizzes', async (page) => { await toQuiz('like:16')(page); for (let k = 0; k < 2; k++) await page.click('#qz-bar ' + q('finish')); await done(page); }, [['I got it', q('self', 1), on('self', 1) + ' && !!$(".kw-ok")', /Right|Not marked|Marked|button|p\.m|p\.kw|Finish|Score|Time|glass|All quizzes/], ['I missed it', q('self', 0), on('self', 0), /Right|Not marked|Marked|button|p\.m|p\.kw|Finish|Score|Time|glass|All quizzes/]]],
+      ['#/m5', null, [['Expand all', '[data-action="expand-all"]', '$$(".type-box").filter((b) => b.getClientRects().length).length > 1'], ['Collapse all', '[data-action="expand-all"]', '$$(".type-box").filter((b) => b.getClientRects().length).length === 1'], ['a new problem', '[data-action="new-problem"]', 'window.__p !== (window.__p = $("#prob-m5").textContent)'], ['a question type', ['[data-action="ptype"]', 2], 'window.__p !== (window.__p = $("#prob-m5").textContent)'],
+        ['More', '[data-action="intro-more"]', '$(".mintro-wrap").classList.contains("is-open")'], ['Less', '[data-action="intro-more"]', '!$(".mintro-wrap").classList.contains("is-open")']]],
+      ['#/exam', async (page) => { await page.selectOption('[data-ex="timer"]', '60'); await page.click('[data-ex="new"]'); await page.waitForSelector('#ex-clock'); await done(page); await stillScroll(page); }, [['a locked answer', '#exq-0 summary', '/Finish/.test($("#ex-msg").textContent)'], ['Finish a paper', '[data-ex="finish"]', '/answers are open/.test($("#ex-stat").textContent)']]],
+      ['#/lab/transform', null, [['Rotation', '[data-p="rotation"]', '!$("#tf-rot").hidden'], ['Shear', '[data-p="shear"]', '$("#tf-rot").hidden && $$(".cell").map((c) => c.value).join() === "1,1,0,1"']]],
+      ['#/lab/rref', null, [['Random', '[data-rr="rand"]', 'window.__r !== (window.__r = $("#rr-out").textContent)'], ['four rows', ['[data-rr="m"]', 3], '$$("#rr-grid .cell").length === 16'], ['a matrix, not a system', '[data-rr="aug"]', '$$("#rr-grid .cell").length === 12 && /matrix/.test($("#lab-rr .sec-h").textContent) && document.activeElement === $(`[data-rr="aug"]`)', /button|label|h2|Random|Clear/], ['Clear', '[data-rr="clear"]', '$$("#rr-grid .cell").every((c) => !c.value)']]],
+      ['#/lab/det', null, [['Random invertible', '[data-dt="rand"]', 'window.__r !== (window.__r = $("#dt-det").textContent)'], ['four by four', ['[data-dt="n"]', 3], '$$("#dt-grid .cell").length === 16'], ['by row reduction', ['[data-dt="method"]', 1], '$("#dt-line-box").hidden'], ['by cofactors', ['[data-dt="method"]', 0], '!$("#dt-line-box").hidden'], ['along row 2', ['[data-dt="line"]', 2], 'window.__r !== (window.__r = $("#dt-det").textContent)']]]
+    ];
+    const HIST = { theme: 'dark', quiz: { hist: Array.from({ length: 12 }, (_, i) => ({ id: 1000 + i, at: new Date(Date.UTC(2026, 11, 20 - i, 3)).toISOString(), tpl: 'like:11', seed: 77 + i, title: 'Like Quiz 11', got: 5, total: 10, secs: 500, timer: 20, timeUp: false })), prefs: { tpl: 'like:11', mode: 'practice', timer: 20 } } };
+    const fresh = async (page, r, prep) => { await page.goto(BASE + '#/m9'); await settle(page); await page.evaluate((h) => { localStorage.setItem('cla1-la-app', JSON.stringify(h)); }, HIST); await page.goto(BASE + r); await page.reload(); await settle(page); if (prep) await prep(page); await page.evaluate(() => { window.$ = (s) => document.querySelector(s); window.$$ = (s) => [...document.querySelectorAll(s)]; const p = $('#prob-m5'), r = $('#rr-out') || $('#dt-det'); window.__p = p && p.textContent; window.__r = r && r.textContent; }); };
+    const PRESS = ([sel, i]) => { const e = document.querySelector(sel); if (i == null) e.click(); else { e.selectedIndex = i; e.dispatchEvent(new Event('change', { bubbles: true })); } };
+    let pressed = 0;
+    const runs = [[1280, 800, true, false], [390, 844, false, false], [390, 844, true, true]].flatMap((v) => (v[3] ? [PAGES] : [PAGES.slice(0, 2), PAGES.slice(2)]).map((pages) => [...v, pages]));
+    await Promise.all(runs.map(async ([w, h, dark, reduce, pages]) => {
+      const mobile = w < 800, { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce, mobile }), tag = w + (dark ? ' dark' : '') + (reduce ? ', reduced motion' : ''); await page.addInitScript(HOLD); await page.reload().catch(() => {});
+      for (const [r, prep, acts] of pages) {
+        await fresh(page, r, prep);
+        for (const [name, how, then, but = /button|\.lbl/] of acts) {
+          const at = Array.isArray(how) ? how : [how, null], where = tag + ', ' + name; if (/^(More|Less)$/.test(name) && !mobile) continue;
+          if (!(await page.$(at[0]))) { bad(where + ': nothing to press (' + at[0] + ')'); continue; }
+          await page.evaluate((s) => { const e = document.querySelector(s), b = e.getBoundingClientRect(); if (b.top < 150 || b.bottom > innerHeight * 0.6) window.scrollTo({ top: scrollY + b.top - innerHeight * 0.35, behavior: 'instant' }); document.activeElement.blur(); e.focus({ preventScroll: true }); }, at[0]); await stillScroll(page); await frames(page); pressed++;
+          if (reduce) { // all of it at once, in the same moment
+            const x = await page.evaluate(([f, a, t]) => { (0, eval)('(' + f + ')')(a); return { ok: !!(0, eval)(t), n: document.getAnimations().length }; }, [String(PRESS), at, then]); if (!x.ok || x.n) bad(where + ': should be done at once, without a motion ' + JSON.stringify(x)); await done(page); continue;
+          }
+          const a = await page.evaluate(LOOK); await page.evaluate(() => { window.__keys.clear(); window.__held = []; window.__hold = true; }); await page.evaluate(PRESS, at); await frames(page, 1); const soft = await page.evaluate(() => document.getAnimations().some((y) => y instanceof CSSTransition && y.effect.target.closest('#main button'))); /* a pressed pill takes its colours by a transition */ await frames(page, 2);
+          // Held at its first moment it all stands as before the press. Then each part of the motion (a fade out, then the change of height; two of them side by side) goes to its last moment
+          // and ends: what stands there stays, and what starts next starts from it
+          let ran = 0, wrong = same(a, await page.evaluate(LOOK), but), part = ''; const say = () => { if (wrong.length) bad(where + part + ': ' + wrong.slice(0, 4).join('; ') + (wrong.length > 4 ? ' and ' + (wrong.length - 4) + ' more' : '')); }; say();
+          for (let k = 0; k < 6; k++) {
+            const held = await page.evaluate(() => { const l = window.__held.filter((y) => y.playState === 'paused'); l.forEach((y) => { y.currentTime = y.effect.getComputedTiming().endTime - 0.01; }); return l.length; }); if (!held) break; ran += held; await frames(page, 2);
+            const last = await page.evaluate(LOOK); await page.evaluate(() => { const l = window.__held; window.__held = []; l.forEach((y) => { if (y.playState === 'paused') y.finish(); }); }); await frames(page);
+            wrong = same(last, await page.evaluate(LOOK), but); part = ', as part ' + (k + 1) + ' of its motion ends'; say();
+          }
+          await page.evaluate(() => { window.__hold = false; window.__held.forEach((y) => { if (y.playState === 'paused') y.finish(); }); window.__held = []; }); await done(page); await frames(page, 2);
+          if (!ran && !soft) bad(where + ': nothing moves'); const e = await page.evaluate((t) => ({ ok: !!(0, eval)(t), keys: [...window.__keys] }), then); if (!e.ok) bad(where + ': not done at the end (' + then + ')'); const odd = e.keys.filter((k) => !OK.includes(k)); if (odd.length) bad(where + ' animates ' + odd.join(', '));
+          if (!(await page.waitForFunction((f) => Object.values((0, eval)('(' + f + ')')()).every((v) => !v), String(LEFT), { timeout: 6000, polling: 50 }).then(() => true, () => false))) bad(where + ': something is left behind ' + JSON.stringify(await page.evaluate(LEFT)));
+        }
+        for (const e of page.errors.splice(0)) bad(tag + ' ' + r + ': ' + e);
+      }
+      await ctx.close();
+    }));
+    if (pressed < 95) bad('only ' + pressed + ' actions were looked at'); console.log('  ' + pressed + ' presses looked at');
+
+    // Finish keeps the questions: the same cards, words and labels, each where it was (the one under the bar, once that is at the top), nothing waiting for its maths on the screen; on a phone and a wide screen
+    await Promise.all([[1280, 800, true], [390, 844, false]].map(async ([w, h, dark]) => {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, mobile: w < 800 }), tag = 'Finish at ' + w; await page.goto(BASE + '#/quizzes'); await settle(page); await toQuiz('tf')(page);
+      for (const deep of [false, true]) {
+        if (deep) { await page.click(q('retry')); await settle(page); await page.evaluate(() => window.scrollTo({ top: scrollY + document.querySelector('#qq-5').getBoundingClientRect().top - 60, behavior: 'instant' })); await stillScroll(page); }
+        await page.click('#qz-bar ' + q('finish')); await done(page); await frames(page);
+        const r = await page.evaluate(async (d) => { const S = (s) => [...document.querySelectorAll(s)], keep = { cards: S('#qz-run > section'), words: S('#qz-run > section > .prose-la'), labels: S('#qz-run .kw > p:first-child'), head: S('#main .hd') }, bar = document.getElementById('qz-bar').getBoundingClientRect().bottom, one = keep.cards.find((c) => c.getBoundingClientRect().bottom > bar + 40), y = one.getBoundingClientRect().top, y0 = scrollY;
+          document.querySelector('#qz-bar [data-qz="finish"]').click(); await new Promise((f) => requestAnimationFrame(() => setTimeout(() => setTimeout(f)))); while (!document.getElementById('qz-state')) await new Promise((f) => setTimeout(f, 5)); const wait = S('#qz-run .tex-wait').filter((e) => { const b = e.getBoundingClientRect(); return b.height && b.top < innerHeight && b.bottom > 0; }).length; await new Promise((f) => setTimeout(f, 700));
+          return { kept: Object.entries(keep).filter(([, l]) => !l.length || !l.every((e) => e.isConnected)).map(([k]) => k), wait, dy: Math.round(one.getBoundingClientRect().top - y), sc: scrollY - y0, open: S('#qz-run details:not([open])').length, marks: S('#qz-run .kw-res').length, id: one.id }; }, deep);
+        if (r.kept.length || r.wait || r.open || r.marks < 12) bad(tag + ': the questions should stay, with their marks and answers in them ' + JSON.stringify(r)); if (deep ? Math.abs(r.dy) > 1.5 : r.sc) bad(tag + (deep ? ': the question being read should stay where it is ' : ': at the top the page should not scroll ') + JSON.stringify(r)); await settle(page);
+      }
+      for (const e of page.errors.splice(0)) bad(tag + ': ' + e); await ctx.close();
+    }));
+
+    // A press during the page's cross-fade (held for 3 s here): it ends the fade and counts, on a link, a button and an answer; and without one the fade goes on
+    {
+      const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }, { dark: true }); await page.goto(BASE + '#/quizzes'); await settle(page); await page.addStyleTag({ content: '::view-transition-old(root), ::view-transition-new(root) { animation-duration: 3s !important; }' });
+      const to = async (h) => { await page.evaluate((x) => { location.hash = x; }, h); await page.waitForFunction((x) => document.querySelector('#main').dataset.route === x, h); await page.waitForTimeout(250); return page.evaluate(() => document.documentElement.classList.contains('vt')); }, over = () => page.evaluate(() => document.documentElement.classList.contains('vt')), hit = async (sel) => { const b = await page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel); await page.mouse.click(...b); await page.waitForTimeout(250); };
+      const f1 = await to('#/m5'); await hit('#main [data-action="toggle-done"]'); const b1 = { fading: f1, over: !(await over()), did: await page.$eval('#main [data-action="toggle-done"]', (b) => b.getAttribute('aria-pressed')) }; if (!b1.fading || !b1.over || b1.did !== 'true') bad('a press on a button during the page\'s fade should end it and count ' + JSON.stringify(b1));
+      const f2 = await to('#/quizzes'); await hit('#sidebar a[href="#/m3"]'); await page.waitForFunction(() => document.querySelector('#main').dataset.route === '#/m3', null, { timeout: 5000 }).catch(() => bad('a press on a link during the page\'s fade should lead there')); if (!f2) bad('the page change should fade');
+      await page.waitForFunction(() => !document.documentElement.classList.contains('vt'), null, { timeout: 8000 }); const f3 = await to('#/quizzes/14'); await page.evaluate(() => document.querySelector('#main details > summary').scrollIntoView({ block: 'center', behavior: 'instant' })); await hit('#main details > summary'); if (!f3 || !(await page.$eval('#main details', (d) => d.open))) bad('a press on an answer during the page\'s fade should open it');
+      for (const e of page.errors.splice(0)) bad('a press during the fade: ' + e); await ctx.close();
+    }
+
+    // The lab's picture turns from the matrix it shows to the next one (many pictures on the way), t glides; typed entries show at once; with reduced motion each is one step
+    for (const reduce of [false, true]) {
+      const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }, { dark: true, reduce }); await page.goto(BASE + '#/lab/transform'); await settle(page);
+      const film = (f) => page.evaluate(async (g) => { const cv = document.querySelector('#tf-canvas'), seen = [], pic = () => { const s = cv.toDataURL(); if (seen.at(-1) !== s) seen.push(s); }; pic(); (0, eval)('(' + g + ')')(); const t = performance.now(); while (performance.now() - t < 750) { await new Promise((r) => requestAnimationFrame(r)); pic(); } return seen.length - 1; }, String(f));
+      const n = [await film(() => document.querySelector('[data-p="rotation"]').click()), await film(() => document.querySelector('[data-p="singular"]').click()), await film(() => document.querySelector('[data-tf="t0"]').click())], typed = await film(() => { const c = document.querySelector('.cell'); document.querySelector('[data-tf="t1"]').click; c.value = '3'; c.dispatchEvent(new Event('input', { bubbles: true })); });
+      if (reduce ? n.some((v) => v !== 1) : n.some((v) => v < 6) || typed > 1) bad('the lab\'s picture' + (reduce ? ' with reduced motion' : '') + ': pictures drawn on the way ' + n.join(', ') + ', after a typed entry ' + typed); await ctx.close();
+    }
+
+    // At a phone's speed (4 times slower) a press shows within two frames, before the work it asks for
+    {
+      const { ctx, page } = await newPage(browser, { width: 390, height: 844 }, { dark: true, mobile: true }), cdp = await ctx.newCDPSession(page), slow = (rate) => cdp.send('Emulation.setCPUThrottlingRate', { rate });
+      const quick = async (what, r, prep, sel) => { await slow(1); await page.goto(BASE + r); await settle(page); if (prep) await prep(page); await page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: 'center', behavior: 'instant' }), sel); await stillScroll(page); await slow(4);
+        const x = await page.evaluate(async (s) => { const b = document.querySelector(s), old = new Set(document.getAnimations()), was = b.outerHTML, t = performance.now(); b.click(); const took = performance.now() - t; await new Promise((f) => requestAnimationFrame(f)); return { took: Math.round(took), at: Math.round(performance.now() - t), shows: b.classList.contains('is-busy') || b.outerHTML !== was || document.getAnimations().some((a) => !old.has(a)) }; }, sel); if (!x.shows || x.took > 70) bad('at a phone\'s speed, ' + what + ' should show in the next frame ' + JSON.stringify(x)); await slow(1); await settle(page).catch(() => {}); await page.waitForTimeout(500); };
+      await quick('New quiz', '#/quizzes', (p) => p.click(q('tpl', 'review')), q('new')); await quick('Finish', '#/quizzes', async (p) => { await toQuiz('like:12')(p); await p.click('#qz-bar ' + q('finish')); await done(p); }, '#qz-bar ' + q('finish')); await quick('a new problem', '#/m5', null, '[data-action="new-problem"]'); await quick('Expand all', '#/m5', null, '[data-action="expand-all"]'); await quick('a template', '#/quizzes', null, q('tpl', 'tf')); await quick('the theme', '#/m5', async (p) => { await p.click('#menu-btn'); await p.waitForTimeout(400); }, '#sidebar [data-action="theme"]');
+      for (const e of page.errors.splice(0)) bad('at a phone\'s speed: ' + e); await ctx.close();
+    }
   }
 
   console.log('One colour on every page: ultramarine in light mode, a light blue in dark (the number badges, the open tabs, the section icons, links, the focus ring), the page\'s colour and light mode\'s faint glow behind the title; the dark bars in the page\'s colour; dark mode\'s blue never the ink of light mode; AA contrast in light and dark; a change of page keeps the colours; print without tint or glow');
@@ -2387,15 +2523,17 @@ try {
       console.log('  ' + w + ' px: the glow ends ' + Math.min(...room) + ' to ' + Math.max(...room) + ' px above the section nav');
       await ctx.close();
     }
-    // a theme switch changes the colours at once, without a transition
+    // a theme switch: the button shows the press at once, then the page cross-fades (once) to its other colours, which change together, the button's words with them, with no transition of their own
     {
       const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }, {});
       await page.goto(BASE + '#/m5'); await settle(page);
-      const th = await page.evaluate(() => new Promise((res) => {
-        document.querySelector('#sidebar [data-action="theme"]').click();
-        requestAnimationFrame(() => res({ page: getComputedStyle(document.body).backgroundColor, trans: document.getAnimations().filter((a) => a.transitionProperty === 'background-color' && a.effect.target === document.body).length }));
-      }));
-      if (th.trans || th.page !== 'rgb(9, 13, 22)') bad('a theme switch should change the colours at once ' + JSON.stringify(th));
+      const th = await page.evaluate(async () => {
+        const root = document.documentElement, own = document.startViewTransition, b = document.querySelector('#sidebar [data-action="theme"]'), t = performance.now(); let fades = 0; document.startViewTransition = function (f) { fades++; return own.call(document, f); };
+        b.click(); const busy = b.classList.contains('is-busy'); while (!root.classList.contains('dark') && performance.now() - t < 4000) await new Promise((r) => setTimeout(r, 4));
+        return { busy, words: b.querySelector('.lbl > span').textContent, fades, page: getComputedStyle(document.body).backgroundColor, trans: document.getAnimations().filter((a) => a.transitionProperty === 'background-color' && a.effect.target === document.body).length };
+      });
+      if (!th.busy || th.words !== 'Light mode' || th.fades !== 1 || th.trans || th.page !== 'rgb(9, 13, 22)') bad('a theme switch should show the press at once and cross-fade the page to its other colours, its own words with them ' + JSON.stringify(th));
+      await settle(page);
       await ctx.close();
     }
     // Print: no tint and no glow, the accent in its light ink (dark mode or not)
@@ -2445,16 +2583,19 @@ try {
         const light = await page.evaluate(() => { const c = document.documentElement.classList, pad = () => getComputedStyle(document.querySelector('#main .hd')).paddingBottom, glow = () => getComputedStyle(document.getElementById('mod-glow')).display, dark = { pad: pad(), glow: glow() }; c.remove('dark'); const l = { pad: pad(), glow: glow(), shown: [...document.querySelectorAll('.sky, .hz, #sky')].filter((e) => getComputedStyle(e).display !== 'none').length }; c.add('dark'); return { dark, light: l }; });
         if (light.light.shown || light.light.pad !== '0px' || light.light.glow === 'none' || light.dark.glow !== 'none') bad(tag + ': light mode should have its faint glow, no sky and no room for one ' + JSON.stringify(light));
         // the whole intro open (phones): the band goes down with it
-        if (w < 640 && (await page.evaluate(() => { const b = document.querySelector('#main .mmore button, #main button.mmore'); if (!b || !b.getClientRects().length) return false; b.click(); return true; }))) { await page.waitForTimeout(60); place(tag + ' with the whole intro', await page.evaluate(GEO)); }
+        if (w < 640 && (await page.evaluate(() => { const b = document.querySelector('#main .mmore button, #main button.mmore'); if (!b || !b.getClientRects().length) return false; b.click(); return true; }))) { await done(page); if (!(await page.$('#main .mintro-wrap.is-open'))) bad(tag + ': the intro did not open'); place(tag + ' with the whole intro', await page.evaluate(GEO)); }
       }
       console.log('  ' + w + ' px: the horizon runs ' + Math.min(...gaps).toFixed(0) + ' to ' + Math.max(...gaps).toFixed(0) + ' px below the heading\'s text, the band ends ' + Math.min(...room).toFixed(0) + ' to ' + Math.max(...room).toFixed(0) + ' px before what follows');
       // the heading is taller in dark mode: a theme switch part way down keeps what is being read where it is, there and back
       await go(page, '#/m5'); await page.evaluate(() => window.scrollTo(0, 1500)); await page.waitForTimeout(150);
-      const spot = await page.evaluate(() => { const el = [...document.querySelectorAll('#main [data-card], #main section')].find((e) => { const t = e.getBoundingClientRect().top; return t > 120 && t < innerHeight; }), top = () => Math.round(el.getBoundingClientRect().top * 10) / 10, press = () => document.querySelector('#sidebar [data-action="theme"]').click(), out = [top()]; press(); out.push(top()); press(); out.push(top()); return { out, dark: document.documentElement.classList.contains('dark') }; });
-      if (!spot.dark || spot.out.some((v) => Math.abs(v - spot.out[0]) > 1)) bad(w + ' dark: a theme switch should keep the reading place ' + JSON.stringify(spot));
+      const spot = await page.evaluate(async () => {
+        const root = document.documentElement, el = [...document.querySelectorAll('#main [data-card], #main section')].find((e) => { const t = e.getBoundingClientRect().top; return t > 120 && t < innerHeight; }), top = () => Math.round(el.getBoundingClientRect().top * 10) / 10, out = [top()], went = [];
+        const press = async () => { const was = root.classList.contains('dark'), t = performance.now(); document.querySelector('#sidebar [data-action="theme"]').click(); while ((root.classList.contains('dark') === was || root.classList.contains('vt')) && performance.now() - t < 5000) await new Promise((r) => setTimeout(r, 20)); went.push(root.classList.contains('dark') !== was); out.push(top()); };
+        await press(); await press(); return { out, went, dark: root.classList.contains('dark') }; });
+      if (!spot.dark || spot.went.join() !== 'true,true' || spot.out.some((v) => Math.abs(v - spot.out[0]) > 1)) bad(w + ' dark: a theme switch should keep the reading place ' + JSON.stringify(spot));
       if (w >= 768) { // the map's canvas takes the height the heading leaves, in both modes (900 px at most)
         await go(page, '#/'); const fits = async () => page.evaluate(() => { const b = document.querySelector('.ov-canvas').getBoundingClientRect(), gap = Math.round(innerHeight - b.bottom); return Math.round(b.height) === 900 && gap > 20 ? 20 : gap; }), d = await fits();
-        await page.evaluate(() => document.querySelector('#sidebar [data-action="theme"]').click()); await page.waitForTimeout(250); const l = await fits();
+        await page.evaluate(() => document.querySelector('#sidebar [data-action="theme"]').click()); await done(page); await settle(page); const l = await fits();
         if (Math.abs(d - 20) > 1 || Math.abs(l - 20) > 1) bad(w + ' #/: the map should end 20 px above the window\'s bottom in both modes (dark ' + d + ', light ' + l + ')');
       }
       for (const e of page.errors.splice(0)) bad(w + ' sky: ' + e);
@@ -2637,7 +2778,7 @@ try {
       await page.goto(BASE + '#/quizzes'); await settle(page); await page.click('[data-qz="tpl"][data-v="like:12"]'); await page.click('[data-qz="mode"][data-v="test"]'); await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await settle(page);
       if ((await look('a quiz as a test')) < 3) bad(w + ': no answer boxes to check in a test');
       for (let k = 0; k < 2; k++) await page.click('#qz-bar [data-qz="finish"]'); // empty boxes: Finish asks twice
-      await page.waitForTimeout(200); await look('a marked test');
+      await done(page); await look('a marked test');
       if (w >= 768) { // the map: the canvas, and at its corners the search box and the zoom buttons; on the list, its options and their badges
         await page.goto(BASE + '#/'); await settle(page); await page.click('#ov-q'); await page.keyboard.type('LDU'); await page.waitForTimeout(200);
         const o = await page.evaluate(() => { const q = (s) => document.querySelector(s), r = (e) => parseFloat(getComputedStyle(e).borderTopLeftRadius), b = (e) => e.getBoundingClientRect(), cv = q('.ov-canvas'), z = q('.ov-zbtn'), s = q('.ov-search'), l = q('#ov-results'), op = q('.ov-opt'), bd = q('.ov-opt-b'), k = q('.ov-kbd');
@@ -2697,7 +2838,7 @@ try {
       await page.goto(BASE + '#/quizzes'); await settle(page);
       await page.click('[data-qz="tpl"][data-v="mixed"]'); await page.click('[data-qz="mode"][data-v="test"]'); await page.selectOption('[data-qz="timer"]', '0');
       await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar'));
-      await page.click('#qz-bar [data-qz="finish"]'); await page.click('#qz-bar [data-qz="finish"]'); await page.waitForTimeout(250);
+      await page.click('#qz-bar [data-qz="finish"]'); await page.click('#qz-bar [data-qz="finish"]'); await done(page);
       await nested(page, tag + ' a marked quiz');
       await page.goto(BASE + '#/exam'); await settle(page);
       await page.selectOption('[data-ex="timer"]', '0'); await page.click('[data-ex="new"]'); await page.waitForTimeout(300);
@@ -2812,10 +2953,10 @@ try {
       if (i.lines !== 2 || !i.cut || i.exp !== 'false' || !i.ctl || !i.shown || i.text !== 'More' || i.h < 44) bad('phone: the intro should show two lines and a More button ' + JSON.stringify(i));
       await page.focus('[data-action="toggle-done"]'); await page.keyboard.press('Tab');
       if (!(await page.evaluate(() => document.activeElement.classList.contains('mmore')))) bad('phone: Tab from Mark module complete does not reach More');
-      await page.keyboard.press('Enter'); await page.waitForTimeout(80);
+      await page.keyboard.press('Enter'); await done(page);
       i = await intro();
       if (i.cut || i.exp !== 'true' || i.lines < 3 || i.text !== 'Less') bad('phone: Enter on More does not open the whole intro ' + JSON.stringify(i));
-      await page.keyboard.press('Space'); await page.waitForTimeout(80);
+      await page.keyboard.press('Space'); await done(page);
       i = await intro();
       if (!i.cut || i.exp !== 'false' || i.lines !== 2) bad('phone: Space on Less does not close the intro again ' + JSON.stringify(i));
       // every module: More shows exactly when two lines cut the intro short
@@ -2882,7 +3023,7 @@ try {
       }
       // a theme switch: the strip and theme-color take the new colour, and the strip is a new element (the system looks again only at a new one)
       const old = await page.evaluateHandle(() => [document.querySelector('.sb-edge'), document.querySelector('.sb-cap')]);
-      await page.evaluate(() => document.querySelector('#sidebar [data-action="theme"]').click()); await page.waitForTimeout(80);
+      await page.evaluate(() => document.querySelector('#sidebar [data-action="theme"]').click()); await done(page); await settle(page);
       const sw = await page.evaluate(([o, c]) => ({ fresh: document.querySelector('.sb-edge') !== o, gone: !o.isConnected, cap: document.querySelector('.sb-cap') !== c && !c.isConnected, capAfter: document.querySelector('.sb-edge').nextElementSibling === document.querySelector('.sb-cap') }), old);
       const e2 = await page.evaluate(EDGE);
       if (!sw.fresh || !sw.gone || !sw.cap || !sw.capAfter || !edgeOK(e2) || e2.dark === dark) bad(tag + ': after a theme switch the strip (and the cap) is ' + JSON.stringify([sw, e2]));
@@ -2941,7 +3082,7 @@ try {
         await page.waitForTimeout(40);
         n += await contrast(page, tag + ' ' + h);
         if (await page.$('#types [data-action="expand-all"]')) { // every question type, not only the one shown
-          await page.click('#types [data-action="expand-all"]'); await page.waitForTimeout(40);
+          await page.click('#types [data-action="expand-all"]'); await done(page);
           n += await contrast(page, tag + ' ' + h + ' every question type', '#types');
         }
       }
@@ -3017,7 +3158,7 @@ try {
     if (!(await page.$eval('#sidebar', (s) => s.classList.contains('-translate-x-full')))) bad('Esc did not close the drawer');
     const before = await page.evaluate(() => document.documentElement.classList.contains('dark'));
     await page.click('#menu-btn'); await page.waitForTimeout(350);
-    await page.click('#sidebar [data-action="theme"]');
+    await page.click('#sidebar [data-action="theme"]'); await done(page); await settle(page);
     const after = await page.evaluate(() => document.documentElement.classList.contains('dark'));
     if (before === after) bad('theme toggle did nothing');
     await page.keyboard.press('Escape');
@@ -3044,7 +3185,7 @@ try {
     if ((await page.$eval('#prog-text', (e) => e.textContent)) !== '1/9 modules done') bad('progress should still work in memory without storage');
     await page.goto(BASE + '#/quizzes/11'); await settle(page);
     await page.click('[data-qz="take"][data-v="fu:11:B"]'); await page.waitForFunction(() => document.getElementById('qz-bar'));
-    await page.click('#qz-bar [data-qz="finish"]'); await page.click('#qz-bar [data-qz="finish"]'); await page.waitForTimeout(200);
+    await page.click('#qz-bar [data-qz="finish"]'); await page.click('#qz-bar [data-qz="finish"]'); await done(page);
     await page.goto(BASE + '#/quizzes'); await settle(page);
     if ((await page.$$('#qz-hist li')).length !== 1) bad('without storage, the score should still be listed for this visit');
     for (const e of page.errors.splice(0)) bad('blocked storage: ' + e);
