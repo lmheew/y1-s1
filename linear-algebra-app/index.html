@@ -56,6 +56,8 @@
     --fg: #52525B;                 /* running text, descriptions, notes */
     --fg-strong: #18181B;          /* headings, bold text and maths */
     --fg-faint: #71717A;           /* the faintest text (4.8:1 on white) */
+    --lv-a: #2E4AD1; --lv-b: #8B9DEB; --lv-c: #8A93B8; --lv-d: #C3C9DE; /* a filled column, from its upper edge down; a low one is grey */
+    --h0: #ECEEF5; --h1: #C3CDF6; --h2: #7A8FEA; --h3: #2E4AD1; /* a day practised: none, some, more, much */
     --line: rgba(0, 0, 0, .08);    /* hairlines */
     --line-strong: rgba(0, 0, 0, .16);
     --card: #FFFFFF;               /* one level of cards: a card never holds another card */
@@ -117,6 +119,8 @@
     --fg: #A1A1AA;
     --fg-strong: #F4F4F5;
     --fg-faint: #A1A1AA;
+    --lv-a: #7EB7FF; --lv-b: #2E4AD1; --lv-c: #5F6E98; --lv-d: #2A3350;
+    --h0: #1C2434; --h1: #26387A; --h2: #3F62DD; --h3: #7EB7FF;
     --line: rgba(165, 195, 255, .1);
     --line-strong: rgba(165, 195, 255, .19);
     --card: #121722;               /* a little lighter than the page */
@@ -257,6 +261,11 @@
   .btn-2 { background: var(--btn2-bg); color: var(--btn2-fg); border: 1px solid var(--btn2-line); box-shadow: var(--btn2-shadow); }
   .btn-2:hover { color: var(--btn2-hover-fg); border-color: var(--btn2-line-hover); transform: translateY(-1px); }
   .btn-2[aria-pressed="true"] { color: var(--fg-strong); border-color: var(--accent-line); }
+  .hana { display: block; width: 100%; height: auto; fill: none; stroke: var(--accent); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; } .hana path { stroke-dasharray: 1.02 2; } .hana.is-waiting path { stroke-dashoffset: 1.02; }
+  .hanam { flex: none; width: 6.25rem; text-align: center; font-size: 12px; line-height: 1.35; color: var(--fg); } .hanam .hana { width: 4.75rem; margin: 0 auto .7rem; } .hanam p { margin: 0; } .hanam .jn { --jn-size: 15px; margin-bottom: .45rem; } .hanam .jn-gap { display: none; }
+  .hana-i { flex: none; display: inline-block; width: 24px; height: 24px; stroke-width: 6.5; }
+  .selfmark { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; margin-top: .9rem; padding-top: .75rem; border-top: 1px solid var(--answer-line); font-size: 13px; } .selfmark > span { margin-right: .25rem; } @media (max-width: 639px) { .selfmark > span { flex-basis: 100%; } }
+  .qz-method { margin: .75rem 0 0; font-size: 13px; } .qz-method a { font-weight: 600; color: var(--accent-ink); }
   .btn-2.mark-btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); } /* the mark given to a question */
   .btn-1:active, .btn-2:active { transform: none; }
   .is-busy { opacity: .6; } /* pressed, and what it asked for is on its way (answer()) */
@@ -437,19 +446,39 @@
   .hm-about { margin: .5rem 0 0; font-size: 15px; line-height: 1.55; color: var(--fg); max-width: 34rem; text-wrap: balance; }
   html.dark .hm-about { color: #D4D4D8; }
   .hm-acts { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .9rem; }
-  .hm-acts > a { height: 2.75rem; padding: 0 1.15rem; }
+  .hm-acts > :is(a, button) { height: 2.75rem; padding: 0 1.15rem; }
   html.dark .hm-acts > .btn-2 { color: #E4E4E7; background: rgba(9, 13, 22, .42); border-color: rgba(165, 195, 255, .26); } /* over the bright end of the band */
   html.dark .hm-acts > .btn-1 { box-shadow: 0 8px 28px -8px rgba(126, 183, 255, .5); }
+  /* the tests taken, as stars: above the title on phones, at the band's right end from 720 px */
+  .hs { height: 5.5rem; margin: 0 0 .6rem; padding: 26px 8px 22px; } .hs-in { position: relative; height: 100%; }
+  .hs-line { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; animation: hs-line .9s var(--ease) backwards .15s; } .hs-line polyline { fill: none; stroke: var(--accent); stroke-opacity: .45; stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+  .hs-s { position: absolute; width: 15px; height: 15px; margin: -7.5px; color: var(--accent); animation: hs-star .4s var(--ease) backwards; animation-delay: calc(.2s + var(--i) * 70ms); } .hs-s svg { display: block; width: 100%; height: 100%; fill: currentColor; transition: transform .25s var(--ease); }
+  .hs-s::before { content: ''; position: absolute; inset: -7px; border-radius: 50%; background: radial-gradient(closest-side, var(--ac-line), transparent); opacity: .55; transition: opacity .2s ease; } .hs-s.is-on::before { opacity: 1; } .hs-s.is-on svg { transform: scale(1.4); }
+  html.dark .hs-s { color: #D5EAFF; } html.dark .hs-s.is-on { color: #FFFFFF; }
+  .hs-l { position: absolute; max-width: 100%; box-sizing: border-box; padding: .1rem .4rem; border-radius: 7px; font-size: 12.5px; font-weight: 500; line-height: 1.4; color: var(--fg-strong); background: color-mix(in srgb, var(--page) 74%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; animation: hs-say .3s ease-out backwards .6s; } .hs-l b { font-weight: 600; } .hs-l:not(.is-low) { transform: translateY(calc(-100% - 9px)); } .hs-l.is-low { transform: translateY(9px); }
+  @keyframes hs-line { from { clip-path: inset(-20px 100% -20px -20px); } to { clip-path: inset(-20px); } } @keyframes hs-star { from { opacity: 0; transform: scale(.3); } } @keyframes hs-say { from { opacity: 0; } }
+  @media (max-width: 719px) { .hs.is-one { display: none; } }
+  @media (min-width: 720px) { .hs { position: absolute; right: 0; bottom: -1rem; width: var(--hs-w); height: 7rem; margin: 0; } .hs ~ .hm-about { max-width: min(34rem, calc(100% - 15rem)); } }
+  @media (min-width: 720px) and (max-width: 1399px) { .hs { height: 6.4rem; } } @media (min-width: 1024px) and (max-width: 1399px) { .hs ~ .hm-about { max-width: min(34rem, calc(67% - 1.5rem)); } }
+  @media (min-width: 1400px) { .hs ~ .hm-about { max-width: 40rem; } }
+  /* 夜光雲, noctilucent clouds: what dark mode's sky is, written down its right side. A press shows the reading beside it, as in vertical print */
+  .hm-hero { --hs-w: clamp(13rem, 33%, 24rem); position: relative; } .yk { display: none; }
+  html.dark .yk { display: block; position: absolute; right: 0; top: .1rem; writing-mode: vertical-rl; font-size: 0; } @media (max-width: 719px) { html.dark .hs:not(.is-one) ~ .yk { top: 6.2rem; } } /* below the stars */
+  .yk .jn { --jn-size: 16px; --jt-size: 9px; font-family: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif JP", "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", serif; letter-spacing: .28em; color: #B4C2E4; } .yk .jn[aria-pressed="true"] { color: var(--accent-ink); }
+  .yk .jn::before { inset: 0 auto .28em -.35em; border: 0; border-left: 1px dotted currentColor; } .yk .jt, .yk .jn.is-first .jt { left: calc(100% + 1px); top: 0; bottom: auto; min-width: 0; width: max-content; transform: none; letter-spacing: .12em; clip-path: inset(0 0 100% 0); } .yk .jn[aria-pressed="true"] .jt { clip-path: inset(0); }
+  @media (min-width: 720px) { html.dark .yk { right: .75rem; top: auto; bottom: .15rem; } html.dark .hs ~ .yk { right: calc(var(--hs-w) + 1.6rem); } .yk .jn { --jn-size: 17px; } }
+  @media (min-width: 1400px) { .hm-hero { --hs-w: 21rem; } html.dark .yk, html.dark .hs ~ .yk { right: 23.25rem; top: .1rem; bottom: auto; } .yk .jn { --jn-size: 20px; --jt-size: 10.5px; } }
   .hm-find { position: relative; z-index: 6; margin-top: 1rem; } html:not(.dark) .hm-find { margin-top: 1.5rem; }
-  @media (min-width: 1024px) { .hm-title { font-size: 2.55rem; } .hm-title .jn { --jn-size: 24px; --jt-size: 12px; } .hm-acts > a { height: 2.5rem; } }
+  @media (min-width: 1024px) { .hm-title { font-size: 2.55rem; } .hm-title .jn { --jn-size: 24px; --jt-size: 12px; } .hm-acts > :is(a, button) { height: 2.5rem; } }
   .hm-find .ov-searchwrap { max-width: none; }
   @media (min-width: 1400px) { .hm-find, html:not(.dark) .hm-find { position: absolute; top: 0; right: 0; width: 21rem; margin: 0; } .hm-hero { padding-right: 22.5rem; } } /* beside the title, which never runs under it */
   .hm-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; margin-top: 1rem; }
   @media (min-width: 1400px) { html:not(.dark) .hm-grid { margin-top: 1.75rem; } } /* light mode has no horizon to keep the cards apart from the title */
   .hm-tile { --gap: 16px; position: relative; display: flex; flex-direction: column; min-width: 0; padding: var(--gap); animation: arrive .36s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 35ms); }
   @media (max-width: 719px) { #hm-next { order: -2; } #hm-last { order: -1; } } /* one below the other: Carry on second */
-  @media (min-width: 720px) { .hm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .875rem; } #hm-next, #hm-asked { order: -2; } #hm-last { order: -1; } #hm-map { grid-column: 1 / -1; } }
-  @media (min-width: 1400px) { .hm-grid { grid-template-columns: repeat(24, minmax(0, 1fr)); } .hm-tile { order: 0 !important; } #hm-next { grid-column: span 9; } #hm-asked { grid-column: span 8; } #hm-touch { grid-column: span 7; } #hm-last { grid-column: span 10; } #hm-map { grid-column: span 14; } }
+  @media (max-width: 719px) { #hm-last { order: -1; } #hm-next { order: -2; } }
+  @media (min-width: 720px) { .hm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .875rem; } #hm-next, #hm-asked { order: -2; } #hm-last, #hm-days { order: -1; } }
+  @media (min-width: 1400px) { .hm-grid { grid-template-columns: repeat(24, minmax(0, 1fr)); } .hm-tile { order: 0 !important; } #hm-next { grid-column: span 9; } #hm-asked { grid-column: span 8; } #hm-touch { grid-column: span 7; } #hm-days, #hm-map, #hm-last { grid-column: span 8; } }
   .hm-th { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; min-height: 1.375rem; }
   .hm-h { margin: 0; min-width: 0; font-size: 14.5px; font-weight: 600; line-height: 1.5; letter-spacing: -.01em; }
   .hm-h .jn { --jn-size: 13px; --jt-gap: 2px; z-index: 1; } /* above a link that covers its card */
@@ -460,10 +489,10 @@
   .hm-list { list-style: none; margin: .35rem calc(var(--r-in) * -1) 0; padding: 0; flex: 1; display: flex; flex-direction: column; }
   .hm-list > li { flex: 1; display: flex; position: relative; }
   .hm-list > li + li::before { content: ''; position: absolute; left: var(--r-in); right: var(--r-in); top: 0; border-top: 1px solid var(--line); }
-  .hm-row { flex: 1; min-width: 0; min-height: 3.25rem; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: .75rem; align-content: center; align-items: center; padding: .4rem var(--r-in); border-radius: var(--r-in); color: var(--fg); text-decoration: none; transition: background-color .2s ease; }
+  .hm-row { flex: 1; min-width: 0; min-height: 3.25rem; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: .75rem; align-content: center; align-items: center; padding: .4rem var(--r-in); border-radius: var(--r-in); color: var(--fg); text-align: left; text-decoration: none; transition: background-color .2s ease; }
   .hm-row .core-n { grid-row: 1 / 3; margin: 0; }
-  .hm-rt { font-size: 14.5px; font-weight: 600; line-height: 1.35; color: var(--fg-strong); text-wrap: balance; } .hm-rs { grid-column: 2; font-size: 12.5px; line-height: 1.4; } .hm-re { grid-column: 3; grid-row: 1 / 3; opacity: .55; transition: transform .25s var(--ease); }
-  @media (hover: hover) { .hm-row:hover { background: var(--ac-soft); } .hm-row:hover .hm-rt, .hm-col:hover b { color: var(--accent-ink); } .hm-row:hover .hm-re { transform: translateX(2px); } }
+  .hm-rt { font-size: 14.5px; font-weight: 600; line-height: 1.35; color: var(--fg-strong); text-wrap: balance; } .hm-rs { grid-column: 2; font-size: 12.5px; line-height: 1.4; } .hm-rn { grid-column: 3; grid-row: 1 / 3; font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; } .hm-row.is-busy { background: var(--ac-soft); }
+  @media (hover: hover) { .hm-row:hover { background: var(--ac-soft); } .hm-row:hover .hm-rt, .hm-col:hover :is(b, .hm-cp) { color: var(--accent-ink); } }
   /* What the tests ask */
   .hm-cols { flex: 1; display: flex; gap: 4px; min-height: 7.5rem; margin-top: .75rem; }
   .hm-col { flex: var(--n) 1 0; min-width: 0; display: flex; flex-direction: column; gap: .35rem; text-align: center; text-decoration: none; color: var(--fg); border-radius: var(--r-in); }
@@ -471,6 +500,14 @@
   .hm-well .mnode-ic { width: 20px; height: 20px; } .hm-well b { font-size: 17px; font-weight: 600; line-height: 1; letter-spacing: -.02em; color: var(--fg-strong); transition: color .2s ease; } .hm-cl { font-size: 11px; line-height: 1.2; }
   .hm-col.is-top .hm-well { background: var(--ac-soft); } .hm-col.is-top :is(b, .mnode-ic) { color: var(--accent-ink); }
   @media (hover: hover) { .hm-col:hover .hm-well { background: var(--ac-soft); } .hm-col:hover .mnode-ic { color: var(--accent); } }
+  /* how ready: each well fills from below, its upper edge the horizon's light */
+  .hm-well:has(.hm-fill) { position: relative; padding: 0; overflow: hidden; } .hm-fill { position: absolute; inset: 0; border-radius: var(--r-in) var(--r-in) 0 0; background: linear-gradient(var(--lv-a), var(--lv-b)); transform: translateY(calc((1 - var(--f)) * 100%)); animation: hm-fill .8s var(--ease) backwards; animation-delay: calc(.12s + var(--k) * 45ms); }
+  .hm-col.is-low .hm-fill { background: linear-gradient(var(--lv-c), var(--lv-d)); } .hm-cp { margin-top: -.2rem; font-size: 11px; font-weight: 600; line-height: 1.3; letter-spacing: -.02em; color: var(--fg-strong); font-variant-numeric: tabular-nums; transition: color .2s ease; }
+  @media (max-width: 399px), (min-width: 1024px) and (max-width: 1199px) { .hm-cp { font-size: 10px; } }
+  @keyframes hm-fill { from { transform: translateY(101%); } }
+  /* the days practised: a column a week */
+  .hm-heat { flex: 1; display: grid; grid-template-rows: repeat(7, minmax(8px, 1fr)); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; min-height: 5.25rem; margin-top: .65rem; touch-action: manipulation; }
+  .hm-heat i { position: relative; border-radius: 3px; background: var(--h0); } .hm-heat i::after { content: ''; position: absolute; inset: -1.5px; } .hm-heat [data-l="1"] { background: var(--h1); } .hm-heat [data-l="2"] { background: var(--h2); } .hm-heat [data-l="3"] { background: var(--h3); } .hm-heat .is-next { background: none; } .hm-heat .is-today { box-shadow: 0 0 0 1.5px var(--card), 0 0 0 2.75px var(--accent); }
   .hm-say { margin: .6rem 0 0; min-height: 1.2rem; font-size: 12.5px; line-height: 1.2rem; color: var(--fg); } .hm-say b { font-weight: 600; color: var(--fg-strong); }
   /* Touch an answer: the entries on a grid of equal cells, so a highlight only has to move by whole cells */
   .hm-mx { flex: 1; display: flex; align-items: center; justify-content: center; margin-top: .5rem; font: 1.15rem/1 KaTeX_Main, 'Times New Roman', serif; color: var(--fg-strong); --cw: 1.6em; --ch: 1.85em; }
@@ -495,7 +532,7 @@
   @keyframes hm-bar { from { transform: translateX(-100%); } }
   .hm-mapb { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1.25rem; margin-top: .25rem; }
   .hm-open { display: inline-flex; align-items: center; gap: .3rem; margin-top: .35rem; font-weight: 600; color: var(--accent-ink); } .hm-open svg { transition: transform .25s var(--ease); }
-  .hm-mini { width: clamp(9rem, 24vw, 18.5rem); height: auto; display: block; } .mm-w { fill: none; stroke: var(--line-strong); stroke-width: 4; } .mm-n { fill: var(--raised); stroke: var(--node-line-hover); stroke-width: 4; } .mm-n.is-exam { stroke: var(--accent); } .mm-n.is-done { fill: var(--accent); stroke: var(--accent); }
+  .hm-mini { width: clamp(9rem, 17vw, 12rem); height: auto; display: block; } @media (min-width: 1400px) { .hm-mini { width: 9.75rem; } } .mm-w { fill: none; stroke: var(--line-strong); stroke-width: 4; } .mm-n { fill: var(--raised); stroke: var(--node-line-hover); stroke-width: 4; } .mm-n.is-exam { stroke: var(--accent); } .mm-n.is-done { fill: var(--accent); stroke: var(--accent); }
 
   /* ---------- The course map ---------- */
   #main.is-wide { max-width: none; }
@@ -910,7 +947,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .secnav a, .secnav a::before, .mmore .chev { transition: none; }
-    .fade-in, .arrive, .hm-tile, .hm-bar i { animation: none; } .mx-hl, .hm-link, .hm-open svg { transition: none !important; } #sidebar { transition: none; } details > summary .chev { transition: none; }
+    .fade-in, .arrive, .hm-tile, .hm-bar i, .hm-fill, .hs-line, .hs-s, .hs-l { animation: none; } .mx-hl, .hm-link, .hm-open svg { transition: none !important; } #sidebar { transition: none; } details > summary .chev { transition: none; }
     .btn-1, .btn-2, a.glass, button.glass, .mnode, .mnode-ic, .ov-world, .ov-world.is-anim, .ov-canvas.is-anim, .ov-wire, .ov-anchor, .ov-zbtn { transition: none; }
     .btn-1:hover, .btn-2:hover, a.glass:hover, a.glass:focus-visible, button.glass:hover, .mnode:hover, .mnode:focus-visible { transform: none; }
     .la-pulse { animation: none; border-color: var(--pulse); box-shadow: 0 0 0 1px var(--pulse); }
@@ -931,9 +968,10 @@
     :root, html.dark { color-scheme: light; --bg: #FFFFFF; --fg: #3F3F46; --fg-strong: #18181B; --fg-faint: #52525B; --line: rgba(0, 0, 0, .14); --line-strong: rgba(0, 0, 0, .24);
       --card: #FFFFFF; --card-line: rgba(0, 0, 0, .18); --well: #FFFFFF; --answer-well: #FFFFFF; --inset-bg: #FFFFFF; --answer-bg: #FFFFFF; --sub-bg: #FFFFFF; --node: #FFFFFF;
       --accent: #2E4AD1; --accent-ink: #243CB0; --accent-soft: rgba(46, 74, 209, .07); --accent-line: rgba(46, 74, 209, .32); --on-accent: #FFFFFF; --btn2-fg: #3F3F46; --bad-ink: #9F1239; --warn-bg: #FFFFFF; --bad-bg: #FFFFFF;
+      --lv-a: #2E4AD1; --lv-b: #8B9DEB; --lv-c: #8A93B8; --lv-d: #C3C9DE; --h0: #ECEEF5; --h1: #C3CDF6; --h2: #7A8FEA; --h3: #2E4AD1;
       --card-shadow: none; --card-shadow-hover: none; --node-shadow: none; --node-shadow-hover: none; --pop-shadow: none; --answer-glow: none; --btn2-shadow: none; }
     *, *::before, *::after { box-shadow: none !important; text-shadow: none !important; transition: none !important; }
-    .jn::before { display: none; }
+    .jn::before { display: none; } .yk { display: none !important; } .hana.is-waiting path { stroke-dashoffset: 0; }
     .mintro-wrap .mintro { display: block !important; overflow: visible !important; -webkit-line-clamp: none !important; }
     .cgrid { display: grid !important; grid-auto-rows: auto !important; }
     .ccard { max-height: none !important; overflow: visible !important; }
@@ -5550,18 +5588,19 @@ LA.GEN['ex.tf'] = {
 };
 
 /* ---------- The question types and papers ---------- */
+// topics: the question types each one practises (as in la-quiz), for what the home screen keeps
 EX.types = [
-  { id: 'products', title: 'Four matrices: true or false, products, A*, determinants, inverses', modules: [1, 2, 3, 5], pts: 16, make: (R) => fromKind('x.four', R) },
-  { id: 'lintrans', title: 'A linear map from two points: an area, its matrix, a point, a rotation', modules: [4], pts: 14, make: (R) => fromKind('x.map', R) },
-  { id: 'system4', title: 'Four equations in four unknowns', modules: [6], pts: 13, make: (R) => fromKind('x.sys', R) },
-  { id: 'det4n', title: 'A 4×4 determinant and a patterned one', modules: [5], pts: 14, make: (R) => fromKind('x.dets', R) },
-  { id: 'ak', title: 'A system with constants a and k', modules: [6], pts: 16, make: (R) => LA.GEN['m6.ak'].make(R) },
-  { id: 'hermtf', title: 'Hermitian parameters; true or false on determinants and unitary matrices', modules: [2, 5], pts: 14, make: compose(['m2.params', 'ex.tf']) },
-  { id: 'block', title: 'A block 6×6 determinant equation', modules: [5], pts: 12, make: (R) => LA.GEN['m5.block'].make(R) },
-  { id: 'ldu', title: 'LDU of a symmetric matrix, and its inverse', modules: [7], pts: 14, make: (R) => LA.GEN['m7.sym'].make(R) },
-  { id: 'eig', title: 'Eigenvalues and diagonalisation', modules: [8], pts: 14, starter: true, make: (R) => LA.GEN['m8.eig'].make(R) },
-  { id: 'lsq', title: 'A least-squares line', modules: [8], pts: 12, starter: true, make: (R) => LA.GEN['m8.lsq'].make(R) },
-  { id: 'matlab', title: 'MATLAB: commands, exact answers, conditioning', modules: [9], pts: 10, make: (R) => LA.GEN[R.chance(0.5) ? 'm9.hilb' : 'm9.cmd'].make(R) }
+  { id: 'products', title: 'Four matrices: true or false, products, A*, determinants, inverses', modules: [1, 2, 3, 5], topics: ['m2.classify', 'm1.defined', 'm2.star', 'm5.det3', 'm3.adj'], pts: 16, make: (R) => fromKind('x.four', R) },
+  { id: 'lintrans', title: 'A linear map from two points: an area, its matrix, a point, a rotation', modules: [4], topics: ['m4.points'], pts: 14, make: (R) => fromKind('x.map', R) },
+  { id: 'system4', title: 'Four equations in four unknowns', modules: [6], topics: ['m6.indet'], pts: 13, make: (R) => fromKind('x.sys', R) },
+  { id: 'det4n', title: 'A 4×4 determinant and a patterned one', modules: [5], topics: ['m5.det3', 'm5.pattern'], pts: 14, make: (R) => fromKind('x.dets', R) },
+  { id: 'ak', title: 'A system with constants a and k', modules: [6], topics: ['m6.ak'], pts: 16, make: (R) => LA.GEN['m6.ak'].make(R) },
+  { id: 'hermtf', title: 'Hermitian parameters; true or false on determinants and unitary matrices', modules: [2, 5], topics: ['m2.params', 'm5.rules'], pts: 14, make: compose(['m2.params', 'ex.tf']) },
+  { id: 'block', title: 'A block 6×6 determinant equation', modules: [5], topics: ['m5.block'], pts: 12, make: (R) => LA.GEN['m5.block'].make(R) },
+  { id: 'ldu', title: 'LDU of a symmetric matrix, and its inverse', modules: [7], topics: ['m7.sym'], pts: 14, make: (R) => LA.GEN['m7.sym'].make(R) },
+  { id: 'eig', title: 'Eigenvalues and diagonalisation', modules: [8], topics: ['m8.eig'], pts: 14, starter: true, make: (R) => LA.GEN['m8.eig'].make(R) },
+  { id: 'lsq', title: 'A least-squares line', modules: [8], topics: ['m8.lsq'], pts: 12, starter: true, make: (R) => LA.GEN['m8.lsq'].make(R) },
+  { id: 'matlab', title: 'MATLAB: commands, exact answers, conditioning', modules: [9], topics: ['m9'], pts: 10, make: (R) => LA.GEN[R.chance(0.5) ? 'm9.hilb' : 'm9.cmd'].make(R) }
 ];
 /* The Christmas exam is always laid out like the last two (AY2024 and AY2025): four problems, with estimated points (the papers
    give none). The final draws `count` types from all of them. */
@@ -8057,7 +8096,7 @@ Q.kinds['q.invhermorth'] = {
         trapM(traps, adj(A), Ai, 'That is ' + M('\\operatorname{adj}A') + ': divide every entry by ' + M('|A| = ' + tex(d)) + '.');
         trapM(traps, scale(d.inv(), mat([[e, b], [c, a]])), Ai, 'The entries off the diagonal change sign: ' + M('A^{-1} = \\frac{1}{ad-bc}\\begin{pmatrix} d & -b \\\\ -c & a \\end{pmatrix}') + '.');
         ask.push(head + 'Show the inverse matrix of ' + M('A') + '.');
-        keys.push({ label: lab, type: 'mat', value: Ai, fixed: true, shown: X.factored(Ai), traps });
+        keys.push({ label: lab, type: 'mat', value: Ai, fixed: true, shown: X.factored(Ai), traps, topic: 'm3.inv2' });
         steps.push(M('|A| = ad - bc = ' + X.det2Expr(A) + ' = ' + tex(d)) + ', not ' + M('0') + ', so ' + M('A') + ' has an inverse: exchange the two diagonal entries, negate the other two entries, then divide by ' + M('|A|') + ':' +
           D('A^{-1} = \\frac{1}{' + tex(d) + '}' + texMat([[e, b.neg()], [c.neg(), a]]) + (X.factored(Ai) === '\\frac{1}{' + tex(d) + '}' + texMat([[e, b.neg()], [c.neg(), a]]) ? '' : ' = ' + X.factored(Ai))) +
           'Check: ' + M('AA^{-1} = ' + texMat(mul(A, Ai))) + ' ✓');
@@ -8066,7 +8105,7 @@ Q.kinds['q.invhermorth'] = {
         const BT = T(B), traps = [];
         trapM(traps, HC(B), BT, 'That is ' + M('B^{*}') + ': the transpose alone doesn’t conjugate anything.');
         ask.push(head + 'Show the transposed matrix ' + M('B^{T}') + '.');
-        keys.push({ label: lab, type: 'mat', value: BT, traps });
+        keys.push({ label: lab, type: 'mat', value: BT, traps, topic: 'm1.lincomb' });
         steps.push('The transpose only swaps rows and columns: ' + M(dims(B).join('\\times ')) + ' becomes ' + M(dims(BT).join('\\times ')) + '.' + D('B^{T} = ' + texMat(BT)));
         ans.push(D('B^{T} = ' + texMat(BT)));
       } else if (kind === 'herm') {
@@ -8081,7 +8120,7 @@ Q.kinds['q.invhermorth'] = {
       } else if (kind === 'orth3') {
         const { k, sym, eqs, vals } = C3, k2 = k * k, sol = LA.solve(eqs.map((e) => e.co), eqs.map((e) => e.k0.neg())), names = ['a', 'b', 'c'];
         ask.push(head + 'Find the real numbers ' + M('a') + ', ' + M('b') + ' and ' + M('c') + ' that make ' + M('C') + ' an orthogonal matrix (use ' + M('C^{T}C = I') + ').');
-        keys.push({ label: lab, type: 'nums', names, value: vals, traps: [] });
+        keys.push({ label: lab, type: 'nums', names, value: vals, traps: [], topic: 'm2.classify' });
         steps.push(M('C') + ' is orthogonal when ' + M('C^{T}C = I') + '. With ' + M('C = \\frac{1}{' + k + '}M') + ', ' + M('C^{T}C = \\frac{1}{' + k2 + '}M^{T}M') + ', and each entry of ' + M('M^{T}M') + ' is one column of ' + M('M') + ' dotted with another (or with itself): ' + M(k2) + ' on the diagonal, ' + M('0') + ' off it. Each row of ' + M('M') + ' holds one unknown, so the three dot products of two different columns are linear in them:<ul>' +
           eqs.map((e) => '<li>' + M('\\mathbf m_' + (e.i + 1) + '\\cdot\\mathbf m_' + (e.j + 1) + ' = ' + e.lhs + ' = 0') + '</li>').join('') + '</ul>');
         const N2 = mat(C3.N.map((r) => r.map(Number)));
@@ -8095,7 +8134,7 @@ Q.kinds['q.invhermorth'] = {
         if (!a2.eq(a)) traps.push({ value: [a2, b], msg: 'That is ' + M('a^{2}') + ': ' + M('a') + ' is its square root.' });
         traps.push({ value: [a.neg(), b], msg: 'The question asks for ' + M('a > 0') + '.' });
         ask.push(head + M('C') + ' is orthogonal and ' + M('a > 0') + '. Find the real numbers ' + M('a') + ' and ' + M('b') + ' (use ' + M('C^{T}C = I') + ').');
-        keys.push({ label: lab, type: 'nums', names: ['a', 'b'], value: [a, b], traps });
+        keys.push({ label: lab, type: 'nums', names: ['a', 'b'], value: [a, b], traps, topic: 'm2.classify' });
         steps.push(M('C') + ' is orthogonal when ' + M('C^{T}C = I') + '. With ' + M('C = \\frac{1}{a}M') + ':' +
           D('\\begin{aligned}C^{T}C &= \\frac{1}{a^{2}}' + texMat(T(C.Msym), { cell }) + texMat(C.Msym, { cell }) + ' \\\\ &= \\frac{1}{a^{2}}' + texMat([[d11, off], [off, d22]], { cell: (x) => x }) + '\\end{aligned}'));
         steps.push('The entries off the diagonal must be ' + M('0') + ': ' + M(off + ' = 0') + ', so ' + M('b = ' + tex(b)) + '. The two diagonal entries must equal ' + M('1') + ': ' + M('\\frac{' + tex(a2) + '}{a^{2}} = 1') + ', so ' + M('a^{2} = ' + tex(a2)) + ', and ' + M('a > 0') + ' gives ' + M('a = ' + tex(a)) + '.');
@@ -8146,7 +8185,7 @@ Q.kinds['q.linmap'] = {
       const head = one ? '' : '<strong>(' + (i + 1) + ')</strong> ', lab = one ? '' : '(' + (i + 1) + ') ';
       if (kind === 'R') {
         ask.push(head + 'A point ' + M('\\mathrm R') + ' is located, where ' + M('\\overrightarrow{\\mathrm{OR}} = \\overrightarrow{\\mathrm{OP}} + \\overrightarrow{\\mathrm{OQ}}') + '. What is the coordinate of ' + M('\\mathrm R') + '?');
-        keys.push({ label: lab + M('\\mathrm R'), type: 'vec', value: Rv });
+        keys.push({ label: lab + M('\\mathrm R'), type: 'vec', value: Rv, topic: 'm4.linearity' });
         steps.push('Add the position vectors: ' + M('\\overrightarrow{\\mathrm{OR}} = ' + LA.texTuple(P) + ' + ' + LA.texTuple(Qv) + ' = ' + LA.texTuple(Rv)) + '.');
         ans.push('<p>' + M(RM(pt('R', Rv))) + '</p>');
       } else if (kind === 'ab') {
@@ -8174,7 +8213,7 @@ Q.kinds['q.linmap'] = {
         const Rt = X.rot(p.deg), S2 = X.apply(Rt, Sp).map(simp), back = X.apply(X.rot(-p.deg), Sp).map(simp), { cos, sin } = LA.trigExact(p.deg), t4 = [];
         if (!sameV(back, S2)) t4.push({ value: back, msg: 'That turns clockwise: counter-clockwise uses ' + M('\\begin{pmatrix}\\cos\\theta&-\\sin\\theta\\\\\\sin\\theta&\\cos\\theta\\end{pmatrix}') + '.' });
         ask.push(head + 'Calculate the coordinate of the point ' + M("\\mathrm{T}''") + ' that ' + M(RM(pt("S'", Sp))) + ' moves to by a rotation of ' + M(p.deg + '^{\\circ}') + ' counter-clockwise about the origin.');
-        keys.push({ label: lab + M("\\mathrm{T}''"), type: 'vec', value: S2, traps: t4 });
+        keys.push({ label: lab + M("\\mathrm{T}''"), type: 'vec', value: S2, traps: t4, topic: 'm4.geom' });
         steps.push('The rotation through ' + M('\\theta = ' + p.deg + '^{\\circ}') + ' counter-clockwise is ' + M('\\begin{pmatrix}\\cos\\theta&-\\sin\\theta\\\\\\sin\\theta&\\cos\\theta\\end{pmatrix}') + ', with ' + M('\\cos\\theta = ' + tex(cos)) + ' and ' + M('\\sin\\theta = ' + tex(sin)) + ':' +
           D("\\begin{aligned}&" + texMat(Rt) + LA.texCol(Sp) + ' \\\\ &= ' + LA.texCol(S2) + '\\end{aligned}') + 'Check: a rotation keeps length, ' + M('\\|' + LA.texTuple(S2) + '\\|^{2} = ' + tex(simp(LA.norm2(S2))) + ' = ' + tex(LA.norm2(Sp))) + ' ✓');
         ans.push('<p>' + M("\\mathrm{T}''" + LA.texTuple(S2)) + '</p>');
@@ -8340,7 +8379,7 @@ Q.kinds['q.detprod'] = {
     return {
       prompt: '<p>Square matrices ' + M('A') + ' and ' + M('B') + ' are given by</p>' + D('A = ' + texMat(A) + ';\\qquad B = ' + texMat(B)) +
         part(1, 'Calculate ' + M('|A|') + '.') + part(2, 'Calculate the product ' + M('AB') + '.') + part(3, 'Calculate ' + M('|B|') + ' by use of (2).'),
-      keys: [{ label: '(1) ' + M('|A|'), type: 'num', value: dA, traps: tA }, { label: '(2) ' + M('AB'), type: 'mat', value: AB, fixed: true, traps: tM },
+      keys: [{ label: '(1) ' + M('|A|'), type: 'num', value: dA, traps: tA }, { label: '(2) ' + M('AB'), type: 'mat', value: AB, fixed: true, traps: tM, topic: 'm1.commute' },
         { label: '(3) ' + M('|B|'), type: 'num', value: dB, traps: tB }],
       answer: '<p>(1) ' + M('|A| = ' + tex(dA)) + '</p>' + D('(2)\\quad AB = ' + texMat(AB)) + '<p>(3) ' + M('|B| = ' + tex(dB)) + '</p>',
       steps: [
@@ -8685,6 +8724,7 @@ function makeDet(R, s) {
   }
   return null;
 }
+const DET_TOPIC = { exp: 'm5.det3', anti: 'm5.det3', factor: 'm5.det3', sparse: 'm5.det3', tri: 'm5.det4', rowops: 'm5.det4', swap: 'm5.det4', zero: 'm5.det4', block: 'm5.block', abba: 'm5.block' }; // the question type each kind of determinant practises
 Q.kinds['q.dets'] = {
   module: 'm5', label: 'Determinants: expansion, triangles, blocks, row operations, zeros',
   make(R, like) {
@@ -8722,7 +8762,7 @@ Q.kinds['q.dets'] = {
     return {
       prompt: one ? '<p>Find the determinant.' + (ASK[parseKind(P.kinds[0]).t] || '') + '</p>' + D(texDet(As[0]))
         : '<p>Calculate the following determinants. Include the calculation process as necessary.</p>' + As.map((A, i) => '<p><strong>(' + (i + 1) + ')</strong></p>' + D(texDet(A))).join(''),
-      keys: vals.map((v, i) => ({ label: one ? 'Determinant' : '(' + (i + 1) + ')', type: 'num', value: v, traps: traps[i] })),
+      keys: vals.map((v, i) => ({ label: one ? 'Determinant' : '(' + (i + 1) + ')', type: 'num', value: v, traps: traps[i], topic: DET_TOPIC[parseKind(P.kinds[i]).t] })),
       answer: one ? '<p>' + M(tex(vals[0])) + '</p>' : vals.map((v, i) => '<p>(' + (i + 1) + ') ' + M(tex(v)) + '</p>').join(''),
       steps,
       check: X.check([['Each determinant: row reduction = cofactor expansion', As.every((A, i) => vals[i].eq(simp(detCofactor(A))))],
@@ -8911,16 +8951,16 @@ Q.kinds['q.sweep'] = {
       const A = mat(s.A), b = s.b.map((v) => F(v)), n = A[0].length, vars = varsOf(P, n), sol = LA.solve(A, b), lab = one ? '' : '(' + (i + 1) + ') ';
       const red = LA.rowReduce(A.map((r, k) => r.concat([b[k]])));
       if (sol.type === 'unique') {
-        keys.push({ label: lab + 'the roots', type: 'nums', names: vars, value: sol.x });
+        keys.push({ label: lab + 'the roots', type: 'nums', names: vars, value: sol.x, topic: 'm6.unique' });
         ans.push('<p>' + lab + M(vars.map((v, k) => v + '=' + tex(sol.x[k])).join(',\\ ')) + '</p>');
         ok = ok && X.apply(A, sol.x).every((v, k) => v.eq(b[k]));
       } else {
-        keys.push({ label: lab + 'the roots are', type: 'choice', options: WHICH.slice(), value: sol.type === 'none' ? 2 : 1,
+        keys.push({ label: lab + 'the roots are', type: 'choice', options: WHICH.slice(), value: sol.type === 'none' ? 2 : 1, topic: sol.type === 'none' ? 'm6.none' : 'm6.indet',
           why: sol.type === 'none' ? 'A row reads ' + M('0=c') + ' with ' + M('c\\ne0') + ': there are no roots.' : 'Both ranks are ' + sol.rankA + ', fewer than the ' + n + ' unknowns: the roots are indeterminate.' });
         if (sol.type === 'none') { ans.push('<p>' + lab + 'no roots</p>'); ok = ok && sol.rankA < sol.rankAb; }
         else {
           const pr = X.paramRoots(sol, vars);
-          keys.push({ label: lab + 'with a parameter', type: 'self' });
+          keys.push({ label: lab + 'with a parameter', type: 'self', topic: 'm6.indet' });
           ans.push('<p>' + lab + M(pr.lines.join(',\\ ')) + ' (' + M(pr.ps.join(', ')) + ' any number' + (pr.ps.length > 1 ? 's' : '') + ')</p>');
           ok = ok && X.apply(A, sol.x).every((v, k) => v.eq(b[k])) && sol.basis.every((v) => X.apply(A, v).every((y) => y.isZero()));
         }
@@ -9042,7 +9082,7 @@ Q.kinds['q.inv'] = {
       } else {
         const sw = sweepUp(A);
         ok = ok && eqM(sw.inv, Ai);
-        keys.push({ label: (single ? '' : lab + ' ') + M(nm + '^{-1}'), type: 'mat', value: Ai, fixed: true, traps: [] });
+        keys.push({ label: (single ? '' : lab + ' ') + M(nm + '^{-1}'), type: 'mat', value: Ai, fixed: true, traps: [], topic: 'm3.gj' });
         steps.push((single ? '' : '<strong>' + lab + '</strong> ') + M(nm) + ' is upper triangular, so sweep ' + M('(' + nm + '\\mid I)') + ' from the bottom row up: each row in turn clears the column above its pivot, and nothing below the diagonal ever changes.' +
           D(texMat(A.map((r, a) => r.concat(LA.eye(n)[a])), { aug: n })));
         steps.push('<ol class="list-none pl-0 m-0">' + sw.steps.map((st) => '<li class="my-1.5"><p class="m-0">' + M(st.ops.join(',\\ \\ ')) + '</p>' + D(texMat(st.M, { aug: n })) + '</li>').join('') + '</ol>' +
@@ -9249,7 +9289,7 @@ Q.kinds['q.blockinv'] = {
     const show = (B) => (B.length === 1 ? texP(B[0][0]) : texDet(B)), twos = bl.filter((B) => B.length === 2);
     return {
       prompt: '<p>Calculate the determinant ' + M('|A|') + ' and the inverse matrix ' + M('A^{-1}') + ' of</p>' + D('A = ' + texMat(A)),
-      keys: [{ label: M('|A|'), type: 'num', value: d, traps }, { label: M('A^{-1}'), type: 'mat', value: Ai, fixed: true }],
+      keys: [{ label: M('|A|'), type: 'num', value: d, traps, topic: 'm5.block' }, { label: M('A^{-1}'), type: 'mat', value: Ai, fixed: true }],
       answer: '<p>' + M('|A| = ' + tex(d)) + '</p>' + D('A^{-1} = ' + texMat(Ai)),
       steps: [
         M('A') + ' is block diagonal: blocks of sizes ' + bl.map((B) => B.length).join(', ') + ' sit along its diagonal, and every entry outside them is ' + M('0') + '. Its determinant is the product of the blocks’ determinants:' + D('|A| = ' + bl.map(show).join('\\cdot ') + ' = ' + bd.map(texP).join('\\cdot ') + ' = ' + tex(d)),
@@ -9434,7 +9474,7 @@ Q.kinds['q.prove'] = {
     const pr = PROOFS[P.id];
     return {
       prompt: '<p>' + pr.prompt + '</p>',
-      keys: pr.keys ? pr.keys.map(([label, shown]) => ({ label, type: 'self', shown })) : [{ label: 'The proof', type: 'self', shown: pr.claim }],
+      keys: (pr.keys || [['The proof', pr.claim]]).map(([label, shown]) => Object.assign({ label, type: 'self', shown }, pr.pool === 'det' ? { topic: 'm5.rules' } : {})),
       answer: pr.answer || '<p>' + M(pr.claim) + pr.after + '</p>',
       steps: pr.steps.slice(),
       check: X.check([['the claim holds on random exact matrices', [1, 2, 3].every((s) => pr.test(LA.rng(s * 7919)))]])
@@ -9974,7 +10014,7 @@ Q.kinds['x.four'] = {
       unit: unit ? M(n2 + '^{*}' + n2 + ' = I') + ': it is unitary.' : M(n2 + '^{*}' + n2 + ' \\ne I') + ': it is not unitary.'
     };
     [['reg', 'regular', reg], ['herm', 'Hermitian', herm], ['unit', 'unitary', unit]].forEach(([k, w, t], i) =>
-      keys.push({ label: '(1)(' + 'abc'[i] + ') ' + M(n2) + ' is ' + w, type: 'choice', options: TF2.slice(), value: t ? 0 : 1, why: why[k] }));
+      keys.push({ label: '(1)(' + 'abc'[i] + ') ' + M(n2) + ' is ' + w, type: 'choice', options: TF2.slice(), value: t ? 0 : 1, why: why[k], topic: 'm2.classify' }));
     steps.push('<strong>(1)</strong> ' + M(n2 + '^{*}') + ' is the transpose of ' + M(n2) + ' with every entry conjugated:' + D(n2 + '^{*} = ' + texMat(X2s)) +
       '<p>(a) ' + M('|' + n2 + '| = ' + X.det2Expr(X2) + ' = ' + tex(dets[i2])) + (reg ? ', not ' + M('0') + ': ' + M(n2) + ' is regular, true.' : ': ' + M(n2) + ' is not regular, false.') + '</p>' +
       '<p>(b) ' + (herm ? M(n2 + '^{*}') + ' is ' + M(n2) + ' itself: Hermitian, true.' : M(n2 + '^{*}') + ' differs from ' + M(n2) + ': not Hermitian, false.') + '</p>' +
@@ -9992,7 +10032,7 @@ Q.kinds['x.four'] = {
       const A = Ms[i], As = HC(A), traps = [];
       if (A.flat().some((x) => !x.isReal())) { trapM(traps, T(A), As, 'That is only the transpose: ' + M(names[i] + '^{*}') + ' also conjugates every entry (' + M('i \\to -i') + ').'); trapM(traps, conjM(A), As, 'That is ' + M('\\overline{' + names[i] + '}') + ': ' + M(names[i] + '^{*}') + ' also swaps rows and columns.'); }
       else if (sizes[i][0] === sizes[i][1]) trapM(traps, A, As, 'That is ' + M(names[i]) + ' itself: for a real matrix ' + M(names[i] + '^{*}') + ' is the transpose.');
-      keys.push({ label: '(3) ' + M(names[i] + '^{*}'), type: 'mat', value: As, traps });
+      keys.push({ label: '(3) ' + M(names[i] + '^{*}'), type: 'mat', value: As, traps, topic: 'm2.star' });
     });
     steps.push('<strong>(3)</strong> Transpose each matrix and conjugate every entry; for a real matrix that is just the transpose:' + D(ids.map((i) => names[i] + '^{*} = ' + texMat(HC(Ms[i]))).join(',\\qquad ')));
     // (4) the determinants that exist
@@ -10000,7 +10040,7 @@ Q.kinds['x.four'] = {
       const A = Ms[i], traps = [];
       if (sizes[i][0] === 3) { const b = X.bestLine(A); let plus = F0; for (let k = 0; k < 3; k++) { const [r, c] = b.line === 'row' ? [b.k, k] : [k, b.k]; if (!A[r][c].isZero()) plus = plus.add(A[r][c].mul(det(minor(A, r, c)))); } trapN(traps, plus, dets[i], 'Check the checkerboard signs: place ' + M('(i,j)') + ' has the sign ' + M('(-1)^{i+j}') + '.'); }
       if (sizes[i][0] === 2) { const [[a, b], [c, d]] = A, adbc = simp(a.mul(d).add(b.mul(c))); if (!same(adbc, dets[i])) traps.push({ value: adbc, msg: 'A ' + M('2\\times2') + ' determinant is ' + M('ad - bc') + ', with a minus sign.' }); }
-      keys.push({ label: '(4) ' + M('|' + names[i] + '|'), type: 'num', value: dets[i], traps });
+      keys.push({ label: '(4) ' + M('|' + names[i] + '|'), type: 'num', value: dets[i], traps, topic: 'm5.det3' });
     });
     const detStep = (i) => {
       const A = Ms[i];
@@ -10014,7 +10054,7 @@ Q.kinds['x.four'] = {
       const A = Ms[i], Ai = invs[i], traps = [];
       if (Ai && sizes[i][0] === 2) { trapM(traps, neg(Ai), Ai, 'Every sign is flipped: check the sign of ' + M('|' + names[i] + '|') + '.'); trapM(traps, adj(A), Ai, 'That is ' + M('\\operatorname{adj}' + names[i]) + ': divide every entry by ' + M('|' + names[i] + '|') + '.'); }
       if (Ai && sizes[i][0] === 3) trapM(traps, scale(dets[i].inv(), T(adj(A))), Ai, 'That is the matrix of cofactors divided by ' + M('|' + names[i] + '|') + ': transpose it first (the adjugate is the transposed cofactor matrix).');
-      keys.push({ label: '(5) ' + M(names[i] + '^{-1}'), type: 'prod', defs: ['Exists', 'No inverse'], value: Ai, shown: Ai ? factoredC(Ai) : undefined, traps,
+      keys.push({ label: '(5) ' + M(names[i] + '^{-1}'), type: 'prod', topic: sizes[i][0] === 2 ? 'm3.inv2' : 'm3.adj', defs: ['Exists', 'No inverse'], value: Ai, shown: Ai ? factoredC(Ai) : undefined, traps,
         why: Ai ? M('|' + names[i] + '| = ' + tex(dets[i]) + ' \\ne 0') + ', so ' + M(names[i]) + ' has an inverse.' : M('|' + names[i] + '| = 0') + ', so ' + M(names[i]) + ' has no inverse.' });
     });
     const invStep = (i) => {
@@ -10076,7 +10116,7 @@ Q.kinds['x.map'] = {
       const area = dPQ.abs().div(F(2)), traps = [];
       trapN(traps, dPQ.abs(), area, 'That is the area of the parallelogram on ' + M('\\mathrm{OP}') + ' and ' + M('\\mathrm{OQ}') + ': the triangle is half of it.');
       ask.push(part(1, 'Find the area of the triangle ' + M('\\mathrm{OPQ}') + '.'));
-      keys.push({ label: '(1) the area', type: 'num', value: area, traps });
+      keys.push({ label: '(1) the area', type: 'num', value: area, traps, topic: 'm5.area' });
       steps.push('<strong>(1)</strong> The triangle ' + M('\\mathrm{OPQ}') + ' is half of the parallelogram on ' + M('\\overrightarrow{\\mathrm{OP}}') + ' and ' + M('\\overrightarrow{\\mathrm{OQ}}') + ', and that area is the absolute value of the determinant of the two vectors:' +
         D('\\frac{1}{2}\\left|' + X.det2Expr(Mm) + '\\right| = \\frac{1}{2}\\cdot ' + tex(dPQ.abs()) + ' = ' + tex(area)));
       ans.push('<p>(1) the area is ' + M(tex(area)) + '</p>');
@@ -10087,7 +10127,7 @@ Q.kinds['x.map'] = {
       if (!sameV(other, Rp)) traps.push({ value: other, msg: 'Check which vertex ' + M('\\mathrm R') + ' is: go round the parallelogram in the order given.' });
       ask.push(part(1, 'The points ' + (sum ? M('\\mathrm O') + ', ' + M('\\mathrm P') + ', ' + M('\\mathrm R') + ' and ' + M('\\mathrm Q') : M('\\mathrm O') + ', ' + M('\\mathrm P') + ', ' + M('\\mathrm Q') + ' and ' + M('\\mathrm R')) +
         ', in this order, are the vertices of a parallelogram. Without finding the matrix of ' + M('f') + ', find the point ' + M("\\mathrm R'") + ' that ' + M('f') + ' moves ' + M('\\mathrm R') + ' to.'));
-      keys.push({ label: '(1) ' + M("\\mathrm R'"), type: 'vec', value: Rp, traps });
+      keys.push({ label: '(1) ' + M("\\mathrm R'"), type: 'vec', value: Rp, traps, topic: 'm4.linearity' });
       steps.push('<strong>(1)</strong> Opposite sides of a parallelogram are equal vectors, so ' + (sum ? M('\\overrightarrow{\\mathrm{OR}} = \\overrightarrow{\\mathrm{OP}} + \\overrightarrow{\\mathrm{OQ}}') + ': ' + pq('R', Rv) : M('\\overrightarrow{\\mathrm{OP}} = \\overrightarrow{\\mathrm{RQ}}') + ', so ' + M('\\overrightarrow{\\mathrm{OR}} = \\overrightarrow{\\mathrm{OQ}} - \\overrightarrow{\\mathrm{OP}}') + ': ' + pq('R', Rv)) +
         '. A linear map keeps sums and differences: ' + M("f(\\mathrm R) = f(\\mathrm Q) " + (sum ? '+' : '-') + " f(\\mathrm P)") + ', so ' + pq("R'", Rp) + '.');
       ans.push('<p>(1) ' + pq("R'", Rp) + '</p>');
@@ -10108,7 +10148,7 @@ Q.kinds['x.map'] = {
     if (!sameV(back, S2)) t4.push({ value: back, msg: 'That turns clockwise: counter-clockwise uses ' + M('\\begin{pmatrix}\\cos\\theta&-\\sin\\theta\\\\\\sin\\theta&\\cos\\theta\\end{pmatrix}') + '.' });
     const onS = X.apply(Rt, S).map(simp); if (!sameV(onS, S2) && !t4.some((t) => sameV(t.value, onS))) t4.push({ value: onS, msg: 'That rotates ' + M('\\mathrm S') + ': the point to rotate is ' + M("\\mathrm S'") + '.' });
     ask.push(part(4, 'Rotate ' + M("\\mathrm S'") + ' about the origin through ' + M(p.deg + '^{\\circ}') + ', counter-clockwise. Find the point ' + M("\\mathrm S''") + ' it lands on.'));
-    keys.push({ label: '(4) ' + M("\\mathrm S''"), type: 'vec', value: S2, traps: t4 });
+    keys.push({ label: '(4) ' + M("\\mathrm S''"), type: 'vec', value: S2, traps: t4, topic: 'm4.geom' });
     steps.push('<strong>(4)</strong> The rotation through ' + M('\\theta = ' + p.deg + '^{\\circ}') + ' counter-clockwise is ' + M('\\begin{pmatrix}\\cos\\theta&-\\sin\\theta\\\\\\sin\\theta&\\cos\\theta\\end{pmatrix}') + ', with ' + M('\\cos\\theta = ' + tex(cos)) + ' and ' + M('\\sin\\theta = ' + tex(sin)) + ':' +
       D("\\begin{aligned}\\mathbf s'' &= " + texMat(Rt) + LA.texCol(Sp) + ' \\\\ &= ' + LA.texCol(S2) + '\\end{aligned}') + 'Check: a rotation keeps length, ' + M("\\|\\mathbf s''\\|^{2} = " + tex(simp(LA.norm2(S2))) + " = \\|\\mathbf s'\\|^{2}") + ' ✓');
     ans.push('<p>(4) ' + pq("S''", S2) + '</p>');
@@ -10142,7 +10182,7 @@ Q.kinds['x.sys'] = {
     const A = mat(P.A), b = P.b.map((v) => F(v)), sol = LA.solve(A, b), red = LA.rowReduce(A.map((r, k) => r.concat([b[k]]))), keys = [];
     let answer, last;
     if (sol.type === 'unique') {
-      keys.push({ label: 'the roots', type: 'nums', names: XV, value: sol.x });
+      keys.push({ label: 'the roots', type: 'nums', names: XV, value: sol.x, topic: 'm6.unique' });
       answer = '<p>' + M(XV.map((v, k) => v + '=' + tex(sol.x[k])).join(',\\ ')) + '</p>';
       last = 'Both ranks are ' + M('4') + ', the number of unknowns: one set of roots, ' + M(XV.map((v, k) => v + '=' + tex(sol.x[k])).join(',\\ ')) + '.';
     } else {
@@ -10192,7 +10232,7 @@ Q.kinds['x.dets'] = {
   build(P) {
     const A = mat(P.A), v1 = det(A), sec = P.second, keys = [], t1 = [];
     { const b = X.bestLine(A); let plus = F0; for (let k = 0; k < 4; k++) { const [r, c] = b.line === 'row' ? [b.k, k] : [k, b.k]; if (!A[r][c].isZero()) plus = plus.add(A[r][c].mul(det(minor(A, r, c)))); } trapN(t1, plus, v1, 'Check the checkerboard signs: place ' + M('(i,j)') + ' has the sign ' + M('(-1)^{i+j}') + '.'); }
-    keys.push({ label: '(1)', type: 'num', value: v1, traps: t1 });
+    keys.push({ label: '(1)', type: 'num', value: v1, traps: t1, topic: 'm5.det3' });
     const steps = ['<strong>(1)</strong> ' + detWays.exp(A)[0]];
     let second, ans2, ok2;
     if (sec.kind === 'npat') {
@@ -10246,6 +10286,52 @@ Q.tfTopics = [
 ];
 
 /* ===================================================================
+   What a question practises. A topic is a question type of a module, named by its generator (LA.GEN: 'm5.det3'), whose card on the
+   module's page is that type's; 'm5.tf' is a true-or-false claim, and a module alone ('m4') an answer that fits no type.
+   =================================================================== */
+// Each kind's usual topic; an answer that belongs elsewhere carries its own on its key (`topic`)
+for (const [k, t] of Object.entries({
+  'q.lincomb': 'm1.lincomb', 'q.volume': 'm1.triple', 'q.allprod': 'm1.defined', 'q.trace': 'm1.dotcross', 'q.altpart': 'm1.symmetric',
+  'mk.order': 'm1.commute', 'mk.square': 'm1.commute', 'mk.transpose': 'm1.lincomb', 'mk.lincomb': 'm1.lincomb', 'mk.defined': 'm1.defined', 'mk.volume': 'm1.triple',
+  'q.invhermorth': 'm2.star', 'mk.herm': 'm2.star', 'q.hermparams': 'm2.params',
+  'q.inv': 'm3.adj', 'q.blockinv': 'm3.adj', 'q.cayley': 'm3.poly', 'q.sqzero': 'm3.poly', 'q.prove': 'm3.rules', 'mk.inverse': 'm3.rules', 'mk.inv2': 'm3.inv2',
+  'q.linmap': 'm4.points', 'x.map': 'm4.points', 'q.plane': 'm4',
+  'q.dets': 'm5.det3', 'mk.cofactor': 'm5.det3', 'q.permsign': 'm5.det3', 'q.detops': 'm5.det4', 'q.detprod': 'm5.rules', 'q.detrules': 'm5.rules', 'q.detalg': 'm5.rules', 'mk.scalar': 'm5.rules',
+  'q.npattern': 'm5.pattern', 'q.detsx': 'm5.pattern', 'x.dets': 'm5.pattern', 'q.vander': 'm5.vander', 'q.cramer': 'm5.cramer',
+  'q.sweep': 'm6.unique', 'q.sysab': 'm6.ak', 'q.homog': 'm6.homog', 'x.sys': 'm6.indet', 'q.lu': 'm7.ldu', 'q.luinv': 'm7.sym', 'x.four': 'm1.defined'
+})) Q.kinds[k].topic = t;
+const TF_TOPIC = { mat: 'm1.tf', det: 'm5.tf', sys: 'm6.tf', cx: 'm2.tf' };
+Q.topicOf = (q, j) => q.topic || (q.keys[j] && q.keys[j].topic) || (q.src === 'tf' ? TF_TOPIC[q.params.topic] : LA.GEN[q.src] ? q.src : (Q.kinds[q.src] || {}).topic) || null;
+// A question's answers by topic: [[topic, right, of], …]; ok(j): how right answer j is, 0 to 1, or null for one not marked yet
+Q.partsOf = (q, ok) => {
+  const by = new Map();
+  q.keys.forEach((_, j) => { const t = Q.topicOf(q, j), v = ok(j); if (!t || v == null) return; const p = by.get(t) || [t, 0, 0]; p[1] += v; p[2]++; by.set(t, p); });
+  return [...by.values()];
+};
+// A topic's question type: its module, its place in the module's list (its card is LA.ROUTE.typeId(m, i)) and its name; null for a module alone or a claim
+Q.typeOf = (t) => { const g = LA.GEN[t], c = g && LA.CONTENT[g.module]; if (!c) return null; const i = Object.keys(LA.GEN).filter((k) => LA.GEN[k].module === g.module).indexOf(t); return c.types[i] ? { m: g.module, i, name: c.types[i].name } : null; };
+// The topics a real quiz asks, from its shapes (a question of each is drawn once to see)
+Q.topicsOf = (s) => s.asksTopics || (s.asksTopics = [...new Set(s.shape.flatMap((x) => { const q = draw(LA.rng(17), x); return q ? q.keys.map((_, j) => Q.topicOf(q, j)) : []; }))].filter((t) => t && LA.GEN[t]));
+// How a set asks a topic: the topic's own generator and the kinds of the real quizzes that ask it, with typed answers where there are any; a
+// topic not here is asked by its generator alone (without answer boxes it is worked on paper and marked by hand)
+const g0 = (gen) => ({ gen }), k0 = (kind, like) => ({ kind, like });
+Q.ASK = {
+  'm1.defined': [k0('mk.defined'), k0('q.allprod')], 'm1.lincomb': [g0('m1.lincomb'), k0('q.lincomb'), k0('mk.transpose')], 'm1.commute': [g0('m1.commute'), k0('mk.order'), k0('mk.square')],
+  'm1.symmetric': [g0('m1.symmetric'), k0('q.altpart')], 'm1.dotcross': [g0('m1.dotcross'), k0('q.trace')], 'm1.triple': [g0('m1.triple'), k0('q.volume')],
+  'm2.star': [k0('mk.herm')], 'm2.params': [k0('q.hermparams')],
+  'm3.inv2': [g0('m3.inv2'), k0('mk.inv2')], 'm3.gj': [g0('m3.gj'), k0('q.inv', { kinds: ['tri4'] })], 'm3.adj': [g0('m3.adj'), k0('q.inv', { kinds: ['cof3'] })],
+  'm3.poly': [g0('m3.poly'), k0('q.cayley', { parts: ['ch', 'poly'] }), k0('q.sqzero')], 'm3.rules': [g0('m3.rules'), k0('mk.inverse')],
+  'm4.points': [g0('m4.points'), k0('q.linmap', { parts: ['A', 'S'], hide: [] })], 'm4.linearity': [g0('m4.linearity'), k0('q.linmap', { parts: ['R', 'ab'], hide: [['P', 0], ['Q', 1]] })],
+  'm5.det3': [g0('m5.det3'), k0('q.dets', { kinds: ['exp3'] }), k0('q.dets', { kinds: ['exp4'] })], 'm5.det4': [g0('m5.det4'), k0('q.dets', { kinds: ['rowops4'] })],
+  'm5.rules': [k0('q.detalg'), g0('m5.rules'), k0('q.detrules')], 'm5.pattern': [k0('q.npattern', { general: false }), g0('m5.pattern')],
+  'm5.block': [k0('q.dets', { kinds: ['abba6'] }), k0('q.dets', { kinds: ['block5'] })], 'm5.vander': [k0('q.vander'), g0('m5.vander')], 'm5.cramer': [k0('q.cramer'), g0('m5.cramer')],
+  'm6.unique': [k0('q.sweep', { types: ['unique'] })], 'm6.indet': [k0('q.sweep', { types: ['indeterminate'] }), k0('q.sweep', { types: ['indeterminate'], cols: [4], xs: true })],
+  'm6.none': [k0('q.sweep')], 'm6.ak': [k0('q.sysab'), g0('m6.ak')], 'm6.homog': [k0('q.homog'), g0('m6.homog')],
+  'm7.ldu': [k0('q.lu', { form: 'ldu', sym: false }), k0('q.lu', { form: 'lu' })], 'm7.sym': [k0('q.luinv', { n: 3, sym: true }), k0('q.lu', { form: 'ldu', sym: true })]
+};
+Q.setOf = (rows) => 'set:' + rows.map((r) => r.key + '*' + r.count).join(','); // today's set as a template: how many problems of each topic
+
+/* ===================================================================
    Templates and quizzes
    =================================================================== */
 Q.sheet = (no) => Q.sheets.find((s) => s.no === String(no)) || Q.past.find((s) => s.id === String(no)) || null; // a number, or an earlier year's id
@@ -10268,8 +10354,8 @@ function draw(R, sp) {
     try {
       if (sp.gen) {
         const g = LA.GEN[sp.gen], p = g.make(R);
-        if (!p || !p.keys) continue;
-        q = { prompt: p.prompt, keys: p.keys, answer: p.answer, steps: p.steps, check: p.check, tag: MODNO(g.module) + ' · ' + g.label, src: sp.gen };
+        if (!p) continue;
+        q = { prompt: p.prompt, keys: p.keys || [{ label: 'Worked on paper', type: 'self' }], answer: p.answer, steps: p.steps, check: p.check, tag: MODNO(g.module) + ' · ' + g.label, src: sp.gen };
       } else {
         const k = Q.kinds[sp.kind], params = k.make(R, sp.like);
         if (!params) continue;
@@ -10277,6 +10363,7 @@ function draw(R, sp) {
       }
     } catch (e) { continue; }
     withKeys(q);
+    if (sp.topic) q.topic = sp.topic; // a set asks for this topic, whatever else the question holds
     if (q.check.ok) return q;
   }
   return null;
@@ -10314,6 +10401,11 @@ Q.make = function (tpl, seed) {
     const main = R.shuffle(ids.filter((k) => Q.kinds[k].mistake === 'main')).slice(0, 3), extra = R.shuffle(ids.filter((k) => Q.kinds[k].mistake === 'extra')).slice(0, 2);
     specs = R.shuffle(main.concat(extra)).map((kind) => ({ kind }));
     title = 'Common mistakes'; sub = 'Each question is built around a usual slip';
+  } else if (tpl.startsWith('set:')) { // today's set, such as set:m6.indet*3,m5.cramer*2: the topics take turns
+    const l = tpl.slice(4).split(',').map((x) => x.split('*'));
+    if (!l.every(([t, n]) => Q.typeOf(t) && +n >= 1 && +n <= 9)) return null;
+    specs = []; for (let i = 0; i < 9; i++) for (const [t, n] of l) if (i < +n) { const a = Q.ASK[t] || [{ gen: t }]; specs.push(Object.assign({ topic: t }, a[i % a.length])); }
+    title = l.length > 1 ? 'Today’s set' : 'Practice'; sub = l.map(([t]) => Q.typeOf(t).name).join(' · ');
   } else if (tpl === 'xmas') { // the four problems of the last two Christmas exams, with new numbers
     specs = ['x.four', 'x.map', 'x.sys', 'x.dets'].map((kind) => ({ kind }));
     title = 'Christmas exam'; sub = 'Laid out like the last two Christmas exams: 60 minutes, as on 25 Dec';
@@ -10332,7 +10424,10 @@ Q.make = function (tpl, seed) {
     title = 'True or false: ' + t.label.toLowerCase(); sub = 'Decide whether each claim is true or false. The answer gives a reason, or a counterexample worked out with matrices';
   } else return null;
   const questions = [];
-  for (const sp of specs) { const q = draw(R, sp); if (!q) return null; questions.push(q); }
+  for (const sp of specs) {
+    let q = null; for (let t = 0; t < 8 && (!q || (sp.topic && questions.some((x) => x.prompt === q.prompt))); t++) q = draw(R, sp); // a set never asks the same numbers twice, where there are others
+    if (!q) return null; questions.push(q);
+  }
   questions.forEach((q, i) => { q.label = '[' + (i + 1) + ']'; });
   return { tpl, seed, title, sub, questions };
 };
@@ -11285,13 +11380,14 @@ Q.past.push({
 /* The past papers (added 20 Dec 2026, at the user's request: they were on the study site only), shown on the exam page:
    their titles, minutes and points are public, as on the site; each paper's note and questions, retyped with worked
    answers, are sealed in Q.box with the sheets (seal-quizzes.mjs reads src/math/private/past-linear-algebra.mjs). */
-Q.papers = [
-  { id: 'p2025', title: 'Christmas exam AY2025', sub: 'Fall semester, 22 Dec', minutes: 60, points: 100, group: 'xmas', modules: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'] },
-  { id: 'p2024', title: 'Christmas exam AY2024', sub: 'Fall semester, 23 Dec', minutes: 60, points: 100, group: 'xmas', modules: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'] },
-  { id: 'p2022', title: 'Final AY2022', sub: 'Linear Algebra part', minutes: 90, points: 100, group: 'final', modules: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7'] },
-  { id: 'p2023', title: 'Final AY2023', sub: 'Linear Algebra part', minutes: 90, points: 100, group: 'final', modules: ['m1', 'm2', 'm3', 'm5', 'm6', 'm7', 'm9'] },
-  { id: 'p2023r', title: 'Remedial exam AY2023', sub: 'Linear Algebra, the retake', minutes: 90, points: 100, group: 'final', modules: ['m2', 'm3', 'm5', 'm6', 'm7', 'm9'] }
+Q.papers = [ // asks: the modules each of its questions asks, in order
+  { id: 'p2025', title: 'Christmas exam AY2025', sub: 'Fall semester, 22 Dec', minutes: 60, points: 100, group: 'xmas', asks: [['m1', 'm2', 'm3', 'm5'], ['m4'], ['m6'], ['m5']] },
+  { id: 'p2024', title: 'Christmas exam AY2024', sub: 'Fall semester, 23 Dec', minutes: 60, points: 100, group: 'xmas', asks: [['m1', 'm2', 'm3', 'm5'], ['m4'], ['m6'], ['m5']] },
+  { id: 'p2022', title: 'Final AY2022', sub: 'Linear Algebra part', minutes: 90, points: 100, group: 'final', asks: [['m1', 'm2', 'm5', 'm6'], ['m2', 'm4'], ['m3', 'm5', 'm7']] },
+  { id: 'p2023', title: 'Final AY2023', sub: 'Linear Algebra part', minutes: 90, points: 100, group: 'final', asks: [['m5'], ['m1', 'm2', 'm5'], ['m5', 'm6'], ['m3', 'm7', 'm9']] },
+  { id: 'p2023r', title: 'Remedial exam AY2023', sub: 'Linear Algebra, the retake', minutes: 90, points: 100, group: 'final', asks: [['m5'], ['m2', 'm5'], ['m5', 'm6'], ['m3', 'm7', 'm9']] }
 ];
+for (const p of Q.papers) p.modules = [...new Set(p.asks.flat())].sort(); // the modules a paper asks at all
 
 /* The sealed sheets, written by linear-algebra-app/seal-quizzes.mjs (never by hand). */
 /* SEALED:BEGIN */
@@ -11348,7 +11444,7 @@ const JA = {
   core: '要点[ようてん]', shortcuts: '近道[ちかみち]', checks: '検算[けんざん]', big: '本質[ほんしつ]', rules: '定義[ていぎ]と公式[こうしき]',
   types: '頻出問題[ひんしゅつもんだい]', worked: '例題[れいだい]', practice: '練習問題[れんしゅうもんだい]',
   // the home screen's cards (its title counts the days: LA.HOME.headline), the map page's, the Quizzes page and its follow-ups, the exam page
-  'hm-next': '次[つぎ]にやること', 'hm-asked': '出題傾向[しゅつだいけいこう]', 'hm-touch': '積[せき]の仕組[しく]み', 'hm-last': '続[つづ]きから', 'hm-first': '初[はじ]めから', 'hm-map': '学習[がくしゅう]マップ',
+  'hm-next': '次[つぎ]にやること', 'hm-asked': '出題傾向[しゅつだいけいこう]', 'hm-touch': '積[せき]の仕組[しく]み', 'hm-last': '続[つづ]きから', 'hm-first': '初[はじ]めから', 'hm-map': '学習[がくしゅう]マップ', 'hm-ready': '仕上[しあ]がり', 'hm-days': '学習記録[がくしゅうきろく]',
   notation: '記号[きごう]と用語[ようご]', how: '使[つか]い方[かた]',
   'qz-sheets': '授業内[じゅぎょうない]テスト', 'qz-past': '過去[かこ]の小[しょう]テスト', 'qz-new': '新規作成[しんきさくせい]', 'qz-history': '成績[せいせき]',
   'fu-A': '類題[るいだい]', 'fu-B': '落[お]とし穴[あな]',
@@ -11710,6 +11806,101 @@ function ago(at, now = new Date()) {
 }
 LA.HOME = { today, daysTo, dayYomi, dates, nextExam, headline, asked, upNext, product, working, minus, place, ago };
 
+/* ---------- What has been practised, and what follows from it (no DOM). The app keeps, on this device only:
+   log   the answers marked, newest last: [id, day, topic, right, of]. id is the question (marked again, it still counts once); a topic is a
+         question type ('m5.det3'), a true-or-false claim ('m5.tf') or a module alone ('m5'), as in la-quiz
+   days  how many answers were marked on each day of the last 12 weeks
+   quiz.hist and papers, the tests taken with their scores. A test taken before answers were kept (no `k`) counts for its modules by its score.
+   ---------- */
+const LOG_MAX = 600, WEEKS = 12, WINDOW = 8, PER = 3, OLD = 21, GAPS = [1, 3, 7, 14];
+const isDay = (d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && !isNaN(Date.parse(d)), plusDays = (d, n) => new Date(Date.parse(d) + n * DAY).toISOString().slice(0, 10);
+const okEntry = (e) => Array.isArray(e) && typeof e[0] === 'string' && isDay(e[1]) && typeof e[2] === 'string' && e[4] > 0 && e[3] >= 0 && e[3] <= e[4]; // anything else in the store is left out
+const cleanLog = (l) => (Array.isArray(l) ? l.filter(okEntry) : []);
+const cleanDays = (d, day) => Object.fromEntries(Object.entries(d && typeof d === 'object' && !Array.isArray(d) ? d : {}).filter(([k, n]) => isDay(k) && n > 0 && (!day || daysTo(k, day) < WEEKS * 7 + 7)));
+const sum = (l, i) => l.reduce((t, e) => t + e[i], 0);
+// A question marked, or marked again: parts are its answers by topic, [[topic, right, of], …]; none takes it back
+function record(store, id, day, parts) {
+  const log = cleanLog(store.log), had = log.filter((e) => e[0] === id), at = had.length ? had[0][1] : day, days = cleanDays(store.days, day);
+  store.log = log.filter((e) => e[0] !== id).concat(parts.map(([t, r, of]) => [id, at, t, Math.round(r * 100) / 100, of])).slice(-LOG_MAX);
+  const n = (days[at] || 0) + sum(parts, 2) - sum(had, 4); if (n > 0) days[at] = n; else delete days[at];
+  store.days = days;
+}
+const markOf = (store, id) => { const l = cleanLog(store.log).filter((e) => e[0] === id); return l.length ? sum(l, 3) / sum(l, 4) : null; }; // how a question was marked, 0 to 1
+const histOf = (store) => (store.quiz && Array.isArray(store.quiz.hist) ? store.quiz.hist : []).filter((h) => h && h.total > 0 && h.got >= 0 && h.got <= h.total && !isNaN(Date.parse(h.at)));
+function modsOf(tpl) { // the modules a template asks
+  const [k, a] = String(tpl || '').split(':'), s = ['like', 'sheet', 'fu'].includes(k) && Q.sheet(a);
+  return s ? s.modules : k === 'tf' ? { mat: ['m1'], det: ['m5'], sys: ['m6'] }[a] || ['m1', 'm2', 'm5', 'm6'] : { mixed: Q.covered, review: Q.covered, mistakes: ['m1', 'm3', 'm5'], xmas: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'] }[k] || [];
+}
+// Every answer known, oldest first: those of the tests taken before answers were kept, then the log
+function entries(store) {
+  const old = histOf(store).filter((h) => !h.k).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).flatMap((h) => { const l = modsOf(h.tpl), of = h.total / l.length; return l.map((m) => ['h' + h.id, today(new Date(h.at)), m + (/^tf/.test(h.tpl) ? '.tf' : ''), (h.got / h.total) * of, of]); });
+  return old.concat(cleanLog(store.log));
+}
+const moduleOf = (topic) => topic.split('.')[0];
+const mods = () => { const a = asked().by; return C.modules.filter((m) => Q.covered.includes(m.id) && a[m.id]).sort((x, y) => a[y.id] - a[x.id]); }; // the modules taught so far, the most asked first
+// How ready each module is, 0 to 1: how many of its last 8 answers were right. One question counts for 3 at most and a true-or-false claim for a
+// quarter; an answer older than three weeks counts half. all: over the modules, each as heavy as the number of tests that ask it
+function ready(store, day) {
+  const l = entries(store).reverse(), by = {}, a = asked().by;
+  for (const m of mods()) {
+    let n = 0, got = 0;
+    for (const e of l) {
+      if (moduleOf(e[2]) !== m.id) continue;
+      const w = Math.min(PER, e[4]) * (/\.tf$/.test(e[2]) ? 0.25 : 1) * (daysTo(e[1], day) > OLD ? 0.5 : 1), take = Math.min(w, WINDOW - n);
+      n += take; got += take * (e[3] / e[4]);
+      if (n >= WINDOW - 1e-9) break;
+    }
+    by[m.id] = got / WINDOW;
+  }
+  const w = Object.keys(by).reduce((t, m) => t + a[m], 0);
+  return { by, all: w ? Object.keys(by).reduce((t, m) => t + a[m] * by[m], 0) / w : 0 };
+}
+/* What to practise next, one row a question type: { key, m, n (its module's number), title, why, count }. First what was missed, the latest first; then what
+   was right but is due again (the day after the first time, then after 3, 7 and 14 days); then what is new (one row at least): the types of the modules
+   the tests ask most, the Core 20% first, modules marked complete last, and second among them a type the latest quiz asked; then what was right lately, the longest ago first */
+function nextUp(store, day, n = 3) {
+  const log = cleanLog(store.log), a = asked(), done = store.done || {}, sheet = Q.sheets[Q.sheets.length - 1], onSheet = sheet ? Q.topicsOf(sheet) : [], rows = [];
+  mods().forEach((m, mi) => Object.keys(LA.GEN).filter((k) => LA.GEN[k].module === m.id).forEach((key, i) => {
+    const l = log.filter((e) => e[2] === key), core = (C[m.id].core || []).findIndex((c) => c.to === 'type-' + (i + 1)), row = { key, m: m.id, n: m.n, module: m.title, title: plain(Q.typeOf(key).name) };
+    if (!l.length) { rows.push(Object.assign(row, { at: [2, (done[m.id] ? 1 : 0), core < 0 ? 9 + i : core, mi], why: m.title + ' · in ' + a.by[m.id] + ' of ' + a.total + ' tests', count: 3 })); return; }
+    const last = l[l.length - 1], ago = daysTo(last[1], day), when = ago < 1 ? 'today' : ago === 1 ? 'yesterday' : ago + ' days ago';
+    if (last[3] < last[4]) {
+      const miss = l.filter((e) => e[3] < e[4] && daysTo(e[1], day) < 7).length;
+      rows.push(Object.assign(row, { at: [0, ago, -miss, mi], why: miss > 1 ? 'Missed ' + (miss === 2 ? 'twice' : miss + ' times') + ' this week' : (last[3] / last[4] < 0.5 ? 'Missed ' : 'Partly right ') + when, count: 3 })); return;
+    }
+    let streak = 0; while (streak < l.length && l[l.length - 1 - streak][3] >= l[l.length - 1 - streak][4]) streak++;
+    const over = ago - GAPS[Math.min(streak, GAPS.length) - 1];
+    rows.push(Object.assign(row, { at: over >= 0 ? [1, -over, core < 0 ? 9 : core, mi] : [3, -ago, core < 0 ? 9 : core, mi], why: over >= 0 && ago > 1 ? 'Last right ' + when : 'Right ' + when, count: 2 }));
+  }));
+  const by = (x, y) => { for (let i = 0; i < 4; i++) if (x.at[i] !== y.at[i]) return x.at[i] - y.at[i]; return 0; };
+  rows.sort(by);
+  const again = rows.filter((r) => r.at[0] < 2), fresh = rows.filter((r) => r.at[0] === 2), rest = rows.filter((r) => r.at[0] > 2), q = fresh.findIndex((r) => onSheet.includes(r.key));
+  if (q >= 0) { fresh[q].why = 'Asked on Quiz ' + sheet.no + ', the latest'; if (q > 1) fresh.splice(1, 0, fresh.splice(q, 1)[0]); }
+  const kept = fresh.length ? n - 1 : n; // one row is for something new, as long as there is anything
+  return again.slice(0, kept).concat(fresh, again.slice(kept), rest).slice(0, n);
+}
+const lower = (t) => (/^LDU/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1));
+// The line under the home screen's title once there is some practice: how ready, and what today's set holds
+function readyLine(store, day, rows = nextUp(store, day)) {
+  const n = rows.reduce((t, r) => t + r.count, 0), by = {}; rows.forEach((r) => { by[r.module] = (by[r.module] || 0) + r.count; });
+  const top = Object.keys(by).sort((x, y) => by[y] - by[x])[0];
+  return Math.round(100 * ready(store, day).all) + '% ready. The next set: ' + n + '\u00a0problems' + (Object.keys(by).length === 1 ? ' on ' + lower(top) : by[top] > n / 2 ? ', mostly on ' + lower(top) : '') + '.';
+}
+// The answers of each day, 12 weeks of them, Monday first, this week last: { weeks: [[{ day, n, level }, …7, null for a day to come], …], today, streak, practised }
+function history(store, day) {
+  const c = cleanDays(store.days); for (const h of histOf(store)) if (!h.k) { const d = today(new Date(h.at)); c[d] = (c[d] || 0) + h.total; }
+  const from = plusDays(day, -((new Date(day).getUTCDay() + 6) % 7) - 7 * (WEEKS - 1)), at = (d) => c[d] || 0;
+  const weeks = Array.from({ length: WEEKS }, (_, w) => Array.from({ length: 7 }, (_, i) => { const d = plusDays(from, 7 * w + i), n = at(d); return d > day ? null : { day: d, n, level: n > 19 ? 3 : n > 7 ? 2 : n > 0 ? 1 : 0 }; }));
+  let streak = 0; for (let d = at(day) ? day : plusDays(day, -1); at(d); d = plusDays(d, -1)) streak++;
+  return { weeks, today: at(day), streak, practised: weeks.flat().filter((x) => x && x.n).length };
+}
+// The last tests taken, oldest first: quizzes in Test mode, and exam papers marked by hand
+function tests(store, n = 8) {
+  const papers = (Array.isArray(store.papers) ? store.papers : []).filter((p) => p && p.total > 0 && p.got >= 0 && p.got <= p.total && !isNaN(Date.parse(p.at)));
+  return histOf(store).concat(papers).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).slice(-n).map((t) => ({ at: t.at, title: String(t.title || 'Test'), part: t.got / t.total, pct: Math.round((100 * t.got) / t.total) }));
+}
+LA.PRAC = { record, markOf, entries, ready, nextUp, readyLine, history, tests, modsOf, moduleOf, plusDays, GAPS, WINDOW, LOG_MAX, WEEKS };
+
 /* ---------- Layout rules the interface uses, kept here (no DOM) so tests.mjs can check them: the column rule of the card grids, and the
    scroll-direction tracker behind the title bar that hides and the back-to-top button ---------- */
 // From 1280 px a card grid takes the column count from 2 to 4 that fills its last row (3 → 3, 4 → 2, 6 → 3, 8 → 2, 9 → 3); where none
@@ -11766,6 +11957,29 @@ const store = (() => {
 function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); return true; } catch (e) { return false; /* storage blocked or full: keep the state for this visit */ } }
 // Writes one part of the store, and leaves the rest of what is stored as it is: another tab may have changed it since (a score, a module marked)
 function keep(k) { try { const now = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; now[k] = store[k]; localStorage.setItem(KEY, JSON.stringify(now)); } catch (e) { /* blocked, or full: kept for this visit */ } }
+
+// Another tab of the app has saved something: this one takes it over, so its own next save doesn't put back what was there before. store.quiz stays
+// the same object, as la-app-quiz holds on to it
+window.addEventListener('storage', (e) => {
+  if (e.key !== KEY || !e.newValue) return;
+  let s = null; try { s = JSON.parse(e.newValue); } catch (err) { return; }
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return;
+  const q = store.quiz; Object.keys(store).forEach((k) => { delete store[k]; }); Object.assign(store, s);
+  if (!store.done || typeof store.done !== 'object') store.done = {};
+  if (q) { const n = s.quiz && typeof s.quiz === 'object' ? s.quiz : {}; q.hist = Array.isArray(n.hist) ? n.hist : []; q.prefs = n.prefs && typeof n.prefs === 'object' ? n.prefs : {}; store.quiz = q; }
+});
+// Answers marked: kept in the store by their question's id (LA.PRAC), for the home screen. parts: [[topic, right, of], …]; none takes the question back
+function log(id, parts) { LA.PRAC.record(store, id, LA.HOME.today(), parts); return save(); }
+// A problem worked on paper is marked by hand, under its answer. parts: what it practises, [[topic, how many answers], …]
+const SELF = [[1, 'I got it'], [0.5, 'Partly'], [0, 'I missed it']];
+const selfMark = (id, parts) => { const v0 = LA.PRAC.markOf(store, id); return '<div class="selfmark no-print" role="group" aria-label="How did it go?" data-self="' + esc(id) + '" data-parts="' + esc(JSON.stringify(parts)) + '"><span>How did it go?</span>' + SELF.map(([v, t]) => '<button type="button" data-mark="' + v + '" aria-pressed="' + (v0 === v) + '" class="mark-btn ' + btnGlass + ' !px-3 !py-1 text-[13px]">' + t + '</button>').join('') + '</div>'; };
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('.selfmark [data-mark]'); if (!b) return;
+  const row = b.closest('.selfmark'), v = +b.dataset.mark;
+  row.querySelectorAll('[data-mark]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  log(row.dataset.self, JSON.parse(row.dataset.parts).map(([t, n]) => [t, v * n, n]));
+  row.dispatchEvent(new CustomEvent('selfmark', { bubbles: true }));
+});
 
 /* ---------- KaTeX ---------- */
 const MACROS = { '\\R': '\\mathbb{R}', '\\C': '\\mathbb{C}' };
@@ -12144,6 +12358,19 @@ function card(id, icon, title, body, action) {
 }
 function group(id, icon, title, body, action) {
   return '<section id="' + id + '" class="sec scroll-mt-20 fade-in">' + secHead(id, icon, title, action) + '<div class="sec-b prose-la">' + body + '</div></section>';
+}
+/* 花丸 (hanamaru): the flower a teacher draws round perfect work, here in the accent, as red means wrong. One stroke of the pen: a spiral, then the
+   petals round it. Drawn in front of the reader once, when it is first seen (drawHana); after that it is simply there */
+const HANA = 'M49.6 47.8C50.1 47.4 51 47.2 51.9 47.4C52.8 47.6 53.7 48.3 54.2 49.3C54.7 50.4 54.8 51.8 54.2 53.1C53.7 54.5 52.5 55.6 50.9 56.2C49.3 56.8 47.3 56.7 45.5 55.8C43.8 54.9 42.4 53.1 41.8 51C41.2 48.8 41.4 46.3 42.7 44.2C44 42 46.3 40.3 49 39.7C51.7 39.1 54.7 39.6 57.3 41.3C59.8 42.9 61.7 45.7 62.3 49C62.9 52.2 62.2 55.8 60.1 58.8C58.1 61.7 54.7 63.8 50.9 64.4C47.1 65 43 64 39.7 61.5C36.4 59 34.1 55.1 33.6 50.7C33 46.4 34.3 41.7 37.2 38.1C40.1 34.5 44.6 32 49.5 31.5C54.4 31.1 59.6 32.6 63.5 36C69.9 41.3 69.5 36.9 72.5 38C96.5 30.7 99.3 60.1 73.8 57.3C97.2 69.5 78.1 92.6 61.7 72C69.1 95.8 40 98.6 42.6 74.2C29.7 99.4 5.4 79.4 27.1 62.2C1.3 70.3 -1.6 39.4 26 42.7C2.2 30.3 21.5 6.9 38.2 27.8C30.8 3.8 60.1 1 57.3 26.2C69.1 3.6 91.9 22.3 73.7 38.9';
+const hana = (cls) => '<svg class="hana' + (cls ? ' ' + cls : '') + '" viewBox="0 0 100 100" aria-hidden="true"><path pathLength="1" d="' + HANA + '"/></svg>';
+const hanamaru = (say) => '<div class="hanam">' + hana() + '<p>' + jn('花丸[はなまる]') + '</p><p>' + say + '</p></div>';
+function drawHana(root, wait = 0) {
+  const l = root ? Array.from(root.querySelectorAll('.hana')) : []; if (reduced() || !window.IntersectionObserver) return;
+  l.forEach((h) => {
+    h.classList.add('is-waiting');
+    const seen = new IntersectionObserver((es) => { if (!es.some((e) => e.isIntersecting)) return; seen.disconnect(); const p = h.firstElementChild, a = p.animate([{ strokeDashoffset: 1.02 }, { strokeDashoffset: 0 }], { duration: h.classList.contains('hana-i') ? 700 : 1300, delay: wait, easing: 'cubic-bezier(.45, .05, .35, 1)', fill: 'backwards' }); h.classList.remove('is-waiting'); return a; }, { threshold: 0.6 });
+    seen.observe(h);
+  });
 }
 const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's'); // 1 question, 4 questions
 const pill = (text, cls = '') => '<span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ' + cls + '">' + text + '</span>';
@@ -13053,7 +13280,7 @@ function initModule(main) {
 }
 
 LA.UI = { card, group, plural, pageHead, jn, SKY, lbl, setLabel, ico, fromIcon, toast, reduced, btnPrimary, btnGlass, svg, IC, fold, pick, renew, regrow, swapIn, change, answer, pop, glideFrom, crossfade, go: (after) => crossfade(() => { render(); if (after) after(); }), typeset, typesetTo, typesetSteps: (el, first = window.innerHeight, wait) => typesetPage(el, first, wait), flush, esc, store, save, keep, render, cardGrid, cardBtn, typeView, selectType, fitCards,
-  big: { open: bigOpen, close: bigClose, show: bigSwitch, state: () => ({ sec: big.sec ? big.sec.id : null, i: big.i }) }, track };
+  log, selfMark, hana, hanamaru, drawHana, big: { open: bigOpen, close: bigClose, show: bigSwitch, state: () => ({ sec: big.sec ? big.sec.id : null, i: big.i }) }, track };
 
 /* ---------- Practice problems ---------- */
 const current = {}, lastKey = {};
@@ -13080,7 +13307,7 @@ function renderProblem(mid, withPage) { // withPage: the page typesets it, in it
   if (!p) { box.innerHTML = '<div class="r-in warn p-4 text-sm">Could not make a problem just now. Press <strong>New problem</strong> again.</div>'; return; }
   box.innerHTML = '<div class="fade-in">' +
     '<div class="inset r-in px-4 py-3"><div class="flex flex-wrap items-center gap-2 mb-1">' + pill(esc(p.label), 'bg-accent-soft text-accent-ink') + '<span class="text-[11px] text-zinc-600 dark:text-zinc-400">#' + p.seed.toString(36) + '</span></div>' + p.prompt + '</div>' +
-    '<details class="mt-2.5 r-in tint overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-accent-ink"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Answer</summary><div class="px-4 pb-4">' + p.answer + '</div></details>' +
+    '<details class="mt-2.5 r-in tint overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-accent-ink"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Answer</summary><div class="px-4 pb-4">' + p.answer + selfMark('p' + p.seed.toString(36), [[p.key, (p.keys || [1]).length]]) + '</div></details>' +
     '<details class="mt-2 r-in inset overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3"><ol class="steps">' + p.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' +
     '<p class="mt-2.5 text-xs text-zinc-600 dark:text-zinc-400 flex gap-1.5"><span class="text-emerald-700 dark:text-emerald-400 font-bold">✓</span><span>Self-checked from its own numbers: ' + p.check.notes.map(esc).join(' · ') + '.</span></p></div>';
   if (!withPage) { typesetTo(box); typeset(box); }
@@ -13725,7 +13952,7 @@ UI.det = {
 (function () {
 'use strict';
 const LA = window.LA, U = LA.UI, EX = LA.EXAM, X = LA.H_, { M } = X, esc = U.esc;
-const st = { mode: 'xmas', count: 99, timer: 0, paper: null, endAt: 0, running: false, finished: false, marks: {}, bank: null, paperTimer: 0 };
+const st = { id: '', mode: 'xmas', count: 99, timer: 0, paper: null, endAt: 0, running: false, finished: false, marks: {}, bank: null, paperTimer: 0 };
 const NAME = { xmas: 'Christmas exam', final: 'Final' };
 /* The past papers (Q.papers): sealed with the quizzes' sheets, opened with the study site's password. The key is kept
    where the Quizzes page keeps it (cla1-unlock-key), so an unlock on either page opens both. */
@@ -13769,14 +13996,26 @@ function questionHTML(x, i, inPaper) {
       (inPaper ? '<span class="shrink-0 inline-flex rounded-full bg-accent-soft text-accent-ink px-2.5 py-0.5 text-xs font-semibold">' + x.pts + ' pt</span>' : '') + '</div>' +
     (x.starter ? '<p class="m-0 mt-2 inline-block rounded-lg warn px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-200">Starter topic: may or may not be on the final.</p>' : '') +
     '<div class="prose-la mt-2 text-[15px] leading-relaxed min-w-0">' + x.q.prompt + '</div>' +
-    '<details class="ex-ans mt-3 r-in tint overflow-hidden"' + lock + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-accent-ink">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + x.q.answer + '</div></details>' +
+    '<details class="ex-ans mt-3 r-in tint overflow-hidden"' + lock + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-accent-ink">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + x.q.answer + (x.mark || '') + '</div></details>' +
     '<details class="ex-ans mt-2 r-in inset overflow-hidden"' + lock + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold">' + chev + 'Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3 prose-la min-w-0"><ol class="steps">' + x.q.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' +
     marks + '</section>';
+}
+// What a question of a paper practises, by its mark: its topics, or the modules a past paper's question asks
+function partsOf(x, i, v) {
+  const l = x.type === 'past' ? LA.QUIZ.papers.find((p) => p.id === st.paper.id).asks[i] : (EX.types.find((t) => t.id === x.type) || {}).topics || [], n = l.length > 1 ? 1 : 2; // a question is worth a few answers
+  return l.map((t) => [t, v * n, n]);
+}
+// A paper with every question marked is a test taken: its score is kept with them (store.papers), and goes again if a mark is taken back
+function keepPaper() {
+  const p = st.paper, all = p.questions.every((_, i) => st.marks[i] != null), had = (Array.isArray(U.store.papers) ? U.store.papers : []).filter((x) => x && x.id !== st.id);
+  const got = p.questions.reduce((s, x, i) => s + x.pts * (st.marks[i] || 0), 0);
+  U.store.papers = all ? had.concat([{ id: st.id, at: new Date().toISOString(), title: p.mode === 'past' ? p.title : NAME[p.mode] + ' paper', got: Math.round(got * 10) / 10, total: p.total || 100 }]).slice(-20) : had;
 }
 function scoreText() {
   const qs = st.paper.questions, marked = qs.filter((_, i) => st.marks[i] != null);
   const got = qs.reduce((s, x, i) => s + (st.marks[i] != null ? x.pts * st.marks[i] : 0), 0);
-  return 'Self-marked: <strong class="inline-block">' + (Math.round(got * 10) / 10) + ' / ' + (st.paper.total || 100) + '</strong> · ' + marked.length + ' of ' + U.plural(qs.length, 'question') + ' marked';
+  const say = 'Self-marked: <strong class="inline-block">' + (Math.round(got * 10) / 10) + ' / ' + (st.paper.total || 100) + '</strong> · ' + marked.length + ' of ' + U.plural(qs.length, 'question') + ' marked' + (marked.length === qs.length ? '. Kept with the tests on the home screen' : '');
+  return qs.every((_, i) => st.marks[i] === 1) ? '<div class="flex items-center gap-4"><p class="m-0 min-w-0 flex-1">' + say + '</p>' + U.hanamaru('Full marks') + '</div>' : say;
 }
 function barStatus() {
   if (st.running) return '<span id="ex-clock" class="font-mono text-lg font-semibold tabular-nums">' + fmt(st.endAt - Date.now()) + '</span><span class="text-xs text-zinc-600 dark:text-zinc-400">answers open when you finish</span><button type="button" data-ex="finish" class="' + U.btnPrimary + ' !px-3 !py-1 ml-auto">Finish</button>';
@@ -13851,7 +14090,7 @@ const EXUI = LA.EXAMUI = {
           if (!root.contains(paperEl())) return; // the page was left meanwhile
           const paper = a === 'past' ? pastPaper(b.dataset.id) : EX.paper(mode, count, (Math.random() * 4294967296) >>> 0);
           if (!paper) return;
-          st.paper = paper; st.marks = {}; st.timeUp = false; st.paperTimer = mins;
+          st.id = Date.now().toString(36); st.paper = paper; st.marks = {}; st.timeUp = false; st.paperTimer = mins;
           st.running = mins > 0; st.finished = !st.running; st.endAt = Date.now() + mins * 60000;
           drawPaper(); if (st.running) runClock(); else clearInterval(tick);
           paperEl().scrollIntoView({ behavior: U.reduced() ? 'auto' : 'smooth', block: 'start' });
@@ -13859,11 +14098,12 @@ const EXUI = LA.EXAMUI = {
       } else if (a === 'finish') finish(false);
       else if (a === 'mark') {
         const i = +b.dataset.q, v = +b.dataset.v; st.marks[i] = st.marks[i] === v ? undefined : v; if (st.marks[i] === undefined) delete st.marks[i];
+        keepPaper(); U.log('e' + st.id + '-' + i, st.marks[i] == null ? [] : partsOf(st.paper.questions[i], i, v));
         b.parentElement.querySelectorAll('[data-ex="mark"]').forEach((x) => { const on = st.marks[i] === +x.dataset.v; x.setAttribute('aria-pressed', String(on)); });
-        const sc = root.querySelector('#ex-score'); if (sc) { sc.innerHTML = scoreText(); U.pop(sc.querySelector('strong')); }
+        const sc = root.querySelector('#ex-score'); if (sc) { const had = !!sc.querySelector('.hanam'); U.change(sc, () => { sc.innerHTML = scoreText(); }); U.pop(sc.querySelector('strong')); if (!had) U.drawHana(sc, 200); }
       } else if (a === 'bank') {
         const t = EX.types.find((x) => x.id === b.dataset.t), q = EX.question(t, LA.rng((Math.random() * 4294967296) >>> 0));
-        const box = root.querySelector('#ex-bank'), put = () => { box.innerHTML = q ? questionHTML({ title: t.title, starter: t.starter, q }, 0, false) : '<p class="text-sm">Could not make a question just now; try again.</p>'; U.typeset(box); };
+        const box = root.querySelector('#ex-bank'), id = 'b' + Date.now().toString(36), put = () => { box.innerHTML = q ? questionHTML({ title: t.title, starter: t.starter, q, mark: U.selfMark(id, t.topics.map((x) => [x, t.topics.length > 1 ? 1 : 2])) }, 0, false) : '<p class="text-sm">Could not make a question just now; try again.</p>'; U.typeset(box); };
         if (box.firstElementChild) U.swapIn(box, box.firstElementChild, () => box.firstElementChild, () => { put(); box.firstElementChild.classList.remove('arrive'); }); else put();
       }
     };
@@ -13959,9 +14199,13 @@ const small = U.btnGlass + ' !px-3 !py-1 text-[13px]';
 const pill = (t, cls) => '<span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ' + cls + '">' + t + '</span>';
 
 /* ---------- A question with its answer and steps (practice, and after marking) ---------- */
-function answerHTML(q, open) {
+function methodHTML(q) { // where the module explains how: the cards of the question types it practises
+  const l = [...new Set(q.keys.map((_, j) => Q.topicOf(q, j)))].map(Q.typeOf).filter(Boolean).slice(0, 3);
+  return l.length ? '<p class="qz-method no-print">' + (l.length > 1 ? 'The methods: ' : 'The method: ') + l.map((t) => '<a href="#/' + t.m + '/' + LA.ROUTE.typeId(t.m, t.i) + '">' + esc(t.name) + '</a>').join(', ') + '</p>' : '';
+}
+function answerHTML(q, open, mark = '') { // mark: the row to mark it by hand, in a quiz worked on paper
   const o = open ? ' open' : '';
-  return '<details class="mt-3 r-in tint overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-accent-ink">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + q.answer + '</div></details>' +
+  return '<details class="mt-3 r-in tint overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-accent-ink">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + q.answer + methodHTML(q) + mark + '</div></details>' +
     (q.steps.length ? '<details class="mt-2 r-in inset overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold">' + chev + 'Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3 prose-la min-w-0"><ol class="steps">' + q.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' : ''); // a true-or-false claim whose reason is all in the answer has no steps
 }
 function qHead(q) {
@@ -14126,6 +14370,9 @@ function lockPanel(s) {
   return U.card('qz-lock', 'lock', 'Password needed', '<p class="mt-0">The sheet, retyped with worked answers, opens with the study site’s password: the one for its locked in-class sheets. ' +
     (s.year ? '<strong>New quiz like it</strong> is open to everyone.' : 'Follow-ups A and B below are open to everyone, and so is <strong>New quiz like it</strong>.') + '</p>' + form);
 }
+const paperId = (i) => 'q' + st.startAt.toString(36) + '-' + i; // a question of a quiz worked on paper, as the home screen's record names it
+const byHand = () => st.quiz.questions.map((_, i) => LA.PRAC.markOf(store, paperId(i))).filter((v) => v != null); // those marked so far
+const isSet = (z) => /^set:.*,/.test(z.tpl); // today's set, of more than one topic
 function score() {
   const all = st.marks ? st.marks.flat() : [];
   return { got: all.filter((m) => m.ok).length, total: all.length };
@@ -14141,25 +14388,31 @@ function barHTML() {
       '<button type="button" data-qz="finish" class="' + U.btnPrimary + ' !px-3 !py-1 ml-auto" data-t="Finish">' + U.lbl(st.armed ? 'Finish anyway' : 'Finish') + '</button>';
   } else if (st.finished) {
     const { got, total } = score();
-    status = '<span id="qz-state" class="text-sm font-semibold text-accent-ink">' + (st.timeUp ? 'Time is up. ' : '') + 'Marked: <span class="qz-got inline-block">' + got + '</span> of ' + total + ' right</span>';
-  } else status = '<span class="text-sm text-zinc-600 dark:text-zinc-400">Practice: open the answer and the steps under each question.</span>';
+    status = '<span id="qz-state" class="text-sm font-semibold text-accent-ink">' + (st.timeUp ? 'Time is up. ' : '') + 'Marked: <span class="qz-got inline-block">' + got + '</span> of ' + total + ' right</span>' + (total && got === total ? U.hana('hana-i') : '');
+  } else {
+    const l = byHand(), n = z.questions.length;
+    if (l.length) track = '<span class="qz-track" aria-hidden="true"><i style="--p:' + (l.length / n).toFixed(4) + '"></i></span>';
+    status = l.length ? '<span id="qz-hand" class="text-sm font-medium text-accent-ink"><span class="qz-got inline-block">' + l.length + '</span> of ' + n + ' marked, ' + l.filter((v) => v === 1).length + ' right</span>'
+      : '<span class="text-sm text-zinc-600 dark:text-zinc-400">Practice: work each one on paper, open its answer, then mark it.</span>';
+  }
   return '<div id="qz-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-4 r-card border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + esc(z.title) + '</span><span class="text-sm text-zinc-600 dark:text-zinc-400">' + U.plural(z.questions.length, 'question') + (st.mode0 === 'test' ? ' · ' + U.plural(nk, 'answer') : '') + '</span>' + status + track + '<span id="qz-msg" class="w-full text-xs text-rose-700 dark:text-rose-400" aria-live="polite"></span></div>';
 }
 function scoreHTML() {
-  const z = st.quiz, again = '<button type="button" data-qz="again" class="' + U.btnPrimary + '">' + U.svg(U.IC.refresh, 'w-4 h-4') + (z.real ? 'New quiz like it' : 'New quiz, same template') + '</button>';
-  const back = '<a href="#/quizzes" class="' + U.btnGlass + '">All quizzes</a>';
-  if (st.mode0 !== 'test') return '<div class="mt-4 flex flex-wrap gap-2 no-print">' + again + '<button type="button" data-qz="astest" class="' + U.btnGlass + '">' + U.svg(U.IC.clock, 'w-4 h-4') + 'Take these as a test</button>' + back + '</div>';
+  const z = st.quiz, again = '<button type="button" data-qz="again" class="' + U.btnPrimary + '">' + U.svg(U.IC.refresh, 'w-4 h-4') + (z.real ? 'New quiz like it' : isSet(z) ? 'Next set' : /^set:/.test(z.tpl) ? 'More of these' : 'New quiz, same template') + '</button>';
+  const back = /^set:/.test(z.tpl) ? '<a href="#/" class="' + U.btnGlass + '">Home</a>' : '<a href="#/quizzes" class="' + U.btnGlass + '">All quizzes</a>';
+  const hand = st.mode0 === 'test' ? [] : byHand();
+  if (st.mode0 !== 'test') return (hand.length === z.questions.length && hand.every((v) => v === 1) ? '<div class="glass p-3.5 sm:p-5 mt-4 flex items-center gap-4"><p class="m-0 min-w-0 flex-1">All ' + hand.length + ' marked right. The home screen has the next set.</p>' + U.hanamaru('Every one right') + '</div>' : '') + '<div class="mt-4 flex flex-wrap gap-2 no-print">' + again + '<button type="button" data-qz="astest" class="' + U.btnGlass + '">' + U.svg(U.IC.clock, 'w-4 h-4') + 'Take these as a test</button>' + back + '</div>';
   if (!st.finished) return '<div class="mt-4 flex flex-wrap gap-2 no-print"><button type="button" data-qz="finish" class="' + U.btnPrimary + '" data-t="Finish and mark">' + U.lbl(st.armed ? 'Finish anyway' : 'Finish and mark') + '</button>' + back + '</div>';
-  const { got, total } = score(), pct = total ? Math.round((100 * got) / total) : 0;
+  const { got, total } = score(), pct = total ? Math.round((100 * got) / total) : 0, full = total > 0 && got === total;
   const per = z.questions.map((q, i) => { const m = st.marks[i], g = m.filter((x) => x.ok).length; return '<span class="inline-flex items-center rounded-full inset px-2.5 py-0.5 text-sm tabular-nums">' + (q.label || 'Question') + ' ' + g + '/' + m.length + '</span>'; }).join(' ');
-  return '<div id="qz-score" class="glass p-3.5 sm:p-5 mt-4 min-w-0"><p class="m-0 text-lg">Score: <strong class="qz-got inline-block tabular-nums">' + got + ' / ' + total + '</strong> <span class="text-zinc-600 dark:text-zinc-400">(' + pct + '%)</span></p>' +
+  return '<div id="qz-score" class="glass p-3.5 sm:p-5 mt-4 min-w-0"><div class="flex items-center gap-4"><div class="min-w-0 flex-1"><p class="m-0 text-lg">Score: <strong class="qz-got inline-block tabular-nums">' + got + ' / ' + total + '</strong> <span class="text-zinc-600 dark:text-zinc-400">(' + pct + '%)</span></p>' +
     '<p class="m-0 mt-1 text-sm text-zinc-600 dark:text-zinc-400">Time: ' + fmt(st.usedSecs * 1000) + (st.timer0 ? ' of ' + st.timer0 + ' minutes' : '') + (st.timeUp ? ' (the time ran out)' : '') + '. Saved with today’s date under Scores.</p>' +
-    '<div class="mt-3 flex flex-wrap gap-1.5">' + per + '</div>' +
+    '<div class="mt-3 flex flex-wrap gap-1.5">' + per + '</div></div>' + (full ? U.hanamaru('Every answer right') : '') + '</div>' +
     '<div class="mt-4 flex flex-wrap gap-2 no-print">' + again + '<button type="button" data-qz="retry" class="' + U.btnGlass + '">Retake the same questions</button>' + back + '</div></div>';
 }
 function runQuestion(q, i) {
   const test = st.mode0 === 'test';
-  const body = test ? '<div class="mt-3 grid gap-2">' + q.keys.map((_, j) => keyRow(i, j)).join('') + '</div>' + (st.finished ? answerHTML(q, true) : '') : answerHTML(q, false);
+  const body = test ? '<div class="mt-3 grid gap-2">' + q.keys.map((_, j) => keyRow(i, j)).join('') + '</div>' + (st.finished ? answerHTML(q, true) : '') : answerHTML(q, false, U.selfMark(paperId(i), Q.partsOf(q, () => 1).map(([t, , n]) => [t, n])));
   return sectionQ('qq-' + i, qHead(q) + promptHTML(q) + body);
 }
 function runHTML() {
@@ -14203,9 +14456,10 @@ function saveScore() {
   if (h) { h.got = got; h.total = total; }
   else {
     st.histId = Date.now();
-    QS.hist.unshift({ id: st.histId, at: new Date().toISOString(), tpl: z.tpl, seed: z.seed, title: z.title, got, total, secs: st.usedSecs, timer: st.timer0, timeUp: st.timeUp });
+    QS.hist.unshift({ id: st.histId, at: new Date().toISOString(), tpl: z.tpl, seed: z.seed, title: z.title, got, total, secs: st.usedSecs, timer: st.timer0, timeUp: st.timeUp, k: 1 }); // k: its answers are in the log, below
     if (QS.hist.length > HMAX) QS.hist.length = HMAX;
   }
+  z.questions.forEach((q, i) => LA.PRAC.record(store, 't' + st.histId.toString(36) + '-' + i, LA.HOME.today(), Q.partsOf(q, (j) => (q.keys[j].type === 'self' && st.self[i + '-' + j] === undefined ? null : st.marks[i][j].ok ? 1 : 0)))); // a part still to mark by hand isn't counted yet
   return U.save();
 }
 function finish(timeUp) {
@@ -14229,6 +14483,7 @@ function finish(timeUp) {
     U.typesetTo(last, true);
     if (at) window.scrollBy({ top: at.getBoundingClientRect().top - y, behavior: 'instant' });
   });
+  U.drawHana(document.getElementById('qz-bar'), 500); U.drawHana(document.getElementById('qz-end'), 700);
   showMarks(Array.from(document.querySelectorAll('#main .kw')));
 }
 function emptyCount() {
@@ -14281,8 +14536,10 @@ LA.QUIZUI = {
     const at = (sel) => root.querySelector(sel);
     const drawEnd = (was) => { // the score after a part is marked by hand; was: what it was before
       const b = at('#qz-end'), bar = at('#qz-bar');
+      const had = !!root.querySelector('.hana');
       if (b) { b.innerHTML = scoreHTML(); U.typeset(b); }
       if (bar) bar.replaceWith(one(barHTML()));
+      if (!had) { U.drawHana(at('#qz-bar')); U.drawHana(b, 200); }
       if (score().got !== was) root.querySelectorAll('.qz-got').forEach(U.pop);
     };
     const onClick = (e) => {
@@ -14303,7 +14560,7 @@ LA.QUIZUI = {
         U.fold(at('#qz-past-fold'), st.pastOpen);
       }
       else if (a === 'new' || a === 'again') U.answer(b, () => {
-        const tpl = a === 'again' ? (st.quiz.real ? 'like:' + st.quiz.tpl.split(':')[1] : st.quiz.tpl) : tplFor();
+        const tpl = a === 'again' ? (st.quiz.real ? 'like:' + st.quiz.tpl.split(':')[1] : isSet(st.quiz) ? Q.setOf(LA.PRAC.nextUp(store, LA.HOME.today())) : st.quiz.tpl) : tplFor();
         const mode = a === 'again' ? st.mode0 : st.mode, timer = a === 'again' ? st.timer0 : st.timer;
         const z = makeQuiz(tpl);
         if (!z) { const m = at('#qz-msg') || at('#qz-setup'); if (m) m.insertAdjacentHTML('beforeend', '<p class="text-sm text-rose-700 dark:text-rose-400">Could not make a quiz just now. Press the button again.</p>'); return false; }
@@ -14372,10 +14629,20 @@ LA.QUIZUI = {
       const all = Array.from(root.querySelectorAll('.qz-in:not([readonly])')), n = all[all.indexOf(e.target) + 1];
       if (n) n.focus(); else e.target.blur();
     };
+    const onHand = () => { const bar = at('#qz-bar'); if (!bar || !st.quiz || st.mode0 === 'test') return; bar.replaceWith(one(barHTML())); const n = at('#qz-bar .qz-got'), end = at('#qz-end'); if (n) U.pop(n);
+      const now = byHand(), full = now.length === st.quiz.questions.length && now.every((v) => v === 1); if (full !== !!end.querySelector('.hanam')) { U.change(end, () => { end.innerHTML = scoreHTML(); }); if (full) U.drawHana(end, 200); }
+    }; // one marked by hand: the bar counts it
+    root.addEventListener('selfmark', onHand);
     root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange); root.addEventListener('keydown', onKey); root.addEventListener('submit', onSubmit);
-    return () => { root.removeEventListener('click', onClick); root.removeEventListener('input', onInput); root.removeEventListener('change', onChange); root.removeEventListener('keydown', onKey); root.removeEventListener('submit', onSubmit); };
+    return () => { root.removeEventListener('selfmark', onHand); root.removeEventListener('click', onClick); root.removeEventListener('input', onInput); root.removeEventListener('change', onChange); root.removeEventListener('keydown', onKey); root.removeEventListener('submit', onSubmit); };
   },
-  state: () => st // for the browser check
+  // Today's set, or a few problems of one topic (tpl: Q.setOf), from the home screen: worked as the last quiz was, on paper or as a test, without a clock
+  start(tpl) {
+    if (st.running) { location.hash = '#/quizzes/run'; U.toast('A test is still running'); return true; } // its answers stay
+    const z = makeQuiz(tpl); if (!z) return false;
+    begin(z, st.mode, 0); return true;
+  },
+  state: () => st // for the home screen, and the browser check
 };
 })();
 </script>
@@ -14729,11 +14996,11 @@ LA.MAPUI = { html, init, mini, icon: (id) => art(ART[id]) };
 </script>
 
 <script id="la-app-home">
-/* The home screen: the days to the next exam, the search, what to do next, what the tests ask, a product to touch, the last place read and the
-   course map in small. What it says comes from LA.HOME, which knows no page */
+/* The home screen: the days to the next exam, the tests taken as stars, the search, what to practise next, how ready each topic is, a product to
+   touch, the days practised, the course map in small and the last place read. What it says comes from LA.HOME and LA.PRAC, which know no page */
 (function () {
 'use strict';
-const LA = window.LA, U = LA.UI, H = LA.HOME, MODS = LA.CONTENT.modules, esc = U.esc, store = U.store;
+const LA = window.LA, U = LA.UI, H = LA.HOME, P = LA.PRAC, Q = LA.QUIZ, MODS = LA.CONTENT.modules, esc = U.esc, store = U.store;
 const link = (href, text, cls) => '<a class="' + cls + '" href="' + esc(href) + '">' + text + '</a>';
 // A card: its title with its Japanese name, a few words at its right, and what it holds (i: its turn to come in)
 const tile = (id, title, note, body, { ja = id, cls = '', i = 0 } = {}) => '<section id="' + id + '" class="hm-tile glass ' + cls + '" style="--i:' + i + '"><div class="hm-th"><h2 class="hm-h"><span class="sec-t">' + title + '</span>' + U.jn(ja) + '</h2>' + note + '</div>' + body + '</section>';
@@ -14744,15 +15011,39 @@ function dayWords(day) { // Wednesday 23 December, 12月23日（水）
   const t = new Date(day + 'T03:00:00Z'), f = (l, o) => new Intl.DateTimeFormat(l, Object.assign({ timeZone: 'Asia/Tokyo' }, o)).format(t);
   return [f('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', ''), f('ja-JP', { month: 'long', day: 'numeric' }) + '（' + f('ja-JP', { weekday: 'short' }) + '）'];
 }
+const whole = (t) => t.replace(/(\p{L})–(?=\p{L})/gu, '$1–\u2060'); // Gauss–Jordan stays on one line
+const some = () => P.entries(store).length > 0; // is there any practice to go by?
 function heroHTML(day) {
-  const h = H.headline(day, store.dates), x = h.exam || { href: '#/exam', action: 'Take a mock exam' }, [en, ja] = dayWords(day);
-  return '<p class="hm-k">' + en + ' <span lang="ja">' + ja + '</span></p><h1 class="hm-title">' + esc(h.title) + U.jn(h.ja) + '</h1><p class="hm-about">' + esc(h.about) + '</p>' +
-    '<div class="hm-acts no-print">' + link(x.href, x.action, U.btnPrimary) + link('#/quizzes', 'Start a quiz', U.btnGlass) + '</div>';
+  const h = H.headline(day, store.dates), x = h.exam || { href: '#/exam', action: 'Take a mock exam' }, [en, ja] = dayWords(day), rows = P.nextUp(store, day);
+  const go = LA.QUIZUI.state().running ? link('#/quizzes/run', 'Back to the test', U.btnPrimary) : '<button type="button" data-hm="set" data-v="' + Q.setOf(rows) + '" class="' + U.btnPrimary + '">' + (P.history(store, day).today ? 'Start the next set' : 'Start today’s set') + '</button>';
+  return starsHTML() + '<span class="yk">' + U.jn('夜光雲[やこううん]').replace('title="Show', 'title="Noctilucent clouds. Show') + '</span><p class="hm-k">' + en + ' <span lang="ja">' + ja + '</span></p><h1 class="hm-title">' + esc(h.title) + U.jn(h.ja) + '</h1><p class="hm-about">' + esc(some() ? P.readyLine(store, day, rows) : h.about) + '</p>' +
+    '<div class="hm-acts no-print">' + go + link(x.href, x.action, U.btnGlass) + '</div>';
+}
+// The last tests taken, one star each: left to right by date, higher for a better score. The words are the latest one's, or of the one pointed at
+const STAR = '<svg viewBox="-8 -8 16 16" aria-hidden="true"><path d="M0-7.5C1-1.8 1.8-1 7.5 0 1.8 1 1 1.8 0 7.5-1 1.8-1.8 1-7.5 0-1.8-1-1-1.8 0-7.5z"/></svg>';
+const FULL = STAR.replace('</svg>', '<path transform="rotate(45) scale(.62)" d="M0-7.5C1-1.8 1.8-1 7.5 0 1.8 1 1 1.8 0 7.5-1 1.8-1.8 1-7.5 0-1.8-1-1-1.8 0-7.5z"/></svg>'); // a perfect score's star has eight points
+const starSay = (t) => esc(t.title) + ' <b>' + t.pct + '%</b>';
+function starsHTML() {
+  const l = P.tests(store), n = l.length; if (!n) return '';
+  const at = l.map((t, i) => [n === 1 ? 0.95 : 0.03 + (0.92 * i) / (n - 1), 1 - Math.min(1, Math.max(0, (t.part - 0.3) / 0.7))]), pc = (v) => (100 * v).toFixed(1);
+  return '<div class="hs' + (n === 1 ? ' is-one' : '') + '" role="img" aria-label="' + esc('The last ' + (n === 1 ? 'test' : n + ' tests, the oldest first') + ': ' + l.map((t) => t.title + ' ' + t.pct + '%').join(', ')) + '"><div class="hs-in">' +
+    '<svg class="hs-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="' + at.map(([x, y]) => pc(x) + ',' + pc(y)).join(' ') + '"/></svg>' +
+    at.map(([x, y], i) => '<i class="hs-s' + (i === n - 1 ? ' is-on' : '') + '" style="left:' + pc(x) + '%;top:' + pc(y) + '%;--i:' + i + '" data-say="' + esc(starSay(l[i])) + '">' + (l[i].part === 1 ? FULL : STAR) + '</i>').join('') + '<span class="hs-l"></span></div></div>';
+}
+function sayStar(sky, i) { // the words of star i: over it, or under it where the line comes down to it on the side they take up
+  const l = sky.querySelectorAll('.hs-s'), s = l[i], t = sky.querySelector('.hs-l'); if (!s) return;
+  const x = parseFloat(s.style.left), y = (e) => parseFloat(e.style.top), left = x < 50, by = l[i + (left ? 1 : -1)];
+  l.forEach((e) => e.classList.toggle('is-on', e === s)); t.innerHTML = s.dataset.say; t.style.top = s.style.top; t.classList.toggle('is-low', !!by && y(by) < y(s));
+  t.style.left = left ? 'calc(' + x + '% - 14px)' : 'auto'; t.style.right = left ? 'auto' : 'calc(' + (100 - x).toFixed(1) + '% - 14px)';
 }
 
 /* ---------- The cards ---------- */
-const nextTile = () => tile('hm-next', 'Up next', note('asked most first'), '<ol class="hm-list">' + H.upNext(store.done).map((x) => '<li><a class="hm-row" href="' + x.href + '"><span class="core-n" aria-hidden="true">' + x.n + '</span>' +
-  '<span class="hm-rt">' + esc(x.title) + '</span><span class="hm-rs">' + esc(x.module) + ' · <span class="whitespace-nowrap">in ' + x.asked + ' of ' + x.total + ' tests</span></span>' + U.svg(U.IC.chev, 'hm-re w-4 h-4') + '</a></li>').join('') + '</ol>');
+// What to practise next: a press starts the row's problems, and the button above all three rows' together
+function nextTile(day) {
+  const l = P.nextUp(store, day), n = l.reduce((t, r) => t + r.count, 0);
+  return tile('hm-next', 'Up next', note(n + ' problems'), '<ol class="hm-list">' + l.map((r) => '<li><button type="button" class="hm-row" data-hm="set" data-v="' + Q.setOf([r]) + '"><span class="core-n" aria-hidden="true">' + r.n + '</span>' +
+    '<span class="hm-rt">' + whole(esc(r.title)) + '</span><span class="hm-rs">' + esc(r.why).replace(/ · (.*)$/, ' · <span class="whitespace-nowrap">$1</span>') + '</span><span class="hm-rn">' + r.count + '<span class="is-extra"> problems</span></span></button></li>').join('') + '</ol>');
+}
 // What the tests ask: a column per module, as wide as the number of tests that ask it, with that number on it. The line below says it in words, of the column pointed at
 const inTests = (m, a) => 'Module ' + m.n + ', ' + m.title + ': in ' + a.by[m.id] + ' of ' + a.total + ' tests';
 function askedTile() {
@@ -14760,6 +15051,20 @@ function askedTile() {
   const say = '<b>' + esc(top.title) + '</b> come up most: in ' + a.by[top.id] + ' of ' + a.total + ' tests';
   return tile('hm-asked', 'What the tests ask', note('wider = asked more', true), '<div class="hm-cols" role="group" aria-label="How many of the past tests ask each module">' + l.map((m) => '<a class="hm-col' + (m === top ? ' is-top' : '') + '" href="#/' + m.id + '" style="--n:' + a.by[m.id] + '" aria-label="' + esc(inTests(m, a)) + '" data-say="' + esc(inTests(m, a)) + '">' +
     '<span class="hm-well">' + LA.MAPUI.icon(m.id) + '<b>' + a.by[m.id] + '</b></span><span class="hm-cl">M' + m.n + '</span></a>').join('') + '</div><p class="hm-say" aria-hidden="true"><span>' + say + '</span></p>', { i: 1 });
+}
+// Once there is some practice, the same columns fill up: how ready each topic is
+function readyTile(day) {
+  const a = H.asked(), r = P.ready(store, day), l = MODS.filter((m) => m.id in r.by), pc = (m) => Math.round(100 * r.by[m.id]), say = (m) => 'Module ' + m.n + ', ' + m.title + ': ' + pc(m) + '% ready, in ' + a.by[m.id] + ' of ' + a.total + ' tests';
+  return tile('hm-asked', 'Ready for each topic', note(Math.round(100 * r.all) + '% overall', true), '<div class="hm-cols" role="group" aria-label="How ready each module is, and how many of the past tests ask it">' + l.map((m, i) => '<a class="hm-col' + (pc(m) < 50 ? ' is-low' : '') + '" href="#/' + m.id + '" style="--n:' + a.by[m.id] + ';--f:' + r.by[m.id].toFixed(3) + ';--k:' + i + '" aria-label="' + esc(say(m)) + '" data-say="' + esc(say(m)) + '">' +
+    '<span class="hm-well"><i class="hm-fill"></i></span><span class="hm-cl">M' + m.n + '</span><span class="hm-cp">' + pc(m) + '%</span></a>').join('') + '</div><p class="hm-say" aria-hidden="true"><span>Higher: more right lately. Wider: asked more.</span></p>', { ja: 'hm-ready', i: 1 });
+}
+// The answers of each day, 12 weeks of them: a column a week, Monday at the top, today outlined
+const dayName = (d, o) => new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone: 'UTC' }, o)).format(new Date(d)).replace(',', '');
+function daysTile(day) {
+  const h = P.history(store, day), ans = (n) => (n ? U.plural(n, 'answer') : 'no answers'), run = h.streak > 1 ? h.streak + ' days in a row' : '';
+  const line = h.today ? '<b>' + U.plural(h.today, 'answer') + '</b> today' + (run ? ' · ' + run : '') : run ? 'None yet today · <b>' + run + '</b> before' : h.practised ? 'None yet today' : 'Each day with an answer marked fills a square.';
+  return tile('hm-days', 'Practice', note(P.WEEKS + ' weeks'), '<div class="hm-heat" role="img" aria-label="' + esc('Answers a day over ' + P.WEEKS + ' weeks: ' + U.plural(h.practised, 'day') + ' with practice' + (run ? ', ' + run : '')) + '">' +
+    h.weeks.flat().map((x) => (x ? '<i data-l="' + x.level + '"' + (x.day === day ? ' class="is-today"' : '') + ' data-say="' + esc(dayName(x.day, { weekday: 'short', day: 'numeric', month: 'short' }) + ': ' + ans(x.n)) + '"></i>' : '<i class="is-next"></i>')).join('') + '</div><p class="hm-say"><span>' + line + '</span></p>', { i: 3 });
 }
 // A product to touch: every entry of AB is a button; the row and the column it comes from light up, and the line below works it out
 let mx = null;
@@ -14781,11 +15086,12 @@ function mapTile() {
   const n = MODS.filter((m) => store.done[m.id]).length;
   return tile('hm-map', 'Course map', note(n + ' of ' + MODS.length + ' modules done'), '<div class="hm-mapb"><p class="hm-ls">Every module, lab and exam, and how they build on each other.<br>' + link('#/map', 'Open the map ' + U.svg(U.IC.arrow, 'w-4 h-4'), 'hm-go hm-open') + '</p>' + LA.MAPUI.mini() + '</div>', { cls: 'hm-link', i: 4 });
 }
+const sign = () => JSON.stringify([(store.log || []).slice(-3), store.days, (store.quiz && store.quiz.hist ? store.quiz.hist : []).slice(0, 2), store.papers, store.done]); // what this screen shows of the store
 function html() {
   const day = H.today(); mx = { p: H.product(day), i: 0, j: 1, day };
   return '<div class="hm"><header class="hd hm-head">' + U.SKY + '<div class="fade-in hm-hero">' + heroHTML(day) + '</div></header>' +
     '<div class="hm-find no-print">' + LA.FINDUI.html('Search, e.g. LDU or 行列式') + '</div>' +
-    '<div class="hm-grid">' + nextTile() + askedTile() + touchTile() + lastTile() + mapTile() + '</div></div>';
+    '<div class="hm-grid">' + nextTile(day) + (some() ? readyTile(day) : askedTile()) + touchTile() + daysTile(day) + mapTile() + lastTile() + '</div></div>';
 }
 
 function init(root) {
@@ -14808,6 +15114,19 @@ function init(root) {
     b.querySelector('svg').animate([{ transform: 'none' }, { transform: 'rotate(180deg)' }], { duration: 340, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
     put(); box.querySelectorAll('.mx-c').forEach((c, k) => c.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: k * 12, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' }));
   };
+  // the days: the square pointed at or tapped; the stars: the nearest one
+  const heat = at('.hm-heat'), dline = at('#hm-days .hm-say'), drest = dline.firstElementChild.innerHTML;
+  const onDay = (e) => { const c = e.target.closest('[data-say]'); if (c) say(dline, esc(c.dataset.say)); }, offDay = (e) => { if (e.pointerType === 'mouse') say(dline, drest); }; // a tap's words stay
+  heat.addEventListener('pointerover', onDay); heat.addEventListener('pointerdown', onDay); heat.addEventListener('pointerleave', offDay);
+  const skyOn = () => { // again each time the title is drawn anew
+    const sky = at('.hs'), stars = sky ? sky.querySelectorAll('.hs-s') : []; if (!sky) return;
+    sayStar(sky, stars.length - 1);
+    const near = (e) => { const r = sky.firstElementChild.getBoundingClientRect(), x = (100 * (e.clientX - r.left)) / r.width; let k = 0; stars.forEach((q, i) => { if (Math.abs(parseFloat(q.style.left) - x) < Math.abs(parseFloat(stars[k].style.left) - x)) k = i; }); if (!stars[k].classList.contains('is-on')) sayStar(sky, k); };
+    sky.addEventListener('pointermove', near); sky.addEventListener('pointerdown', near); sky.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') sayStar(sky, stars.length - 1); });
+  };
+  skyOn();
+  const onSet = (e) => { const b = e.target.closest('[data-hm="set"]'); if (b) U.answer(b, () => LA.QUIZUI.start(b.dataset.v)); };
+  root.addEventListener('click', onSet);
   asked.addEventListener('pointerover', point); asked.addEventListener('focusin', point); asked.addEventListener('pointerout', away); asked.addEventListener('focusout', away);
   touch.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') onLook(e); }); touch.addEventListener('focusin', onLook); touch.addEventListener('click', (e) => { onLook(e); onNew(e); });
   // The exams' dates follow the study site's list, once it is reached; kept for the next visit
@@ -14815,11 +15134,11 @@ function init(root) {
   fetch('../site.json').then((r) => (r.ok ? r.json() : null)).then((d) => {
     const got = d && H.dates(d); if (!got || JSON.stringify(got) === JSON.stringify(store.dates || {})) return;
     const old = JSON.stringify(H.headline(mx.day, store.dates)); store.dates = got; U.keep('dates');
-    if (here && JSON.stringify(H.headline(mx.day, got)) !== old) { const hero = at('.hm-hero'); U.change(hero, () => { hero.innerHTML = heroHTML(mx.day); }); }
+    if (here && JSON.stringify(H.headline(mx.day, got)) !== old) { const hero = at('.hm-hero'); U.change(hero, () => { hero.innerHTML = heroHTML(mx.day); skyOn(); }); }
   }).catch(() => { /* not reachable: the dates known here stay */ });
-  const onVis = () => { if (document.visibilityState === 'visible' && H.today() !== mx.day) U.render(); }; // left open past midnight
+  const drawn = sign(), onVis = () => { if (document.visibilityState === 'visible' && (H.today() !== mx.day || sign() !== drawn)) U.render(); }; // left open past midnight, or practised in another tab meanwhile
   document.addEventListener('visibilitychange', onVis);
-  return () => { here = false; findOff(); document.removeEventListener('visibilitychange', onVis); };
+  return () => { here = false; findOff(); root.removeEventListener('click', onSet); document.removeEventListener('visibilitychange', onVis); };
 }
 LA.HOMEUI = { html, init };
 })();
