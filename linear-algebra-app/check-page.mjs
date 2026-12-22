@@ -446,9 +446,10 @@ try {
         if (!(await page.$eval('#qz-past-fold', (b) => b.hidden)) || (await page.$eval('[data-qz="pastfold"]', (b) => b.getAttribute('aria-expanded'))) !== 'false') bad(label + ': Show less should fold them again');
         await page.click('[data-qz="tpl"][data-v="past"]'); await page.waitForTimeout(200);
         const pk = await page.evaluate(() => ({ yrs: [...document.querySelectorAll('#qz-pastpick .past-yr')].map((x) => x.textContent), ids: [...document.querySelectorAll('#qz-pastpick [data-qz="pastpick"]')].map((b) => b.dataset.v),
-          on: [...document.querySelectorAll('#qz-pastpick [aria-pressed="true"]')].map((b) => b.dataset.v), desc: (document.getElementById('qz-pastdesc') || {}).textContent || '' }));
+          tall: [...document.querySelectorAll('#qz-pastpick .opt')].map((b) => Math.round(b.getBoundingClientRect().height)), on: [...document.querySelectorAll('#qz-pastpick [aria-pressed="true"]')].map((b) => b.dataset.v), desc: (document.getElementById('qz-pastdesc') || {}).textContent || '' }));
         if (pk.yrs.join() !== 'AY2025,AY2024' || pk.ids.map((x) => '#/quizzes/' + x).join() !== want.join() || pk.on.length !== 1 || !pk.desc.startsWith(pk.on[0].replace('p25-', 'AY2025 Quiz ').replace('p24-', 'AY2024 Quiz ').replace(/Quiz 0/, 'Quiz ')))
           bad(label + ': "Like which" should list the earlier quizzes by year and quiz number, and describe the chosen one: ' + JSON.stringify(pk).slice(0, 240));
+        if (pk.tall.some((h) => h < 44 || h > 48)) bad(label + ': each choice of "Like which" should be one line, 44 px tall: ' + pk.tall.join());
         await audit(page, label + ' quizzes hub, "Like which"');
         await page.click('[data-qz="tpl"][data-v="like:11"]'); await page.waitForTimeout(150);
       }

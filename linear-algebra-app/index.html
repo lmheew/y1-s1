@@ -549,7 +549,7 @@
   @media (prefers-reduced-motion: reduce) { .past-fold-btn svg { transition: none; } }
   /* option cards (a choice of template, mode or exam): the chosen one has an accent edge */
   .opt { display: flex; flex-direction: column; justify-content: flex-start; width: 100%; text-align: left; padding: .75rem 1rem; min-width: 0; --r-card: 18px; } /* a low card: smaller corners; its words start at the top, so the titles of a row line up */
-  .opt.opt-row { justify-content: center; }
+  .opt.opt-row { flex-direction: row; align-items: center; gap: .35em; } /* its words on one line */
   .opt[aria-pressed="true"] { border-color: var(--accent); box-shadow: var(--card-shadow), 0 0 0 1px var(--accent); }
   /* Another one is chosen: its edge glides over from the one before (pick()); until it arrives the chosen card has none of its own */
   .opts { position: relative; }
