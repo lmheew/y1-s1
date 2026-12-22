@@ -13,11 +13,17 @@
     try { t = (JSON.parse(localStorage.getItem('cla1-la-app') || '{}') || {}).theme || null; } catch (e) { t = null; }
     var dark = t ? t === 'dark' : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
     if (dark) document.documentElement.classList.add('dark');
-    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#08080A' : '#FAFAFA'); // the bars' colour
+    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#090D16' : '#FAFAFA'); // the bars' colour
     // the Home Screen app: its status bar lies over the top of the page, so the bars leave room for it (--sat)
     var ios = window.navigator.standalone === true, app = ios || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
     if (app) document.documentElement.classList.add('is-app');
     if (ios) document.documentElement.classList.add('is-ios');
+    // one pixel of the screen, in CSS pixels (--px): dark mode's grain is drawn at the screen's own pixels, so it stays fine on a 3× phone
+    (function px() {
+      var r = window.devicePixelRatio || 1, q = window.matchMedia && matchMedia('(resolution: ' + r + 'dppx)');
+      document.documentElement.style.setProperty('--px', 1 / r + 'px');
+      if (q && q.addEventListener) q.addEventListener('change', px, { once: true });
+    })();
   })();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
@@ -27,6 +33,9 @@
       darkMode: 'class',
       theme: {
         extend: {
+          colors: { // the accent, from the tokens below: one class for both modes
+            accent: { DEFAULT: 'var(--accent)', ink: 'var(--accent-ink)', soft: 'var(--accent-soft)', line: 'var(--accent-line)' }
+          },
           fontFamily: {
             sans: ['ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Hiragino Sans', 'Noto Sans JP', 'Helvetica Neue', 'Arial', 'sans-serif'],
             mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace']
@@ -55,33 +64,40 @@
     --card-shadow-hover: 0 1px 2px rgba(0, 0, 0, .05), 0 12px 28px -10px rgba(0, 0, 0, .16); /* links and map nodes only */
     --card-hover: #FFFFFF;         /* a clickable card under the pointer: white already in light mode, so its edge and shadow deepen instead */
     --card-line-hover: rgba(0, 0, 0, .1);
+    --raised: #FFFFFF;             /* what sits on a card or over the page: the big view's box, the search list (a step lighter in dark mode) */
+    --raised-line: rgba(0, 0, 0, .06);
+    --raised-well: #F4F4F5;        /* a well inside it */
+    --sk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 96' preserveAspectRatio='none'%3E%3Cpath d='M2 12H97M2 36H89M2 60H98M2 84H61' fill='none' stroke='%2318181B' stroke-opacity='.08' stroke-width='9' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"); /* skeleton lines */
+    /* Corners. An inner box's radius is its card's radius minus the gap between them (at least 4 px), so the two curves run side by side:
+       --r-in, worked out on every card (.glass) from its own --r-card, its padding --gap and its 1 px edge. A bigger gap takes a rounder card */
+    --r-card: 22px; --gap: 14px;
+    --r-in: max(4px, calc(var(--r-card) - var(--gap) - 1px));
     --card-cap: 15rem;             /* the height of a card grid's cards at most: a taller card is cut, fading out, with Show more */
     --sb-thumb: rgba(0, 0, 0, .2); /* thin scrollbars: the thumb, and under the pointer */
     --sb-thumb-hover: rgba(0, 0, 0, .36);
     --well: #F4F4F5;               /* a borderless tinted area inside a card (a question, a step list, an example) */
-    --answer-well: #F3F2FD;        /* an answer inside a card */
+    --answer-well: #F0F3FD;        /* an answer inside a card */
     --btn2-shadow: 0 1px 2px rgba(0, 0, 0, .04);
     --inset-bg: #FAFAFA;           /* controls and chips (selects, inline code, icon chips) */
-    --bar: rgba(250, 250, 250, .86);
-    --bar-rgb: 250, 250, 250;      /* the bars' colour, solid: the status bar's in the Home Screen app (.sb-edge) and theme-color */
+    --bar-rgb: 250, 250, 250;      /* the bars' colour, solid: every bar, the status bar's in the Home Screen app (.sb-edge) and theme-color */
     --sat: 0px;                    /* room for the status bar above the bars: only in the Home Screen app (html.is-app) */
     --sidebar-bg: #FFFFFF;
-    --accent: #4F46E5;
-    --accent-ink: #4338CA;         /* accent text */
+    --accent: #2E4AD1;             /* ultramarine: text, icons, edges and the focus ring in light mode (7:1 on white) */
+    --accent-ink: #2E4AD1;         /* accent text */
     --on-accent: #FFFFFF;
-    --accent-soft: rgba(79, 70, 229, .07);
-    --accent-line: rgba(79, 70, 229, .32);
-    --mark-bg: rgba(79, 70, 229, .13);
-    --pulse: rgba(79, 70, 229, .55);
-    --answer-bg: #F8F8FF;          /* final-answer callouts (.tint) */
-    --answer-line: rgba(79, 70, 229, .24);
-    --answer-glow: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px -18px rgba(79, 70, 229, .5);
+    --accent-soft: rgba(46, 74, 209, .07);
+    --accent-line: rgba(46, 74, 209, .32);
+    --mark-bg: rgba(126, 183, 255, .42); /* a soft fill behind dark text */
+    --pulse: rgba(46, 74, 209, .55);
+    --answer-bg: #F7F9FF;          /* final-answer callouts (.tint) */
+    --answer-line: rgba(46, 74, 209, .24);
+    --answer-glow: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px -18px rgba(46, 74, 209, .5);
     --warn-bg: #FFFBEB; --warn-line: rgba(217, 119, 6, .28);
     --bad-bg: #FFF1F2; --bad-line: rgba(225, 29, 72, .22); --bad-ink: #BE123C; /* "Not when" and "Common slip" labels */
     --sub-bg: #FFFFFF;             /* an example box inside a box (shortcuts, checks) */
     --dot: rgba(0, 0, 0, .08);
     --wire: rgba(24, 24, 27, .22);
-    --wire-hot: #4F46E5;
+    --wire-hot: #2E4AD1;
     --node: #FFFFFF;
     --node-line: rgba(0, 0, 0, .05);
     --node-line-hover: rgba(0, 0, 0, .12);
@@ -92,76 +108,122 @@
     --btn2-bg: #FFFFFF; --btn2-fg: #52525B; --btn2-hover-fg: #18181B; --btn2-line: rgba(0, 0, 0, .1); --btn2-line-hover: rgba(0, 0, 0, .22);
     --ease: cubic-bezier(0.16, 1, 0.3, 1);
   }
+  @media (min-width: 640px) { :root { --r-card: 28px; --gap: 20px; } }
+  /* Dark mode, "Noctilucent": a night sky. The page and every bar are #090D16, the cards a little lighter in the same blue; the accent
+     is a light blue (9.4:1 on the page), the colour of the horizon. Ultramarine is too dark for text here (2.8:1): only glows and fills */
   html.dark {
     color-scheme: dark;
-    --bg: #08080A;
+    --bg: #090D16;
     --fg: #A1A1AA;
     --fg-strong: #F4F4F5;
     --fg-faint: #A1A1AA;
-    --line: rgba(255, 255, 255, .08);
-    --line-strong: rgba(255, 255, 255, .16);
-    --card: #121215;               /* a little lighter than the page */
-    --card-line: rgba(255, 255, 255, .05);
+    --line: rgba(165, 195, 255, .1);
+    --line-strong: rgba(165, 195, 255, .19);
+    --card: #121722;               /* a little lighter than the page */
+    --card-line: rgba(165, 195, 255, .08); /* dark mode's edges are soft: a pale blue at a low opacity */
     --card-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 1px 2px rgba(0, 0, 0, .5), 0 8px 24px -12px rgba(0, 0, 0, .8); /* a top highlight and a dark drop shadow */
     --card-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, .07), 0 2px 4px rgba(0, 0, 0, .5), 0 16px 32px -12px rgba(0, 0, 0, .9);
-    --card-hover: #17171B;         /* a little brighter than the card */
-    --card-line-hover: rgba(255, 255, 255, .1);
+    --card-hover: #171D2B;         /* a little brighter than the card */
+    --card-line-hover: rgba(165, 195, 255, .17);
+    --raised: #1B2333;             /* each level up is a little lighter: the page, a card, then what sits on a card */
+    --raised-line: rgba(165, 195, 255, .12);
+    --raised-well: #121722;        /* a well shows the level below: the card's colour here, almost the page's in a card */
+    --sk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 96' preserveAspectRatio='none'%3E%3Cpath d='M2 12H97M2 36H89M2 60H98M2 84H61' fill='none' stroke='%23A5C3FF' stroke-opacity='.1' stroke-width='9' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
     --sb-thumb: rgba(255, 255, 255, .18);
     --sb-thumb-hover: rgba(255, 255, 255, .34);
-    --well: #0C0C0F;
-    --answer-well: #1B1C26;
+    --well: #0D111B;
+    --answer-well: #161E3A;        /* ultramarine over the card */
     --btn2-shadow: none;
-    --inset-bg: #0C0C0E;
-    --bar: rgba(8, 8, 10, .84);
-    --bar-rgb: 8, 8, 10;
-    --sidebar-bg: #09090B;
-    --accent: #818CF8;
-    --accent-ink: #A5B4FC;
-    --on-accent: #0B0B12;
-    --accent-soft: rgba(129, 140, 248, .12);
-    --accent-line: rgba(129, 140, 248, .35);
-    --mark-bg: rgba(129, 140, 248, .26);
-    --pulse: rgba(129, 140, 248, .5);
-    --answer-bg: #0D0D11;
-    --answer-line: rgba(129, 140, 248, .25);
-    --answer-glow: 0 0 0 1px rgba(129, 140, 248, .04), 0 10px 32px -18px rgba(129, 140, 248, .45);
+    --inset-bg: #0D111B;
+    --bar-rgb: 9, 13, 22;
+    --sidebar-bg: #090D16;
+    --accent: #7EB7FF;
+    --accent-ink: #7EB7FF;
+    --on-accent: #090D16;
+    --accent-soft: rgba(126, 183, 255, .1);
+    --accent-line: rgba(126, 183, 255, .3);
+    --mark-bg: rgba(126, 183, 255, .24);
+    --pulse: rgba(126, 183, 255, .5);
+    --answer-bg: #0E1530;          /* ultramarine over the page */
+    --answer-line: rgba(126, 183, 255, .22);
+    --answer-glow: 0 0 0 1px rgba(126, 183, 255, .03), 0 10px 32px -16px rgba(46, 74, 209, .9);
     --warn-bg: rgba(245, 158, 11, .06); --warn-line: rgba(245, 158, 11, .24);
     --bad-bg: rgba(244, 63, 94, .06); --bad-line: rgba(244, 63, 94, .24); --bad-ink: #FDA4AF;
-    --sub-bg: #08080A;
+    --sub-bg: #090D16;
     --dot: rgba(255, 255, 255, .07);
     --wire: rgba(255, 255, 255, .15);
-    --wire-hot: rgba(129, 140, 248, .85);
-    --node: #121215;
-    --node-line: rgba(255, 255, 255, .06);
-    --node-line-hover: rgba(255, 255, 255, .2);
+    --wire-hot: rgba(126, 183, 255, .85);
+    --node: #121722;
+    --node-line: var(--card-line);
+    --node-line-hover: rgba(165, 195, 255, .24);
     --node-shadow: var(--card-shadow);
     --node-shadow-hover: var(--card-shadow-hover);
     --pop-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 0 1px rgba(255, 255, 255, .02), 0 24px 52px -12px rgba(0, 0, 0, .9);
-    --btn1-bg: #FAFAFA; --btn1-fg: #09090B; --btn1-hover: #FFFFFF;
-    --btn2-bg: rgba(255, 255, 255, .03); --btn2-fg: #A1A1AA; --btn2-hover-fg: #F4F4F5; --btn2-line: rgba(255, 255, 255, .1); --btn2-line-hover: rgba(255, 255, 255, .24);
+    --btn1-bg: #FAFAFA; --btn1-fg: #090D16; --btn1-hover: #FFFFFF;
+    --btn2-bg: rgba(255, 255, 255, .03); --btn2-fg: #B0B0B9; --btn2-hover-fg: #F4F4F5; --btn2-line: rgba(165, 195, 255, .13); --btn2-line-hover: rgba(165, 195, 255, .28);
   }
-  /* ---------- One colour on every page (18 Dec 2026, at the user's request: "make every page the same color as this", Module 1's page).
-     Every page has Module 1's indigo: the accent (--ac) on the number badges, the open tab of its tab rows and its section icons (--ac-soft
-     and --ac-line are its fill and edge there), a faint tint of it in the page (--page) and a soft glow behind the title (#mod-glow, --glow).
-     The bars, the cards, links and everything else keep their colours. The light ink is Tailwind's indigo 700, the dark one its 300: 4.6:1
-     or more against every background they meet. Until 18 Dec each module had a colour of its own and a change of module glided ---------- */
+  /* ---------- One colour on every page (18 Dec 2026, at the user's request: "make every page the same color as this", Module 1's page;
+     the colours are Noctilucent's since 22 Dec). The accent (--ac: ultramarine in light mode, a light blue in dark) is on the number badges, the
+     open tab of the tab rows and the section icons (--ac-soft and --ac-line are its fill and edge there); --page is the page's own
+     colour, and in light mode an ultramarine glow sits behind the title (#mod-glow, --glow; dark mode has the sky). The bars and the cards keep their colours. Both inks read
+     at 4.5:1 or more against every background they meet ---------- */
   @property --ac { syntax: '<color>'; inherits: true; initial-value: #18181B; }
   @property --ac-soft { syntax: '<color>'; inherits: true; initial-value: transparent; }
   @property --ac-line { syntax: '<color>'; inherits: true; initial-value: transparent; }
-  html { --ac: #4338CA; --ac-rgb: 67 56 202; --glow-rgb: 99 102 241; --ac-soft: rgb(var(--ac-rgb) / .08); --ac-line: rgb(var(--ac-rgb) / .3);
+  html { --ac: #2E4AD1; --ac-rgb: 46 74 209; --glow-rgb: 46 74 209; --ac-soft: rgb(var(--ac-rgb) / .08); --ac-line: rgb(var(--ac-rgb) / .3);
     --on-ac: #FFFFFF; --page: #F8F9FD; --glow: rgb(var(--glow-rgb) / .1); }
-  html.dark { --on-ac: #0B0B12; }
+  html.dark { --on-ac: #090D16; }
   @media screen { /* print keeps the light ink, dark mode or not */
-    html.dark { --ac: #A5B4FC; --ac-rgb: 165 180 252; --ac-soft: rgb(var(--ac-rgb) / .12); --ac-line: rgb(var(--ac-rgb) / .35); --page: #0A0B10;
-      --glow: rgb(var(--glow-rgb) / .14); }
+    html.dark { --ac: #7EB7FF; --ac-rgb: 126 183 255; --ac-soft: rgb(var(--ac-rgb) / .1); --ac-line: rgb(var(--ac-rgb) / .3); --page: #090D16; }
   }
   /* The glow: a static gradient behind the page's title, from the top of the page to transparent before what follows the title (shorter
      than every module's header: check-page measures it, and on the other pages too). Behind everything, above the page's own colour */
-  .pagewrap { position: relative; }
+  .pagewrap { position: relative; overflow-x: clip; } /* the sky's band runs past both edges of the screen */
   #mod-glow { position: absolute; z-index: -1; left: 0; right: 0; top: 0; height: 8rem; pointer-events: none; color: var(--glow);
     background: radial-gradient(ellipse 85% 100% at 24% 0%, currentColor, color-mix(in srgb, currentColor 45%, transparent) 45%, transparent); }
   @media (min-width: 640px) { #mod-glow { height: 8.5rem; } }
   @media (min-width: 1024px) { #mod-glow { left: 18rem; height: 9rem; } } /* the content beside the sidebar */
+  /* ---------- The sky, dark mode only: behind everything, on the page's own colour.
+     The band (.sky, in every page's heading, .hd, and scrolling away with it) has room of its own between the heading's last line and what
+     follows: an ultramarine glow that brightens down to the horizon, a thin arc of light (.hz, above the grain, so it stays sharp) with a soft
+     bloom at 60% of its width; under the arc it is dark again. The glow's gradient is an ellipse that follows the arc: as wide as 100vw to
+     each side, 7.46 times the arc's height tall. Then two still layers in #sky, fixed to the screen: the haze along its bottom edge and the
+     grain over it all. Gradients and one small tile only: no blur, no blend modes ---------- */
+  .hd { position: relative; --hz-gap: 32px; --hz-d: 18; --hz-tail: 16px; --hz-drop: calc(var(--hz-d) * 1px); } /* the room above the horizon, the arc's own height (px), the dark under it */
+  @media (min-width: 640px) { .hd { --hz-gap: 34px; --hz-d: 26; } }
+  @media (min-width: 1024px) { .hd { --hz-gap: 36px; --hz-d: 36; } .hd.ov-head { --hz-gap: 30px; --hz-d: 32; --hz-tail: 4px; } } /* the map needs the height */
+  .sky, .hz, #sky { display: none; pointer-events: none; }
+  @media screen {
+    html.dark #mod-glow { display: none; }
+    @supports (overflow: clip) { html.dark .sky, html.dark .hz { display: block; } } /* a browser without it (Safari before 16) would scroll sideways: no band there */
+    html.dark .hd { padding-bottom: calc(var(--hz-gap) + var(--hz-drop) + var(--hz-tail)); } /* the band has its own room between the heading and what follows; light mode has none */
+    .sky, .hz { position: absolute; left: 50%; width: 100vw; margin-left: -50vw; }
+    .sky { z-index: -2; top: -8rem; bottom: 0; background: var(--band); } /* never clipped at its end (overflow, clip-path): on a page zoomed with two fingers, whose edges fall between the screen's pixels, a row of the glow then shows through as a blue line. The dark under the arc, in the page's colour, runs past it instead (SKY) */
+    .hz { z-index: -1; bottom: var(--hz-tail); height: var(--hz-drop); overflow: visible; }
+    .sky svg { position: absolute; left: 0; width: 100%; bottom: var(--hz-tail); height: var(--hz-drop); overflow: visible; }
+    .sky path { fill: var(--page); }
+    .hz path { fill: none; stroke: url(#hz-ink); vector-effect: non-scaling-stroke; }
+    .sky::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(2 * (var(--hz-drop) + var(--hz-tail))); background: var(--bloom); }
+    html.dark #sky { display: block; }
+    #sky { position: fixed; z-index: -1; left: 0; right: 0; top: 0; bottom: -200px; }
+    #sky::before, #sky::after { content: ''; position: absolute; inset: 0; }
+    #sky::before { background: var(--haze); }
+    #sky::after { opacity: var(--grain); image-rendering: pixelated; /* grain tile */ background: url("data:image/png;base64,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") 0 0 / calc(192 * var(--px, 1px)) calc(192 * var(--px, 1px)); }
+    html.dark { --grain: .6;
+      --haze: linear-gradient(to top, #0D1631 200px, #0B1124 calc(200px + 18vh), #0A0E1A calc(200px + 34vh), #090D16 calc(200px + 46vh), transparent calc(200px + 46vh)); }
+    .sky { --band: radial-gradient(ellipse 52% 3.5rem at 60% calc(100% - var(--hz-tail)), rgba(70, 104, 240, .5), rgba(56, 86, 224, .16) 45%, rgba(46, 74, 209, 0)), radial-gradient(ellipse 100vw calc(var(--hz-d) * 7.46px) at 50% calc(100% - var(--hz-tail) + var(--hz-d) * 6.46px), #3E65ED 100%, #3250DA calc(100% + 67% / var(--hz-d)), #243CB0 calc(100% + 187.6% / var(--hz-d)), #172978 calc(100% + 402% / var(--hz-d)), #0F1D4B calc(100% + 777.2% / var(--hz-d)), #0C1530 calc(100% + 1340% / var(--hz-d)), #0A0F1D calc(100% + 2010% / var(--hz-d)), #090D16 calc(100% + 2814% / var(--hz-d)));
+      --bloom: radial-gradient(ellipse 34% 50% at 60% 50%, rgba(138, 192, 255, .55), rgba(64, 118, 245, .42) 20%, rgba(46, 74, 209, .24) 55%, rgba(46, 74, 209, 0)); }
+    @supports (background: linear-gradient(in oklch, red, blue)) {
+      html.dark { --haze: linear-gradient(to top in oklch, oklch(.21 .055 268) 200px, oklch(.16 .02 265.6) calc(200px + 46vh), transparent calc(200px + 46vh)); }
+      .sky { --band: radial-gradient(ellipse 52% 3.5rem at 60% calc(100% - var(--hz-tail)) in oklch, oklch(.56 .2 266 / .5), oklch(.52 .205 267 / .16) 45%, oklch(.48 .209 268 / 0)), radial-gradient(ellipse 100vw calc(var(--hz-d) * 7.46px) at 50% calc(100% - var(--hz-tail) + var(--hz-d) * 6.46px) in oklch, oklch(0.56 0.21 267) 100%, oklch(0.5 0.213 268) calc(100% + 67% / var(--hz-d)), oklch(0.42 0.185 268) calc(100% + 187.6% / var(--hz-d)), oklch(0.325 0.135 267.8) calc(100% + 402% / var(--hz-d)), oklch(0.25 0.088 267.4) calc(100% + 777.2% / var(--hz-d)), oklch(0.205 0.055 267) calc(100% + 1340% / var(--hz-d)), oklch(0.172 0.03 266) calc(100% + 2010% / var(--hz-d)), oklch(0.16 0.02 265.6) calc(100% + 2814% / var(--hz-d)));
+        --bloom: radial-gradient(ellipse 34% 50% at 60% 50% in oklch, oklch(.8 .12 256 / .58), oklch(.6 .2 264 / .44) 20%, oklch(.48 .209 268 / .26) 55%, oklch(.48 .209 268 / 0)); }
+    }
+  }
+  @media screen and (min-resolution: 1.5dppx) { html.dark { --grain: .75; } } /* the finer the pixels, the more of the grain the eye evens out */
+  @media screen and (min-resolution: 2.5dppx) { html.dark { --grain: .95; } }
+  @media (min-width: 1024px) { #sky { left: 18rem; } }
+  @media screen and (min-width: 1024px) { @supports (overflow: clip) { /* the section nav runs the whole width here: against the grain its own width would show as a patch */
+    html.dark .secnav::before { content: ''; position: absolute; z-index: -1; inset: 0 -100vw -1px; background: rgb(var(--bar-rgb)); border-bottom: 1px solid var(--line); } } }
   html { -webkit-text-size-adjust: 100%; }
   html.is-app { --sat: env(safe-area-inset-top, 0px); }
   html.is-app.is-ios { --sat: max(env(safe-area-inset-top, 0px), 24px); } /* iPadOS may report an inset of 0 under its 24 px status bar */
@@ -179,13 +241,13 @@
      about 56 px under its 24 px one): a solid cap in the bars' colour fills the inset, so the page never shows between the status
      bar and the bars. Above the bars, below the drawer and its scrim; no height in a browser */
   .sb-cap { position: fixed; top: 0; left: 0; right: 0; height: var(--sat); z-index: 35; background: rgb(var(--bar-rgb)); }
-  body { background: var(--page); color: var(--fg); overflow-x: hidden; } /* the page's colour: a module's faint tint, or --bg */
+  body { background: var(--page); color: var(--fg); overflow-x: hidden; }
 
   /* Two inks: running text in --fg, headings, bold text and maths in --fg-strong.
-     A box with its own text colour (amber notes, rose mistakes, indigo labels, buttons) passes that colour on instead. */
+     A box with its own text colour (amber notes, rose mistakes, accent labels, buttons) passes that colour on instead. */
   :where(h1, h2, h3, h4, strong, b, th, summary, .font-semibold, .font-bold) { color: var(--strong, var(--fg-strong)); }
   .katex { color: var(--strong, var(--fg-strong)); }
-  :where([class*="text-amber-"], [class*="text-rose-"], [class*="text-emerald-"], [class*="text-indigo-"], [class*="text-sky-"], [class*="text-violet-"], .btn-1, .btn-2) { --strong: currentColor; }
+  :where([class*="text-amber-"], [class*="text-rose-"], [class*="text-emerald-"], [class*="text-accent"], [class*="text-sky-"], .btn-1, .btn-2) { --strong: currentColor; }
   html input, html select, html textarea { color: var(--fg-strong); }
 
   /* Buttons: the main action is an ink pill (.btn-1), the others quiet pills with a hairline (.btn-2) */
@@ -197,20 +259,22 @@
   .btn-2[aria-pressed="true"] { color: var(--fg-strong); border-color: var(--accent-line); }
   .btn-1:active, .btn-2:active { transform: none; }
   .btn-1:disabled, .btn-2:disabled { opacity: .55; cursor: not-allowed; transform: none; }
-  .icon-chip { background: var(--ac-soft); border: 1px solid var(--ac-line); color: var(--ac); } /* a section's icon: neutral, or the module's accent */
+  .icon-chip { background: var(--ac-soft); border: 1px solid var(--ac-line); color: var(--ac); } /* a section's icon */
   .logo-chip { background: var(--btn1-bg); color: var(--btn1-fg); }
 
   /* Surfaces: cards, bars, boxes inside cards, answer callouts, notes.
      One level of cards: a section is flat (its heading on the page) and its items are cards (.glass); a section of running text is one card.
      Inside a card, a box is a borderless tinted well: no border and no shadow, so nothing sits inside two bordered boxes. */
-  .glass { background: var(--card); border: 1px solid var(--card-line); box-shadow: var(--card-shadow); }
+  .glass { background: var(--card); border: 1px solid var(--card-line); box-shadow: var(--card-shadow); border-radius: var(--r-card); --r-in: max(4px, calc(var(--r-card) - var(--gap) - 1px)); }
+  .r-card { border-radius: var(--r-card); } /* a note on the page itself, and the quiz and exam bars: a card's corners */
+  .r-in { border-radius: var(--r-in); }     /* a box inside a card */
+  :is(.r-in, .kw, .sc-ex) > * { --r-in: 4px; } /* a box inside that one: its 7 px minus any gap leaves the least there is */
   a.glass, button.glass { transition: transform .3s var(--ease), box-shadow .3s var(--ease), border-color .3s var(--ease); }
   a.glass:hover, a.glass:focus-visible, button.glass:hover { transform: translateY(-1px); box-shadow: var(--card-shadow-hover); }
-  .glass-bar { background: var(--bar); border-color: var(--line); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); }
-  #sidebar.glass-bar { background: var(--sidebar-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
-  /* The title bar is solid, like the section nav below it: a module page's glow and tint never show through it (a frosted bar took
-     their colour as they scrolled under it), and nothing is blurred on phones */
-  #topbar.glass-bar { background: rgb(var(--bar-rgb)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  /* Every bar is solid (the title bar, the section nav, the quiz and exam bars; the sidebar in its own colour): the page's glow never
+     shows through one, and nothing is blurred, which costs a phone's GPU */
+  .glass-bar { background: rgb(var(--bar-rgb)); border-color: var(--line); }
+  #sidebar.glass-bar { background: var(--sidebar-bg); }
   .inset { background: var(--inset-bg); border: 1px solid var(--line); }
   .tint { background: var(--answer-bg); border: 1px solid var(--answer-line); box-shadow: var(--answer-glow); }
   .warn { background: var(--warn-bg); border: 1px solid var(--warn-line); }
@@ -229,9 +293,9 @@
   /* KaTeX's hidden MathML copy is absolutely positioned: keep it inside the box that scrolls */
   .katex-display, .scroll-x, .step { position: relative; }
   .katex { font-size: 1.06em; }
-  .katex-display::-webkit-scrollbar, .scroll-x::-webkit-scrollbar { height: 6px; }
-  .katex-display::-webkit-scrollbar-thumb, .scroll-x::-webkit-scrollbar-thumb { background: var(--sb-thumb); border-radius: 99px; }
-  .katex-display::-webkit-scrollbar-thumb:hover, .scroll-x::-webkit-scrollbar-thumb:hover { background: var(--sb-thumb-hover); }
+  :is(.katex-display, .scroll-x, .step, .mcode, .mout)::-webkit-scrollbar { height: 6px; }
+  :is(.katex-display, .scroll-x, .step, .mcode, .mout)::-webkit-scrollbar-thumb { background: var(--sb-thumb); border-radius: 99px; }
+  :is(.katex-display, .scroll-x, .step, .mcode, .mout)::-webkit-scrollbar-thumb:hover { background: var(--sb-thumb-hover); }
 
   /* ---------- Thin scrollbars on the page, the sidebar and the chip tab rows: a rounded thumb in the app's grey on a clear track, a little
      brighter under the pointer, no arrows. Firefox takes the standard properties; Chrome, Edge and Safari take the ::-webkit-scrollbar
@@ -278,19 +342,43 @@
     ol.steps > li::before { position: static; float: left; margin: .1rem .5rem 0 0; }
   }
 
+  /* A label that changes (Show more and Show less, More and Less, Expand all and Collapse all): the button shows the new text, and has its size, at
+     once; the old text (data-old) fades out over it as the new one fades in, 200 ms (setLabel). An icon that changes blurs into the next (fromIcon) */
+  .lbl { position: relative; display: inline-block; }
+  .lbl > span { display: inline-block; }
+  .lbl[data-old]::after { content: attr(data-old); content: attr(data-old) / ''; position: absolute; left: 0; top: 0; max-width: 100%; overflow: hidden; white-space: nowrap; pointer-events: none; } /* cut at the new text's width: never out of a button that got narrower */
+  .ico { display: inline-grid; flex: none; place-items: center; }
+  .ico > svg { grid-area: 1 / 1; }
+
   #main:focus { outline: none; }
   .glue { white-space: nowrap; } /* inline maths and the punctuation after it */
   /* MATLAB code and output, Live Script style */
-  .mcode, .mout { font: 500 .82rem/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow-x: auto; margin: .55rem 0 0; padding: .6rem .85rem; border-radius: .7rem; }
+  .mcode, .mout { font: 500 .82rem/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow-x: auto; margin: .55rem 0 0; padding: .6rem .85rem; border-radius: var(--r-in); }
   .mcode { background: var(--inset-bg); border: 1px solid var(--line); border-left: 3px solid var(--accent); color: var(--fg-strong); }
   .mout { background: transparent; border: 1px dashed var(--line-strong); border-left: 3px solid var(--fg-faint); color: var(--fg); margin-top: .35rem; }
+  /* Copy on a code cell: a small button in its corner (a 48 px target). The end of the first line fades out before it (::after), so a long line scrolls under it */
+  .mcell { position: relative; min-width: 0; margin: .55rem 0 0; }
+  .mcell > .mcode { margin: 0; padding-right: 2.75rem; }
+  .mcell::after { content: ''; position: absolute; top: 1px; right: 1px; width: 3.6rem; height: 2.05rem; border-top-right-radius: calc(var(--r-in) - 1px); background: linear-gradient(to left, var(--well) 2.35rem, transparent); pointer-events: none; }
+  .mcopy { position: absolute; z-index: 1; top: .375rem; right: .4rem; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; margin: 0; padding: 0; border: 1px solid var(--btn2-line); border-radius: 4px;
+    background: var(--well); color: var(--btn2-fg); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color .3s var(--ease), border-color .3s var(--ease); }
+  .mcopy::before { content: ''; position: absolute; inset: -10px; }
+  .mcopy:hover { color: var(--fg-strong); border-color: var(--btn2-line-hover); }
+  .is-copied { color: var(--accent-ink) !important; border-color: var(--accent-line) !important; }
+  /* The toast: "Copied", or "Saved" when a test's score is kept. The one thing that shows over the page (nothing else pops up): it takes no
+     focus and no taps, dims nothing, and is gone after about 2 s */
+  #toast { position: fixed; z-index: 60; left: 0; right: 0; bottom: max(20px, calc(env(safe-area-inset-bottom, 0px) + 12px)); display: flex; justify-content: center; pointer-events: none; }
+  @media (min-width: 1024px) { #toast { left: 18rem; } }
+  .toast-b { display: inline-flex; align-items: center; gap: .45rem; padding: .55rem 1.05rem .55rem .8rem; border-radius: 99px; background: var(--raised); border: 1px solid var(--raised-line); box-shadow: var(--pop-shadow);
+    font-size: 13.5px; font-weight: 600; line-height: 1.25; color: var(--fg-strong); }
+  .toast-b svg { color: var(--accent-ink); }
   /* Entry grids in the labs: a matrix of boxes in round brackets */
   .matwrap { position: relative; display: inline-grid; gap: .35rem; padding: .45rem .85rem; align-items: center; }
   .matwrap::before, .matwrap::after { content: ''; position: absolute; top: 0; bottom: 0; width: .6rem; border: 2px solid currentColor; opacity: .45; }
   .matwrap::before { left: 0; border-right: 0; border-radius: .75rem 0 0 .75rem; }
   .matwrap::after { right: 0; border-left: 0; border-radius: 0 .75rem .75rem 0; }
   .cell { width: 3.4rem; text-align: center; font: 500 .95rem/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: .42rem .15rem;
-    border-radius: .6rem; background: var(--node); border: 1px solid var(--line-strong); color: var(--fg-strong); }
+    border-radius: var(--r-in); background: var(--node); border: 1px solid var(--line-strong); color: var(--fg-strong); }
   .cell::placeholder { color: var(--fg-faint); opacity: .75; }
   .cell:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
   .cell.cell-bad { outline: 2px solid #f43f5e; outline-offset: 1px; }
@@ -302,11 +390,19 @@
   @media (max-width: 420px) { .cell { width: 2.85rem; font-size: .9rem; } .matwrap { gap: .28rem; padding: .4rem .75rem; } }
   #sidebar { transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
   .nav-link[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
-  .ring-accent:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   button:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visible, input:focus-visible, textarea:focus-visible {
     outline: 2px solid var(--accent); outline-offset: 2px; }
   .fade-in { animation: fade .3s var(--ease) both; }
   .tex-wait { visibility: hidden; } /* a part of the page whose maths isn't typeset yet (typesetPage): hidden, so raw TeX never shows */
+  /* What stands in its place meanwhile (skeleton): lines in its cards and wells (.sk-box), whose surfaces show, or over the part itself (.sk), and a
+     section's heading, which has no maths. The lines are drawn over the part's own box, out of the flow, so they take no room of their own */
+  .sk, .sk-box { position: relative; }
+  .sk-box { visibility: visible; color: transparent; }
+  .sk-box > * { visibility: hidden; }
+  .tex-wait .sk-show { visibility: visible; }
+  .sk::after, .sk-box::before { content: ''; position: absolute; inset: 0; visibility: visible; pointer-events: none; background: var(--sk) 0 0 / 100% 96px repeat-y; }
+  .sk-box::before { padding: inherit; background-origin: content-box; background-clip: content-box; -webkit-mask-image: linear-gradient(to top, transparent 1rem, #000 3.5rem); mask-image: linear-gradient(to top, transparent 1rem, #000 3.5rem); } /* the last lines fade out: none is cut */
+  .type-box.sk-box::before { padding: .875rem; }
   .sec-wait { content-visibility: auto; } /* a section waiting for its maths: skipped by layout and paint while off screen */
   /* A page change fades (go(): a view transition). The old page and the new one cross-fade (the browser's own fade, which keeps what is
      the same in both still: the bars, the sidebar), while the new page's sections fade in and rise as they always did: the content fades
@@ -319,8 +415,8 @@
   .la-pulse { animation: la-pulse 2.2s var(--ease) both; }
   @keyframes la-pulse {
     0% { border-color: var(--pulse); box-shadow: 0 0 0 0 var(--pulse); }
-    35% { border-color: var(--pulse); box-shadow: 0 0 0 6px rgba(129, 140, 248, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(129, 140, 248, 0); }
+    35% { border-color: var(--pulse); box-shadow: 0 0 0 6px rgb(var(--ac-rgb) / 0); }
+    100% { box-shadow: 0 0 0 0 rgb(var(--ac-rgb) / 0); }
   }
 
   /* ---------- Overview: the study map ---------- */
@@ -336,20 +432,20 @@
   @media (min-width: 768px) { .ov-search input { font-size: 14px; } }
   .ov-search input:focus, .ov-search input:focus-visible { outline: none; }
   .ov-search input::placeholder { color: var(--fg-faint); opacity: 1; }
-  .ov-kbd { flex: none; font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: .3rem .4rem; border-radius: .375rem;
+  .ov-kbd { flex: none; font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: .3rem .4rem; border-radius: 4px;
     border: 1px solid var(--line-strong); background: var(--inset-bg); color: var(--fg); white-space: nowrap; }
   .ov-pill { flex: none; display: inline-flex; align-items: center; gap: .375rem; height: 2rem; padding: 0 .75rem; border-radius: 99px; font-size: 12px; font-weight: 500;
     background: var(--node); border: 1px solid var(--node-line); color: var(--fg); box-shadow: var(--card-shadow); white-space: nowrap; }
   .ov-pill b { color: var(--fg-strong); font-weight: 600; }
   .ov-results { position: absolute; left: 0; right: 0; top: calc(100% + .375rem); max-height: min(60vh, 28rem); overflow-y: auto; overscroll-behavior: contain;
-    padding: .375rem; border-radius: .75rem; background: var(--node); border: 1px solid var(--node-line); box-shadow: var(--pop-shadow); text-align: left; }
+    padding: 6px; border-radius: 14px; background: var(--raised); border: 1px solid var(--raised-line); box-shadow: var(--pop-shadow); text-align: left; }
   .ov-gh { margin: 0; padding: .5rem .625rem .3rem; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--fg); }
-  .ov-opt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .15rem .75rem; align-items: start; padding: .5rem .625rem; border-radius: .5rem; cursor: pointer; scroll-margin: .375rem; }
+  .ov-opt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .15rem .75rem; align-items: start; padding: .5rem .625rem; border-radius: 7px; cursor: pointer; scroll-margin: .375rem; }
   .ov-opt[aria-selected="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); }
   .ov-opt-t { font-size: 13.5px; font-weight: 600; line-height: 1.35; color: var(--fg-strong); overflow-wrap: anywhere; }
   .ov-opt-k { font-weight: 500; color: var(--fg); }
   .ov-opt-s { grid-column: 1 / -1; font-size: 12px; line-height: 1.5; color: var(--fg); overflow-wrap: anywhere; }
-  .ov-opt-b { font-size: 11px; font-weight: 500; line-height: 1; padding: .25rem .4rem; border-radius: .375rem; border: 1px solid var(--line-strong); color: var(--fg); white-space: nowrap; }
+  .ov-opt-b { font-size: 11px; font-weight: 500; line-height: 1; padding: .25rem .4rem; border-radius: 4px; border: 1px solid var(--line-strong); color: var(--fg); white-space: nowrap; }
   .ov-results mark { background: var(--mark-bg); color: var(--fg-strong); border-radius: .2rem; padding: 0 .08em; }
   .ov-empty { margin: 0; padding: .875rem .75rem; font-size: 13px; line-height: 1.5; color: var(--fg); }
   .ov-empty b { color: var(--fg-strong); }
@@ -379,18 +475,18 @@
   .ov-col-l { margin: 0; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--accent-ink); white-space: nowrap; }
   .ov-col-n { margin: .2rem 0 0; font-size: 12px; line-height: 1.3; color: var(--fg-strong); font-weight: 500; }
   .ov-col-d { margin: .2rem 0 0; font-size: 11px; line-height: 1.35; color: var(--fg); }
-  .ov-zbtn { width: 2.25rem; height: 2.25rem; display: grid; place-items: center; border-radius: .5rem; background: var(--node); border: 1px solid var(--node-line);
+  .ov-zbtn { width: 2.25rem; height: 2.25rem; display: grid; place-items: center; border-radius: .75rem; background: var(--node); border: 1px solid var(--node-line);
     color: var(--fg); box-shadow: var(--pop-shadow); transition: color .3s var(--ease), border-color .3s var(--ease); }
   .ov-zbtn:hover { color: var(--fg-strong); border-color: var(--node-line-hover); }
   .ov-after { max-width: 56rem; margin: 0 auto; }
 
   /* From 768 px: a canvas with a dot grid; the nodes and the wires share one transformed layer */
   @media (min-width: 768px) {
-    .ov-canvas { height: clamp(31rem, calc(100svh - 10.5rem - var(--sat)), 56rem); overflow: hidden; border: 1px solid var(--line); border-radius: 1rem; cursor: grab; touch-action: pan-y;
+    .ov-canvas { height: clamp(31rem, calc(100svh - 10.5rem - var(--sat)), 56rem); overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-card); cursor: grab; touch-action: pan-y;
       background-color: var(--page); background-image: radial-gradient(circle, var(--dot) 1px, transparent 1.3px);
       background-size: var(--grid, 20px) var(--grid, 20px); background-position: var(--gx, 0px) var(--gy, 0px); }
     .ov-canvas.is-panning { cursor: grabbing; }
-    .ov-top { position: absolute; top: 1rem; left: 1rem; right: 1rem; }
+    .ov-top { position: absolute; top: 15px; left: 15px; right: 15px; } /* 15 px and the canvas's edge: the search box's 12 px corners are the canvas's 28 minus that gap */
     .ov-world { position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); transform-origin: 0 0; user-select: none; -webkit-user-select: none;
       transform: translate(var(--tx, 0px), var(--ty, 0px)) scale(var(--s, 1)); }
     .ov-world.is-anim { transition: transform .45s var(--ease); }
@@ -404,7 +500,7 @@
     .ov-stage-h { position: absolute; left: var(--x); top: 0; width: calc(var(--nw) + 2rem); }
     .ov-stage-h.ov-m-only { display: none; }
     .mnode { position: absolute; left: var(--x); top: var(--y); width: var(--nw); height: var(--nh); cursor: pointer; }
-    .ov-zoom { position: absolute; left: .75rem; bottom: .75rem; z-index: 5; display: flex; gap: .25rem; }
+    .ov-zoom { position: absolute; left: 15px; bottom: 15px; z-index: 5; display: flex; gap: .25rem; }
   }
   /* Phones: the stages stacked, no transform, no zoom */
   @media (max-width: 767px) {
@@ -413,7 +509,7 @@
     .ov-results { max-height: 65vh; z-index: 30; }
     .ov-stage-h { margin: 0 0 .625rem; }
     .ov-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .625rem; }
-    .mnode { min-height: 6.5rem; }
+    .mnode { min-height: 6.5rem; border-radius: 18px; }
     .mnode.is-wide { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: .75rem; min-height: 4.5rem; }
     .ov-stage + .ov-stage::before { content: ''; display: block; width: 1px; height: 1.75rem; margin: .5rem auto; background: var(--line-strong); }
   }
@@ -426,7 +522,7 @@
   .sec-hrow > .sec-h { flex: 1 1 14rem; min-width: 0; }
   .sec-b { margin-top: .5rem; min-width: 0; font-size: 15px; }
   .sec-intro { margin: 0 0 .5rem !important; }
-  .sec-card { margin-top: .5rem; padding: .875rem; border-radius: 1rem; min-width: 0; font-size: 15px; }
+  .sec-card { margin-top: .5rem; padding: .875rem; min-width: 0; font-size: 15px; }
   @media (min-width: 640px) { .sec-b, .sec-card { margin-top: .625rem; } .sec-intro { margin-bottom: .625rem !important; } .sec-card { padding: 1.25rem; } }
   .sec-card > :first-child, .sec-b > :first-child { margin-top: 0; }
   .sec-card > :last-child, .sec-b > :last-child { margin-bottom: 0; }
@@ -435,7 +531,7 @@
   /* the earlier years' quizzes: folded at first (a Show more button opens it in place), each year's quizzes as one-line rows in one card */
   .past-yr { margin: .875rem 0 .375rem; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--fg); }
   .past-yr:first-child { margin-top: 0; }
-  .past-list { border-radius: 1rem; overflow: hidden; }
+  .past-list { overflow: hidden; }
   .past-row { display: flex; align-items: center; gap: .625rem; min-height: 44px; padding: .5rem .875rem; font-size: .875rem; line-height: 1.25rem; color: var(--fg); text-decoration: none; }
   .past-row + .past-row { border-top: 1px solid var(--line); }
   .past-row .pr-no { font-weight: 600; color: var(--fg-strong); white-space: nowrap; }
@@ -448,11 +544,19 @@
   .past-fold-btn[aria-expanded="true"] svg { transform: rotate(-90deg); }
   @media (prefers-reduced-motion: reduce) { .past-fold-btn svg { transition: none; } }
   /* option cards (a choice of template, mode or exam): the chosen one has an accent edge */
-  .opt { display: block; width: 100%; text-align: left; border-radius: 1rem; padding: .75rem 1rem; min-width: 0; }
+  .opt { display: block; width: 100%; text-align: left; padding: .75rem 1rem; min-width: 0; --r-card: 18px; } /* a low card: smaller corners */
   .opt[aria-pressed="true"] { border-color: var(--accent); box-shadow: var(--card-shadow), 0 0 0 1px var(--accent); }
   .opt[aria-pressed="true"]:hover { box-shadow: var(--card-shadow-hover), 0 0 0 1px var(--accent); }
   /* a typed answer in a quiz: a well, tinted green or red once it is marked */
-  .kw { min-width: 0; padding: .75rem; border-radius: .75rem; }
+  .kw { min-width: 0; padding: .75rem; border-radius: var(--r-in); }
+  /* its mark: a tick that draws in, or a cross (showMarks) */
+  .kw-res { display: flex; align-items: center; gap: .35rem; }
+  .kw-res svg { flex: none; width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .kw-tick path { stroke-dasharray: 1.02 2; }
+  /* a test's progress, in the quiz bar: "2 of 3 answered" and a thin track along its last row (its fill is scaled, never resized) */
+  .qz-n { display: inline-block; font-weight: 600; color: var(--fg-strong); font-variant-numeric: tabular-nums; }
+  .qz-track { width: 100%; height: 3px; margin: .15rem 0 .1rem; border-radius: 99px; overflow: hidden; background: var(--line-strong); }
+  .qz-track > i { display: block; height: 100%; border-radius: 99px; background: var(--accent); transform-origin: 0 50%; transform: scaleX(var(--p, 0)); transition: transform .35s var(--ease); }
   .glass .kw.kw-ok { background: rgba(16, 185, 129, .08); }
   .glass .kw.kw-bad { background: rgba(244, 63, 94, .07); }
   html.dark .glass .kw.kw-ok { background: rgba(52, 211, 153, .09); }
@@ -480,8 +584,7 @@
     .mmore .chev { transition: transform .2s ease; }
     .mintro-wrap.is-open .mmore .chev { transform: rotate(180deg); }
   }
-  .secnav { position: sticky; top: calc(3.5rem + var(--sat)); z-index: 20; margin: .75rem -.75rem 0; padding: 0 .75rem; background: rgb(var(--bar-rgb)); border-bottom: 1px solid var(--line);
-    -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); }
+  .secnav { position: sticky; top: calc(3.5rem + var(--sat)); z-index: 20; margin: .75rem -.75rem 0; padding: 0 .75rem; background: rgb(var(--bar-rgb)); border-bottom: 1px solid var(--line); }
   @media (min-width: 640px) { .secnav { margin-left: -1.5rem; margin-right: -1.5rem; padding-left: 1.5rem; padding-right: 1.5rem; } }
   @media (min-width: 1024px) { .secnav { top: var(--sat); } }
   .secnav-in { position: relative; display: flex; gap: .125rem; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
@@ -498,7 +601,7 @@
   .mlbl-in { display: block; margin-bottom: .15rem; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--accent-ink); }
   .core-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
   .core-list > li.core-item { margin: 0; padding: .875rem; }
-  .core-item { min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .75rem; border-radius: 1rem; }
+  .core-item { min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .75rem; }
   .core-n, .num-chip { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; flex: none; border-radius: .5rem; border: 1px solid var(--ac-line);
     background: var(--ac-soft); font-size: 12px; font-weight: 700; color: var(--ac); font-variant-numeric: tabular-nums; } /* number badges: the module's accent */
   .core-t, .sc-t { margin: .1rem 0 0; font-size: 15.5px; font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; }
@@ -512,7 +615,7 @@
   .core-go svg { display: inline; margin-left: .2rem; vertical-align: -.15em; }
   .core-go:hover span { text-decoration: underline; text-underline-offset: 3px; }
   .sc-list, .ck-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
-  .sc-item, .ck-item { min-width: 0; padding: .875rem; border-radius: 1rem; }
+  .sc-item, .ck-item { min-width: 0; padding: .875rem; }
   .ck-item > p { margin-top: .35rem !important; }
   .ck-ic { display: grid; place-items: center; width: 1.375rem; height: 1.375rem; flex: none; border-radius: 99px; border: 1px solid var(--accent-line); color: var(--accent-ink); }
   /* a shortcut's labels run in: each opens its line; only the example's label stands above it */
@@ -527,7 +630,7 @@
     .sc-dl dt, .sc-dl dt.sc-exl { float: none; margin: .3rem 0 0; }
     .sc-dl dd { margin: 0; }
   }
-  .sc-ex { min-width: 0; padding: .4rem .6rem; border-radius: .75rem; background: var(--sub-bg); border: 1px solid var(--line); }
+  .sc-ex { min-width: 0; padding: .4rem .6rem; border-radius: var(--r-in); background: var(--sub-bg); border: 1px solid var(--line); }
   @media (min-width: 640px) { .sc-ex { padding: .5rem .75rem; } }
   .sc-ex > p { margin: .25rem 0; }
   .sc-ex .katex-display { margin: .3rem 0; }
@@ -567,6 +670,16 @@
   @media (hover: hover) and (pointer: fine) { /* a pointer only: a touch screen gets no hover */
     .ccard:hover { transform: translateY(-1px); box-shadow: var(--card-shadow-hover); --cbg: var(--card-hover); border-color: var(--card-line-hover); }
   }
+  /* Tilt, on a computer only: the surface of a card that opens or links leans toward the pointer, 2 to 3 degrees, and eases back when it leaves. The card
+     itself never turns: a turned layer is drawn from a picture, which blurs its text on an ordinary screen. So a plate, a copy of the card's empty
+     surface (.tilt-plate, with the card's classes), does it behind the card, whose own surface is clear meanwhile (.is-held). Not the map's nodes */
+  .tilt-plate { position: absolute !important; z-index: -1; display: block; margin: 0 !important; padding: 0 !important; min-height: 0 !important; max-height: none; overflow: visible; pointer-events: none;
+    transform: perspective(var(--pp, 900px)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    transition: transform .3s var(--ease), box-shadow .3s var(--ease), --cbg .3s var(--ease), border-color .3s var(--ease); }
+  .tilt-plate.is-on { transform: perspective(var(--pp, 900px)) translateY(-1px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); box-shadow: var(--card-shadow-hover); }
+  .ccard.tilt-plate.is-on { --cbg: var(--card-hover); border-color: var(--card-line-hover); }
+  .opt[aria-pressed="true"].tilt-plate.is-on { box-shadow: var(--card-shadow-hover), 0 0 0 1px var(--accent); }
+  .is-held { background: transparent !important; border-color: transparent !important; box-shadow: none !important; transition: transform .3s var(--ease), --cbg .3s var(--ease) !important; }
   .ccard::after { content: ''; position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 5.5rem; pointer-events: none; visibility: hidden;
     background: linear-gradient(to bottom, transparent, var(--cbg) 72%); }
   .ccard.is-cut::after { visibility: visible; }
@@ -584,7 +697,7 @@
 
   /* ---------- Chip tabs (the big view's and the question types'): 44 px tap targets on phones, the chip drawn inside ---------- */
   .chiptab { position: relative; isolation: isolate; flex: none; display: inline-flex; align-items: center; gap: .4rem; min-height: 2.25rem; max-width: 15rem; padding: 0 .8rem 0 .4rem;
-    font-size: 13px; font-weight: 500; line-height: 1.2; color: var(--fg); white-space: nowrap; border-radius: 99px; transition: color .3s var(--ease); }
+    font-size: 13px; font-weight: 500; line-height: 1.2; color: var(--btn2-fg); white-space: nowrap; border-radius: 99px; transition: color .3s var(--ease); }
   .chiptab::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 99px; border: 1px solid var(--line); background: var(--btn2-bg); transition: background-color .3s var(--ease), border-color .3s var(--ease); }
   .chiptab:hover { color: var(--fg-strong); }
   .chiptab[aria-selected="true"] { color: var(--ac); } /* the open tab: the module's accent (chip tabs are only on module pages) */
@@ -592,18 +705,35 @@
   .chiptab-n { flex: none; display: grid; place-items: center; min-width: 1.375rem; height: 1.375rem; padding: 0 .3rem; border-radius: 99px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
     background: var(--inset-bg); color: var(--fg-strong); }
   .chiptab[aria-selected="true"] .chiptab-n { background: var(--ac); color: var(--on-ac); }
-  .chiptab-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .chiptab-t { min-width: 0; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; } /* 1.5: a tall font (Segoe UI on Windows) keeps the tails of its g, p and y */
   .chiptab-t .katex { font-size: 1em; }
   .chiptab:focus-visible { outline-offset: 1px; }
   @media (max-width: 639px) { .chiptab { min-height: 2.75rem; max-width: 11rem; } .chiptab::before { inset: .25rem 0; } } /* a phone's row shows a tab and the start of the next */
+  /* A row that scrolls sideways (the tab rows, the section nav) fades out at an end with more beyond it, instead of cutting a tab in half: --sl and --sr
+     are how much is hidden at its two ends (edges()), so there is no fade where the row ends. The scrollbar under a tab row (--sbh) isn't faded */
+  .fades { --fade: 2.5rem; --fl: min(var(--fade), var(--sl, 0px)); --fr: min(var(--fade), var(--sr, 0px));
+    -webkit-mask-image: linear-gradient(to right, transparent, rgba(0, 0, 0, .4) calc(var(--fl) * .5), #000 var(--fl), #000 calc(100% - var(--fr)), rgba(0, 0, 0, .4) calc(100% - var(--fr) * .5), transparent), linear-gradient(#000, #000);
+    mask-image: linear-gradient(to right, transparent, rgba(0, 0, 0, .4) calc(var(--fl) * .5), #000 var(--fl), #000 calc(100% - var(--fr)), rgba(0, 0, 0, .4) calc(100% - var(--fr) * .5), transparent), linear-gradient(#000, #000);
+    -webkit-mask-size: 100% calc(100% - var(--sbh, 0px)), 100% var(--sbh, 0px); mask-size: 100% calc(100% - var(--sbh, 0px)), 100% var(--sbh, 0px);
+    -webkit-mask-position: 0 0, 0 100%; mask-position: 0 0, 0 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+  @media (max-width: 639px) { .fades { --fade: 1rem; } }
+  .secnav-in.fades { --fade: 1.25rem; }
   /* a row of chip tabs with < and > at its two ends (the big view adds X); it scrolls sideways, smoothly, on a thin bar, never sticky */
   .tab-bar { display: flex; align-items: center; gap: .375rem; min-width: 0; }
   .tab-row { flex: 1; min-width: 0; display: flex; gap: .25rem; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-behavior: smooth; padding: 2px 0 3px; }
-  .tab-nav, .bv-x { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin: 0; padding: 0; border-radius: 99px; color: var(--fg-strong);
+  .tab-nav, .bv-x, .bv-cp { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin: 0; padding: 0; border-radius: 99px; color: var(--fg-strong);
     background: var(--btn2-bg); border: 1px solid var(--btn2-line); box-shadow: var(--btn2-shadow); cursor: pointer; transition: border-color .3s var(--ease); }
-  .tab-nav:hover, .bv-x:hover { border-color: var(--btn2-line-hover); }
+  .tab-nav:hover, .bv-x:hover, .bv-cp:hover { border-color: var(--btn2-line-hover); }
   .tab-nav.is-edge { visibility: hidden; }
-  .bv-x { color: var(--fg); }
+  .bv-x, .bv-cp { color: var(--fg); }
+  @media (max-width: 639px) { /* phones: the round buttons are drawn 36 px wide inside their 44 px targets, which lie side by side, so the tabs keep their room */
+    .tab-bar { gap: 0; }
+    .tab-nav, .bv-x, .bv-cp, :is(.tab-nav, .bv-x, .bv-cp):hover { position: relative; isolation: isolate; border-color: transparent; background: none; box-shadow: none; }
+    .tab-nav::before, .bv-x::before, .bv-cp::before { content: ''; position: absolute; z-index: -1; inset: 3px; border-radius: 99px; background: var(--btn2-bg); border: 1px solid var(--btn2-line); box-shadow: var(--btn2-shadow); }
+    .bv-cp.is-copied { border-color: transparent !important; }
+    .bv-cp.is-copied::before { border-color: var(--accent-line); }
+    .bigview .chiptab { max-width: min(9rem, calc(100% - 2.25rem)); } /* four buttons beside them: a tab always fits between the row's two fades */
+  }
 
   /* ---------- The big view: in its own section, in place, the grid gives way to the tab row and one big box with a card's whole content,
      larger, as tall as that content. The page stays as it is: no overlay, nothing dimmed, no scroll lock ---------- */
@@ -611,12 +741,12 @@
   .bigview { display: none; }
   .sec.is-big .bigview { display: block; }
   .sec.is-big .cgrid { display: none; }
-  .bv-box { margin-top: .5rem; padding: 1.25rem 1.5rem 1.5rem; border-radius: 1rem; }
+  .bv-box { margin-top: .5rem; padding: 1.25rem 1.5rem 1.5rem; --gap: 24px; --r-card: 32px; --card: var(--raised); --card-line: var(--raised-line); --well: var(--raised-well); } /* one level up; a bigger gap, so rounder */
   .bv-box:focus { outline: none; }
-  .bv-doc { zoom: 1.12; } /* the same content, larger: text, formulas and wells alike */
+  .bv-doc { zoom: 1.12; --r-in: max(4px, calc((var(--r-card) - var(--gap) - 1px) / 1.12)); } /* the same content, larger: text, formulas and wells alike; a radius is zoomed too */
   .bv-card > :first-child { margin-top: 0; }
   .bv-card > [data-card-title] { margin-bottom: .1rem; }
-  @media (max-width: 639px) { .bv-box { padding: 1rem 1rem 1.25rem; } .bv-doc { zoom: 1.04; } }
+  @media (max-width: 639px) { .bv-box { padding: 1rem 1rem 1.25rem; --gap: 16px; --r-card: 24px; } .bv-doc { zoom: 1.04; --r-in: max(4px, calc((var(--r-card) - var(--gap) - 1px) / 1.04)); } }
   .cg-ghosts { position: absolute; inset: 0; z-index: 3; pointer-events: none; } /* copies of the cards, for the motion only */
   /* A big box a glide has just brought into view: a soft ring in the accent that fades out over a second (still, and short, with
      reduced motion). While a big view opens or closes, the browser's scroll anchoring is off, so every browser moves the same way */
@@ -632,7 +762,7 @@
   .tview.is-all > .tab-bar { display: none; }
   html.is-print .types-list > .type-box { display: block !important; }
   .types-list > .type-box + .type-box { margin-top: .5rem; }
-  .type-box { min-width: 0; border-radius: 1rem; }
+  .type-box { min-width: 0; }
   .type-box:focus { outline: none; }
   .type-h { display: flex; align-items: center; gap: .75rem; margin: 0; padding: .625rem .875rem 0; font-size: 1rem; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; }
   .type-b { padding: .5rem .875rem .875rem; font-size: 15px; }
@@ -675,27 +805,29 @@
     .la-pulse { animation: none; border-color: var(--pulse); box-shadow: 0 0 0 1px var(--pulse); }
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
     .bv-box.la-ring { animation: none; box-shadow: 0 0 0 2px var(--pulse), var(--card-shadow); }
-    .ccard, .chiptab, .chiptab::before, .tab-nav, .bv-x, .cg-more::before { transition: none; }
+    .ccard, .chiptab, .chiptab::before, .tab-nav, .bv-x, .bv-cp, .cg-more::before, .mcopy { transition: none; }
     .ccard:hover { transform: none; }
+    .qz-track > i { transition: none; }
     .tab-row { scroll-behavior: auto; }
     #topbar, .secnav, #qz-bar, #ex-bar { transition: none; }
     .totop, .totop.show, html.fab-away .totop.show:not(:focus-visible) { transition: none; transform: none; }
   }
   /* Print: dark ink on white, in either theme; no shadows, no nav, the whole intro */
   @media print {
-    #sidebar, #topbar, #scrim, .no-print, .ov-zoom, .ov-top, .mmore, .sb-edge, .sb-cap, #mod-glow { display: none !important; }
+    #sidebar, #topbar, #scrim, .no-print, .ov-zoom, .ov-top, .mmore, .sb-edge, .sb-cap, #mod-glow, #sky, .sky, .hz { display: none !important; }
     html { --page: #FFFFFF; } /* no tint on paper; the accents print in their light ink */
     .lg\:pl-72 { padding-left: 0 !important; }
     :root, html.dark { color-scheme: light; --bg: #FFFFFF; --fg: #3F3F46; --fg-strong: #18181B; --fg-faint: #52525B; --line: rgba(0, 0, 0, .14); --line-strong: rgba(0, 0, 0, .24);
       --card: #FFFFFF; --card-line: rgba(0, 0, 0, .18); --well: #FFFFFF; --answer-well: #FFFFFF; --inset-bg: #FFFFFF; --answer-bg: #FFFFFF; --sub-bg: #FFFFFF; --node: #FFFFFF;
-      --accent-ink: #3730A3; --bad-ink: #9F1239; --warn-bg: #FFFFFF; --bad-bg: #FFFFFF;
+      --accent: #2E4AD1; --accent-ink: #243CB0; --accent-soft: rgba(46, 74, 209, .07); --accent-line: rgba(46, 74, 209, .32); --on-accent: #FFFFFF; --bad-ink: #9F1239; --warn-bg: #FFFFFF; --bad-bg: #FFFFFF;
       --card-shadow: none; --card-shadow-hover: none; --node-shadow: none; --node-shadow-hover: none; --pop-shadow: none; --answer-glow: none; --btn2-shadow: none; }
     *, *::before, *::after { box-shadow: none !important; text-shadow: none !important; transition: none !important; }
-    .glass, .glass-bar { -webkit-backdrop-filter: none; backdrop-filter: none; }
     .mintro-wrap .mintro { display: block !important; overflow: visible !important; -webkit-line-clamp: none !important; }
     .cgrid { display: grid !important; grid-auto-rows: auto !important; }
     .ccard { max-height: none !important; overflow: visible !important; }
-    .ccard::after, .cg-more, .bigview, .cg-ghosts, .totop { display: none !important; }
+    .tilt-plate { display: none !important; }
+    .is-held { background: #FFFFFF !important; border-color: var(--card-line) !important; }
+    .ccard::after, .cg-more, .bigview, .cg-ghosts, .totop, .mcopy, .mcell::after, #toast { display: none !important; }
     .tview { display: block !important; }
     .tab-bar { display: none !important; }
     .types-list > .type-box { display: block !important; }
@@ -706,6 +838,7 @@
 <body class="min-h-screen font-sans antialiased">
 <div class="sb-edge" aria-hidden="true"></div>
 <div class="sb-cap" aria-hidden="true"></div>
+<div id="sky" aria-hidden="true"></div>
 
 <!-- Phone top bar -->
 <header id="topbar" class="lg:hidden sticky top-0 z-30 flex items-center gap-3 px-3 h-14 border-b glass-bar">
@@ -1446,7 +1579,7 @@ H.expand3 = (A) => { // cofactor expansion of a 3x3 along the first row, as two 
   return '\\begin{aligned}' + l1 + ' \\\\ &= ' + l2 + ' \\\\ &= ' + l3 + ' = ' + tex(det(A)) + '\\end{aligned}';
 };
 H.ul = (items) => '<ul>' + items.map((x) => '<li>' + x + '</li>').join('') + '</ul>';
-H.chip = (s, ok) => '<div class="inset rounded-lg px-2.5 py-1.5 text-sm">' + s + (ok === undefined ? '' : ok ? ' <span class="text-emerald-700 dark:text-emerald-400 font-semibold">✓</span>' : ' <span class="text-rose-700 dark:text-rose-400 font-semibold">✗</span>') + '</div>';
+H.chip = (s, ok) => '<div class="inset r-in px-2.5 py-1.5 text-sm">' + s + (ok === undefined ? '' : ok ? ' <span class="text-emerald-700 dark:text-emerald-400 font-semibold">✓</span>' : ' <span class="text-rose-700 dark:text-rose-400 font-semibold">✗</span>') + '</div>';
 const { D, M } = H;
 const sz = (A) => dims(A)[0] + '\\times ' + dims(A)[1];
 
@@ -4861,7 +4994,7 @@ const C = LA.CONTENT;
 C.m8 = {};
 C.m8.intro = String.raw`<span class="inline-block rounded-lg warn px-2 py-0.5 text-sm font-medium text-amber-800 dark:text-amber-200">May or may not be in this course — update after the Application classes.</span> A short start on two classic applications: eigenvalues with diagonalisation, and orthogonality with least squares.`;
 C.m8.bigIdea = String.raw`
-<div class="rounded-xl warn p-3 text-sm text-amber-900 dark:text-amber-100"><strong>Starter module.</strong> The Application block (4–15 Jan) hasn't been taught yet, so this page follows the usual first-year topics from Anton, not the course's slides. It may or may not be in this course: update it after the Application classes.</div>
+<div class="r-in warn p-3 text-sm text-amber-900 dark:text-amber-100"><strong>Starter module.</strong> The Application block (4–15 Jan) hasn't been taught yet, so this page follows the usual first-year topics from Anton, not the course's slides. It may or may not be in this course: update it after the Application classes.</div>
 <p><strong>Eigenvalues.</strong> Most vectors change direction when multiplied by $A$. An <strong>eigenvector</strong> keeps its line: $A\mathbf v = \lambda\mathbf v$, so $A$ just stretches it by its <strong>eigenvalue</strong> $\lambda$ (try the transformation lab: the dashed lines). Since $(A - \lambda I)\mathbf v = \mathbf 0$ must have a non-zero root, $|A - \lambda I| = 0$: the characteristic equation.</p>
 <p>With a full set of eigenvectors as the columns of $P$, $A = PDP^{-1}$ with $D$ diagonal. Then $A^{n} = PD^{n}P^{-1}$: powers of a matrix become powers of numbers.</p>
 <p><strong>Least squares.</strong> A system with no roots, such as “a line through four points that aren't on a line”, still has a best approximate root: the one that makes $\|A\mathbf x - \mathbf b\|$ smallest. The leftover $\mathbf b - A\mathbf x$ is then orthogonal to the columns of $A$, which gives the <strong>normal equations</strong> $A^{T}A\mathbf x = A^{T}\mathbf b$.</p>`;
@@ -5343,7 +5476,7 @@ const LA = G.LA, X = LA.H_, { D, M } = X;
 const { F, F0, F1, Frac, Cx, Sq, simp, num, mat, mul, det, detCofactor, inv, eye, hstack, cols, minor, rowReduce, solve, tex, texP, texMat, texDet, texTuple, surd, texCoefSurd, trigExact, isIdentity } = LA;
 const L = LA.LABS = {};
 const head = (t) => '<p class="mt-4 mb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">' + t + '</p>';
-const chip = (label, value, tone) => '<div class="rounded-xl ' + (tone || 'inset') + ' px-3 py-2 min-w-0"><p class="m-0 text-xs text-zinc-600 dark:text-zinc-400">' + label + '</p><p class="m-0 font-semibold">' + value + '</p></div>';
+const chip = (label, value, tone) => '<div class="r-in ' + (tone || 'inset') + ' px-3 py-2 min-w-0"><p class="m-0 text-xs text-zinc-600 dark:text-zinc-400">' + label + '</p><p class="m-0 font-semibold">' + value + '</p></div>';
 L.head = head; L.chip = chip;
 
 /* ---------- One typed entry ---------- */
@@ -5504,7 +5637,7 @@ L.detReport = function (A, opt = {}) {
         const [i, j] = ln.line === 'row' ? [ln.k, t] : [t, ln.k];
         if (A[i][j].isZero()) continue;
         const Mi = minor(A, i, j), bl = X.bestLine(Mi), me = X.expandLine(Mi, bl.line, bl.k);
-        terms.push('<details class="inset rounded-xl mt-2 overflow-hidden"><summary class="px-3 py-2 text-sm font-medium">' + M('M_{' + (i + 1) + (j + 1) + '} = ' + tex(det(Mi))) + ' — how</summary><div class="px-3 pb-2">' +
+        terms.push('<details class="inset r-in mt-2 overflow-hidden"><summary class="px-3 py-2 text-sm font-medium">' + M('M_{' + (i + 1) + (j + 1) + '} = ' + tex(det(Mi))) + ' — how</summary><div class="px-3 pb-2">' +
           D('\\begin{aligned}M_{' + (i + 1) + (j + 1) + '} &= ' + me.l1 + ' \\\\ &= ' + me.l2 + ' = ' + tex(det(Mi)) + '\\end{aligned}') + '</div></details>');
       }
       html += '<p class="mt-2">Each ' + M('3\\times3') + ' minor, expanded along its own best line:</p>' + terms.join('');
@@ -7518,6 +7651,26 @@ Q.mark = function mark(k, s) {
     case 'choice': return s == null ? out(false, 'No answer.') : s === k.value ? out(true) : out(false, k.why);
     default: return out(s === true); // self: ticked by hand
   }
+};
+
+/* Is every box of a key filled in? null for a key without boxes (worked on paper, ticked by hand). A matrix counts at the size chosen; a product that
+   isn't defined needs only that choice. Nothing here looks at whether an answer is right */
+Q.filled = function filled(k, s) {
+  const has = (x) => x != null && String(x).trim() !== '';
+  switch (k.type) {
+    case 'num': return has(s);
+    case 'nums': case 'vec': case 'size': return s.length > 0 && Array.from(s).every(has);
+    case 'mat': { for (let r = 0; r < s.r; r++) for (let c = 0; c < s.c; c++) if (!has((s.cells[r] || [])[c])) return false; return true; }
+    case 'prod': return s.def === false || (s.def === true && filled({ type: 'mat' }, s.mat));
+    case 'psize': return s.def === false || (s.def === true && filled({ type: 'size' }, s.size));
+    case 'choice': return s != null;
+    default: return null;
+  }
+};
+/* A test's progress: how many questions have all their boxes filled, of those that have any */
+Q.progress = (quiz, inputs) => {
+  const qs = quiz.questions.map((q, i) => q.keys.map((k, j) => Q.filled(k, inputs[i][j])).filter((x) => x !== null)).filter((f) => f.length);
+  return { done: qs.filter((f) => f.every(Boolean)).length, of: qs.length };
 };
 
 /* Every key must be what the answer text shows (a number as a whole number: 4 is not found in -4 or 14). */
@@ -11381,7 +11534,7 @@ const store = (() => {
   if (!s.done || typeof s.done !== 'object') s.done = {};
   return s;
 })();
-function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* storage blocked or full: keep the state for this visit */ } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); return true; } catch (e) { return false; /* storage blocked or full: keep the state for this visit */ } }
 
 /* ---------- KaTeX ---------- */
 const MACROS = { '\\R': '\\mathbb{R}', '\\C': '\\mathbb{C}' };
@@ -11404,6 +11557,7 @@ function typeset(el) { // el: an element, or a list of them (typeset together, t
   const els = (Array.isArray(el) ? el : [el]).filter(Boolean);
   if (!els.length || typeof window.renderMathInElement !== 'function') return;
   els.forEach((e) => {
+    codeCells(e);
     if (later.root) { if (e.contains(later.root)) typesetAll(); else if (later.root.contains(e)) typesetTo(e); }
     texLater(e);
     window.renderMathInElement(e, AUTO);
@@ -11422,7 +11576,7 @@ function typeset(el) { // el: an element, or a list of them (typeset together, t
    parts are typeset, so each section costs one layout. A section nearing the screen is typeset at once with everything above it (an
    IntersectionObserver), and so is anything a deep link, a Core link, the section nav, a card opened, a question type shown or print needs
    laid out (typesetTo, typesetAll). Once every section is done, #main gets data-ready="1" ---------- */
-const later = { units: [], tops: [], i: 0, timer: 0, io: null, root: null };
+const later = { units: [], tops: [], i: 0, timer: 0, io: null, root: null, shown: false }; // shown: the page is on the screen (what is typeset from now on fades in)
 const mathIn = (el) => { const m = el.textContent.match(/\$/g); return m ? m.length : 0; };
 // The parts to typeset one by one, in document order (an element with a few formulas, or a big one's children), each with the section
 // (a child of the page's root) it belongs to
@@ -11440,17 +11594,39 @@ function partsOf(root) {
   });
   return { units, tops };
 }
+// What stands in a waiting part's place: lines in its cards, or in the part itself if it is a card or a well (their surfaces show); in a part
+// without either, lines over it. A heading without maths shows as it is. Only classes: the lines are ::before and ::after, so nothing moves
+const SK_BOX = '.glass, .inset, .tint';
+function skeleton(p) {
+  const boxes = p.matches(SK_BOX) ? [p] : Array.from(p.querySelectorAll('.glass')), lines = boxes.length ? Array.from(p.querySelectorAll('.sec-intro')) : [p];
+  boxes.forEach((b) => b.classList.add('sk-box')); lines.forEach((l) => l.classList.add('sk'));
+  const heads = Array.from(p.querySelectorAll('.sec-h')).filter((h) => !mathIn(h)); heads.forEach((h) => h.classList.add('sk-show'));
+  p._sk = { boxes, lines, heads };
+}
+function unskeleton(p) { // back to the part itself; returns what fades in: its text, not the cards' surfaces or the heading, which showed all along
+  const k = p._sk; if (!k) return [];
+  p._sk = null;
+  k.boxes.forEach((b) => b.classList.remove('sk-box')); k.lines.forEach((l) => l.classList.remove('sk')); k.heads.forEach((h) => h.classList.remove('sk-show'));
+  return k.boxes.flatMap((b) => Array.from(b.children)).concat(k.lines);
+}
+function fadeIn(els) { // only what is on the screen: a slow phone, or a quick scroll past what is typeset
+  if (!els.length || reduced() || !els[0].animate) return;
+  const vh = window.innerHeight, on = els.filter((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.bottom > 0 && r.top < vh; });
+  on.forEach((e) => e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: 'ease-out' }));
+}
 // Sections whose parts are all typeset: shown, laid out again, then their wide formulas and their grids' cards fitted (reads before writes)
 function settleTops(gs) {
   if (!gs.length) return;
+  const fresh = [];
   gs.forEach((g) => {
     g.settled = true;
     g.el.classList.remove('sec-wait'); g.el.style.containIntrinsicSize = '';
     if (later.io) later.io.unobserve(g.el);
-    g.units.forEach((p) => { glue(p); p.classList.remove('tex-wait'); });
+    g.units.forEach((p) => { glue(p); p.classList.remove('tex-wait'); fresh.push(...unskeleton(p)); });
   });
   const parts = gs.flatMap((g) => g.units);
   refit(parts);
+  if (later.shown) fadeIn(fresh);
   const grids = new Set();
   parts.forEach((p) => { const c = p.closest('[data-cards]'); if (c) grids.add(c); p.querySelectorAll('[data-cards]').forEach((x) => grids.add(x)); });
   if (grids.size) fitGrids(Array.from(grids));
@@ -11498,13 +11674,14 @@ function typesetTo(el) {
   later.tops.forEach((g, k) => { if (g.el === el || g.el.contains(el) || el.contains(g.el) || (g.el.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) j = k; });
   if (j >= 0) laterRun((u) => u.top <= j);
 }
-function typesetAll() { if (later.root) laterRun(() => true); texAllNow(); }
+function typesetAll() { later.shown = false; if (later.root) laterRun(() => true); texAllNow(); } // at once, without a fade (print, and checks)
 // root: the page (#main, whose sections are its children, or a module page's) or a part of it whose children are its sections (an exam paper)
 function typesetPage(root, first) { // first: how far down (px) the sections typeset before it shows may start
   laterReset();
+  codeCells(root);
   if (typeof window.renderMathInElement !== 'function') { mainEl().dataset.ready = '1'; return; }
   const { units, tops } = partsOf(root.querySelector(':scope > .mpage') || root);
-  Object.assign(later, { units, tops, i: 0, root });
+  Object.assign(later, { units, tops, i: 0, root, shown: false });
   mainEl().dataset.ready = '0';
   units.forEach((u) => u.el.classList.add('tex-wait'));
   // every section skipped by layout until it is typeset (at a guessed height: the sections above the one being read are always typeset)
@@ -11515,6 +11692,8 @@ function typesetPage(root, first) { // first: how far down (px) the sections typ
   for (let k = 0; later.root && k < tops.length && tops[k].el.getBoundingClientRect().top - top0 < first; k++) laterRun((u) => u.top <= k);
   if (!later.root) return;
   const rest = tops.filter((g) => !g.settled);
+  rest.forEach((g) => g.units.forEach(skeleton)); // the parts further down, until their turn comes
+  later.shown = true;
   if (typeof IntersectionObserver === 'function') {
     later.io = new IntersectionObserver((es) => { const near = es.filter((e) => e.isIntersecting).map((e) => e.target); if (near.length) typesetTo(near[near.length - 1]); },
       { rootMargin: '50% 0px 50% 0px' });
@@ -11601,7 +11780,36 @@ document.addEventListener('toggle', (e) => { if (e.target.open) { texNow(e.targe
 let lastW = window.innerWidth, rT = 0;
 window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { if (Math.abs(window.innerWidth - lastW) > 30) { lastW = window.innerWidth; refit(document.getElementById('main')); } }, 250); });
 
+/* ---------- Labels and icons that change. setLabel: the new text is in at once, so the button has its new size at once; then the old text
+   (a ::after, so nobody hears it twice) fades out as it rises and the new one fades in from below, 200 ms. fromIcon: the old icon blurs out
+   as the new one comes in, in the same place, 150 ms. fromButton: both, for a button that was drawn again in its new state. With reduced
+   motion the change is made at once ---------- */
+const lbl = (t) => '<span class="lbl"><span>' + t + '</span></span>';
+function fromLabel(b, old) {
+  if (reduced() || !b.animate) return;
+  const opt = { duration: 200, easing: 'ease-out' };
+  b.dataset.old = old;
+  b.firstElementChild.animate([{ opacity: 0, transform: 'translateY(.35em)' }, { opacity: 1, transform: 'none' }], opt);
+  const out = b.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-.35em)' }], { ...opt, pseudoElement: '::after', fill: 'forwards' });
+  b._out = out; out.finished.catch(() => {}).then(() => { if (b._out === out) { b._out = null; delete b.dataset.old; } out.cancel(); });
+}
+function setLabel(b, text) { const el = b.firstElementChild, old = el.textContent; if (old !== text) { el.textContent = text; fromLabel(b, old); } }
+function fromIcon(box, old) { // box: an .ico that shows its new icon; old: the icon it had (a copy)
+  const now = box.firstElementChild; if (reduced() || !now.animate) return;
+  while (now.nextElementSibling) now.nextElementSibling.remove(); // a change still under way ends
+  box.append(old);
+  const off = { opacity: 0, filter: 'blur(3px)', transform: 'scale(.6)' }, on = { opacity: 1, filter: 'blur(0)', transform: 'none' };
+  now.animate([off, on], { duration: 150, easing: 'ease-out' });
+  old.animate([on, off], { duration: 150, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {}).then(() => old.remove());
+}
+function fromButton(now, was) {
+  const i = now.querySelector('.ico'), j = was.querySelector('.ico > svg'), l = now.querySelector('.lbl'), m = was.querySelector('.lbl > span');
+  if (i && j) fromIcon(i, j.cloneNode(true));
+  if (l && m && m.textContent !== l.textContent) fromLabel(l, m.textContent);
+}
+
 /* ---------- Icons ---------- */
+const ico = (d, cls) => '<span class="ico">' + svg(d, cls) + '</span>'; // an icon that changes
 const svg = (d, cls = 'w-5 h-5') => '<svg viewBox="0 0 24 24" class="' + cls + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
 const IC = {
   logo: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 8v8M16 8v8M8 8h1.5M8 16h1.5M16 8h-1.5M16 16h-1.5"/><circle cx="12" cy="10" r=".6" fill="currentColor"/><circle cx="12" cy="14" r=".6" fill="currentColor"/>',
@@ -11624,8 +11832,54 @@ const IC = {
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9" fill="currentColor"/>',
   bolt: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
-  shield: '<path d="M12 3l7 3v5.5c0 4.3-3 7.7-7 9.5-4-1.8-7-5.2-7-9.5V6z"/><path d="M9 12l2.2 2.2L15.5 10"/>'
+  shield: '<path d="M12 3l7 3v5.5c0 4.3-3 7.7-7 9.5-4-1.8-7-5.2-7-9.5V6z"/><path d="M9 12l2.2 2.2L15.5 10"/>',
+  copy: '<rect x="8.5" y="8.5" width="12" height="12" rx="2.6"/><path d="M5.2 15.5a1.7 1.7 0 0 1-1.7-1.7V5.6a2.1 2.1 0 0 1 2.1-2.1h8.2a1.7 1.7 0 0 1 1.7 1.7"/>',
+  link: '<path d="M10 13.5a4 4 0 0 0 5.8.3l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10.5a4 4 0 0 0-5.8-.3l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/>'
 };
+
+/* ---------- Copying, and the toast. A Copy button on every MATLAB cell (.mcode), in a wrapper of its own so that it stays put while a long line
+   scrolls; Copy link in a big view's bar copies the deep link of the card it shows. The icon turns into a tick for a moment, and the toast says so ---------- */
+function codeCells(root) {
+  const all = Array.from(root.querySelectorAll('.mcode')); if (root.matches('.mcode')) all.push(root);
+  all.forEach((p) => {
+    if (p.parentElement.classList.contains('mcell')) return;
+    const w = document.createElement('div'); w.className = 'mcell'; p.before(w); w.append(p);
+    w.insertAdjacentHTML('beforeend', '<button type="button" class="mcopy no-print" data-copy="copy" aria-label="Copy this code" title="Copy">' + ico(IC.copy, 'w-4 h-4') + '</button>');
+  });
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* no permission, or not a secure page: the old way */ }
+  const t = document.createElement('textarea'), at = document.activeElement; let ok = false;
+  t.value = text; t.readOnly = true; Object.assign(t.style, { position: 'fixed', top: '0', left: '0', opacity: '0' });
+  document.body.append(t); t.select();
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  t.remove(); if (at && at.focus) at.focus({ preventScroll: true });
+  return ok;
+}
+function putIcon(b, name) { // another icon on a button (.ico), with the quick blur
+  const box = b.querySelector('.ico'), old = box.firstElementChild;
+  old.insertAdjacentHTML('beforebegin', svg(IC[name], old.getAttribute('class'))); old.remove(); fromIcon(box, old);
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-copy]'); if (!b) return;
+  const card = big.cards[big.i], link = b.dataset.copy === 'link';
+  copyText(link ? location.href.split('#')[0] + '#/' + card.id.split('-')[0] + '/' + card.id : b.parentElement.querySelector('.mcode').textContent).then((ok) => {
+    toast(ok ? 'Copied' : 'Could not copy', ok ? 'check' : 'x');
+    if (!ok) return;
+    if (!b.classList.contains('is-copied')) { b.classList.add('is-copied'); putIcon(b, 'check'); }
+    clearTimeout(b._back); b._back = setTimeout(() => { b.classList.remove('is-copied'); putIcon(b, b.dataset.copy); }, 1600);
+  });
+});
+const toastEl = document.createElement('div'); // always there and empty, so a screen reader hears what is put in it
+toastEl.id = 'toast'; toastEl.setAttribute('role', 'status'); document.body.append(toastEl);
+function toast(text, icon = 'check') { // in over 250 ms, out over 150, gone after 2 s; another one takes its place
+  const had = !!toastEl.firstElementChild, move = !reduced() && !!toastEl.animate;
+  clearTimeout(toastEl._t);
+  toastEl.innerHTML = '<div class="toast-b">' + svg(IC[icon], 'w-4 h-4') + '<span>' + esc(text) + '</span></div>';
+  const b = toastEl.firstElementChild, end = () => b.remove();
+  if (move && !had) b.animate([{ opacity: 0, transform: 'translateY(14px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 250, easing: EASE });
+  toastEl._t = setTimeout(() => { if (move) b.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(6px)' }], { duration: 150, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {}).then(end); else end(); }, 1850);
+}
 
 /* ---------- Small components ---------- */
 // The main action of a place is an ink pill (.btn-1); the others are quiet pills with a hairline (.btn-2). Both are styled in <style>.
@@ -11652,7 +11906,7 @@ const doneCount = () => MODS.filter((m) => store.done[m.id]).length;
 /* ---------- Sidebar ---------- */
 function navLink(href, label, opts = {}) {
   const lead = opts.num != null
-    ? '<span class="grid place-items-center w-6 h-6 shrink-0 rounded-lg text-[11px] font-bold ' + (opts.done ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 ring-1 ring-inset ring-indigo-500/30' : 'bg-zinc-500/10 text-zinc-600 dark:text-zinc-400') + '">' + (opts.done ? svg(IC.check, 'w-3.5 h-3.5') : opts.num) + '</span>'
+    ? '<span class="grid place-items-center w-6 h-6 shrink-0 rounded-lg text-[11px] font-bold ' + (opts.done ? 'bg-accent-soft text-accent-ink ring-1 ring-inset ring-accent-line' : 'bg-zinc-500/10 text-zinc-600 dark:text-zinc-400') + '">' + (opts.done ? svg(IC.check, 'w-3.5 h-3.5') : opts.num) + '</span>'
     : '<span class="grid place-items-center w-6 h-6 shrink-0 text-zinc-600 dark:text-zinc-400">' + svg(IC[opts.icon || 'chev'], 'w-[18px] h-[18px]') + '</span>';
   const tag = opts.soon ? '<span class="ml-auto shrink-0 text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-500 dark:text-zinc-400">soon</span>' : '';
   return '<a href="' + href + '" data-nav="' + href + '" class="nav-link flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[14px] text-zinc-800 dark:text-zinc-200 hover:bg-zinc-500/10 transition">' + lead + '<span class="truncate">' + label + '</span>' + tag + '</a>';
@@ -11668,8 +11922,8 @@ function renderSidebar() {
       '<a href="#/" class="flex items-center gap-3 rounded-xl"><span class="logo-chip grid place-items-center w-9 h-9 rounded-xl">' + svg(IC.logo, 'w-5 h-5') + '</span>' +
         '<span class="min-w-0"><span class="block font-semibold tracking-[-0.02em] leading-tight">CLA1 · Linear Algebra</span><span class="block text-xs text-zinc-600 dark:text-zinc-400">Exam-prep study app</span></span></a>' +
       '<div class="mt-4 rounded-2xl inset px-3 py-2.5">' +
-        '<div class="flex items-center justify-between text-xs"><span class="font-medium text-zinc-600 dark:text-zinc-400">Progress</span><span id="prog-text" class="font-semibold text-indigo-700 dark:text-indigo-400">' + n + '/' + MODS.length + ' modules done</span></div>' +
-        '<div class="mt-2 h-2 rounded-full bg-zinc-500/15 overflow-hidden" role="progressbar" aria-label="Modules done" aria-valuemin="0" aria-valuemax="' + MODS.length + '" aria-valuenow="' + n + '"><div class="h-full rounded-full bg-indigo-500 transition-all" style="width:' + pct + '%"></div></div>' +
+        '<div class="flex items-center justify-between text-xs"><span class="font-medium text-zinc-600 dark:text-zinc-400">Progress</span><span id="prog-text" class="font-semibold text-accent-ink">' + n + '/' + MODS.length + ' modules done</span></div>' +
+        '<div class="mt-2 h-2 rounded-full bg-zinc-500/15 overflow-hidden" role="progressbar" aria-label="Modules done" aria-valuemin="0" aria-valuemax="' + MODS.length + '" aria-valuenow="' + n + '"><div class="h-full rounded-full bg-accent transition-all" style="width:' + pct + '%"></div></div>' +
       '</div>' +
     '</div>' +
     '<nav class="flex-1 overflow-y-auto px-2.5 pb-4" aria-label="Modules, labs and practice">' +
@@ -11685,7 +11939,7 @@ function renderSidebar() {
     '</nav>' +
     '<div class="p-3 border-t border-zinc-500/15 grid gap-2">' +
       '<a href="../" class="w-full ' + btnGlass + ' justify-center" id="home-link">← Study Notes home</a>' +
-      '<button type="button" data-action="theme" class="w-full ' + btnGlass + ' justify-center">' + svg(dark ? IC.sun : IC.moon, 'w-4 h-4') + '<span>' + (dark ? 'Light mode' : 'Dark mode') + '</span></button>' +
+      '<button type="button" data-action="theme" class="w-full ' + btnGlass + ' justify-center">' + ico(dark ? IC.sun : IC.moon, 'w-4 h-4') + lbl(dark ? 'Light mode' : 'Dark mode') + '</button>' +
     '</div>';
   $('#top-progress').textContent = n + '/' + MODS.length + ' done';
   markCurrent();
@@ -11719,11 +11973,15 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawe
 window.matchMedia('(min-width: 1024px)').addEventListener('change', (e) => { if (e.matches) closeDrawer(false); });
 
 /* ---------- Pages ---------- */
+const ARC = 'M0 100Q500-100 1000 100', ARC_SVG = '<svg viewBox="0 0 1000 100" preserveAspectRatio="none"';
+const SKY = '<span class="sky" aria-hidden="true">' + ARC_SVG + '><path d="' + ARC + 'V300H0z"/></svg></span>' +
+  ARC_SVG + ' class="hz" aria-hidden="true"><defs><linearGradient id="hz-ink"><stop offset="0" stop-color="#7EB7FF" stop-opacity=".35"/><stop offset=".6" stop-color="#D5EAFF"/><stop offset="1" stop-color="#7EB7FF" stop-opacity=".35"/></linearGradient></defs>' +
+  '<path d="' + ARC + '" stroke-width="7" opacity=".14"/><path d="' + ARC + '" stroke-width="3.5" opacity=".28"/><path d="' + ARC + '" stroke-width="1.5"/></svg>';
 function pageHead(kicker, title, lede, right = '') {
-  return '<header class="fade-in"><div class="flex flex-wrap items-start justify-between gap-3"><div class="min-w-0">' +
-    '<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-indigo-700 dark:text-indigo-400">' + kicker + '</p>' +
+  return '<header class="hd">' + SKY + '<div class="fade-in"><div class="flex flex-wrap items-start justify-between gap-3"><div class="min-w-0">' +
+    '<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-ink">' + kicker + '</p>' +
     '<h1 class="mt-1.5 text-[1.75rem] sm:text-4xl font-semibold tracking-[-0.03em] leading-tight">' + title + '</h1></div>' + right + '</div>' +
-    (lede ? '<p class="mt-2 text-[15px] sm:text-base text-zinc-600 dark:text-zinc-400 max-w-2xl leading-relaxed">' + lede + '</p>' : '') + '</header>';
+    (lede ? '<p class="mt-2 text-[15px] sm:text-base text-zinc-600 dark:text-zinc-300 max-w-2xl leading-relaxed">' + lede + '</p>' : '') + '</div></header>';
 }
 
 // The Overview: the study map (la-app-map: its nodes, search, zoom and pan), with the notation and the guide below it
@@ -11740,7 +11998,7 @@ function homePage() {
   ].map((r) => '<tr class="border-t border-zinc-500/15"><td class="py-2 pr-3 align-top font-medium">' + r[0] + '</td><td class="py-2 pr-3 align-top">' + r[1] + '</td><td class="py-2 align-top text-zinc-600 dark:text-zinc-400">' + r[2] + '</td></tr>').join('');
   return LA.MAPUI.html(card('notation', 'pencil', 'Course notation', '<p>Exams use the course words; the textbook (Anton) uses the words in the middle column. Matrices are written with round brackets.</p>' +
       '<div class="scroll-x"><table class="w-full text-sm mt-2 min-w-[30rem]"><thead><tr class="text-left text-[11px] uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400"><th class="pb-1.5 pr-3 font-semibold">Course / exam</th><th class="pb-1.5 pr-3 font-semibold">Anton</th><th class="pb-1.5 font-semibold">Meaning</th></tr></thead><tbody>' + notation + '</tbody></table></div>' +
-      '<div class="mt-3 rounded-xl tint px-4 py-3"><p class="m-0 font-semibold text-indigo-800 dark:text-indigo-300">Three rules to get right every time</p>' + String.raw`$$(AB)^{T} = B^{T}A^{T},\qquad (AB)^{-1} = B^{-1}A^{-1},\qquad |cA| = c^{n}|A|\ \ (A\ \text{is}\ n\times n)$$` + '</div>') +
+      '<div class="mt-3 r-in tint px-4 py-3"><p class="m-0 font-semibold text-accent-ink">Three rules to get right every time</p>' + String.raw`$$(AB)^{T} = B^{T}A^{T},\qquad (AB)^{-1} = B^{-1}A^{-1},\qquad |cA| = c^{n}|A|\ \ (A\ \text{is}\ n\times n)$$` + '</div>') +
     card('how', 'bulb', 'How each module page works', '<ol><li><strong>Big idea</strong>: the intuition in a few lines.</li><li><strong>Key definitions & rules</strong>: compact, with formulas.</li><li><strong>Common question types</strong>: what each looks like, the method step by step, shortcuts, and the usual mistakes. The most important card.</li><li><strong>Worked example</strong>: one exam-style question with every step.</li><li><strong>Practice generator</strong>: new numbers every time, built so the answer comes out clean, with a step-by-step solution that checks itself.</li></ol><p>Tick <strong>Mark module complete</strong> at the top of a module to fill the progress bar; the module gets a tick on the map. Progress and the theme stay on this device.</p><p>The search above the map finds modules, rules and question types: a rule or a question type opens its module at that card.</p>'));
 }
 
@@ -11752,18 +12010,18 @@ function placeholderPage(title, kicker, lede, items, phase) {
 // Mark module complete: a pill beside the title; on phones a small round button there (its words stay its accessible name)
 function doneBtn(m) {
   const done = !!store.done[m.id];
-  return '<button type="button" data-action="toggle-done" data-mod="' + m.id + '" aria-pressed="' + done + '" class="mdone ' + (done ? btnPrimary : btnGlass) + '">' + svg(IC.check, 'w-4 h-4 shrink-0') + '<span class="mdone-t">' + (done ? 'Completed' : 'Mark module complete') + '</span></button>';
+  return '<button type="button" data-action="toggle-done" data-mod="' + m.id + '" aria-pressed="' + done + '" class="mdone ' + (done ? btnPrimary : btnGlass) + '">' + ico(IC.check, 'w-4 h-4') + '<span class="mdone-t">' + lbl(done ? 'Completed' : 'Mark module complete') + '</span></button>';
 }
 // A module's header. On phones its intro shows two lines, with a More button that opens it (hidden when two lines hold it all: fitIntro)
 function moduleHead(m) {
   const intro = C[m.id] && C[m.id].intro;
-  const kicker = 'Module ' + m.n + ' · ' + C.blocks[m.block].name + (m.anton ? ' · <span class="text-zinc-600 dark:text-zinc-400 font-normal">' + m.anton + '</span>' : '');
-  return '<header class="mhead fade-in"><div class="mhead-row"><div class="min-w-0">' +
-      '<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-indigo-700 dark:text-indigo-400">' + kicker + '</p>' +
+  const kicker = 'Module ' + m.n + ' · ' + C.blocks[m.block].name + (m.anton ? ' · <span class="text-zinc-600 dark:text-zinc-300 font-normal">' + m.anton + '</span>' : '');
+  return '<header class="hd mhead">' + SKY + '<div class="fade-in"><div class="mhead-row"><div class="min-w-0">' +
+      '<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-ink">' + kicker + '</p>' +
       '<h1 class="mt-1 text-[1.5rem] sm:text-[2rem] font-semibold tracking-[-0.03em] leading-tight">' + m.title + '</h1></div>' + doneBtn(m) + '</div>' +
-    (intro ? '<div class="mintro-wrap"><p id="' + m.id + '-intro" class="mintro text-[15px] sm:text-base text-zinc-600 dark:text-zinc-400 max-w-3xl leading-relaxed">' + intro + '</p>' +
-      '<button type="button" class="mmore" data-action="intro-more" aria-expanded="false" aria-controls="' + m.id + '-intro"><span>More</span><span class="chev">' + svg('<path d="M6 9l6 6 6-6"/>', 'w-3.5 h-3.5') + '</span></button></div>' : '') +
-    '</header>';
+    (intro ? '<div class="mintro-wrap"><p id="' + m.id + '-intro" class="mintro text-[15px] sm:text-base text-zinc-600 dark:text-zinc-300 max-w-3xl leading-relaxed">' + intro + '</p>' +
+      '<button type="button" class="mmore" data-action="intro-more" aria-expanded="false" aria-controls="' + m.id + '-intro">' + lbl('More') + '<span class="chev">' + svg('<path d="M6 9l6 6 6-6"/>', 'w-3.5 h-3.5') + '</span></button></div>' : '') +
+    '</div></header>';
 }
 function fitIntro(root) { // More shows only where the two lines cut the intro short
   const wrap = root.querySelector('.mintro-wrap'); if (!wrap) return;
@@ -11781,12 +12039,12 @@ const moreBtn = (title) => '<button type="button" class="cg-more" data-more>Show
 // Every rule and question type has a stable id (m5-rule-3, m5-type-2), so a deep link #/m5/m5-rule-3 lands on it
 function rulesCard(rules, mid) {
   return group('rules', 'book', 'Key definitions & rules', cardGrid('div', 'grid md:grid-cols-2 gap-2 sm:gap-2.5',
-    rules.map(([t, b], i) => '<div id="' + LA.ROUTE.ruleId(mid, i) + '" class="glass ccard rounded-2xl p-3.5 sm:px-5 min-w-0 scroll-mt-20" data-card><p class="m-0 font-semibold text-[15px]" data-card-title>' + cardBtn(t) + '</p>' + b + moreBtn(t) + '</div>')));
+    rules.map(([t, b], i) => '<div id="' + LA.ROUTE.ruleId(mid, i) + '" class="glass ccard p-3.5 sm:px-5 min-w-0 scroll-mt-20" data-card><p class="m-0 font-semibold text-[15px]" data-card-title>' + cardBtn(t) + '</p>' + b + moreBtn(t) + '</div>')));
 }
 function workedCard(w) {
-  return card('worked', 'pencil', 'Worked example', '<div class="inset rounded-xl px-4 py-3">' + w.question + '</div>' +
+  return card('worked', 'pencil', 'Worked example', '<div class="inset r-in px-4 py-3">' + w.question + '</div>' +
     '<p class="mt-3 mb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Solution</p><ol class="steps">' + w.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol>' +
-    '<div class="mt-2.5 rounded-xl tint px-4 py-3"><p class="m-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-indigo-800 dark:text-indigo-300">Answer</p>' + w.answer + '</div>');
+    '<div class="mt-2.5 r-in tint px-4 py-3"><p class="m-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-ink">Answer</p>' + w.answer + '</div>');
 }
 const gensOf = (mid) => Object.keys(LA.GEN).filter((k) => LA.GEN[k].module === mid);
 function practiceCard(mid) {
@@ -11805,7 +12063,7 @@ function practiceCard(mid) {
 const SECTIONS = [['core', 'Core 20%'], ['shortcuts', 'Shortcuts'], ['checks', 'Checks'], ['rules', 'Rules'], ['types', 'Question types'], ['worked', 'Worked example'], ['practice', 'Practice']];
 function secNav(mid, c) { // each link is also a deep link (#/m5/core), so it can be copied; a click scrolls without leaving the page
   const has = { core: !!c.core, shortcuts: !!c.shortcuts, checks: !!c.checks };
-  return '<nav class="secnav no-print" aria-label="Sections of this module"><div class="secnav-in">' +
+  return '<nav class="secnav no-print" aria-label="Sections of this module"><div class="secnav-in fades">' +
     SECTIONS.filter(([id]) => has[id] !== false).map(([id, t]) => '<a href="#/' + mid + '/' + id + '" data-sec="' + id + '">' + t + '</a>').join('') + '</div></nav>';
 }
 const mlbl = (t, cls = '') => '<p class="mlbl' + (cls ? ' ' + cls : '') + '">' + t + '</p>';
@@ -11870,22 +12128,33 @@ function typeView(id, label, noun, boxes) {
   const nav = (d, ic, l, edge) => '<button type="button" class="tab-nav ' + (d < 0 ? 'tview-prev' : 'tview-next') + (edge ? ' is-edge' : '') + '" data-tnav="' + d + '" aria-label="' + l + '" aria-controls="' + id + '-list">' + svg(IC[ic], 'w-5 h-5') + '</button>';
   return {
     html: '<div class="tview" id="' + id + '" data-tview><div class="tab-bar no-print">' + nav(-1, 'chevl', 'Previous ' + noun, true) +
-      '<div class="tab-row tview-tabs" role="tablist" aria-label="' + label + '">' + boxes.map(tab).join('') + '</div>' +
+      '<div class="tab-row fades tview-tabs" role="tablist" aria-label="' + label + '">' + boxes.map(tab).join('') + '</div>' +
       nav(1, 'chev', 'Next ' + noun, boxes.length < 2) + '</div><div class="types-list" id="' + id + '-list">' + boxes.map(box).join('') + '</div></div>',
-    action: '<button type="button" data-action="expand-all" aria-pressed="false" aria-controls="' + id + '" class="' + btnGlass + ' !py-1 text-[13px] shrink-0 no-print">Expand all</button>'
+    action: '<button type="button" data-action="expand-all" aria-pressed="false" aria-controls="' + id + '" class="' + btnGlass + ' !py-1 text-[13px] shrink-0 no-print">' + lbl('Expand all') + '</button>'
   };
 }
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)', MOVE = 340; // the app's --ease, and how long a card takes to open or close
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-// Keep a tab of a sideways-scrolling strip in view, without scrolling the page (smoothly, unless motion is reduced)
+// The fades at a strip's two ends (.fades, see <style>) follow what is hidden there: on every scroll, and when the strip or a tab changes its width
+function edges(strip) {
+  const x = strip.scrollLeft, more = strip.scrollWidth - strip.clientWidth - x, px = (v) => (v > 1.5 ? Math.min(64, Math.round(v)) : 0) + 'px';
+  strip.style.setProperty('--sl', px(x)); strip.style.setProperty('--sr', px(more));
+}
+const edgeRO = typeof ResizeObserver === 'function' ? new ResizeObserver((es) => new Set(es.map((e) => e.target.closest('.fades'))).forEach((st) => {
+  if (st) { st.style.setProperty('--sbh', st.offsetHeight - st.clientHeight + 'px'); edges(st); } })) : null;
+function watchEdges(strip) { if (edgeRO) [strip, ...strip.children].forEach((e) => edgeRO.observe(e)); else edges(strip); }
+document.addEventListener('scroll', (e) => { const t = e.target; if (t.classList && t.classList.contains('fades')) edges(t); }, { capture: true, passive: true });
+// Keep a tab of a sideways-scrolling strip in view, clear of its fades, without scrolling the page (smoothly, unless motion is reduced)
 function stripTo(strip, el, smooth) {
   if (!strip || !el) return;
-  const pad = 16, l = el.offsetLeft - strip.offsetLeft - pad, r = l + el.offsetWidth + 2 * pad;
+  const pad = window.innerWidth < 640 ? 18 : 46, l = el.offsetLeft - strip.offsetLeft - pad, r = l + el.offsetWidth + 2 * pad;
   let x = null;
   if (l < strip.scrollLeft || r - l > strip.clientWidth) x = Math.max(0, l); // a tab wider than the row shows its start
   else if (r > strip.scrollLeft + strip.clientWidth) x = r - strip.clientWidth;
   if (x != null) strip.scrollTo({ left: x, behavior: smooth && !reduced() ? 'smooth' : 'instant' });
 }
+// The focus goes to a tab without a scroll of the browser's own: that would stop the row's glide to it (stripTo), and the last tab stayed out of sight
+const focusTab = (root, sel) => root.querySelector(sel).focus({ preventScroll: true });
 // Switching what a box shows (a big view's card, a question type), with the study site's feel (.view-in, .view-rise): the old content fades
 // out quickly, then the box's height eases to the new content, which fades in over .3 s while its title rises 8 px. A switch asked for while
 // the old content is still fading out only changes what comes next. With reduced motion: at once
@@ -11950,7 +12219,7 @@ function showAllTypes(tv, all) { // Expand all: every box listed open; Collapse 
   tv.classList.toggle('is-all', all);
   tv.querySelectorAll('.type-box').forEach((b) => { if (all) { b.removeAttribute('role'); } else b.setAttribute('role', 'tabpanel'); });
   const btn = tv.closest('section').querySelector('[data-action="expand-all"]');
-  if (btn) { btn.textContent = all ? 'Collapse all' : 'Expand all'; btn.setAttribute('aria-pressed', String(all)); }
+  if (btn) { setLabel(btn.querySelector('.lbl'), all ? 'Collapse all' : 'Expand all'); btn.setAttribute('aria-pressed', String(all)); }
   refit(tv);
 }
 // A key that scrolls a long formula, or moves in a box, never switches
@@ -12000,8 +12269,9 @@ function bigEl(sec, cards) { // built the first time a card of the section opens
   const nav = (d, ic, l) => '<button type="button" class="tab-nav ' + (d < 0 ? 'bv-prev' : 'bv-next') + '" data-bvnav="' + d + '" aria-label="' + l + '" aria-controls="' + id + '-box">' + svg(IC[ic], 'w-5 h-5') + '</button>';
   bv = document.createElement('div');
   bv.className = 'bigview'; bv.id = id;
-  bv.innerHTML = '<div class="tab-bar">' + nav(-1, 'chevl', 'Previous card') + '<div class="tab-row bv-tabs" role="tablist" aria-label="' + esc(h2 ? h2.textContent : 'Cards') + '"></div>' +
-    nav(1, 'chev', 'Next card') + '<button type="button" class="bv-x" data-bvclose aria-label="Close" aria-controls="' + id + '-box">' + svg(IC.x, 'w-5 h-5') + '</button></div>' +
+  bv.innerHTML = '<div class="tab-bar">' + nav(-1, 'chevl', 'Previous card') + '<div class="tab-row fades bv-tabs" role="tablist" aria-label="' + esc(h2 ? h2.textContent : 'Cards') + '"></div>' +
+    nav(1, 'chev', 'Next card') + '<button type="button" class="bv-cp" data-copy="link" aria-label="Copy a link to this card" title="Copy link">' + ico(IC.link, 'w-5 h-5') + '</button>' +
+    '<button type="button" class="bv-x" data-bvclose aria-label="Close" aria-controls="' + id + '-box">' + svg(IC.x, 'w-5 h-5') + '</button></div>' +
     '<div class="bv-box glass" id="' + id + '-box" role="tabpanel" tabindex="-1"><div class="bv-doc prose-la"></div></div>';
   const row = bv.querySelector('.bv-tabs');
   cards.forEach((c, k) => {
@@ -12013,6 +12283,7 @@ function bigEl(sec, cards) { // built the first time a card of the section opens
     row.append(t);
   });
   cards[0].closest('.cg-stage').append(bv);
+  watchEdges(row);
   return bv;
 }
 function bigSelect(k, smooth, stripAfter) { // the tab of card k becomes the chosen one, in view; what it returns puts the card's content in the box
@@ -12025,7 +12296,7 @@ function bigSelect(k, smooth, stripAfter) { // the tab of card k becomes the cho
   box.setAttribute('aria-labelledby', tabs[k].id);
   if (!stripAfter) stripTo(bv.querySelector('.bv-tabs'), tabs[k], smooth);
   const card = big.cards[k];
-  return () => { const doc = box.querySelector('.bv-doc'); doc.replaceChildren(bigClone(card)); refit(doc); if (stripAfter) stripTo(bv.querySelector('.bv-tabs'), tabs[k], smooth); };
+  return () => { const doc = box.querySelector('.bv-doc'); doc.replaceChildren(bigClone(card)); refit(doc); if (document.fonts && document.fonts.status === 'loading') document.fonts.ready.then(() => refit(doc)); if (stripAfter) stripTo(bv.querySelector('.bv-tabs'), tabs[k], smooth); };
 }
 // The section's top stays where it was on screen; if the tab row would then sit above the visible part (under the bars), it comes down below them.
 // These jumps are the page's, not the reader's: the title bar stays as it is (track.jumped)
@@ -12103,6 +12374,69 @@ function ghostOf(el, r) { // a copy of a card or the box at r (in the stage), fo
   Object.assign(g.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
   return g;
 }
+/* ---------- Tilt (see <style>): on a computer (a mouse that hovers, and no reduced motion) the surface of a card that opens or links leans toward the
+   pointer, up to 2.1° each way, so 2 to 3 degrees at its edges and corners. Each card under the pointer gets a plate, a copy of its empty surface,
+   behind it; the card lies flat over it with its text as sharp as ever. When the pointer leaves, the plate eases back and goes. A click, or a key,
+   takes every plate away at once, before the page changes ---------- */
+const TILT = 2.1, tiltMQ = window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+const plates = new Map(), tilt = { el: null, x: 0, y: 0, raf: 0, till: 0, tend: 0 }; // plates: card → its plate
+function placePlate(el, p) { // where the card lies without its 1 px lift, on whole pixels of the screen, as the card itself is drawn
+  const o = p.offsetParent.getBoundingClientRect(), r = el.getBoundingClientRect(), up = new DOMMatrixReadOnly(getComputedStyle(el).transform).m42, k = window.devicePixelRatio || 1;
+  const px = (v) => Math.round(v * k) / k, x = px(r.left), y = px(r.top - up);
+  p.style.setProperty('--pp', Math.round(Math.max(600, r.width * r.width / 250)) + 'px'); // seen from further away the wider it is: its edges move about 2 px, at every size
+  Object.assign(p.style, { left: x - o.left + 'px', top: y - o.top + 'px', width: px(r.right) - x + 'px', height: px(r.bottom - up) - y + 'px' });
+}
+function plateOf(el) {
+  let p = plates.get(el);
+  if (!p) {
+    p = document.createElement('div'); p.className = el.className; p.classList.remove('is-cut', 'fade-in'); p.classList.add('tilt-plate');
+    p.setAttribute('aria-hidden', 'true'); if (el.hasAttribute('aria-pressed')) p.setAttribute('aria-pressed', el.getAttribute('aria-pressed'));
+    if (new DOMMatrixReadOnly(getComputedStyle(el).transform).m42 < -0.9) p.classList.add('is-on'); // up already (after a click on it): its surface is the one under the pointer
+    mainEl().append(p); plates.set(el, p); placePlate(el, p);
+    void p.offsetWidth; // the surface as the card shows it now, then on to the one under the pointer
+    el.classList.add('is-held');
+  }
+  clearTimeout(p._off); p.classList.add('is-on');
+  return p;
+}
+function dropPlate(el) { // the plate goes and the card has its own surface again, in the same frame
+  const p = plates.get(el); if (!p) return;
+  clearTimeout(p._off); p.remove(); plates.delete(el);
+  el.style.transition = 'none'; el.classList.remove('is-held'); void el.offsetWidth; el.style.transition = '';
+}
+// A plate stays under its card while the page moves it (a glide, a change of height above): looked after for 0.7 s after the pointer last moved, longer
+// than any motion here, and whenever the page's height changes
+function tendPlates() { plates.forEach((p, el) => { if (el.isConnected) placePlate(el, p); else dropPlate(el); }); }
+function tending() { tilt.tend = 0; tendPlates(); if (plates.size && performance.now() < tilt.till) tilt.tend = requestAnimationFrame(tending); }
+if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (plates.size) tendPlates(); }).observe(mainEl());
+function untilt(now) { // the pointer has left the card; now: every plate goes at once
+  const el = tilt.el, p = el && plates.get(el); tilt.el = null;
+  if (tilt.raf) { cancelAnimationFrame(tilt.raf); tilt.raf = 0; }
+  if (now) { Array.from(plates.keys()).forEach(dropPlate); return; }
+  if (!p) return;
+  p.classList.remove('is-on'); p.style.removeProperty('--rx'); p.style.removeProperty('--ry');
+  p._off = setTimeout(() => dropPlate(el), 320);
+}
+function lean() {
+  tilt.raf = 0; const el = tilt.el; if (!el) return;
+  if (!el.isConnected) { untilt(true); return; }
+  const p = plateOf(el); placePlate(el, p);
+  const r = el.getBoundingClientRect(), at = (v, a, len) => Math.max(-1, Math.min(1, (2 * (v - a)) / len - 1)); // -1 at one edge, 1 at the other
+  p.style.setProperty('--ry', (TILT * at(tilt.x, r.left, r.width)).toFixed(2) + 'deg'); p.style.setProperty('--rx', (-TILT * at(tilt.y, r.top, r.height)).toFixed(2) + 'deg');
+  tilt.till = performance.now() + 700; if (!tilt.tend) tilt.tend = requestAnimationFrame(tending);
+}
+function onTilt(e) {
+  const el = e.pointerType !== 'touch' && tiltMQ.matches && e.target.closest ? e.target.closest('#main :is(.ccard, a.glass, button.glass)') : null;
+  if (el !== tilt.el) { untilt(); tilt.el = el; }
+  if (!el) return;
+  tilt.x = e.clientX; tilt.y = e.clientY;
+  if (!tilt.raf) tilt.raf = requestAnimationFrame(lean);
+}
+document.addEventListener('pointermove', onTilt, { passive: true });
+document.addEventListener('pointerover', onTilt, { passive: true }); // the page moved under a still pointer
+document.documentElement.addEventListener('pointerleave', () => untilt());
+['click', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { if (plates.size) untilt(true); }, true));
+window.addEventListener('hashchange', () => untilt(true));
 function ghostLayer(stage) { const l = document.createElement('div'); l.className = 'cg-ghosts'; l.setAttribute('aria-hidden', 'true'); stage.append(l); return l; }
 function flipOpen(stage, bv, cards, k, first) {
   const base = stage.getBoundingClientRect(), box = bv.querySelector('.bv-box'), B = relTo(box, base), fs = followers(stage, first.h - base.height);
@@ -12161,8 +12495,10 @@ function bigOpen(card, o = {}) { // o.animate (default true), o.focus (default t
     }
   }
   const stage = grid.parentElement;
+  Object.assign(card.style, { transition: 'none', transform: 'none' }); // measured without the pointer's 1 px lift
   const s0 = stage.getBoundingClientRect(), top0 = sec.getBoundingClientRect().top;
   const first = anim ? { h: s0.height, top: s0.top, rects: cards.map((c) => relTo(c, s0)) } : null;
+  Object.assign(card.style, { transition: '', transform: '' });
   const bv = bigEl(sec, cards);
   big.sec = sec; big.cards = cards;
   sec.classList.add('is-big'); // shown first, so the chosen tab can be scrolled into view
@@ -12282,6 +12618,7 @@ function initModule(main) {
   const nav = main.querySelector('.secnav');
   if (!nav) return null;
   const strip = nav.querySelector('.secnav-in'), links = Array.from(nav.querySelectorAll('a[data-sec]'));
+  main.querySelectorAll('.fades').forEach(watchEdges);
   const secs = links.map((a) => document.getElementById(a.dataset.sec));
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   let cur = -2, raf = 0, hold = -1, holdT = 0, holdMax = 0;
@@ -12290,7 +12627,7 @@ function initModule(main) {
     cur = i;
     links.forEach((a, k) => { if (k === i) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
     if (i < 0) return;
-    const a = links[i], pad = 24, l = a.offsetLeft - pad, r = a.offsetLeft + a.offsetWidth + pad; // the strip is the links' offsetParent
+    const a = links[i], pad = 26, l = a.offsetLeft - pad, r = a.offsetLeft + a.offsetWidth + pad; // the strip is the links' offsetParent
     if (l < strip.scrollLeft) strip.scrollLeft = Math.max(0, l);
     else if (r > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = r - strip.clientWidth;
   }
@@ -12335,7 +12672,7 @@ function initModule(main) {
   };
 }
 
-LA.UI = { card, group, plural, pageHead, btnPrimary, btnGlass, svg, IC, fold, typeset, typesetSteps: (el) => typesetPage(el, window.innerHeight), flush: typesetAll, esc, store, save, render, cardGrid, cardBtn, typeView, selectType, fitCards,
+LA.UI = { card, group, plural, pageHead, SKY, lbl, setLabel, ico, fromIcon, toast, reduced, btnPrimary, btnGlass, svg, IC, fold, typeset, typesetSteps: (el) => typesetPage(el, window.innerHeight), flush: typesetAll, esc, store, save, render, cardGrid, cardBtn, typeView, selectType, fitCards,
   big: { open: bigOpen, close: bigClose, show: bigSwitch, state: () => ({ sec: big.sec ? big.sec.id : null, i: big.i }) }, track };
 
 /* ---------- Practice problems ---------- */
@@ -12360,11 +12697,11 @@ function makeProblem(mid, only) {
 function renderProblem(mid, withPage) { // withPage: the page typesets it, in its turn
   const box = document.getElementById('prob-' + mid); if (!box) return;
   const p = current[mid];
-  if (!p) { box.innerHTML = '<div class="rounded-xl warn p-4 text-sm">Could not make a problem just now. Press <strong>New problem</strong> again.</div>'; return; }
+  if (!p) { box.innerHTML = '<div class="r-in warn p-4 text-sm">Could not make a problem just now. Press <strong>New problem</strong> again.</div>'; return; }
   box.innerHTML = '<div class="fade-in">' +
-    '<div class="inset rounded-xl px-4 py-3"><div class="flex flex-wrap items-center gap-2 mb-1">' + pill(esc(p.label), 'bg-rose-500/10 text-rose-700 dark:text-rose-300') + '<span class="text-[11px] text-zinc-600 dark:text-zinc-400">#' + p.seed.toString(36) + '</span></div>' + p.prompt + '</div>' +
-    '<details class="mt-2.5 rounded-xl tint overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-indigo-800 dark:text-indigo-300"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Answer</summary><div class="px-4 pb-4">' + p.answer + '</div></details>' +
-    '<details class="mt-2 rounded-xl inset overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3"><ol class="steps">' + p.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' +
+    '<div class="inset r-in px-4 py-3"><div class="flex flex-wrap items-center gap-2 mb-1">' + pill(esc(p.label), 'bg-accent-soft text-accent-ink') + '<span class="text-[11px] text-zinc-600 dark:text-zinc-400">#' + p.seed.toString(36) + '</span></div>' + p.prompt + '</div>' +
+    '<details class="mt-2.5 r-in tint overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-accent-ink"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Answer</summary><div class="px-4 pb-4">' + p.answer + '</div></details>' +
+    '<details class="mt-2 r-in inset overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3"><ol class="steps">' + p.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' +
     '<p class="mt-2.5 text-xs text-zinc-600 dark:text-zinc-400 flex gap-1.5"><span class="text-emerald-700 dark:text-emerald-400 font-bold">✓</span><span>Self-checked from its own numbers: ' + p.check.notes.map(esc).join(' · ') + '.</span></p></div>';
   if (!withPage) { typesetTo(box); typeset(box); }
 }
@@ -12459,22 +12796,26 @@ document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-action]'); if (!el) return;
   const a = el.getAttribute('data-action'), mid = el.getAttribute('data-mod');
   if (a === 'theme') {
-    const dark = !document.documentElement.classList.contains('dark');
+    const dark = !document.documentElement.classList.contains('dark'), hd = $('#main .hd'), low = () => (hd ? hd.getBoundingClientRect().bottom : 0), was = low();
+    noAnchor(0);
+    const btn0 = sidebar.querySelector('[data-action="theme"]');
     document.documentElement.classList.toggle('dark', dark);
+    // dark mode's heading is taller (the sky's room): once it is off the screen, what is being read stays where it is
+    if (was <= Math.max(0, $('#topbar').getBoundingClientRect().bottom) && low() !== was) { window.scrollBy({ top: low() - was, behavior: 'instant' }); track.jumped(window.scrollY); }
     store.theme = dark ? 'dark' : 'light'; save(); renderSidebar();
-    const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute('content', dark ? '#08080A' : '#FAFAFA');
+    const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute('content', dark ? '#090D16' : '#FAFAFA');
     document.querySelectorAll('.sb-edge, .sb-cap').forEach((e) => e.replaceWith(e.cloneNode())); // iPadOS reads the strip's colour again only from a new element
-    const b = sidebar.querySelector('[data-action="theme"]'); if (b) b.focus({ preventScroll: true });
+    const b = sidebar.querySelector('[data-action="theme"]'); if (b) { if (btn0) fromButton(b, btn0); b.focus({ preventScroll: true }); }
   } else if (a === 'toggle-done') {
     store.done[mid] = !store.done[mid]; if (!store.done[mid]) delete store.done[mid];
     save(); renderSidebar();
     const m = MODS.find((x) => x.id === mid), old = $('#main [data-action="toggle-done"]');
-    if (old) { const tmp = document.createElement('div'); tmp.innerHTML = doneBtn(m); old.replaceWith(tmp.firstChild); }
+    if (old) { const tmp = document.createElement('div'); tmp.innerHTML = doneBtn(m); const now = tmp.firstChild; old.replaceWith(now); fromButton(now, old); }
     const nb = document.querySelector('[data-action="toggle-done"]'); if (nb) nb.focus({ preventScroll: true });
   } else if (a === 'intro-more') {
     const wrap = el.closest('.mintro-wrap'), open = !wrap.classList.contains('is-open');
     wrap.classList.toggle('is-open', open); el.setAttribute('aria-expanded', String(open));
-    el.firstChild.textContent = open ? 'Less' : 'More';
+    setLabel(el.querySelector('.lbl'), open ? 'Less' : 'More');
   } else if (a === 'new-problem') {
     newProblem(mid);
   } else if (a === 'expand-all') {
@@ -12501,7 +12842,7 @@ document.addEventListener('click', (e) => {
   if (t && big.sec.contains(t)) {
     if (t.hasAttribute('data-bvclose')) { bigClose(); return; }
     const k = t.dataset.bvtab != null ? +t.dataset.bvtab : big.i + +t.dataset.bvnav;
-    if (bigSwitch(k) && t.classList.contains('is-edge')) big.sec.querySelector('[data-bvtab="' + k + '"]').focus(); // the button just hid itself
+    if (bigSwitch(k) && t.classList.contains('is-edge')) focusTab(big.sec, '[data-bvtab="' + k + '"]'); // the button just hid itself
     return;
   }
   if (big.sec === clickBig && document.contains(e.target) && !big.sec.contains(e.target)) { // the focus goes back to the card, unless the click took it to a control
@@ -12522,7 +12863,7 @@ document.addEventListener('keydown', (e) => {
   const k = big.i + (e.key === 'ArrowRight' ? 1 : -1);
   if (!bigSwitch(k)) return;
   e.preventDefault();
-  if (e.target.matches('[data-bvtab]') || (e.target.matches('.tab-nav') && e.target.classList.contains('is-edge'))) big.sec.querySelector('[data-bvtab="' + k + '"]').focus();
+  if (e.target.matches('[data-bvtab]') || (e.target.matches('.tab-nav') && e.target.classList.contains('is-edge'))) focusTab(big.sec, '[data-bvtab="' + k + '"]');
 });
 // The question types' tabs, < and >, and the arrow keys while the focus is inside their section
 document.addEventListener('click', (e) => {
@@ -12530,7 +12871,7 @@ document.addEventListener('click', (e) => {
   const tv = t.closest('[data-tview]'); if (!tv) return;
   if (t.dataset.ttab != null) { selectType(tv, +t.dataset.ttab, true); return; }
   const k = curType(tv) + +t.dataset.tnav;
-  if (selectType(tv, k, true) && t.classList.contains('is-edge')) tv.querySelector('[data-ttab="' + k + '"]').focus(); // the button just hid itself
+  if (selectType(tv, k, true) && t.classList.contains('is-edge')) focusTab(tv, '[data-ttab="' + k + '"]'); // the button just hid itself
 });
 document.addEventListener('keydown', (e) => {
   if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -12540,7 +12881,7 @@ document.addEventListener('keydown', (e) => {
   if (!selectType(tv, k, true)) return;
   e.preventDefault();
   // the focus follows: from a tab to the new tab, from inside the box that went to the new box, from a < or > that hid itself to the new tab
-  if (e.target.matches('[data-ttab]') || (e.target.matches('.tview-nav') && e.target.classList.contains('is-edge'))) tv.querySelector('[data-ttab="' + k + '"]').focus();
+  if (e.target.matches('[data-ttab]') || (e.target.matches('.tview-nav') && e.target.classList.contains('is-edge'))) focusTab(tv, '[data-ttab="' + k + '"]');
   else if (e.target.closest('.type-box')) tv.querySelectorAll('.type-box')[k].focus({ preventScroll: true });
 });
 document.addEventListener('change', (e) => {
@@ -12578,7 +12919,7 @@ function start() {
   if (typeof window.renderMathInElement !== 'function') {
     const n = document.createElement('div');
     n.className = 'max-w-4xl mx-auto px-4 sm:px-6 pt-4';
-    n.innerHTML = '<div class="rounded-2xl warn p-3 text-sm">The maths renderer (KaTeX) did not load, so formulas show as raw TeX. Check the internet connection and reload.</div>';
+    n.innerHTML = '<div class="r-card warn p-3 text-sm">The maths renderer (KaTeX) did not load, so formulas show as raw TeX. Check the internet connection and reload.</div>';
     $('#main').before(n);
   }
 }
@@ -12651,21 +12992,21 @@ UI.transform = {
   html() {
     const S = state.tf;
     const lede = 'Type a 2×2 matrix and slide ' + M('t') + ' from ' + M('0') + ' (the identity) to ' + M('1') + ' (the matrix ' + M('A') + '). The picture shows ' + M('(1-t)I + tA') + ' acting on the plane.';
-    const pres = PRESETS.map(([k, t]) => '<button type="button" data-tf="preset" data-p="' + k + '" aria-pressed="' + (S.preset === k) + '" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]' + (S.preset === k ? ' ring-2 ring-indigo-500' : '') + '">' + t + '</button>').join('');
+    const pres = PRESETS.map(([k, t]) => '<button type="button" data-tf="preset" data-p="' + k + '" aria-pressed="' + (S.preset === k) + '" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]' + (S.preset === k ? ' ring-2 ring-accent' : '') + '">' + t + '</button>').join('');
     const legend = [['#ef4444', 'T(e₁): column 1'], ['#16a34a', 'T(e₂): column 2'], ['#0ea5e9', 'image of the unit square'], ['#f59e0b', 'eigenvector lines (dashed)']]
       .map(([c, t]) => '<span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-sm" style="background:' + c + '"></span>' + t + '</span>').join('');
     const body = '<div class="grid md:grid-cols-[minmax(0,1fr)_15.5rem] gap-5 items-start">' +
-      '<div class="min-w-0"><div id="tf-box" class="rounded-2xl overflow-hidden inset"><canvas id="tf-canvas" class="block w-full" role="img" aria-label="The plane under the matrix A"></canvas></div>' +
+      '<div class="min-w-0"><div id="tf-box" class="r-in overflow-hidden inset"><canvas id="tf-canvas" class="block w-full" role="img" aria-label="The plane under the matrix A"></canvas></div>' +
         '<div class="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-zinc-600 dark:text-zinc-400">' + legend + '</div></div>' +
       '<div class="space-y-4 min-w-0">' +
         '<div>' + label('Matrix A') + gridHTML('tf-grid', S.cells) + '<p id="tf-err" class="m-0 mt-1 text-sm text-rose-700 dark:text-rose-400" aria-live="polite"></p></div>' +
         '<div><label for="tf-t" class="flex justify-between text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400"><span>From I to A</span><span id="tf-tv" class="normal-case tracking-normal">t = ' + S.t.toFixed(2) + '</span></label>' +
-          '<input id="tf-t" type="range" min="0" max="1" step="0.01" value="' + S.t + '" class="w-full accent-indigo-600 mt-1.5">' +
+          '<input id="tf-t" type="range" min="0" max="1" step="0.01" value="' + S.t + '" class="w-full accent-accent mt-1.5">' +
           '<div class="flex flex-wrap gap-1.5 mt-1.5"><button type="button" data-tf="play" class="' + U.btnPrimary + ' !px-3 !py-1">' + U.svg('<path d="M7 5l12 7-12 7z"/>', 'w-4 h-4') + 'Play</button>' +
           '<button type="button" data-tf="t0" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">t = 0</button><button type="button" data-tf="t1" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">t = 1</button></div></div>' +
         '<div>' + label('Presets') + '<div class="flex flex-wrap gap-1.5">' + pres + '</div></div>' +
         '<div id="tf-rot" class="' + (S.preset === 'rotation' ? '' : 'hidden') + '"><label for="tf-ang" class="flex justify-between text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400"><span>Angle θ</span><span id="tf-angv" class="normal-case tracking-normal">' + S.angle + '°</span></label>' +
-          '<input id="tf-ang" type="range" min="-180" max="180" step="1" value="' + S.angle + '" class="w-full accent-indigo-600 mt-1.5"><p class="m-0 mt-1 text-xs text-zinc-600 dark:text-zinc-400">Multiples of 30° and 45° give exact entries.</p></div>' +
+          '<input id="tf-ang" type="range" min="-180" max="180" step="1" value="' + S.angle + '" class="w-full accent-accent mt-1.5"><p class="m-0 mt-1 text-xs text-zinc-600 dark:text-zinc-400">Multiples of 30° and 45° give exact entries.</p></div>' +
         '<p class="m-0 text-xs text-zinc-600 dark:text-zinc-400">Entries: integers, fractions (<code class="inl">1/2</code>), decimals, surds (<code class="inl">√3/2</code>, <code class="inl">sqrt(2)</code>) or <code class="inl">cos 40</code>, <code class="inl">sin 40</code> in degrees.</p>' +
       '</div></div>';
     const how = '<ul><li>The faint square grid is the plane before the map; the coloured grid is where it goes. Straight lines stay straight and parallel lines stay parallel: that is what linear means.</li>' +
@@ -12767,7 +13108,7 @@ UI.transform = {
     const setCells = (cells) => { S.cells = cells; grid.querySelectorAll('input.cell').forEach((el) => { el.value = cells[+el.dataset.r][+el.dataset.c]; }); };
     const setPreset = (p) => {
       S.preset = p;
-      root.querySelectorAll('[data-tf="preset"]').forEach((b) => { const on = b.dataset.p === p; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('ring-2', on); b.classList.toggle('ring-indigo-500', on); });
+      root.querySelectorAll('[data-tf="preset"]').forEach((b) => { const on = b.dataset.p === p; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('ring-2', on); b.classList.toggle('ring-accent', on); });
       root.querySelector('#tf-rot').classList.toggle('hidden', p !== 'rotation');
     };
     const update = () => { if (read()) { draw(); mtRender(); readoutsSoon(); } };
@@ -12811,7 +13152,7 @@ UI.rref = {
     const controls = '<div class="flex flex-wrap items-end gap-3">' +
       '<label class="text-sm">' + label('Equations (rows)') + '<select data-rr="m" class="' + sel + '">' + opt('m', S.m, 4) + '</select></label>' +
       '<label class="text-sm">' + label(S.aug ? 'Unknowns' : 'Columns') + '<select data-rr="n" class="' + sel + '">' + opt('n', Math.min(S.n, maxN), maxN) + '</select></label>' +
-      '<label class="inline-flex items-center gap-2 text-sm font-medium pb-1.5"><input type="checkbox" data-rr="aug" class="w-4 h-4 accent-indigo-600"' + (S.aug ? ' checked' : '') + '>Augmented: solve ' + M('A\\mathbf x = \\mathbf b') + '</label></div>' +
+      '<label class="inline-flex items-center gap-2 text-sm font-medium pb-1.5"><input type="checkbox" data-rr="aug" class="w-4 h-4 accent-accent"' + (S.aug ? ' checked' : '') + '>Augmented: solve ' + M('A\\mathbf x = \\mathbf b') + '</label></div>' +
       '<div class="flex flex-wrap gap-1.5 mt-3">' + (S.aug
         ? ['unique', 'indeterminate', 'none'].map((k) => '<button type="button" data-rr="rand" data-k="' + k + '" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">' + U.svg('<path d="M4 7h3l10 10h3M4 17h3L17 7h3"/>', 'w-4 h-4') + 'Random: ' + (k === 'none' ? 'no roots' : k) + '</button>').join('')
         : '<button type="button" data-rr="rand" data-k="matrix" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">Random matrix</button>') +
@@ -12948,7 +13289,7 @@ function pastHTML() {
     : '<form id="ex-unlock" class="mt-3" novalidate><div class="flex flex-wrap items-center gap-2"><span class="relative flex-1 min-w-[11rem] max-w-xs"><label class="sr-only" for="ex-pw">Password</label>' +
       '<input id="ex-pw" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Password" class="w-full inset rounded-full pl-4 pr-4 py-2 text-base"></span>' +
       '<button type="submit" class="' + U.btnPrimary + '">Unlock</button></div><p id="ex-umsg" class="m-0 mt-2 min-h-[1.25rem] text-sm" role="status" aria-live="polite"></p>' +
-      '<label class="mt-1 inline-flex items-center gap-2 text-sm"><input type="checkbox" name="remember" class="w-4 h-4 accent-indigo-600"><span>Remember on this device</span></label></form>';
+      '<label class="mt-1 inline-flex items-center gap-2 text-sm"><input type="checkbox" name="remember" class="w-4 h-4 accent-accent"><span>Remember on this device</span></label></form>';
   return '<p class="sec-intro">The real papers, retyped with worked answers. Take one against its own clock: the answers stay closed until you press Finish or the time is up, then mark each question yourself.' +
     (open ? '' : ' They open with the study site’s password, the one for its locked sheets.') + '</p>' + form + list('xmas', 'Christmas exams (before the winter break)') + list('final', 'Finals: the Linear Algebra part');
 }
@@ -12959,14 +13300,14 @@ const small = U.btnGlass + ' !px-3 !py-1 text-[13px]';
 function questionHTML(x, i, inPaper) {
   const lock = inPaper && st.running ? ' data-locked="1"' : '';
   const marks = inPaper ? '<div class="flex flex-wrap items-center gap-1.5 mt-3 no-print" role="group" aria-label="Mark question ' + (i + 1) + '"><span class="text-sm text-zinc-600 dark:text-zinc-400 mr-1">Mark it yourself:</span>' +
-    [[1, 'Full marks'], [0.5, 'Half'], [0, 'Missed']].map(([v, t]) => '<button type="button" data-ex="mark" data-q="' + i + '" data-v="' + v + '" aria-pressed="' + (st.marks[i] === v) + '" class="' + small + (st.marks[i] === v ? ' ring-2 ring-indigo-500' : '') + '">' + t + '</button>').join('') + '</div>' : '';
-  return '<section class="glass rounded-2xl p-4 sm:p-5 mt-3 min-w-0 fade-in" id="' + (inPaper ? 'exq-' : 'exb-') + i + '">' +
+    [[1, 'Full marks'], [0.5, 'Half'], [0, 'Missed']].map(([v, t]) => '<button type="button" data-ex="mark" data-q="' + i + '" data-v="' + v + '" aria-pressed="' + (st.marks[i] === v) + '" class="' + small + (st.marks[i] === v ? ' ring-2 ring-accent' : '') + '">' + t + '</button>').join('') + '</div>' : '';
+  return '<section class="glass p-3.5 sm:p-5 mt-3 min-w-0 fade-in" id="' + (inPaper ? 'exq-' : 'exb-') + i + '">' +
     '<div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="m-0 text-lg font-semibold tracking-[-0.02em]">' + (inPaper ? (x.label ? x.label + ' ' : 'Q' + (i + 1) + '. ') : '') + x.title + '</h2>' +
-      (inPaper ? '<span class="shrink-0 inline-flex rounded-full bg-indigo-500/15 text-indigo-800 dark:text-indigo-300 px-2.5 py-0.5 text-xs font-semibold">' + x.pts + ' pt</span>' : '') + '</div>' +
+      (inPaper ? '<span class="shrink-0 inline-flex rounded-full bg-accent-soft text-accent-ink px-2.5 py-0.5 text-xs font-semibold">' + x.pts + ' pt</span>' : '') + '</div>' +
     (x.starter ? '<p class="m-0 mt-2 inline-block rounded-lg warn px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-200">Starter topic: may or may not be on the final.</p>' : '') +
     '<div class="prose-la mt-2 text-[15px] leading-relaxed min-w-0">' + x.q.prompt + '</div>' +
-    '<details class="ex-ans mt-3 rounded-xl tint overflow-hidden"' + lock + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-indigo-800 dark:text-indigo-300">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + x.q.answer + '</div></details>' +
-    '<details class="ex-ans mt-2 rounded-xl inset overflow-hidden"' + lock + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold">' + chev + 'Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3 prose-la min-w-0"><ol class="steps">' + x.q.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' +
+    '<details class="ex-ans mt-3 r-in tint overflow-hidden"' + lock + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-accent-ink">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + x.q.answer + '</div></details>' +
+    '<details class="ex-ans mt-2 r-in inset overflow-hidden"' + lock + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold">' + chev + 'Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3 prose-la min-w-0"><ol class="steps">' + x.q.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' +
     marks + '</section>';
 }
 function scoreText() {
@@ -12976,15 +13317,15 @@ function scoreText() {
 }
 function barStatus() {
   if (st.running) return '<span id="ex-clock" class="font-mono text-lg font-semibold tabular-nums">' + fmt(st.endAt - Date.now()) + '</span><span class="text-xs text-zinc-600 dark:text-zinc-400">answers open when you finish</span><button type="button" data-ex="finish" class="' + U.btnPrimary + ' !px-3 !py-1 ml-auto">Finish</button>';
-  return '<span class="text-sm font-medium text-indigo-700 dark:text-indigo-400" id="ex-state">' + (st.timeUp ? 'Time is up: answers are open.' : st.paperTimer ? 'Finished: answers are open.' : 'No timer: answers are open.') + '</span>';
+  return '<span class="text-sm font-medium text-accent-ink" id="ex-state">' + (st.timeUp ? 'Time is up: answers are open.' : st.paperTimer ? 'Finished: answers are open.' : 'No timer: answers are open.') + '</span>';
 }
 function paperHTML() {
   if (!st.paper) return '<p class="mt-4 text-sm text-zinc-600 dark:text-zinc-400">Choose a mode and press <strong>New paper</strong>.</p>';
   const p = st.paper;
-  return '<div id="ex-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-4 rounded-2xl border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + (p.mode === 'past' ? esc(p.title) : NAME[p.mode] + ' paper') + '</span><span class="text-sm text-zinc-600 dark:text-zinc-400">' + U.plural(p.questions.length, 'question') + ' · ' + (p.total || 100) + ' pt</span>' + barStatus() + '<span id="ex-msg" class="w-full text-xs text-rose-700 dark:text-rose-400" aria-live="polite"></span></div>' +
+  return '<div id="ex-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-4 r-card border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + (p.mode === 'past' ? esc(p.title) : NAME[p.mode] + ' paper') + '</span><span class="text-sm text-zinc-600 dark:text-zinc-400">' + U.plural(p.questions.length, 'question') + ' · ' + (p.total || 100) + ' pt</span>' + barStatus() + '<span id="ex-msg" class="w-full text-xs text-rose-700 dark:text-rose-400" aria-live="polite"></span></div>' +
     (p.focus ? '<p class="mt-3 mb-0 text-sm text-zinc-600 dark:text-zinc-400">' + esc(p.focus) + '</p>' : '') +
     p.questions.map((x, i) => questionHTML(x, i, true)).join('') +
-    '<div id="ex-score" class="glass rounded-2xl p-4 sm:p-5 mt-3 text-[15px]">' + scoreText() + '</div>';
+    '<div id="ex-score" class="glass p-3.5 sm:p-5 mt-3 text-[15px]">' + scoreText() + '</div>';
 }
 function setupHTML() {
   const pool = EX.pool(st.mode), sel = 'inset rounded-full pl-3 pr-7 py-1.5 text-sm font-medium';
@@ -13050,7 +13391,7 @@ const EXUI = LA.EXAMUI = {
       } else if (a === 'finish') finish(false);
       else if (a === 'mark') {
         const i = +b.dataset.q, v = +b.dataset.v; st.marks[i] = st.marks[i] === v ? undefined : v; if (st.marks[i] === undefined) delete st.marks[i];
-        b.parentElement.querySelectorAll('[data-ex="mark"]').forEach((x) => { const on = st.marks[i] === +x.dataset.v; x.setAttribute('aria-pressed', String(on)); x.classList.toggle('ring-2', on); x.classList.toggle('ring-indigo-500', on); });
+        b.parentElement.querySelectorAll('[data-ex="mark"]').forEach((x) => { const on = st.marks[i] === +x.dataset.v; x.setAttribute('aria-pressed', String(on)); x.classList.toggle('ring-2', on); x.classList.toggle('ring-accent', on); });
         const sc = root.querySelector('#ex-score'); if (sc) sc.innerHTML = scoreText();
       } else if (a === 'bank') {
         const t = EX.types.find((x) => x.id === b.dataset.t), q = EX.question(t, LA.rng((Math.random() * 4294967296) >>> 0));
@@ -13153,13 +13494,13 @@ const pill = (t, cls) => '<span class="inline-flex items-center rounded-full px-
 /* ---------- A question with its answer and steps (practice, and after marking) ---------- */
 function answerHTML(q, open) {
   const o = open ? ' open' : '';
-  return '<details class="mt-3 rounded-xl tint overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-indigo-800 dark:text-indigo-300">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + q.answer + '</div></details>' +
-    (q.steps.length ? '<details class="mt-2 rounded-xl inset overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold">' + chev + 'Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3 prose-la min-w-0"><ol class="steps">' + q.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' : ''); // a true-or-false claim whose reason is all in the answer has no steps
+  return '<details class="mt-3 r-in tint overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-accent-ink">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + q.answer + '</div></details>' +
+    (q.steps.length ? '<details class="mt-2 r-in inset overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold">' + chev + 'Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3 prose-la min-w-0"><ol class="steps">' + q.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' : ''); // a true-or-false claim whose reason is all in the answer has no steps
 }
 function qHead(q) {
-  return '<div class="flex flex-wrap items-center gap-2"><h2 class="m-0 text-lg font-semibold tracking-[-0.02em]">' + (q.label || 'Question') + '</h2>' + (q.tag ? pill(esc(q.tag), 'bg-rose-500/10 text-rose-700 dark:text-rose-300') : '') + '</div>';
+  return '<div class="flex flex-wrap items-center gap-2"><h2 class="m-0 text-lg font-semibold tracking-[-0.02em]">' + (q.label || 'Question') + '</h2>' + (q.tag ? pill(esc(q.tag), 'bg-accent-soft text-accent-ink') : '') + '</div>';
 }
-const sectionQ = (id, inner, cls = 'glass rounded-2xl p-4 sm:p-5 mt-3') => '<section id="' + id + '" class="' + cls + ' min-w-0 fade-in">' + inner + '</section>';
+const sectionQ = (id, inner, cls = 'glass p-3.5 sm:p-5 mt-3') => '<section id="' + id + '" class="' + cls + ' min-w-0 fade-in">' + inner + '</section>';
 const promptHTML = (q) => '<div class="prose-la mt-2 text-[15px] leading-relaxed min-w-0">' + q.prompt + '</div>';
 
 /* ---------- Answer boxes ---------- */
@@ -13183,7 +13524,7 @@ function matWidget(i, j, s, fixed, done, cells, lab, pre) {
 function toggle(i, j, s, done, labels) {
   return '<div class="flex flex-wrap gap-1.5 mb-2" role="group">' + labels.map(([v, t]) => {
     const on = s.def === v;
-    return '<button type="button" data-qz="def" data-v="' + (v ? 1 : 0) + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + on + '" class="' + small + (on ? ' ring-2 ring-indigo-500 tint' : '') + '"' + (done ? ' disabled' : '') + '>' + t + '</button>';
+    return '<button type="button" data-qz="def" data-v="' + (v ? 1 : 0) + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + on + '" class="' + small + (on ? ' ring-2 ring-accent tint' : '') + '"' + (done ? ' disabled' : '') + '>' + t + '</button>';
   }).join('') + '</div>';
 }
 function widget(k, s, i, j, done, mk) {
@@ -13196,19 +13537,31 @@ function widget(k, s, i, j, done, mk) {
     case 'mat': return matWidget(i, j, s, k.fixed, done, cells, lab);
     case 'prod': return toggle(i, j, s, done, [[true, k.defs ? k.defs[0] : 'Defined'], [false, k.defs ? k.defs[1] : 'Not defined']]) + (s.def === true ? matWidget(i, j, s.mat, false, done, cells, lab) : '');
     case 'psize': return toggle(i, j, s, done, [[true, 'Defined'], [false, 'Not defined']]) + (s.def === true ? '<div class="flex flex-wrap items-center gap-2">' + box(i, j, 's0', s.size[0], lab + ' rows', cells ? cells[0] : undefined, done) + '<span>×</span>' + box(i, j, 's1', s.size[1], lab + ' columns', cells ? cells[1] : undefined, done) + '<span>matrix</span></div>' : '');
-    case 'choice': return '<div class="flex flex-wrap gap-1.5" role="group">' + k.options.map((o, t) => '<button type="button" data-qz="choice" data-v="' + t + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + (s === t) + '" class="' + small + (s === t ? ' ring-2 ring-indigo-500 tint' : '') + '"' + (done ? ' disabled' : '') + '>' + o + '</button>').join('') + '</div>';
+    case 'choice': return '<div class="flex flex-wrap gap-1.5" role="group">' + k.options.map((o, t) => '<button type="button" data-qz="choice" data-v="' + t + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + (s === t) + '" class="' + small + (s === t ? ' ring-2 ring-accent tint' : '') + '"' + (done ? ' disabled' : '') + '>' + o + '</button>').join('') + '</div>';
     default: // self
       if (!done) return '<p class="m-0 text-sm text-zinc-600 dark:text-zinc-400">Work this part on paper. After you finish, compare it with the solution and mark it yourself.</p>';
-      return '<div class="flex flex-wrap gap-1.5" role="group" aria-label="Mark it yourself">' + [[1, 'I got it'], [0, 'I missed it']].map(([v, t]) => { const cur = st.self[i + '-' + j], on = cur !== undefined && cur === !!v; return '<button type="button" data-qz="self" data-v="' + v + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + on + '" class="' + small + (on ? ' ring-2 ring-indigo-500 tint' : '') + '">' + t + '</button>'; }).join('') + '</div>';
+      return '<div class="flex flex-wrap gap-1.5" role="group" aria-label="Mark it yourself">' + [[1, 'I got it'], [0, 'I missed it']].map(([v, t]) => { const cur = st.self[i + '-' + j], on = cur !== undefined && cur === !!v; return '<button type="button" data-qz="self" data-v="' + v + '" data-q="' + i + '" data-k="' + j + '" aria-pressed="' + on + '" class="' + small + (on ? ' ring-2 ring-accent tint' : '') + '">' + t + '</button>'; }).join('') + '</div>';
   }
+}
+const TICK = '<svg class="kw-tick" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 12.5l4.2 4.2L19 7"/></svg>', CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>';
+// Boxes just marked: each right one's tick draws in, one after another from the first on the screen, and each wrong one gives one gentle shake
+// (one ticked by hand later does neither until then). With reduced motion the marks just show
+function showMarks(rows) {
+  if (U.reduced() || !rows.length || !rows[0].animate) return;
+  const first = Math.max(0, rows.findIndex((r) => r.getBoundingClientRect().bottom > 0));
+  rows.forEach((r, n) => {
+    const delay = Math.min(1400, Math.max(0, n - first) * 70), tick = r.querySelector('.kw-tick path');
+    if (tick) tick.animate([{ strokeDashoffset: 1.04 }, { strokeDashoffset: 0 }], { duration: 260, delay, easing: 'ease-out', fill: 'backwards' });
+    else if (r.querySelector('.kw-no')) r.animate([0, -4, 4, -3, 2, 0].map((x) => ({ transform: 'translateX(' + x + 'px)' })), { duration: 340, delay, easing: 'ease-in-out' });
+  });
 }
 function keyRow(i, j) {
   const q = st.quiz.questions[i], k = q.keys[j], s = st.inputs[i][j], done = st.finished, mk = done ? st.marks[i][j] : null;
   let res = '';
   if (mk) {
-    res = mk.ok ? '<p class="m-0 mt-2 text-sm font-semibold text-emerald-700 dark:text-emerald-400">✓ Right</p>'
-      : k.type === 'self' ? (st.self[i + '-' + j] === false ? '<p class="m-0 mt-2 text-sm font-semibold text-rose-700 dark:text-rose-400">✗ Marked as missed</p>' : '<p class="m-0 mt-2 text-sm text-zinc-600 dark:text-zinc-400">Not marked yet: it counts as missed until you tick it.</p>')
-      : '<p class="m-0 mt-2 text-sm font-semibold text-rose-700 dark:text-rose-400">✗ Not right</p>' + (mk.msg ? '<p class="m-0 mt-1 text-sm">' + mk.msg + '</p>' : '') + '<p class="m-0 mt-1 text-sm">Answer: ' + Q.keyHTML(k) + '</p>';
+    res = mk.ok ? '<p class="kw-res m-0 mt-2 text-sm font-semibold text-emerald-700 dark:text-emerald-400">' + TICK + 'Right</p>'
+      : k.type === 'self' ? (st.self[i + '-' + j] === false ? '<p class="kw-res kw-no m-0 mt-2 text-sm font-semibold text-rose-700 dark:text-rose-400">' + CROSS + 'Marked as missed</p>' : '<p class="m-0 mt-2 text-sm text-zinc-600 dark:text-zinc-400">Not marked yet: it counts as missed until you tick it.</p>')
+      : '<p class="kw-res kw-no m-0 mt-2 text-sm font-semibold text-rose-700 dark:text-rose-400">' + CROSS + 'Not right</p>' + (mk.msg ? '<p class="m-0 mt-1 text-sm">' + mk.msg + '</p>' : '') + '<p class="m-0 mt-1 text-sm">Answer: ' + Q.keyHTML(k) + '</p>';
   }
   const tone = mk ? (mk.ok ? ' kw-ok' : ' kw-bad') : ''; // a well: tinted green or red once marked
   return '<div id="kw-' + i + '-' + j + '" class="kw inset' + tone + '"><p class="m-0 mb-2 text-sm font-semibold">' + k.label + '</p>' + widget(k, s, i, j, done, mk) + res + '</div>';
@@ -13252,17 +13605,17 @@ function historyHTML() {
     '<button type="button" data-qz="clear" class="' + small + (st.clearArmed ? ' ring-2 ring-rose-500' : '') + '">' + (st.clearArmed ? 'Press again to clear' : 'Clear scores') + '</button></div>';
 }
 function hubHTML() {
-  const list = Q.sheets.map((s) => '<a href="#/quizzes/' + s.no + '" class="glass rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 block min-w-0 no-underline">' +
+  const list = Q.sheets.map((s) => '<a href="#/quizzes/' + s.no + '" class="glass px-4 py-3 sm:px-5 sm:py-3.5 block min-w-0 no-underline">' +
     '<span class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5"><span class="font-semibold text-base">Quiz ' + s.no + '</span><span class="text-xs text-zinc-600 dark:text-zinc-400">' + esc(s.date) + ' · ' + esc(s.set) + '</span></span>' +
     '<span class="block mt-1 text-sm">Covers ' + esc(s.covers) + ' (' + esc(s.coversWhen) + ') · ' + U.plural(s.shape.length, 'question') + ' · follow-ups A and B</span>' +
-    (s.qs ? '' : '<span class="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-violet-700 dark:text-violet-300">' + U.svg(U.IC.lock, 'w-3.5 h-3.5') + 'The sheet opens with the site password; the follow-ups are open</span>') +
+    (s.qs ? '' : '<span class="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-accent-ink">' + U.svg(U.IC.lock, 'w-3.5 h-3.5') + 'The sheet opens with the site password; the follow-ups are open</span>') +
     '<span class="block mt-1 text-xs text-zinc-600 dark:text-zinc-400">' + esc(s.topics) + '</span></a>').join('');
   const pastRow = (s) => '<a href="#/quizzes/' + s.id + '" class="past-row" aria-label="' + esc(s.name + ', ' + s.covers + ', ' + s.date + (s.qs ? '' : ', opens with the site password')) + '">' +
     '<span class="pr-no">Quiz ' + esc(s.no) + '</span><span class="pr-cls">' + esc(s.covers) + '</span><span class="pr-date">' + esc(s.date) + '</span>' +
-    (s.qs ? '' : U.svg(U.IC.lock, 'w-3.5 h-3.5 shrink-0 text-violet-700 dark:text-violet-300')) + '</a>';
+    (s.qs ? '' : U.svg(U.IC.lock, 'w-3.5 h-3.5 shrink-0 text-accent-ink')) + '</a>';
   const past = '<div id="qz-past-fold"' + (st.pastOpen ? '' : ' hidden') + '>' + Q.pastYears().map((y) => '<p class="past-yr">' + esc(y) + '</p><div class="glass past-list">' + Q.pastOf(y).map(pastRow).join('') + '</div>').join('') + '</div>' +
     '<button type="button" data-qz="pastfold" aria-expanded="' + st.pastOpen + '" aria-controls="qz-past-fold" class="' + small + ' past-fold-btn' + (st.pastOpen ? ' mt-3' : '') + '">' + U.svg(U.IC.chev, 'w-4 h-4') +
-      '<span data-lbl>' + (st.pastOpen ? 'Show less' : 'Show more') + '</span><span class="text-zinc-600 dark:text-zinc-400">· ' + (Q.past.length + (Q.past.length === 1 ? ' quiz' : ' quizzes')) + '</span></button>';
+      U.lbl(st.pastOpen ? 'Show less' : 'Show more') + '<span class="text-zinc-600 dark:text-zinc-300">· ' + (Q.past.length + (Q.past.length === 1 ? ' quiz' : ' quizzes')) + '</span></button>';
   return U.pageHead('Practice', 'Quizzes', 'The real in-class quizzes with worked answers and their follow-ups, and new quizzes in the same style. Practise with the steps open, or take one as a test: type each answer and get it marked.') +
     U.group('qz-sheets', 'list', 'In-class quizzes', '<div class="sec-list">' + list + '</div><p class="mt-2.5 mb-0 text-sm text-zinc-600 dark:text-zinc-400">Each one is added here, retyped with worked answers, after it is handed out.</p>') +
     (Q.past.length ? U.group('qz-past', 'list', 'Earlier years’ quizzes', past + '<p class="mt-2.5 mb-0 text-sm text-zinc-600 dark:text-zinc-400">The ' + Q.pastYears().slice().reverse().join(' and ') + ' quizzes on <span class="whitespace-nowrap">' + Q.pastSpan() + '</span>, the January classes included, retyped with worked answers. Each sheet opens with the site password.</p>') : '') +
@@ -13299,7 +13652,7 @@ function lockPanel(s) {
         '<button type="button" data-qz="showpw" aria-pressed="false" aria-controls="qz-pw" class="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full px-2.5 py-1 text-xs font-semibold hover:bg-zinc-500/10">Show</button></span>' +
       '<button type="submit" class="' + U.btnPrimary + '">Unlock</button></div>' +
       '<p id="qz-umsg" class="m-0 mt-2 min-h-[1.25rem] text-sm" role="status" aria-live="polite">' + (opening ? 'Opening…' : '') + '</p>' +
-      '<label class="mt-1 inline-flex items-center gap-2 text-sm"><input type="checkbox" name="remember" class="w-4 h-4 accent-indigo-600"><span>Remember on this device</span></label></form>';
+      '<label class="mt-1 inline-flex items-center gap-2 text-sm"><input type="checkbox" name="remember" class="w-4 h-4 accent-accent"><span>Remember on this device</span></label></form>';
   return U.card('qz-lock', 'lock', 'Password needed', '<p class="mt-0">The sheet, retyped with worked answers, opens with the study site’s password: the one for its locked in-class sheets. ' +
     (s.year ? '<strong>New quiz like it</strong> is open to everyone.' : 'Follow-ups A and B below are open to everyone, and so is <strong>New quiz like it</strong>.') + '</p>' + form);
 }
@@ -13309,15 +13662,18 @@ function score() {
 }
 function barHTML() {
   const z = st.quiz, nk = z.questions.reduce((s, q) => s + q.keys.length, 0);
-  let status;
+  let status, track = '';
   if (st.running) {
+    const p = Q.progress(z, st.inputs), of = p.of && st.mode0 === 'test'; // a quiz worked all on paper has nothing to count
+    if (of) track = '<span class="qz-track" aria-hidden="true"><i style="--p:' + (p.done / p.of).toFixed(4) + '"></i></span>';
     status = '<span class="inline-flex items-baseline gap-1.5"><span id="qz-clock" class="font-mono text-lg font-semibold tabular-nums">' + (st.endAt ? fmt(st.endAt - Date.now()) : fmt(Date.now() - st.startAt)) + '</span><span class="text-xs text-zinc-600 dark:text-zinc-400">' + (st.endAt ? 'left' : 'so far') + '</span></span>' +
+      (of ? '<span id="qz-prog" class="text-sm text-zinc-600 dark:text-zinc-400" role="progressbar" aria-label="Questions answered" aria-valuemin="0" aria-valuemax="' + p.of + '" aria-valuenow="' + p.done + '"><span class="qz-n">' + p.done + '</span> of ' + p.of + ' answered</span>' : '') +
       '<button type="button" data-qz="finish" class="' + U.btnPrimary + ' !px-3 !py-1 ml-auto">' + (st.armed ? 'Finish anyway' : 'Finish') + '</button>';
   } else if (st.finished) {
     const { got, total } = score();
-    status = '<span id="qz-state" class="text-sm font-semibold text-indigo-700 dark:text-indigo-400">' + (st.timeUp ? 'Time is up. ' : '') + 'Marked: ' + got + ' of ' + total + ' right</span>';
+    status = '<span id="qz-state" class="text-sm font-semibold text-accent-ink">' + (st.timeUp ? 'Time is up. ' : '') + 'Marked: ' + got + ' of ' + total + ' right</span>';
   } else status = '<span class="text-sm text-zinc-600 dark:text-zinc-400">Practice: open the answer and the steps under each question.</span>';
-  return '<div id="qz-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-4 rounded-2xl border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + esc(z.title) + '</span><span class="text-sm text-zinc-600 dark:text-zinc-400">' + U.plural(z.questions.length, 'question') + (st.mode0 === 'test' ? ' · ' + U.plural(nk, 'answer') : '') + '</span>' + status + '<span id="qz-msg" class="w-full text-xs text-rose-700 dark:text-rose-400" aria-live="polite"></span></div>';
+  return '<div id="qz-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-4 r-card border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + esc(z.title) + '</span><span class="text-sm text-zinc-600 dark:text-zinc-400">' + U.plural(z.questions.length, 'question') + (st.mode0 === 'test' ? ' · ' + U.plural(nk, 'answer') : '') + '</span>' + status + track + '<span id="qz-msg" class="w-full text-xs text-rose-700 dark:text-rose-400" aria-live="polite"></span></div>';
 }
 function scoreHTML() {
   const z = st.quiz, again = '<button type="button" data-qz="again" class="' + U.btnPrimary + '">' + U.svg(U.IC.refresh, 'w-4 h-4') + (z.real ? 'New quiz like it' : 'New quiz, same template') + '</button>';
@@ -13326,7 +13682,7 @@ function scoreHTML() {
   if (!st.finished) return '<div class="mt-4 flex flex-wrap gap-2 no-print"><button type="button" data-qz="finish" class="' + U.btnPrimary + '">' + (st.armed ? 'Finish anyway' : 'Finish and mark') + '</button>' + back + '</div>';
   const { got, total } = score(), pct = total ? Math.round((100 * got) / total) : 0;
   const per = z.questions.map((q, i) => { const m = st.marks[i], g = m.filter((x) => x.ok).length; return '<span class="inline-flex items-center rounded-full inset px-2.5 py-0.5 text-sm tabular-nums">' + (q.label || 'Question') + ' ' + g + '/' + m.length + '</span>'; }).join(' ');
-  return '<div id="qz-score" class="glass rounded-2xl p-4 sm:p-5 mt-4 min-w-0"><p class="m-0 text-lg">Score: <strong class="tabular-nums">' + got + ' / ' + total + '</strong> <span class="text-zinc-600 dark:text-zinc-400">(' + pct + '%)</span></p>' +
+  return '<div id="qz-score" class="glass p-3.5 sm:p-5 mt-4 min-w-0"><p class="m-0 text-lg">Score: <strong class="tabular-nums">' + got + ' / ' + total + '</strong> <span class="text-zinc-600 dark:text-zinc-400">(' + pct + '%)</span></p>' +
     '<p class="m-0 mt-1 text-sm text-zinc-600 dark:text-zinc-400">Time: ' + fmt(st.usedSecs * 1000) + (st.timer0 ? ' of ' + st.timer0 + ' minutes' : '') + (st.timeUp ? ' (the time ran out)' : '') + '. Saved with today’s date under Scores.</p>' +
     '<div class="mt-3 flex flex-wrap gap-1.5">' + per + '</div>' +
     '<div class="mt-4 flex flex-wrap gap-2 no-print">' + again + '<button type="button" data-qz="retry" class="' + U.btnGlass + '">Retake the same questions</button>' + back + '</div></div>';
@@ -13380,16 +13736,17 @@ function saveScore() {
     QS.hist.unshift({ id: st.histId, at: new Date().toISOString(), tpl: z.tpl, seed: z.seed, title: z.title, got, total, secs: st.usedSecs, timer: st.timer0, timeUp: st.timeUp });
     if (QS.hist.length > HMAX) QS.hist.length = HMAX;
   }
-  U.save();
+  return U.save();
 }
 function finish(timeUp) {
   if (!st.running) return;
   st.running = false; st.finished = true; st.timeUp = !!timeUp; st.armed = false;
   clearInterval(tick); tick = 0;
   st.usedSecs = Math.max(0, Math.round((Math.min(Date.now(), st.endAt || Infinity) - st.startAt) / 1000));
-  markAll(); saveScore();
+  markAll(); const kept = saveScore();
   const run = document.getElementById('qz-run');
-  if (run) { const y = window.scrollY; run.parentElement.innerHTML = runHTML(); U.typeset(document.getElementById('main')); window.scrollTo(0, y); const b = document.getElementById('qz-bar'); if (b) b.scrollIntoView({ block: 'nearest' }); }
+  if (run && kept) U.toast('Saved'); // not when storage is blocked
+  if (run) { const y = window.scrollY; run.parentElement.innerHTML = runHTML(); U.typeset(document.getElementById('main')); window.scrollTo(0, y); const b = document.getElementById('qz-bar'); if (b) b.scrollIntoView({ block: 'nearest' }); showMarks(Array.from(document.querySelectorAll('#main .kw'))); }
 }
 function emptyCount() {
   let n = 0;
@@ -13401,6 +13758,13 @@ function redrawKey(i, j, focusSel) {
   const tmp = document.createElement('div'); tmp.innerHTML = keyRow(i, j);
   const nw = tmp.firstChild; el.replaceWith(nw); U.typeset(nw);
   if (focusSel) { const f = nw.querySelector(focusSel); if (f) f.focus({ preventScroll: true }); }
+}
+function drawProgress() { // after an answer changes: the count, which pops as it goes up, and the track. Nothing says right or wrong before Finish
+  const el = document.getElementById('qz-prog'), i = document.querySelector('.qz-track > i'); if (!el || !i || !st.running) return;
+  const p = Q.progress(st.quiz, st.inputs), n = el.querySelector('.qz-n'), was = +n.textContent;
+  if (p.done === was) return;
+  n.textContent = p.done; el.setAttribute('aria-valuenow', p.done); i.style.setProperty('--p', (p.done / p.of).toFixed(4));
+  if (p.done > was && !U.reduced() && n.animate) n.animate([{ transform: 'none' }, { transform: 'scale(1.45)', offset: 0.35 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' });
 }
 function setField(i, j, f, val) {
   const k = st.quiz.questions[i].keys[j], s = st.inputs[i][j];
@@ -13429,7 +13793,7 @@ LA.QUIZUI = {
       else if (a === 'pastpick') { st.pastId = b.dataset.v; savePrefs(); drawSetup(); root.querySelector('[data-qz="pastpick"][data-v="' + st.pastId + '"]').focus({ preventScroll: true }); }
       else if (a === 'pastfold') { // the earlier years' quizzes, opened or closed in place
         st.pastOpen = !st.pastOpen;
-        b.setAttribute('aria-expanded', String(st.pastOpen)); b.querySelector('[data-lbl]').textContent = st.pastOpen ? 'Show less' : 'Show more'; b.classList.toggle('mt-3', st.pastOpen);
+        b.setAttribute('aria-expanded', String(st.pastOpen)); U.setLabel(b.querySelector('.lbl'), st.pastOpen ? 'Show less' : 'Show more'); b.classList.toggle('mt-3', st.pastOpen);
         U.fold(root.querySelector('#qz-past-fold'), st.pastOpen);
       }
       else if (a === 'new' || a === 'again') {
@@ -13469,17 +13833,19 @@ LA.QUIZUI = {
       } else if (a === 'dim' && st.running) {
         const k = st.quiz.questions[i].keys[j], s = k.type === 'prod' ? st.inputs[i][j].mat : st.inputs[i][j], d = b.dataset.d;
         const key = d[0] === 'r' ? 'r' : 'c'; s[key] = Math.max(1, Math.min(Q.MAXDIM, s[key] + (d[1] === '+' ? 1 : -1)));
-        redrawKey(i, j, '[data-qz="dim"][data-d="' + d + '"]');
-      } else if (a === 'def' && st.running) { st.inputs[i][j].def = b.dataset.v === '1'; redrawKey(i, j, '[data-qz="def"][data-v="' + b.dataset.v + '"]'); }
-      else if (a === 'choice' && st.running) { st.inputs[i][j] = +b.dataset.v; redrawKey(i, j, '[data-qz="choice"][data-v="' + b.dataset.v + '"]'); }
+        redrawKey(i, j, '[data-qz="dim"][data-d="' + d + '"]'); drawProgress();
+      } else if (a === 'def' && st.running) { st.inputs[i][j].def = b.dataset.v === '1'; redrawKey(i, j, '[data-qz="def"][data-v="' + b.dataset.v + '"]'); drawProgress(); }
+      else if (a === 'choice' && st.running) { st.inputs[i][j] = +b.dataset.v; redrawKey(i, j, '[data-qz="choice"][data-v="' + b.dataset.v + '"]'); drawProgress(); }
       else if (a === 'self' && st.finished) {
         st.self[i + '-' + j] = b.dataset.v === '1'; markAll(); saveScore(); redrawKey(i, j, '[data-qz="self"][data-v="' + b.dataset.v + '"]'); drawEnd();
+        const row = document.getElementById('kw-' + i + '-' + j); if (row) showMarks([row]);
       }
     };
     const onInput = (e) => {
       const el = e.target.closest('.qz-in'); if (!el || !st.running) return;
       setField(+el.dataset.q, +el.dataset.k, el.dataset.f, el.value);
       if (st.armed) { st.armed = false; drawEnd(); }
+      drawProgress();
     };
     const onSubmit = async (e) => {
       const form = e.target; if (!form || form.id !== 'qz-unlock') return;
@@ -13588,7 +13954,7 @@ function searchHTML() {
       '</div>' +
       '<div id="ov-results" class="ov-results" role="listbox" aria-label="Search results" hidden></div>' +
     '</div>' +
-    '<span class="ov-pill" id="ov-progress" title="Modules marked complete on this device">' + U.svg(U.IC.check, 'w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400') + '<span><b>' + n + '</b>/' + MODS.length + ' modules done</span></span>' +
+    '<span class="ov-pill" id="ov-progress" title="Modules marked complete on this device">' + U.svg(U.IC.check, 'w-3.5 h-3.5 text-accent') + '<span><b>' + n + '</b>/' + MODS.length + ' modules done</span></span>' +
     '<p class="sr-only" id="ov-status" aria-live="polite"></p>' +
   '</div>';
 }
@@ -13598,11 +13964,11 @@ const ZOOM = '<div class="ov-zoom no-print" role="group" aria-label="Map view">'
   '<button type="button" class="ov-zbtn" data-zoom="fit" aria-label="Fit map to view" title="Fit map to view">' + U.svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', 'w-4 h-4') + '</button></div>';
 
 function html(after) {
-  return '<header class="ov-head fade-in flex flex-wrap items-end justify-between gap-x-8 gap-y-2">' +
-      '<div class="min-w-0"><p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-indigo-700 dark:text-indigo-400">CLA1 · Calculus &amp; Linear Algebra 1 — the Linear Algebra half</p>' +
+  return '<header class="hd ov-head">' + U.SKY + '<div class="fade-in flex flex-wrap items-end justify-between gap-x-8 gap-y-2">' +
+      '<div class="min-w-0"><p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-ink">CLA1 · Calculus &amp; Linear Algebra 1 — the Linear Algebra half</p>' +
       '<h1 class="mt-1.5 text-[1.6rem] sm:text-[1.75rem] font-semibold tracking-[-0.03em] leading-tight">Linear Algebra study app</h1></div>' +
-      '<p class="m-0 grow basis-80 max-w-[30rem] text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-400">Rules, the standard question types with their methods and tricks, full worked examples, and endless practice with exact answers that work out by hand. Built for paper exams: exact fractions and roots, no decimals.</p>' +
-    '</header>' +
+      '<p class="m-0 grow basis-80 max-w-[30rem] text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-300">Rules, the standard question types with their methods and tricks, full worked examples, and endless practice with exact answers that work out by hand. Built for paper exams: exact fractions and roots, no decimals.</p>' +
+    '</div></header>' +
     '<section class="ov-canvas" id="ov-canvas" aria-label="Study map: the modules in syllabus order, the labs, the practice and the exams">' + searchHTML() + worldHTML(MAP.layout()) + ZOOM + '</section>' +
     '<div class="ov-after">' + after + '</div>';
 }
@@ -13723,7 +14089,15 @@ function init(root) {
     if (i >= 0) { input.setAttribute('aria-activedescendant', optId(i)); const o = list.querySelector('#' + optId(i)); if (o) o.scrollIntoView({ block: 'nearest' }); }
     else input.removeAttribute('aria-activedescendant');
   }
-  function setOpen(open) { list.hidden = !open; input.setAttribute('aria-expanded', String(open)); if (!open) setActive(-1); }
+  function setOpen(open) {
+    if (open && list.hidden && !reduce() && list.animate) grow = true;
+    list.hidden = !open; input.setAttribute('aria-expanded', String(open)); if (!open) setActive(-1);
+    if (grow) { // the list grows out of the box: uncovered from its top edge down, the first time it shows (not while typing goes on)
+      grow = false;
+      list.animate([{ opacity: 0, clipPath: 'inset(0 0 100% 0 round 14px)', transform: 'translateY(-10px)' }, { opacity: 1, offset: 0.5 }, { opacity: 1, clipPath: 'inset(0 -40px -80px -40px round 14px)', transform: 'none' }], { duration: 260, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+    }
+  }
+  let grow = false;
   function dim(set) {
     for (const a of nodes) {
       const n = L.by[a.dataset.node], hit = !set || set.has(n.id);
@@ -13804,7 +14178,7 @@ function init(root) {
   on.forEach(([el, ev, fn, opt]) => el.addEventListener(ev, fn, opt));
   wideMQ.addEventListener('change', onMQ);
   sizeCanvas(); fit(false);
-  ro.observe(cv); if (head) roHead.observe(head);
+  ro.observe(cv); if (head) roHead.observe(head, { box: 'border-box' }); // its padding too: dark mode's sky needs room
   return () => {
     on.forEach(([el, ev, fn, opt]) => el.removeEventListener(ev, fn, opt));
     wideMQ.removeEventListener('change', onMQ); ro.disconnect(); roHead.disconnect();

@@ -1477,5 +1477,45 @@ test('Layout: the scroll tracker, as the study site\'s totop.js', () => {
   ok(u.jumped(150) === true && u.step(150, 5000) === true && u.step(120, 5000) === false, 'a jump up made from code keeps it away until the reader scrolls up');
 });
 
+test('Quizzes: a test\'s progress counts a question once all its boxes are filled, right or wrong', () => {
+  const Q = LA.QUIZ, copy = (x) => JSON.parse(JSON.stringify(x === undefined ? null : x));
+  let withSelf = 0, gone = 0;
+  for (const tpl of [...Q.templates().map((t) => t.id).filter((id) => id !== 'past'), 'past']) for (let t = 0; t < 12; t++) {
+    const z = Q.make(tpl === 'tf' ? 'tf:all' : tpl, 4100 + 37 * t); ok(z, tpl + ': no quiz');
+    const boxes = z.questions.map((q) => q.keys.filter((k) => k.type !== 'self').length), of = boxes.filter(Boolean).length;
+    const inp = z.questions.map((q) => q.keys.map(Q.blank)), say = (m) => tpl + ' ' + t + ': ' + m, at = () => Q.progress(z, inp);
+    ok(at().done === 0 && at().of === of, say('a blank test: ' + JSON.stringify(at()) + ', ' + of + ' questions with boxes'));
+    let done = 0;
+    z.questions.forEach((q, i) => {
+      q.keys.forEach((k, j) => {
+        if (k.type === 'self') { withSelf++; ok(Q.filled(k, inp[i][j]) === null, say('a part worked on paper has no box to fill')); return; }
+        ok(Q.filled(k, inp[i][j]) === false, say('a blank ' + k.type + ' counts as filled'));
+        const s = Q.solved(k); inp[i][j] = copy(s);
+        ok(Q.filled(k, inp[i][j]) === true, say('a solved ' + k.type + ' does not count as filled'));
+        // one box emptied, or filled with spaces only: not filled any more
+        const m = k.type === 'mat' ? inp[i][j] : k.type === 'prod' && s.def ? inp[i][j].mat : null;
+        if (m) { const v = m.cells[m.r - 1][m.c - 1]; m.cells[m.r - 1][m.c - 1] = '  '; ok(Q.filled(k, inp[i][j]) === false, say('a matrix with an empty last box counts')); m.cells[m.r - 1][m.c - 1] = v; m.r++; ok(m.r > Q.MAXDIM || Q.filled(k, inp[i][j]) === false, say('a matrix made bigger has empty boxes')); m.r--; }
+        if ((k.type === 'nums' || k.type === 'vec' || k.type === 'size') && s.length > 1) { const v = inp[i][j][1]; inp[i][j][1] = ''; ok(Q.filled(k, inp[i][j]) === false, say('one empty box of ' + k.type)); inp[i][j][1] = v; }
+        if (k.type === 'num') ok(Q.filled(k, '97') === true && Q.filled(k, ' ') === false, say('a wrong number is still an answer, a space is not'));
+        if ((k.type === 'prod' || k.type === 'psize') && s.def === false) gone++;
+      });
+      if (boxes[i]) done++;
+      ok(at().done === done, say('after question ' + (i + 1) + ': ' + at().done + ', not ' + done));
+    });
+    ok(at().done === of, say('all filled: ' + at().done + ' of ' + of));
+  }
+  ok(withSelf > 5 && gone > 5, 'the quizzes drawn should have parts on paper (' + withSelf + ') and undefined products (' + gone + ')');
+});
+
+/* ---------- The grain behind the dark pages (grain.mjs) ---------- */
+const GRAIN = await import(new URL('grain.mjs', here));
+test('The grain: the tile in the page is the one grain.mjs draws, and small', () => {
+  const png = GRAIN.tileIn(html);
+  ok(GRAIN.isTile(png), 'the tile in index.html is not what grain.mjs draws: run node linear-algebra-app/grain.mjs');
+  ok(png.length <= 16384, 'the tile weighs ' + png.length + ' bytes');
+  const other = Buffer.from(png); other[png.indexOf('tRNS') + 4] ^= 1; // one alpha changed
+  ok(!GRAIN.isTile(other), 'a changed tile passes as the one drawn');
+});
+
 console.log((katex ? 'KaTeX parsing on. ' : 'KaTeX not found: skipped the parse checks. ') + pass + ' passed, ' + fail + ' failed.');
 if (fail) { for (const f of failures) console.log('  ✗ ' + f); process.exit(1); }

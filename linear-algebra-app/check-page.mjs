@@ -48,8 +48,8 @@ async function routeAssets(ctx, opts = {}) {
   });
 }
 async function newPage(browser, viewport, opts = {}) {
-  const ctx = await browser.newContext({ viewport, deviceScaleFactor: opts.dsf || 1, colorScheme: opts.dark ? 'dark' : 'light', reducedMotion: opts.reduce ? 'reduce' : 'no-preference',
-    isMobile: !!opts.mobile, hasTouch: !!opts.mobile });
+  const looks = { colorScheme: opts.dark ? 'dark' : 'light', reducedMotion: opts.reduce ? 'reduce' : 'no-preference' };
+  const ctx = await browser.newContext(viewport ? { viewport, deviceScaleFactor: opts.dsf || 1, ...looks, isMobile: !!opts.mobile, hasTouch: !!opts.mobile } : { viewport: null, ...looks }); // null: the browser's own window, at its display's scaling
   await routeAssets(ctx, opts);
   if (opts.initScript) await ctx.addInitScript(opts.initScript);
   if (opts.unlockKey) await ctx.addInitScript((k) => { try { localStorage.setItem('cla1-unlock-key', k); } catch (e) { /* ignore */ } }, opts.unlockKey);
@@ -693,7 +693,7 @@ try {
       if (!st.wide || st.zoom !== 'flex' || st.names !== 'Zoom in|Zoom out|Fit map to view') bad(tag + ': layout or zoom buttons ' + JSON.stringify(st));
       if (st.ph !== 'Type a keyword, theorem, or module (e.g., LDU, Cramer, Eigenvalues)...' || !/K \/ \//.test(st.kbd)) bad(tag + ': search box ' + st.ph + ' / ' + st.kbd);
       if (st.prog !== '0/9 modules done') bad(tag + ': progress pill says ' + st.prog);
-      const look = dark ? ['rgb(10, 11, 16)', 'rgb(18, 18, 21)', 'rgb(244, 244, 245)'] : ['rgb(248, 249, 253)', 'rgb(255, 255, 255)', 'rgb(24, 24, 27)']; // the page in Module 1's tint (18 Dec 2026)
+      const look = dark ? ['rgb(9, 13, 22)', 'rgb(18, 23, 34)', 'rgb(244, 244, 245)'] : ['rgb(248, 249, 253)', 'rgb(255, 255, 255)', 'rgb(24, 24, 27)']; // the page's colour, the nodes', the titles'
       if ([st.bg, st.node, st.ink].join() !== look.join()) bad(tag + ': theme colours ' + [st.bg, st.node, st.ink].join(' / '));
       // each column's heading (its block, dates, name and what it covers) ends above the nodes of its column
       const heads = await page.evaluate(() => [...document.querySelectorAll('.ov-stage-h')].filter((h) => getComputedStyle(h).display !== 'none').map((h) => {
@@ -841,7 +841,7 @@ try {
       if (round === 'after marking') { await page.reload(); await settle(page); }
     }
     const look5 = await page.$eval('.mnode[data-node="m5"] .mnode-badge', (b) => { const r = b.getBoundingClientRect(), s = getComputedStyle(b); return { w: r.width / +document.querySelector('#ov-canvas').dataset.scale, bg: s.backgroundColor }; });
-    if (Math.abs(look5.w - 14) > 0.5 || look5.bg !== 'rgb(79, 70, 229)') bad('the check badge: ' + JSON.stringify(look5));
+    if (Math.abs(look5.w - 14) > 0.5 || look5.bg !== 'rgb(46, 74, 209)') bad('the check badge: ' + JSON.stringify(look5));
     await page.goto(BASE + '#/m5'); await settle(page); await page.click('[data-action="toggle-done"][data-mod="m5"]');
 
     // The exam nodes choose the exam page's mode; #/exam still works
@@ -897,7 +897,7 @@ try {
       if (rm.lift !== 'none' || rz.dur !== '0s') bad('reduced motion: nodes lift or the zoom glides ' + JSON.stringify([rm, rz]));
       await p.page.goto(BASE + '#/m5/m5-type-3'); await settle(p.page);
       const rp = await p.page.$eval('#m5-type-3', (el) => { const s = getComputedStyle(el), b = el.getBoundingClientRect(); return { anim: s.animationName, border: s.borderTopColor, top: Math.round(b.top), open: el.classList.contains('is-cur') && !!el.offsetParent }; });
-      if (rp.anim !== 'none' || rp.border !== 'rgba(79, 70, 229, 0.55)' || rp.top < 0 || rp.top > 200 || !rp.open) bad('reduced motion deep link: ' + JSON.stringify(rp));
+      if (rp.anim !== 'none' || rp.border !== 'rgba(46, 74, 209, 0.55)' || rp.top < 0 || rp.top > 200 || !rp.open) bad('reduced motion deep link: ' + JSON.stringify(rp));
       for (const e of p.page.errors.splice(0)) bad('reduced motion: ' + e);
       await p.ctx.close();
     }
@@ -1078,8 +1078,8 @@ try {
     const BV = () => {
       const root = document.documentElement, open = [...document.querySelectorAll('#main section.is-big')], ae = document.activeElement;
       const name = (e) => (e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + [...e.classList].slice(0, 1).join('.'));
-      const fixed = [...document.querySelectorAll('body *')].filter((e) => { const cs = getComputedStyle(e), r = e.getBoundingClientRect();
-        return cs.position === 'fixed' && cs.display !== 'none' && cs.visibility === 'visible' && +cs.opacity > 0 && r.width > 0 && r.height > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; }).map(name);
+      const fixed = [...document.querySelectorAll('body *')].filter((e) => { const cs = getComputedStyle(e), r = e.getBoundingClientRect(); // a layer behind the page (z-index under 0: the sky's haze and grain) isn't over it
+        return cs.position === 'fixed' && !(+cs.zIndex < 0) && cs.display !== 'none' && cs.visibility === 'visible' && +cs.opacity > 0 && r.width > 0 && r.height > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; }).map(name);
       const s = { n: open.length, fixed, overlay: !!document.querySelector('#la-reader, .reader-box, .reader-scrim') || root.classList.contains('reader-open'),
         lock: [root, document.body].some((e) => getComputedStyle(e).overflowY === 'hidden'), inert: [...document.querySelectorAll('[inert]')].filter((e) => !e.closest('.cg-ghosts')).map(name),
         drawer: !document.getElementById('sidebar').classList.contains('-translate-x-full') && innerWidth < 1024, hash: location.hash, hist: history.length, esc: window.__esc || 0,
@@ -1358,14 +1358,14 @@ try {
       await page.evaluate(() => { const el = document.getElementById('types'), nb = document.querySelector('.secnav').getBoundingClientRect().bottom; scrollTo(0, el.getBoundingClientRect().top + scrollY - nb - 8); }); await page.waitForTimeout(150);
       let t = await page.evaluate(TV, 'm5-tview');
       if (t.cur !== 0 || t.shown !== 1 || t.sel !== 0 || t.stops !== 1 || t.prev || !t.next || !t.list || !t.aria || !t.inView || t.wide) bad(tag + ': the question types at first ' + JSON.stringify(t));
-      if (t.pos !== 'static,static' || !t.ends) bad(tag + ': < and > should sit at the two ends of the tab row, not sticky ' + JSON.stringify(t));
+      if (/sticky|fixed|absolute/.test(t.pos) || !t.ends) bad(tag + ': < and > should sit at the two ends of the tab row, not sticky ' + JSON.stringify(t));
       if (phone && t.targets < 44) bad(tag + ': the question types\' tabs and buttons are under 44 px (' + t.targets + ')');
       // scrolling: the arrows keep their place by the tab row and move with the page
       const rel0 = t.rel, top0 = t.top;
       for (const dy of [120, 300]) {
         await page.evaluate((d) => scrollBy(0, d), dy); await page.waitForTimeout(120);
         const u = await page.evaluate(TV, 'm5-tview');
-        if (u.rel !== rel0 || u.pos !== 'static,static') bad(tag + ': scrolled ' + dy + ' px, the arrows moved against the tab row: ' + u.rel + ' (was ' + rel0 + ')');
+        if (u.rel !== rel0 || /sticky|fixed|absolute/.test(u.pos)) bad(tag + ': scrolled ' + dy + ' px, the arrows moved against the tab row: ' + u.rel + ' (was ' + rel0 + ')');
         if (Math.abs(u.top - (top0 - dy)) > 1) bad(tag + ': scrolled ' + dy + ' px, an arrow moved ' + (top0 - u.top) + ' px: it should move with the page');
         await page.evaluate((d) => scrollBy(0, -d), dy); await page.waitForTimeout(120);
       }
@@ -1531,6 +1531,10 @@ try {
               if (!keys.some((k) => near(k, thumb, 6))) bad(tag + ': no thumb in the app\'s grey (' + thumb + '): ' + JSON.stringify(px.seen));
               if (keys.some((k) => !near(k, bg, 6) && !near(k, thumb, 8) && px.seen[k] > 3)) bad(tag + ': colours in the scrollbar that are neither the page nor the thumb: ' + JSON.stringify(px.seen));
             }
+            if (vp.height >= 600) { // whatever scrolls sideways in a page (long code, a wide formula) has the thin bar too, not the system's 15 px one with arrows
+              await page.goto(BASE + '#/m9'); await settle(page); const c = await page.evaluate(() => { document.querySelectorAll('#main details').forEach((d) => { d.open = true; }); LA.UI.flush(); return [...document.querySelectorAll('#main *')].filter((e) => e.getClientRects().length && /auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1).map((e) => [String(e.className).split(' ')[0], Math.round(e.offsetHeight - e.clientHeight - parseFloat(getComputedStyle(e).borderTopWidth) - parseFloat(getComputedStyle(e).borderBottomWidth))]); });
+              if (c.filter((x) => x[0] === 'mcode').length < 3) bad(tag + ' ' + vp.width + ': too few long code cells to test ' + JSON.stringify(c)); if (c.some((x) => x[1] > 6)) bad(tag + ' ' + vp.width + ': a thick scrollbar in the MATLAB corner ' + JSON.stringify(c.filter((x) => x[1] > 6).slice(0, 5)));
+            }
             await ctx.close();
           }
         }
@@ -1541,8 +1545,9 @@ try {
     // In light mode the card is already white (#FFFFFF), so there only its edge and shadow deepen
     const RGB = (hex) => { const h = hex.replace('#', ''); return 'rgb(' + [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ') + ')'; };
     const LUM = (rgb) => { const c = rgb.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
-    const STYLE = (sel) => { const el = document.querySelector(sel), cs = getComputedStyle(el), root = getComputedStyle(document.documentElement);
-      return { tf: cs.transform, sh: cs.boxShadow, bg: cs.backgroundColor, bd: cs.borderTopColor, cursor: cs.cursor, tokBg: root.getPropertyValue('--card-hover').trim(), tokCard: root.getPropertyValue('--card').trim() }; };
+    // (under the pointer a card's surface is its plate's, which leans: see the tilt's own check)
+    const STYLE = (sel) => { const el = document.querySelector(sel), cs = getComputedStyle(el), sf = el.matches('.is-held') ? getComputedStyle(document.querySelector('.tilt-plate.is-on')) : cs, root = getComputedStyle(document.documentElement);
+      return { tf: cs.transform, sh: sf.boxShadow, bg: sf.backgroundColor, bd: sf.borderTopColor, cursor: cs.cursor, tokBg: root.getPropertyValue('--card-hover').trim(), tokCard: root.getPropertyValue('--card').trim() }; };
     for (const dark of [false, true]) {
       const tag = 'hover, ' + (dark ? 'dark' : 'light');
       const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }, { dark });
@@ -1554,6 +1559,7 @@ try {
         const s1 = await page.evaluate(STYLE, sel);
         const brighter = dark ? LUM(s1.bg) > LUM(s0.bg) : s1.bg === 'rgb(255, 255, 255)' && s0.bg === 'rgb(255, 255, 255)';
         if (s0.cursor !== 'pointer' || s1.tf !== 'matrix(1, 0, 0, 1, 0, -1)' || s1.sh === s0.sh || s1.bd === s0.bd || s1.bg !== RGB(s1.tokBg) || !brighter) bad(tag + ' ' + sel + ': ' + JSON.stringify({ s0, s1 }));
+        await page.addStyleTag({ content: '.is-held { background: ' + s1.bg + ' !important; }' }); // the plate's colour, which lies behind the card's text
         await contrast(page, tag + ' ' + sel + ' hovered', sel);
       }
       await ctx.close();
@@ -1729,7 +1735,7 @@ try {
         return { onScreen: wait.filter((e) => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < vh; }).length,
           firstTypeset: !document.querySelector('.mhead .tex-wait, #core .tex-wait') && !!document.querySelector('#core .katex'),
           waiting: document.querySelectorAll('#main .sec-wait').length, skipped: Array.from(document.querySelectorAll('#main .sec-wait')).every((e) => getComputedStyle(e).contentVisibility === 'auto'),
-          hidden: wait.every((e) => getComputedStyle(e).visibility === 'hidden'), ready: document.querySelector('#main').dataset.ready };
+          hidden: wait.every((e) => (e.matches('.sk-box') ? [...e.children] : [e]).every((x) => getComputedStyle(x).visibility === 'hidden')), ready: document.querySelector('#main').dataset.ready };
       });
       await settle(page);
       const lt = await since(page, t0); await slow(false);
@@ -1769,7 +1775,10 @@ try {
     if (lt.max > 1200) bad('phone: a new exam paper held the page ' + lt.max + ' ms (long tasks ' + lt.all.join(', ') + ')');
     await audit(page, 'phone exam paper');
     // The big view opening and closing, a switch, and a question type: no long task over 250 ms, and no animation of height, top or width
-    await page.goto(BASE + '#/m5'); await settle(page); await page.evaluate(() => document.fonts.ready);
+    // A long task's length swings by half on a busy machine, so a step over its limit is tried again, up to three times: a real one is over every time
+    for (let go = 1, held = ['']; held.length && go <= 3; go++) {
+    held = [];
+    await page.goto('about:blank'); await page.goto(BASE + '#/m5'); await settle(page); await page.evaluate(() => document.fonts.ready);
     await page.evaluate(() => { const el = document.getElementById('core'), nb = document.querySelector('.secnav').getBoundingClientRect().bottom; scrollTo(0, el.getBoundingClientRect().top + scrollY - nb - 10); }); await page.waitForTimeout(500);
     for (const [name, act] of [['big view opens', () => page.click('#m5-core-2 .ccard-btn')], ['big view switches', () => page.click('#core .bv-next')], ['big view closes', () => page.click('#core .bv-x')],
       ['a question type', async () => { await page.evaluate(() => { const el = document.getElementById('types'), nb = document.querySelector('.secnav').getBoundingClientRect().bottom; scrollTo(0, el.getBoundingClientRect().top + scrollY - nb - 10); }); await page.waitForTimeout(400); await page.click('#m5-tview .tview-next'); }]]) {
@@ -1781,9 +1790,11 @@ try {
       lt = await since(page, t0); await slow(false);
       steps.push(name + ': longest ' + lt.max + ' ms, ' + lt.n + ' long tasks');
       // the old motion laid the page out again in every frame (five to seven long tasks); now the start and the end at most, and one between
-      if (name === 'a question type' ? lt.max > 250 : (lt.n > 4 || lt.max > 450)) bad('phone: ' + name + ' held the page ' + lt.max + ' ms (long tasks ' + lt.all.join(', ') + ')');
+      if (name === 'a question type' ? lt.max > 250 : (lt.n > 4 || lt.max > 450)) held.push('phone: ' + name + ' held the page ' + lt.max + ' ms (long tasks ' + lt.all.join(', ') + ')');
       if (hs.length) bad('phone: ' + name + ' animates height, top or width: ' + hs.join(', '));
       if (mo.wide > 0) bad('phone: during ' + name + ' the page scrolls sideways by ' + mo.wide + ' px');
+    }
+    if (go === 3) held.forEach((m) => bad(m + ', three times over'));
     }
     console.log('  ' + steps.join(' · '));
     for (const e of page.errors.splice(0)) bad('phone transitions: ' + e);
@@ -1817,11 +1828,362 @@ try {
     }
   }
 
-  console.log('One colour on every page: Module 1\'s indigo (the number badges, the open tabs, the section icons), its faint tint and a glow behind the title, on every page; AA contrast in light and dark; the bars, cards and links as they were; a change of page keeps the colours; print without tint or glow');
+  console.log('Loading and labels: skeleton lines where a part waits for its maths (a very slow phone), taking no room of their own, then its text fades in; labels that change cross-fade in 200 ms with the button\'s size changed at once; the theme and Mark complete icons swap with a blur in 150 ms; at once with reduced motion');
+  {
+    // A page whose stepwise typesetting is held after its first screen, as on a very slow phone; __hold = false and the held steps go on
+    const HOLD = () => { const st = window.setTimeout.bind(window); window.__held = []; window.setTimeout = (f, ms, ...a) => (window.__hold !== false && f && f.name === 'laterStep' ? window.__held.push(f) : st(f, ms, ...a)); window.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }; };
+    for (const [w, h, dark, reduce] of [[390, 844, true, false], [1280, 800, false, false], [390, 844, false, true]]) {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce, mobile: w < 800, initScript: HOLD }), tag = 'skeletons at ' + w + (dark ? ' dark' : '') + (reduce ? ', reduced motion' : '');
+      for (const route of ['#/m5', '#/m1']) {
+        await page.goto('about:blank'); await page.goto(BASE + route); await page.waitForFunction(() => { const m = document.querySelector('#main'); return m && m.dataset.ready === '0' && !document.documentElement.classList.contains('vt'); }); await page.waitForTimeout(400);
+        const s = await page.evaluate(() => {
+          const vis = (e) => getComputedStyle(e).visibility === 'visible', wait = [...document.querySelectorAll('#main .tex-wait')], hosts = [...document.querySelectorAll('#main .sk, #main .sk-box')].filter((e) => e.getClientRects().length || e.closest('.sec-wait'));
+          const lines = hosts.map((e) => { const b = e.matches('.sk-box'), p = getComputedStyle(e, b ? '::before' : '::after'); return { ok: p.content !== 'none' && p.visibility === 'visible' && /svg/.test(p.backgroundImage) && p.position === 'absolute' && p.pointerEvents === 'none', shows: b === vis(e) }; });
+          // no raw TeX to read: every text with a $ is hidden or see-through
+          const raw = []; const walk = document.createTreeWalker(document.querySelector('#main'), NodeFilter.SHOW_TEXT); for (let t = walk.nextNode(); t; t = walk.nextNode()) { const e = t.parentElement; if (/\$/.test(t.nodeValue) && !e.closest('.tex-later, script') && vis(e) && !/, 0\)$/.test(getComputedStyle(e).color)) raw.push(t.nodeValue.trim().slice(0, 40)); }
+          // the lines take no room: the page is as tall, and every waiting part where it was, without them
+          const at = () => [document.documentElement.scrollHeight, ...wait.map((e) => { const r = e.getBoundingClientRect(); return [r.top, r.height].map((v) => Math.round(v * 10)).join(); })].join(' ');
+          const a = at(), had = hosts.map((e) => [e, e.className]); had.forEach(([e]) => e.classList.remove('sk', 'sk-box')); const b = at(); had.forEach(([e, c]) => { e.className = c; });
+          const first = document.querySelector('#core'), heads = [...document.querySelectorAll('.tex-wait .sec-h')];
+          return { wait: wait.length, hosts: hosts.length, bare: wait.filter((e) => !e.matches('.sk, .sk-box') && !e.querySelector('.sk, .sk-box')).length, bad: lines.filter((x) => !x.ok || !x.shows).length, raw: raw.slice(0, 3), same: a === b, first: !!first && !first.querySelector('.tex-wait, .sk, .sk-box') && !!first.querySelector('.katex'), heads: heads.length, headsOk: heads.every(vis) };
+        });
+        if (s.wait < 10 || s.hosts < 10 || s.bare || s.bad) bad(tag + ' ' + route + ': lines should stand for every waiting part ' + JSON.stringify(s));
+        if (s.raw.length) bad(tag + ' ' + route + ': raw TeX shows: ' + s.raw.join(' | '));
+        if (!s.same) bad(tag + ' ' + route + ': the lines should take no room of their own');
+        if (!s.first) bad(tag + ' ' + route + ': the first screen should be typeset before it shows');
+        if (!s.headsOk) bad(tag + ' ' + route + ': a waiting section\'s heading should show');
+        // scrolled to a waiting card, then the steps go on: its text fades in over 0.25 s (only what is on the screen), and nothing of the lines is left
+        await page.evaluate(() => { const c = [...document.querySelectorAll('#main .sk-box')].find((e) => e.closest('[data-cards]')); window.scrollTo({ top: c.getBoundingClientRect().top + scrollY - 200, behavior: 'instant' }); }); await page.waitForTimeout(250);
+        const f = await page.evaluate(() => new Promise((res) => {
+          const seen = [], first = [...document.querySelectorAll('#main .sk-box')].find((e) => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }), top0 = Math.round(first.getBoundingClientRect().top); window.__hold = false; window.__held.splice(0).forEach((g) => g());
+          const t0 = performance.now(), tick = () => {
+            document.getAnimations().forEach((a) => { const k = a.effect.getKeyframes ? a.effect.getKeyframes() : []; if (a._seen || a instanceof CSSAnimation || k.length !== 2 || k[0].opacity !== '0' || !a.effect.target || !a.effect.target.closest('#main')) return; a._seen = 1; const r = a.effect.target.getBoundingClientRect(); seen.push([a.effect.getTiming().duration, Object.keys(k[0]).filter((p) => !/offset|easing|composite/i.test(p)).join(), r.bottom > -60 && r.top < innerHeight + 60]); });
+            if (document.querySelector('#main').dataset.ready === '1' && performance.now() - t0 > 600) { const m = document.querySelector('#main'); res({ n: seen.length, kinds: [...new Set(seen.map((x) => x.join(' ')))], left: m.querySelectorAll('.tex-wait, .sk, .sk-box, .sk-show').length, faint: [...m.querySelectorAll('.ccard > *, .katex')].filter((e) => e.getClientRects().length && getComputedStyle(e).opacity !== '1').length, moved: Math.round(first.getBoundingClientRect().top) - top0 }); } else requestAnimationFrame(tick);
+          }; tick();
+        }));
+        if (reduce ? f.n : !f.n || f.kinds.join() !== '250 opacity true') bad(tag + ' ' + route + ': what is on the screen should fade in ' + (reduce ? 'at once' : 'over 0.25 s, and only that') + ' ' + JSON.stringify(f));
+        if (f.left || f.faint) bad(tag + ' ' + route + ': lines or faint text left over ' + JSON.stringify(f));
+        if (Math.abs(f.moved) > 1) bad(tag + ' ' + route + ': the card being looked at moved by ' + f.moved + ' px when its maths came');
+      }
+      for (const e of page.errors.splice(0)) bad(tag + ': ' + e);
+      await ctx.close();
+    }
+
+    // Labels and icons. Right after the click the new text is in and the button has its final size; the old text is only a ::after
+    const PRESS = (sel) => new Promise((res) => {
+      const b = document.querySelector(sel); b.click(); const now = document.querySelector(sel), l = now.querySelector('.lbl'), i = now.querySelector('.ico');
+      const an = document.getAnimations().filter((a) => now.contains(a.effect.target) && a.effect.getKeyframes && !(a instanceof CSSTransition)).map((a) => ({ on: a.effect.pseudoElement || a.effect.target.tagName.toLowerCase(), ms: a.effect.getTiming().duration, keys: Object.keys(a.effect.getKeyframes()[0]).filter((p) => !/offset|easing|composite/i.test(p)).sort().join() }));
+      const size = () => { const r = now.getBoundingClientRect(); return [r.width, r.height].map((v) => Math.round(v * 10) / 10).join('×'); }, s0 = size(), text = l.textContent, old = l.dataset.old || '', svgs = i ? i.children.length : 0;
+      const t0 = performance.now(), end = () => { if ((l.dataset.old || (i && i.children.length > 1)) && performance.now() - t0 < 1500) setTimeout(end, 30); else res({ text, old, an, svgs, s0, s1: size(), left: !!l.dataset.old, svgs1: i ? i.children.length : 0, op: getComputedStyle(l.firstElementChild).opacity }); }; setTimeout(end, 230);
+    });
+    const LBL = ['span 200 opacity,transform', '::after 200 opacity,transform'], ICO = ['svg 150 filter,opacity,transform', 'svg 150 filter,opacity,transform'];
+    for (const [w, h, reduce] of [[1280, 800, false], [390, 844, false], [1280, 800, true]]) {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark: true, reduce, mobile: w < 800 }), tag = 'labels at ' + w + (reduce ? ', reduced motion' : '');
+      const press = async (sel, from, to, icon) => {
+        const r = await page.evaluate(PRESS, sel), got = r.an.map((a) => a.on + ' ' + a.ms + ' ' + a.keys).sort().join(' | '), want = reduce ? '' : [...LBL, ...(icon ? ICO : [])].sort().join(' | ');
+        if (r.text !== to || r.old !== (reduce ? '' : from) || got !== want || r.svgs !== (icon ? (reduce ? 1 : 2) : 0)) bad(tag + ': "' + from + '" to "' + to + '" ' + JSON.stringify(r) + ' wanted ' + want);
+        if (r.s0 !== r.s1) bad(tag + ': the button should have its new size at once: ' + r.s0 + ' then ' + r.s1);
+        if (r.left || r.op !== '1' || (icon && r.svgs1 !== 1)) bad(tag + ': something of the change is left ' + JSON.stringify(r));
+      };
+      await page.goto(BASE + '#/m5'); await settle(page); await page.evaluate(() => document.fonts.ready);
+      await press('#types [data-action="expand-all"]', 'Expand all', 'Collapse all'); await press('#types [data-action="expand-all"]', 'Collapse all', 'Expand all');
+      await press('[data-action="toggle-done"]', 'Mark module complete', 'Completed', true); await press('[data-action="toggle-done"]', 'Completed', 'Mark module complete', true);
+      await press('#sidebar [data-action="theme"]', 'Light mode', 'Dark mode', true); await press('#sidebar [data-action="theme"]', 'Dark mode', 'Light mode', true);
+      if (w < 640) { await press('#main .mmore', 'More', 'Less'); await press('#main .mmore', 'Less', 'More'); }
+      await page.goto(BASE + '#/quizzes'); await settle(page);
+      await press('[data-qz="pastfold"]', 'Show more', 'Show less'); await press('[data-qz="pastfold"]', 'Show less', 'Show more');
+      // two quick presses: the second change goes on from the first, and nothing is left of either
+      const quick = await page.evaluate(() => new Promise((res) => { const b = document.querySelector('[data-qz="pastfold"]'); b.click(); setTimeout(() => { b.click(); const t0 = performance.now(), end = () => { if (b.querySelector('.lbl').dataset.old && performance.now() - t0 < 1500) setTimeout(end, 30); else res({ text: b.querySelector('.lbl').textContent, old: b.querySelector('.lbl').dataset.old || '', n: b.querySelectorAll('.lbl > *').length }); }; setTimeout(end, 230); }, 60); }));
+      if (quick.text !== 'Show more' || quick.old || quick.n !== 1) bad(tag + ': two quick presses ' + JSON.stringify(quick));
+      for (const e of page.errors.splice(0)) bad(tag + ': ' + e);
+      await ctx.close();
+    }
+  }
+
+  console.log('Copy buttons and the toast: Copy on every MATLAB cell and Copy link in a big view\'s bar (what they copy, the tick, the card that stays shut), the toast (in 250 ms, out 150 ms, gone after about 2 s, no focus, no taps), "Saved" at Finish only when the score is kept, the old way of copying, and the search list growing out of its box');
+  {
+    const clip = (page) => page.evaluate(() => navigator.clipboard.readText());
+    // Watch the toast from now on: what it said, its animations, and when it came and went
+    const WATCH = () => { const t0 = performance.now(), log = window.__toast = { said: [], ms: [], from: 0, to: 0, most: 0 }, box = document.getElementById('toast'); let last = ''; clearInterval(window.__tw);
+      window.__tw = setInterval(() => { const b = box.firstElementChild, t = b ? b.textContent : '', now = performance.now() - t0; log.most = Math.max(log.most, box.children.length); if (b) { b.getAnimations().forEach((a) => { const d = a.effect.getTiming().duration; if (!log.ms.includes(d)) log.ms.push(d); }); log.to = now; if (!log.from) log.from = now; } if (t && t !== last) log.said.push(t); last = t; }, 8); };
+    const gone = async (page) => { await page.waitForFunction(() => window.__toast.from && !document.getElementById('toast').firstElementChild, null, { timeout: 6000 }).catch(() => {}); return page.evaluate(() => { clearInterval(window.__tw); const l = window.__toast; return { said: l.said, ms: l.ms, most: l.most, life: Math.round(l.to - l.from) }; }); };
+    for (const [w, h, dark, reduce] of [[390, 844, true, false], [1280, 800, false, false], [360, 760, false, true]]) {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce, mobile: w < 800 }), tag = w + (dark ? ' dark' : '') + (reduce ? ', reduced motion' : '');
+      await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE.slice(0, -1) });
+      await page.goto(BASE + '#/m9'); await settle(page);
+      const cells = await page.evaluate(() => { document.querySelectorAll('#main details').forEach((d) => { d.open = true; }); LA.UI.flush();
+        return [...document.querySelectorAll('#main .mcode')].map((p) => { const c = p.parentElement, b = c.querySelectorAll('.mcopy'), r = b[0] && b[0].getBoundingClientRect(), k = c.getBoundingClientRect(), hit = b[0] ? parseFloat(getComputedStyle(b[0], '::before').width) : 0; return { ok: c.className === 'mcell' && b.length === 1 && b[0].type === 'button' && !!b[0].getAttribute('aria-label'), shown: !!r.width, in: !r.width || (r.right <= k.right && r.top >= k.top && r.bottom <= k.bottom + 1), hit: !r.width || hit >= 44 }; }); });
+      if (cells.length < 15 || cells.some((c) => !c.ok || !c.in || !c.hit)) bad(tag + ': every code cell should have its Copy button, inside the cell, with a 44 px target ' + JSON.stringify([cells.length, cells.find((c) => !c.ok || !c.in || !c.hit)]));
+      // a cell in a card of a grid: its code is copied, the card stays shut, the icon turns into a tick and back
+      const code = await page.$eval('#rules .mcode', (e) => e.textContent); await page.evaluate(WATCH);
+      await page.evaluate(() => { const t0 = performance.now(), read = () => { const b = document.querySelector('#rules .mcopy'), an = [...b.querySelectorAll('svg')].flatMap((e) => e.getAnimations()).map((a) => a.effect.getTiming().duration + (a.effect.getKeyframes().some((k) => /blur/.test(k.filter || '')) ? ' blur' : '')); return { an: an.join(), on: b.classList.contains('is-copied'), tick: /12\.5l4\.2/.test(b.querySelector('svg').innerHTML), open: LA.UI.big.state().sec, focus: document.activeElement === b, toast: document.getElementById('toast').textContent, live: document.getElementById('toast').getAttribute('role') }; };
+        window.__first = new Promise((res) => { const tick = () => (document.querySelector('#rules .mcopy.is-copied') || performance.now() - t0 > 3000 ? res(read()) : requestAnimationFrame(tick)); tick(); }); }); // the first frame after the copy is made
+      await page.click('#rules .mcopy'); const during = await page.evaluate(() => window.__first);
+      if ((await clip(page)) !== code || code.length < 20) bad(tag + ': Copy should copy the cell\'s code');
+      if (!during.on || !during.tick || during.open || !during.focus || during.toast !== 'Copied' || during.live !== 'status' || during.an !== (reduce ? '' : '150 blur,150 blur')) bad(tag + ': after Copy ' + JSON.stringify(during));
+      await page.waitForFunction(() => { const b = document.querySelector('.toast-b'); return !b || !b.getAnimations().length; }); // once it is in
+      const under = await page.evaluate(() => { const r = document.querySelector('.toast-b').getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { hit: !!e && !!e.closest('#toast'), w: Math.round(r.width), mid: Math.round((r.left + r.right) / 2), low: Math.round(innerHeight - r.bottom), wide: document.documentElement.scrollWidth - innerWidth }; });
+      if (under.hit || under.w > 200 || under.low < 12 || under.low > 60 || under.wide > 0) bad(tag + ': the toast should be small, near the bottom, and take no taps ' + JSON.stringify(under));
+      const t = await gone(page);
+      if (t.said.join() !== 'Copied' || t.most !== 1 || t.ms.slice().sort((a, b) => b - a).join() !== (reduce ? '' : '250,150') || t.life < 1500 || t.life > 2900) bad(tag + ': the toast ' + JSON.stringify(t));
+      const back = await page.evaluate(() => { const b = document.querySelector('#rules .mcopy'); return { on: b.classList.contains('is-copied'), copy: /<rect/.test(b.querySelector('svg').innerHTML), n: b.querySelectorAll('svg').length }; });
+      if (back.on || !back.copy || back.n !== 1) bad(tag + ': the Copy icon should come back ' + JSON.stringify(back));
+      // two copies in a row: one toast, there for its time from the second
+      await page.evaluate(WATCH); await page.click('#rules .mcopy'); await page.waitForTimeout(900); await page.evaluate(() => document.querySelectorAll('#rules .mcopy')[1].click()); const two = await gone(page);
+      if (two.most !== 1 || two.life < 2400 || two.life > 4000) bad(tag + ': a second copy should keep one toast, for its time again ' + JSON.stringify(two));
+      // Copy link in a big view's bar: the card it shows; the link opens that card
+      await page.goto(BASE + '#/m5'); await settle(page); await page.click('#m5-rule-4 .ccard-btn'); await page.waitForTimeout(500);
+      const bar = await page.evaluate(() => { const b = document.querySelector('.sec.is-big .tab-bar'), r = [...b.querySelectorAll('button')].filter((e) => !e.closest('.tab-row') && e.getClientRects().length).map((e) => e.getBoundingClientRect()); return { small: Math.round(Math.min(...r.map((x) => Math.min(x.width, x.height)))), out: Math.round(Math.max(...r.map((x) => x.right)) - innerWidth), row: Math.round(b.querySelector('.tab-row').getBoundingClientRect().width), n: b.querySelectorAll('[data-copy="link"]').length }; });
+      if (bar.n !== 1 || bar.small < 44 || bar.out > 0 || bar.row < 100) bad(tag + ': the big view\'s bar with Copy link ' + JSON.stringify(bar));
+      await page.click('.sec.is-big [data-copy="link"]'); await page.waitForTimeout(60); const link = await clip(page);
+      if (link !== BASE + '#/m5/m5-rule-4' || (await page.evaluate(() => LA.UI.big.state().sec)) !== 'rules') bad(tag + ': Copy link should copy the card\'s link and leave it open: ' + link);
+      await page.click('.sec.is-big .bv-next'); await page.waitForTimeout(500); await page.click('.sec.is-big [data-copy="link"]'); await page.waitForTimeout(60);
+      if ((await clip(page)) !== BASE + '#/m5/m5-rule-5') bad(tag + ': Copy link after > should copy the next card\'s link: ' + (await clip(page)));
+      await page.goto('about:blank'); await page.goto(link); await settle(page); await stillScroll(page); const l = await page.evaluate(LANDED, 'm5-rule-4'); if (!l.ok) bad(tag + ': the copied link should open its card ' + JSON.stringify(l));
+      await page.emulateMedia({ media: 'print' }); await page.goto(BASE + '#/m9'); await settle(page); if (await page.evaluate(() => [...document.querySelectorAll('.mcopy, #toast')].some((e) => getComputedStyle(e).display !== 'none'))) bad(tag + ': neither the Copy buttons nor the toast should print'); await page.emulateMedia({ media: 'screen' });
+      // "Saved" when a test's score is kept, at Finish: not before, and not in Practice
+      const start = async (mode) => { await page.goto(BASE + '#/quizzes'); await settle(page); await page.click('[data-qz="tpl"][data-v="like:12"]'); await page.click('[data-qz="mode"][data-v="' + mode + '"]'); await page.evaluate(WATCH); await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await settle(page); };
+      await start('practice'); await page.waitForTimeout(200); if ((await page.evaluate(() => window.__toast.said.length))) bad(tag + ': Practice saves no score and says nothing');
+      await start('test'); await page.click('#qz-bar [data-qz="finish"]'); await page.waitForTimeout(120); if (await page.evaluate(() => window.__toast.said.length)) bad(tag + ': nothing is saved while Finish warns about empty boxes');
+      await page.click('#qz-bar [data-qz="finish"]'); const sv = await gone(page), hist = await page.evaluate(() => (JSON.parse(localStorage.getItem('cla1-la-app')).quiz || {}).hist.length);
+      if (sv.said.join() !== 'Saved' || hist !== 1) bad(tag + ': Finish should save the score and say so ' + JSON.stringify([sv, hist]));
+      for (const e of page.errors.splice(0)) bad(tag + ' copy: ' + e);
+      await ctx.close();
+    }
+    { // storage blocked: no "Saved". No clipboard: the old way copies; nothing works: it says so, without a tick
+      const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }, { initScript: () => { Storage.prototype.setItem = () => { throw new Error('blocked'); }; Object.defineProperty(navigator, 'clipboard', { value: undefined }); const run = document.execCommand.bind(document); document.execCommand = (c) => { if (window.__deny) return false; window.__old = c === 'copy' && document.activeElement.tagName === 'TEXTAREA' ? document.activeElement.value : ''; return run(c); }; } });
+      await page.goto(BASE + '#/m9'); await settle(page); await page.evaluate(WATCH); await page.click('#rules .mcopy'); await page.waitForTimeout(80);
+      const o = await page.evaluate(() => ({ same: window.__old === document.querySelector('#rules .mcode').textContent, said: window.__toast.said.join(), left: document.querySelectorAll('textarea').length, focus: document.activeElement === document.querySelector('#rules .mcopy') })); if (!o.same || o.said !== 'Copied' || o.left || !o.focus) bad('without the clipboard, the old way should copy ' + JSON.stringify(o));
+      await page.evaluate(() => { window.__deny = true; }); await page.waitForTimeout(2300); await page.evaluate(WATCH); await page.click('#rules .mcopy'); await page.waitForTimeout(80);
+      const n = await page.evaluate(() => ({ said: window.__toast.said.join(), on: document.querySelector('#rules .mcopy').classList.contains('is-copied') })); if (n.said !== 'Could not copy' || n.on) bad('a copy that fails should say so ' + JSON.stringify(n));
+      await page.goto(BASE + '#/quizzes'); await settle(page); await page.click('[data-qz="mode"][data-v="test"]'); await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await page.waitForTimeout(2300); await page.evaluate(WATCH); await page.click('#qz-bar [data-qz="finish"]'); await page.click('#qz-bar [data-qz="finish"]'); await page.waitForTimeout(300);
+      const q = await page.evaluate(() => ({ said: window.__toast.said.join(), done: LA.QUIZUI.state().finished })); if (q.said || !q.done) bad('with storage blocked, Finish should mark without saying Saved ' + JSON.stringify(q));
+      await ctx.close();
+    }
+    for (const [w, reduce] of [[1280, false], [390, false], [1280, true]]) { // the search list: it grows out of the box when it shows, not while typing goes on
+      const { ctx, page } = await newPage(browser, { width: w, height: 800 }, { dark: true, reduce, mobile: w < 800 }), tag = 'search list at ' + w + (reduce ? ', reduced motion' : '');
+      await page.goto(BASE + '#/'); await settle(page); await page.click('#ov-q');
+      const type = async (k) => { await page.keyboard.press(k); return page.evaluate(() => { const l = document.getElementById('ov-results'); return { shown: !l.hidden, an: l.getAnimations().map((a) => a.effect.getTiming().duration + ' ' + (a.effect.getKeyframes().some((k) => /inset/.test(k.clipPath || '')) ? 'clip' : '')).join() }; }); };
+      const a = await type('l'), done = async () => { await page.waitForFunction(() => !document.getElementById('ov-results').getAnimations().length); }; await done(); const b = await type('d'); await done(); await page.keyboard.press('Escape'); const c = await type('c');
+      if (!a.shown || !b.shown || !c.shown || a.an !== (reduce ? '' : '260 clip') || b.an || c.an !== a.an) bad(tag + ': ' + JSON.stringify([a, b, c]));
+      for (const e of page.errors.splice(0)) bad(tag + ': ' + e);
+      await ctx.close();
+    }
+  }
+
+  console.log('Answers and tilt: a test\'s progress (a question counts once all its boxes are filled; nothing says right or wrong before Finish), the ticks that draw in one after another and one gentle shake for a wrong box, "I got it" and "I missed it" the same; and on a computer only, the surface of a card leaning 2 to 3 degrees toward the pointer behind text that never changes by a pixel');
+  {
+    const PROG = () => { const e = document.getElementById('qz-prog'), i = document.querySelector('.qz-track > i'), t = i && i.getBoundingClientRect(), b = i && i.parentElement.getBoundingClientRect(); return e ? { text: e.textContent, now: e.getAttribute('aria-valuenow'), max: e.getAttribute('aria-valuemax'), role: e.getAttribute('role'), part: b.width ? +(t.width / b.width).toFixed(3) : -1, thin: b.height, pop: e.querySelector('.qz-n').getAnimations().map((a) => a.effect.getTiming().duration).join(), marks: document.querySelectorAll('#main .kw-res, #main .kw-ok, #main .kw-bad, #main .cell-ok, #main .cell-bad').length } : null; };
+    const start = async (page, tpl) => { await page.goto(BASE + '#/quizzes'); await settle(page); await page.click('[data-qz="tpl"][data-v="' + tpl + '"]'); await page.click('[data-qz="mode"][data-v="test"]'); await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await settle(page); };
+    // Fill one box after another and keep, by hand, which questions are complete: the page's count must follow, popping only as it goes up
+    const fillAll = async (page, tag, reduce, wrong) => {
+      const plan = await page.evaluate(() => LA.QUIZUI.state().quiz.questions.map((q, i) => q.keys.map((k, j) => ({ i, j, type: k.type, fixed: !!k.fixed, want: LA.QUIZ.solved(k) }))).flat());
+      const of = new Set(plan.filter((p) => p.type !== 'self').map((p) => p.i)).size; let last = 0, seen = 0;
+      const p0 = await page.evaluate(PROG);
+      if (!p0 || p0.text !== '0 of ' + of + ' answered' || p0.now !== '0' || p0.max !== String(of) || p0.role !== 'progressbar' || p0.part !== 0 || !(p0.thin > 0 && p0.thin <= 4)) bad(tag + ': a test starts at 0 answered ' + JSON.stringify(p0));
+      const look = async () => { const want = await page.evaluate(() => { const st = LA.QUIZUI.state(), full = (v) => v != null && String(v).trim() !== ''; let n = 0;
+          st.quiz.questions.forEach((q, i) => { let boxes = 0, open = 0; q.keys.forEach((k, j) => { if (k.type === 'self') return; boxes++; const w = document.getElementById('kw-' + i + '-' + j), ins = [...w.querySelectorAll('input')], btn = [...w.querySelectorAll('[data-qz="choice"], [data-qz="def"]')]; if (ins.some((e) => !full(e.value)) || (btn.length && !btn.some((b) => b.getAttribute('aria-pressed') === 'true'))) open++; }); if (boxes && !open) n++; }); return n; });
+        const p = await page.evaluate(PROG); seen++;
+        if (p.text !== want + ' of ' + of + ' answered' || p.now !== String(want)) bad(tag + ': the count says "' + p.text + '", ' + want + ' question(s) have every box filled');
+        if (p.pop !== (want > last && !reduce ? '300' : '')) bad(tag + ': the number should pop only as it goes up (from ' + last + ' to ' + want + ': "' + p.pop + '")');
+        if (p.marks) bad(tag + ': something says right or wrong before Finish'); last = want; if (p.pop) await page.waitForFunction(() => !document.querySelector('#qz-prog .qz-n').getAnimations().length); return want; };
+      let n = 0;
+      for (const { i, j, type, fixed, want } of plan) {
+        const sel = (x) => '[data-q="' + i + '"][data-k="' + j + '"]' + x, bent = wrong && wrong(n++, type), put = async (f, v) => { await page.fill(sel('[data-f="' + f + '"]'), bent ? '97' : String(v)); await look(); };
+        const cells = async (m) => { for (let g = 0; g < 10; g++) { const z = await page.evaluate(([i, j]) => { const s = LA.QUIZUI.state().inputs[i][j], m = s.mat || s; return { r: m.r, c: m.c }; }, [i, j]); if (fixed || (z.r === m.r && z.c === m.c)) break; await page.click(sel('[data-d="' + (z.r !== m.r ? 'r' : 'c') + ((z.r !== m.r ? z.r < m.r : z.c < m.c) ? '+' : '-') + '"]')); }
+          for (let r = 0; r < m.r; r++) for (let c = 0; c < m.c; c++) await put('m' + r + '_' + c, m.cells[r][c]); };
+        if (type === 'num') await put('v', want); else if (type === 'nums' || type === 'vec' || type === 'size') { for (let t = 0; t < want.length; t++) await put(t, want[t]); }
+        else if (type === 'mat') await cells(want); else if (type === 'choice') { await page.click(sel('[data-qz="choice"][data-v="' + want + '"]')); await look(); }
+        else if (type === 'prod' || type === 'psize') { await page.click(sel('[data-qz="def"][data-v="' + (want.def ? 1 : 0) + '"]')); await look(); if (want.def && type === 'prod') await cells(want.mat); if (want.def && type === 'psize') { await put('s0', want.size[0]); await put('s1', want.size[1]); } }
+      }
+      if (last !== of) bad(tag + ': every box is filled, but ' + last + ' of ' + of + ' count as answered');
+      await page.waitForTimeout(400); const p1 = await page.evaluate(PROG); if (p1.part !== 1) bad(tag + ': the track should be full: ' + p1.part);
+      return { plan, seen, of };
+    };
+    // What the marks do: per box, its animation (the tick's or the box's), its time and its delay
+    const MARKS = () => [...document.querySelectorAll('#main .kw')].map((r) => { const t = r.querySelector('.kw-tick path'), a = (t || r).getAnimations()[0], g = a && a.effect.getTiming(); return { id: r.id, low: Math.round(r.getBoundingClientRect().bottom), kind: t ? 'tick' : r.querySelector('.kw-no') ? 'cross' : 'none', an: a ? Object.keys(a.effect.getKeyframes()[0]).filter((p) => !/offset$|easing|composite|computed/i.test(p) || p === 'strokeDashoffset').join() + ' ' + g.duration : '', delay: g ? g.delay : -1, n: r.getAnimations({ subtree: true }).length, far: a && !t ? Math.max(...a.effect.getKeyframes().map((k) => Math.abs(parseFloat((k.transform || '').replace(/[^\d.-]/g, '')) || 0))) : 0 }; });
+    await Promise.all([[390, 844, true, false, 'like:13'], [1280, 800, false, false, 'like:12'], [390, 844, false, true, 'like:11'], [1280, 800, true, false, 'xmas']].map(async ([w, h, dark, reduce, tpl]) => {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce, mobile: w < 800 }), tag = tpl + ' at ' + w + (reduce ? ', reduced motion' : '');
+      await start(page, tpl);
+      const { plan } = await fillAll(page, tag, reduce, (n, type) => n === 1 && type !== 'choice');
+      const m = await page.evaluate((f) => { document.querySelector('#qz-bar [data-qz="finish"]').click(); return (0, eval)('(' + f + ')')(); }, String(MARKS)), z = await page.evaluate(() => ({ done: LA.QUIZUI.state().finished, prog: !!document.getElementById('qz-prog'), track: !!document.querySelector('.qz-track') }));
+      if (!z.done || z.prog || z.track) bad(tag + ': Finish should mark the test, and its progress goes ' + JSON.stringify(z));
+      const at = Math.max(0, m.findIndex((r) => r.low > 0)), // the first box on the screen starts
+         want = m.map((r, n) => (reduce || r.kind === 'none' ? '' : (r.kind === 'tick' ? 'strokeDashoffset 260' : 'transform 340') + ' ' + Math.min(1400, Math.max(0, n - at) * 70)));
+      const off = m.map((r, n) => [r, want[n]]).filter(([r, x], n) => (r.an ? r.an + ' ' + r.delay : '') !== x && Math.abs(n - at) > 1);
+      if (m.length !== plan.length || off.length || m.some((r) => r.n > 1 || r.far > 6)) bad(tag + ': each right box\'s tick should draw in and each wrong box shake once, one after another ' + JSON.stringify(off.slice(0, 3).concat(m.slice(0, 3))));
+      const self = plan.filter((p) => p.type === 'self').length; if (m.filter((r) => r.kind === 'none').length !== self || (!m.some((r) => r.kind === 'cross') && plan.length > 1 && plan[1].type !== 'choice' && plan[1].type !== 'self')) bad(tag + ': a box ticked by hand has no mark yet, the wrong one a cross ' + JSON.stringify(m.map((r) => r.kind)));
+      await page.waitForFunction(() => ![...document.querySelectorAll('#main .kw')].some((r) => r.getAnimations({ subtree: true }).length), null, { timeout: 5000 }).catch(() => bad(tag + ': the marks should come to rest'));
+      const rest = await page.evaluate(() => { const t = document.querySelector('.kw-tick path'); return { off: t ? getComputedStyle(t).strokeDashoffset : '0px', box: t ? Math.round(t.getBoundingClientRect().width) : 9, moved: [...document.querySelectorAll('#main .kw')].some((r) => getComputedStyle(r).transform !== 'none'), text: [...document.querySelectorAll('.kw-res')].map((e) => e.textContent.trim()).filter((x) => !/^(Right|Not right|Marked as missed)$/.test(x)).join() }; });
+      if (parseFloat(rest.off) !== 0 || rest.box < 6 || rest.moved || rest.text) bad(tag + ': at rest every tick is whole, no box is moved, and each mark says so in words ' + JSON.stringify(rest));
+      // ticked by hand: the same tick, the same shake, for that box only
+      const s = plan.find((p) => p.type === 'self');
+      if (s) for (const [v, kind] of [[1, 'tick'], [0, 'cross']]) { await page.$eval('#kw-' + s.i + '-' + s.j, (e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.click('[data-q="' + s.i + '"][data-k="' + s.j + '"][data-qz="self"][data-v="' + v + '"]'); const h1 = (await page.evaluate(MARKS)).filter((r) => r.n || r.id === 'kw-' + s.i + '-' + s.j); if (h1.length !== 1 || h1[0].kind !== kind || h1[0].an !== (reduce ? '' : kind === 'tick' ? 'strokeDashoffset 260' : 'transform 340') || h1[0].delay > 0) bad(tag + ': "' + (v ? 'I got it' : 'I missed it') + '" ' + JSON.stringify(h1)); await page.waitForTimeout(400); }
+      await contrast(page, tag + ' marked', '#main'); await audit(page, tag + ' marked');
+      for (const e of page.errors.splice(0)) bad(tag + ' answers: ' + e);
+      await ctx.close();
+    }));
+
+    // The tilt, at 1×. Against the same card with the pointer at its middle, not one pixel of its text may change
+    const PLATE = (sel) => { const el = document.querySelector(sel), p = document.querySelector('.tilt-plate'); if (!p) return { n: 0 }; const m = new DOMMatrixReadOnly(getComputedStyle(p).transform), d = 180 / Math.PI, n = Math.hypot(m.m31, m.m32, m.m33), r = p.getBoundingClientRect(), b = el.getBoundingClientRect(), cs = getComputedStyle(p); return { n: document.querySelectorAll('.tilt-plate').length, x: Math.asin(m.m31 / n) * d, y: Math.asin(m.m32 / n) * d, total: Math.acos(Math.min(1, m.m33 / n)) * d, out: Math.max(Math.abs(r.left - b.left), Math.abs(r.right - b.right), Math.abs(r.top - b.top), Math.abs(r.bottom - b.bottom)), z: cs.zIndex, pe: cs.pointerEvents, hid: p.getAttribute('aria-hidden'), flat: getComputedStyle(el).transform, held: getComputedStyle(el).backgroundColor }; };
+    const shot2 = await browser.newPage(); // compares two pictures
+    const diff = (a, b, m) => shot2.evaluate(async ([l, m]) => { const px = []; for (const s of l) { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); px.push(g.getImageData(m, m, i.width - 2 * m, i.height - 2 * m).data); } let n = 0; for (let k = 0; k < px[0].length; k += 4) if (Math.max(...[0, 1, 2].map((c) => Math.abs(px[0][k + c] - px[1][k + c]))) > 3) n++; return n; }, [[a, b].map((x) => x.toString('base64')), m]);
+    for (const dark of [true, false]) {
+      const { ctx, page } = await newPage(browser, { width: 1440, height: 900 }, { dark }), tag0 = 'tilt, ' + (dark ? 'dark' : 'light'); let most = 0;
+      for (const [route, sel] of [['#/m5', '#m5-check-1'], ['#/m1', '#m1-rule-2'], ['#/quizzes', 'a[href="#/quizzes/12"]'], ['#/exam', '[data-ex="mode"][data-m="final"]'], ['#/exam', '[data-ex="mode"][data-m="xmas"]']]) {
+        await page.goto(BASE + route); await settle(page); await page.evaluate(() => document.fonts.ready); await page.mouse.move(3, 3); await page.$eval(sel, (el) => el.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.waitForTimeout(350);
+        const tag = tag0 + ' ' + sel, r = await page.$eval(sel, (el) => { const b = el.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; }), clip = { x: Math.floor(r.x) - 8, y: Math.floor(r.y) - 8, width: Math.ceil(r.w) + 16, height: Math.ceil(r.h) + 16 };
+        const flat = await page.screenshot({ clip }), go = async (fx, fy) => { await page.mouse.move(r.x + 10 + (r.w - 20) * fx, r.y + 10 + (r.h - 20) * fy, { steps: 4 }); await page.waitForTimeout(420); return { p: await page.evaluate(PLATE, sel), s: await page.screenshot({ clip }) }; };
+        const mid = await go(.5, .5); if (mid.p.n !== 1 || mid.p.total > 0.15 || mid.p.z !== '-1' || mid.p.pe !== 'none' || mid.p.hid !== 'true' || mid.p.flat !== 'matrix(1, 0, 0, 1, 0, -1)' || !/, 0\)$/.test(mid.p.held)) bad(tag + ': with the pointer at its middle the card lies flat, lifted 1 px, over one plate ' + JSON.stringify(mid.p));
+        for (const [name, fx, fy] of [['left', 0, .5], ['right', 1, .5], ['top left', .02, .06], ['bottom right', .98, .94]]) {
+          const t = await go(fx, fy); most = Math.max(most, t.p.total || 0);
+          if (t.p.n !== 1 || !(t.p.total >= 1.6 && t.p.total <= 3.05) || Math.sign(Math.round(t.p.x)) !== Math.sign(fx - .5) || (fy !== .5 && Math.sign(Math.round(t.p.y)) !== Math.sign(fy - .5)) || t.p.out > 6 || t.p.flat !== mid.p.flat) bad(tag + ': the plate should lean 2 to 3 degrees toward the pointer at the ' + name + ' ' + JSON.stringify(t.p));
+          const d = await diff(mid.s, t.s, 8 + 13); if (d) bad(tag + ': ' + d + ' pixels of the text changed with the pointer at the ' + name);
+        }
+        await page.mouse.move(3, 3); await page.waitForTimeout(620); const left = await page.evaluate((s) => ({ n: document.querySelectorAll('.tilt-plate, .is-held').length, style: document.querySelector(s).getAttribute('style') || '' }), sel);
+        if (left.n || left.style || (await diff(flat, await page.screenshot({ clip }), 0)) > 40) bad(tag + ': when the pointer has left, the card should be as it was ' + JSON.stringify(left));
+      }
+      if (most < 2) bad(tag0 + ': the lean never reaches 2 degrees: ' + most.toFixed(2));
+      // a click on a leaning card opens it, and every plate goes at once; choosing an option redraws the options and leaves none behind
+      await page.goto(BASE + '#/m5'); await settle(page); await page.$eval('#m5-rule-2', (el) => el.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.hover('#m5-rule-2', { position: { x: 20, y: 40 } }); await page.waitForTimeout(300); const up = (await page.evaluate(PLATE, '#m5-rule-2')).n; await page.mouse.down(); await page.mouse.up();
+      const op = await page.evaluate(() => ({ n: document.querySelectorAll('.tilt-plate, .is-held').length, sec: LA.UI.big.state().sec })); if (up !== 1 || op.n || op.sec !== 'rules') bad(tag0 + ': a click should open the card and take its plate away ' + JSON.stringify([up, op]));
+      await page.goto(BASE + '#/quizzes'); await settle(page); await page.hover('[data-qz="tpl"][data-v="like:12"]', { position: { x: 20, y: 30 } }); await page.waitForTimeout(300); await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(80); await page.mouse.move(3, 3); await page.waitForTimeout(500); const redrawn = await page.evaluate(() => document.querySelectorAll('.tilt-plate, .is-held').length); if (redrawn) bad(tag0 + ': ' + redrawn + ' plates left after the options were drawn again');
+      // a click on a card that stays (Copy on a MATLAB cell): its surface keeps its colour when the pointer moves on (it flashed darker once)
+      await page.goto(BASE + '#/m9'); await settle(page); await page.$eval('#rules .mcopy', (e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.waitForTimeout(150);
+      const cp = await page.$eval('#rules .mcopy', (e) => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+      await page.mouse.move(cp.x - 60, cp.y + 20, { steps: 4 }); await page.waitForTimeout(450); await page.mouse.move(cp.x, cp.y); await page.mouse.down(); await page.mouse.up();
+      await page.evaluate(() => { window.__bg = new Set(); const t0 = performance.now(), tick = () => { window.__bg.add(getComputedStyle(document.querySelector('.tilt-plate') || document.querySelector('#rules .ccard')).backgroundColor); if (performance.now() - t0 < 500) requestAnimationFrame(tick); }; tick(); });
+      await page.mouse.move(cp.x - 8, cp.y + 8, { steps: 2 }); await page.waitForTimeout(650); const bgs = await page.evaluate(() => [...window.__bg]); if (bgs.length !== 1 || !(await page.$('.tilt-plate'))) bad(tag0 + ': after a click the card\'s surface should keep its colour ' + JSON.stringify(bgs));
+      // the page moves under the pointer (a glide, then something above growing): the surface stays under its card
+      const off = () => page.evaluate(() => { const c = document.querySelector('.is-held'), p = document.querySelector('.tilt-plate'); if (!c || !p) return 99; const a = c.getBoundingClientRect(), o = p.offsetParent.getBoundingClientRect(), v = (k) => parseFloat(p.style[k]); return Math.round(10 * Math.max(Math.abs(v('left') + o.left - a.left), Math.abs(v('top') + o.top - 1 - a.top), Math.abs(v('width') - a.width), Math.abs(v('height') - a.height))) / 10; });
+      await page.goto(BASE + '#/m5'); await settle(page); await page.$eval('#m5-check-1', (e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.hover('#m5-check-1'); await page.waitForTimeout(400); const o0 = await off();
+      await page.evaluate(() => { document.getElementById('checks').animate([{ transform: 'translateY(50px)' }, { transform: 'none' }], { duration: 340 }); }); const at = await page.$eval('#m5-check-1', (e) => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }); await page.mouse.move(at.x + 3, at.y); await page.waitForTimeout(650); const o1 = await off();
+      await page.evaluate(() => { document.getElementById('shortcuts').style.paddingBottom = '37px'; }); await page.waitForTimeout(250); const o2 = await off(); if (Math.max(o0, o1, o2) > 1) bad(tag0 + ': the surface should stay under its card while the page moves (off by ' + [o0, o1, o2].join(', ') + ' px)');
+      await page.goto(BASE + '#/'); await settle(page); await page.hover('.mnode[data-node="m5"]'); await page.waitForTimeout(250); if (await page.$('.tilt-plate')) bad(tag0 + ': the map\'s nodes should not tilt');
+      for (const e of page.errors.splice(0)) bad(tag0 + ': ' + e);
+      await ctx.close();
+    }
+    await shot2.close();
+    for (const [name, opt] of [['reduced motion', { reduce: true }], ['a touch screen', { mobile: true }]]) {
+      const { ctx, page } = await newPage(browser, { width: name === 'a touch screen' ? 390 : 1280, height: 800 }, opt);
+      await page.goto(BASE + '#/m5'); await settle(page); await page.$eval('#m5-rule-2', (el) => el.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.hover('#m5-rule-2', { position: { x: 20, y: 30 } }); await page.waitForTimeout(300);
+      if (await page.$('.tilt-plate, .is-held')) bad(name + ': no card should tilt');
+      await ctx.close();
+    }
+  }
+
+  console.log('Rows of tabs (a big view\'s, the question types\', the section nav): no tab is cut in half; a row fades out at an end with more beyond it and only there, the open tab stays whole between the fades, the last one too when > takes the reader there, and the scrollbar isn\'t faded');
+  {
+    // A row once it is still: how much is hidden at each end, the fades that follow (the custom properties and the widths they give), and where the open tab lies
+    const ROW = (sel) => new Promise((res) => { const r = document.querySelector(sel); let last = NaN, same = 0; const tick = () => { same = r.scrollLeft === last ? same + 1 : 0; last = r.scrollLeft; if (same < 6) { requestAnimationFrame(tick); return; }
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize), F = parseFloat(getComputedStyle(r).getPropertyValue('--fade')) * rem, v = (k) => parseFloat(r.style.getPropertyValue(k)) || 0, L = r.scrollLeft, M = r.scrollWidth - r.clientWidth - L, cut = (x) => (x > 1.5 ? Math.min(64, x) : 0);
+      const t = r.querySelector('[aria-selected="true"], [aria-current="true"]'), a = t && t.getBoundingClientRect(), b = r.getBoundingClientRect(), fl = Math.min(F, v('--sl')), fr = Math.min(F, v('--sr'));
+      res({ L: Math.round(L), M: Math.round(M), fade: F, fl, fr, ok: Math.abs(v('--sl') - cut(L)) <= 1 && Math.abs(v('--sr') - cut(M)) <= 1, tab: t ? t.textContent.trim().slice(0, 24) : '', whole: !!t && a.left - b.left >= fl - 0.6 && b.right - a.right >= fr - 0.6, gap: t ? [Math.round(a.left - b.left), Math.round(b.right - a.right)] : [], mask: /gradient/.test(getComputedStyle(r).webkitMaskImage || getComputedStyle(r).maskImage) }); }; tick(); });
+    const see = async (page, tag, sel, o = {}) => { const s = await page.evaluate(ROW, sel); if (!s.mask || !s.ok || !s.whole || (o.first && s.fl) || (o.last && s.fr) || (o.fade && s.fade !== o.fade)) bad(tag + ': the row should fade only where it goes on, with the open tab whole between the fades ' + JSON.stringify(s)); return s; };
+    // How strongly the row's tabs show in each column (0 to 255): the picture with them against the one without
+    const COLS = async (page, sel) => { const b = await page.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: e.clientHeight }; }), on = await page.screenshot({ clip: b }); await page.$eval(sel, (e) => { e.dataset.v = e.style.visibility; [...e.children].forEach((c) => { c.style.visibility = 'hidden'; }); }); await page.waitForTimeout(350); const off = await page.screenshot({ clip: b }); await page.$eval(sel, (e) => [...e.children].forEach((c) => { c.style.visibility = ''; }));
+      return page.evaluate(async (l) => { const px = []; for (const s of l) { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); px.push(g.getImageData(0, 0, i.width, i.height)); } const out = new Array(px[0].width).fill(0); px[0].data.forEach((v, k) => { if (k % 4 === 3) return; const x = Math.floor(k / 4) % px[0].width; out[x] = Math.max(out[x], Math.abs(v - px[1].data[k])); }); return out; }, [on, off].map((x) => x.toString('base64'))); };
+    await Promise.all([[1280, 900, true, false], [820, 1180, false, false], [390, 844, true, false], [360, 760, false, true]].map(async ([w, h, dark, reduce]) => {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce, mobile: w < 800 }), tag = w + (dark ? ' dark' : '') + (reduce ? ', reduced motion' : ''), fade = w < 640 ? 16 : 40; let hid = 0;
+      for (const [mod, sec, first] of [['m5', 'shortcuts', '#m5-short-1'], ['m1', 'rules', '#m1-rule-1']]) {
+        await page.goto(BASE + '#/' + mod); await settle(page); await page.evaluate(() => document.fonts.ready); await page.$eval(first, (e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.click(first + ' .ccard-btn'); await page.waitForTimeout(450);
+        const row = '#' + sec + ' .tab-row', n = await page.$$eval(row + ' [data-bvtab]', (t) => t.length), at = mod + ' ' + sec + ' at ' + tag;
+        await see(page, at + ', card 1', row, { first: true, fade });
+        for (let k = 2; k <= n; k++) { await page.click('#' + sec + ' .bv-next'); const s = await see(page, at + ', card ' + k + ' of ' + n + ' with >', row, { last: k === n }); if (s.fl && s.fr) hid++; }
+        for (let k = n - 1; k >= 1; k--) { await page.keyboard.press('ArrowLeft'); await see(page, at + ', card ' + k + ' of ' + n + ' with ←', row, { first: k === 1 }); }
+        for (let k = 0; k < n - 1; k++) await page.keyboard.press('ArrowRight'); await see(page, at + ', a quick run of → to the last card', row, { last: true });
+      }
+      if (!hid) bad(tag + ': no row was in its middle');
+      await page.goto(BASE + '#/m5'); await settle(page); const types = '#types .tab-row', nt = await page.$$eval(types + ' [data-ttab]', (t) => t.length);
+      await see(page, 'the question types at ' + tag, types, { first: true, fade });
+      for (let k = 2; k <= nt; k++) { await page.click('#types .tview-next'); await see(page, 'the question types at ' + tag + ', ' + k + ' of ' + nt, types, { last: k === nt }); }
+      const prev = Math.ceil(nt / 2); for (let k = 0; k < prev - 1; k++) await page.click('#types .tview-prev'); await page.mouse.move(2, 2); const mid = await see(page, 'the question types at ' + tag + ', back in the middle', types);
+      if (mid.fl && mid.fr) { const c = await COLS(page, types), f = Math.round(fade), max = (a, b) => Math.max(...c.slice(a, b)); // the first columns show almost nothing of a tab, those past the fade all of it
+        const e = { l0: max(0, 2), l1: max(f, f + 60), r0: max(c.length - 2, c.length), r1: max(c.length - f - 60, c.length - f) }; if (e.l0 > e.l1 * 0.2 || e.r0 > e.r1 * 0.2 || e.l1 < 20 || e.r1 < 20) bad('the question types at ' + tag + ': the tabs should fade to nothing at both ends ' + JSON.stringify(e)); }
+      // the section nav: every link pressed in turn stays whole; where all of it fits, nothing fades
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' })); await page.waitForTimeout(200);
+      for (const s of await page.$$eval('.secnav a[data-sec]', (a) => a.map((x) => x.dataset.sec))) { await page.click('.secnav a[data-sec="' + s + '"]'); await stillScroll(page); const r = await see(page, 'the section nav at ' + tag + ', ' + s, '.secnav-in', { fade: 20 }); if (w === 1280 && (r.fl || r.fr)) bad('the section nav at 1280: all of it fits, so nothing should fade ' + JSON.stringify(r)); if (w < 640 && s === 'core' && !r.fr) bad('the section nav at ' + w + ' should fade out at its end ' + JSON.stringify(r)); }
+      for (const e of page.errors.splice(0)) bad(tag + ' rows: ' + e);
+      await ctx.close();
+    }));
+    { // a browser that shows scrollbars: the thumb under the tabs has one colour all along, also under a fade
+      const sb = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
+      try {
+        const { ctx, page } = await newPage(sb, { width: 1280, height: 900 }, { dark: true }); await page.goto(BASE + '#/m5'); await settle(page); await page.$eval('#types .tab-row', (e) => { e.closest('section').scrollIntoView({ behavior: 'instant' }); e.scrollTo({ left: 30, behavior: 'instant' }); }); await page.mouse.move(2, 2); await page.waitForTimeout(400);
+        const r = await page.$eval('#types .tab-row', (e) => { const b = e.getBoundingClientRect(), bar = e.offsetHeight - e.clientHeight, u = e.clientWidth / e.scrollWidth; return { bar, set: e.style.getPropertyValue('--sbh'), sl: e.style.getPropertyValue('--sl'), y: Math.round(b.bottom - bar / 2), x: b.x, from: e.scrollLeft * u, to: (e.scrollLeft + e.clientWidth) * u }; });
+        const im = await page.screenshot({ clip: { x: r.x, y: r.y, width: 400, height: 1 } }), px = await page.evaluate(async (s) => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = 1; const g = c.getContext('2d'); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, i.width, 1).data; return Array.from({ length: i.width }, (_, x) => d[4 * x] + d[4 * x + 1] + d[4 * x + 2]); }, im.toString('base64'));
+        const a = px.slice(Math.ceil(r.from) + 4, Math.ceil(r.from) + 14), b = px.slice(200, 300), mean = (l) => l.reduce((x, y) => x + y, 0) / l.length; if (r.bar !== 6 || r.set !== '6px' || r.sl !== '30px' || Math.abs(mean(a) - mean(b)) > 14) bad('the scrollbar under a tab row should not fade ' + JSON.stringify({ ...r, a: mean(a), b: mean(b) }));
+        await ctx.close();
+      } finally { await sb.close(); }
+    }
+  }
+
+  console.log('As on Windows: with its tall font (Segoe UI reaches further above and below its line than the test font) no box cuts off a g, p or y, on any page, in any big view, a quiz, a paper, the search list or the drawer; at its display scalings of 125 and 150% the band ends without a line and nothing shows below the fade of a card cut off');
+  {
+    // The test font with Segoe UI's heights (1.079 above the baseline, .251 below), in the first place of the app's font list
+    const FACES = [[400, 'Regular'], [500, 'Medium'], [600, 'SemiBold'], [700, 'Bold']].map(([w, n]) => '@font-face{font-family:"ui-sans-serif";font-weight:' + w + ';src:' + ['Inter ' + n, 'Inter-' + n, 'Inter', w > 500 ? 'DejaVu Sans Bold' : 'DejaVu Sans', w > 500 ? 'Liberation Sans Bold' : 'Liberation Sans', 'Arial'].map((x) => 'local("' + x + '")').join(',') + ';ascent-override:107.91%;descent-override:25.1%;line-gap-override:0%}').join('');
+    const TALL = 'document.addEventListener("DOMContentLoaded",()=>{const s=document.createElement("style");s.textContent=' + JSON.stringify(FACES) + ';document.head.append(s);},{once:true});';
+    // Every line of text against the boxes that clip it: how far its ink (not its line) goes over their top or bottom. Left out: a card of a grid cut off on purpose (it fades out) and what a box scrolls up and down
+    const SLICED = () => { const cv = document.createElement('canvas').getContext('2d'), out = {}, clips = new Map(), clip = (e) => { if (!clips.has(e)) { const c = getComputedStyle(e); clips.set(e, c.overflowY !== 'visible' ? c : null); } return clips.get(e); }; let n = 0;
+      const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let t; (t = w.nextNode());) { const s = t.data.trim(), p = t.parentElement; if (!s || !p || p.closest('script, style, .katex-mathml, .sr-only, [hidden], details:not([open]) > :not(summary)')) continue; const cs = getComputedStyle(p); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue;
+        const r = document.createRange(); r.selectNodeContents(t); const rects = [...r.getClientRects()].filter((q) => q.width > 0.5); if (!rects.length) continue; cv.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; const m = cv.measureText(s); n++;
+        for (let e = p; e && e !== document.body; e = e.parentElement) { const c = clip(e); if (!c) continue; if (e.classList.contains('is-cut') || (e.scrollHeight > e.clientHeight + 24 && /auto|scroll/.test(c.overflowY))) break; const b = e.getBoundingClientRect(), top = b.top + parseFloat(c.borderTopWidth), bot = b.bottom - parseFloat(c.borderBottomWidth);
+          for (const q of rects) { if (q.top >= bot - 2 || q.bottom <= top + 2) continue; const z = q.height / ((m.fontBoundingBoxAscent + m.fontBoundingBoxDescent) || 1), base = q.bottom - m.fontBoundingBoxDescent * z, over = Math.max(base + m.actualBoundingBoxDescent * z - bot, top - (base - m.actualBoundingBoxAscent * z)); if (over > 0.3) { const k = String(e.className || e.tagName).slice(0, 40); out[k] = out[k] || [0, 0, '']; out[k][0]++; if (over > out[k][1]) { out[k][1] = +over.toFixed(1); out[k][2] = s.slice(0, 30); } } } } }
+      return { n, out }; };
+    const PAGES = [['#/m1', '#/m5', '#/m9', '#/exam', 'exam', '#/lab/det'], ['#/m2', '#/m6', '#/m8', '#/', 'search', '#/lab/rref'], ['#/m3', '#/m7', '#/quizzes', 'fold', 'quiz'], ['#/m4', '#/quizzes/14', '#/lab/transform', 'drawer']];
+    let read = 0;
+    // The display's own scaling, which lays the page out on the screen's pixels (a 1 px border is 0.8 px at 125%); deviceScaleFactor only scales the drawing, and shows lines there that no Windows screen has
+    const EDGES = async (png, a) => { const i = new Image(); i.src = 'data:image/png;base64,' + png; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); const out = { line: 0, cards: [] };
+      if (a.band) { const y0 = Math.round(a.band * a.dsf) - 5, x0 = Math.ceil(300 * a.dsf), w = i.width - x0 - 24, d = g.getImageData(x0, y0, w, 12).data, m = []; for (let y = 0; y < 12; y++) { let s = 0; for (let x = 0; x < w; x++) s += d[(y * w + x) * 4 + 2]; m.push(s / w); } for (let y = 2; y < 10; y++) out.line = Math.max(out.line, Math.abs(m[y] - (m[y - 2] + m[y + 2]) / 2)); }
+      for (const b of a.boxes) { const x = Math.ceil((b.x + 34) * a.dsf), w = Math.floor((b.r - 34) * a.dsf) - x, d = g.getImageData(x, Math.round(b.b * a.dsf) - 6, w, 6).data; let most = 0; for (let y = 0; y < 6; y++) for (let k = 0; k < 3; k++) { let lo = 255, hi = 0; for (let q = 0; q < w; q++) { const v = d[(y * w + q) * 4 + k]; if (v < lo) lo = v; if (v > hi) hi = v; } most = Math.max(most, hi - lo); } out.cards.push([b.t, most]); } return out; };
+    const native = async ([dsf, dark]) => {
+      const br = await chromium.launch({ args: ['--force-device-scale-factor=' + dsf, '--window-size=' + Math.round(1920 / dsf) + ',' + Math.round(1000 / dsf)], ignoreDefaultArgs: ['--hide-scrollbars'] }), tag = ' on a display at ' + dsf * 100 + '%' + (dark ? ', dark' : ', light'); let n = 0;
+      try {
+        const { page } = await newPage(br, null, { dark, reduce: true, initScript: TALL }), look = async (a) => page.evaluate(([f, png, a]) => (0, eval)('(' + f + ')')(png, a), [String(EDGES), (await page.screenshot()).toString('base64'), { dsf, boxes: [], ...a }]);
+        for (const m of ['m1', 'm4', 'm5', 'm7', 'm9']) {
+          await page.goto(BASE + '#/' + m); await settle(page); await page.evaluate(() => { LA.UI.flush(); return document.fonts.ready; }); await page.mouse.move(2, 2); await page.waitForTimeout(120);
+          const own = await page.evaluate(() => ({ dpr: devicePixelRatio, line: parseFloat(getComputedStyle(document.querySelector('.ccard')).borderBottomWidth), band: document.querySelector('#main .sky').getBoundingClientRect().bottom, wide: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+          if (own.dpr !== dsf || Math.abs(own.line * dsf - 1) > 0.02 || own.wide > 0) bad('#/' + m + tag + ': not laid out on the screen\'s pixels, or wider than the window ' + JSON.stringify(own));
+          if (dark) { const e = await look({ band: own.band }); if (e.line > 7) bad('#/' + m + tag + ': a line runs along the end of the band (' + e.line.toFixed(1) + ' of 255 from the rows beside it)'); }
+          const r = await page.evaluate(SLICED); read += r.n; for (const [k, v] of Object.entries(r.out)) bad('#/' + m + tag + ': .' + k + ' cuts off ' + v[0] + ' lines of letters, by up to ' + v[1] + ' px ("' + v[2] + '")');
+          const seen = new Set(); for (let guard = 0; guard < 30; guard++) { // from cut card to cut card down the page; a picture of the screen shows every one whose edge is in view
+            const boxes = await page.evaluate((seen) => { const all = [...document.querySelectorAll('#main .ccard.is-cut')].filter((e) => e.getClientRects().length), i = all.findIndex((e, k) => !seen.includes(k)); if (i < 0) return []; window.scrollTo({ top: scrollY + all[i].getBoundingClientRect().bottom - innerHeight * 0.45, behavior: 'instant' });
+              return all.map((e, k) => { const r = e.getBoundingClientRect(); return { k, x: r.left, r: r.right, b: r.bottom, t: e.querySelector('.ccard-btn').textContent.trim().slice(0, 30) }; }).filter((b) => b.b > 90 && b.b < innerHeight - 70); }, [...seen]);
+            if (!boxes.length) break; boxes.forEach((b) => seen.add(b.k)); await page.waitForTimeout(60); for (const [t, most] of (await look({ boxes })).cards) if (most > 5) bad('#/' + m + tag + ': something shows below the fade of "' + t + '" (' + most + ' of 255 apart along its edge)');
+          }
+          n += seen.size;
+        }
+        if (n < 40) bad('too few cards cut off' + tag + ' (' + n + ')'); console.log('  ' + tag.trim() + ': ' + n + ' cards cut off, nothing below their fades');
+        for (const e of page.errors.splice(0)) bad('as on Windows' + tag + ': ' + e);
+      } finally { await br.close(); }
+    };
+    await Promise.all([native([1.25, true]), native([1.5, false]), ...PAGES.map(async (list) => { for (const [w, h, dark] of [[1280, 900, true], [390, 844, false]]) {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce: true, mobile: w < 800, initScript: TALL }), tag = ' at ' + w; // reduced motion: every box is in its place at once
+      const see = async (what) => { const r = await page.evaluate(SLICED); read += r.n; for (const [k, v] of Object.entries(r.out)) bad(what + tag + ': .' + k + ' cuts off ' + v[0] + ' lines of letters, by up to ' + v[1] + ' px ("' + v[2] + '")'); };
+      const go = async (r) => { await page.goto(BASE + r); await settle(page); await page.evaluate(() => { document.querySelectorAll('#main details').forEach((d) => { d.open = true; }); window.LA.UI.flush(); }); await page.waitForTimeout(80); };
+      for (const p of list) {
+        if (p === 'search') { if (w > 800) { await go('#/'); await page.fill('#ov-q', 'inverse'); await page.waitForTimeout(150); await see('the search list'); } }
+        else if (p === 'drawer') { if (w < 800) { await go('#/m5'); await page.click('#menu-btn'); await page.waitForTimeout(150); await see('the drawer'); } }
+        else if (p === 'fold') { await go('#/quizzes'); await page.click('[data-qz="pastfold"]'); await page.waitForTimeout(150); await see('the earlier quizzes'); }
+        else if (p === 'quiz') { await go('#/quizzes'); await page.click('[data-qz="mode"][data-v="test"]'); await page.click('[data-qz="new"]'); await page.waitForSelector('#qz-bar'); await see('a test'); for (let k = 0; k < 2; k++) { const f = await page.$('[data-qz="finish"]'); if (f) await f.click(); } await page.waitForTimeout(200); await page.evaluate(() => { document.querySelectorAll('#main details').forEach((d) => { d.open = true; }); window.LA.UI.flush(); }); await see('a marked test'); }
+        else if (p === 'exam') { await go('#/exam'); await page.click('[data-ex="new"]'); await page.waitForTimeout(300); await page.evaluate(() => { document.querySelectorAll('#main details').forEach((d) => { d.open = true; }); window.LA.UI.flush(); }); await see('an exam paper'); }
+        else { await go(p); const f = await page.evaluate(() => { const c = document.createElement('canvas').getContext('2d'); c.font = '100px ui-sans-serif'; const m = c.measureText('g'); return [m.fontBoundingBoxAscent, m.fontBoundingBoxDescent]; }); if (Math.abs(f[0] - 108) > 1 || Math.abs(f[1] - 25) > 1) { bad('the tall font is not in use ' + JSON.stringify(f)); break; } await see(p);
+          if (/^#\/m\d/.test(p)) for (const sec of ['core', 'shortcuts', 'checks', 'rules']) { if (!(await page.$('#' + sec + ' .ccard-btn'))) continue; await page.evaluate((s) => document.querySelector('#' + s + ' .ccard-btn').click(), sec); await page.waitForTimeout(60); await see(p + ' ' + sec + ' in the big view'); } }
+      }
+      for (const e of page.errors.splice(0)) bad('tall font' + tag + ': ' + e);
+      await ctx.close();
+    } })]);
+    if (read < 20000) bad('too few lines of text were read with the tall font: ' + read);
+  }
+
+  console.log('One colour on every page: ultramarine in light mode, a light blue in dark (the number badges, the open tabs, the section icons, links, the focus ring), the page\'s colour and light mode\'s faint glow behind the title; the dark bars in the page\'s colour; dark mode\'s blue never the ink of light mode; AA contrast in light and dark; a change of page keeps the colours; print without tint or glow');
   {
     const MODIDS = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9'];
     const ROUTES18 = ['#/', ...MODIDS.map((m) => '#/' + m), '#/quizzes', '#/exam', '#/lab/det', '#/lab/transform', '#/nope'];
-    const WANT = { light: { ac: [67, 56, 202, 1], page: [248, 249, 253, 1], glow: [99, 102, 241] }, dark: { ac: [165, 180, 252, 1], page: [10, 11, 16, 1], glow: [99, 102, 241] } };
+    const WANT = { light: { ac: [46, 74, 209, 1], page: [248, 249, 253, 1], glow: [46, 74, 209] }, dark: { ac: [126, 183, 255, 1], page: [9, 13, 22, 1], glow: [46, 74, 209] } };
+    // the old accents (indigo, until 22 Dec 2026, and aqua, that morning) are gone from the page: its classes and its values
+    { const old = /indigo|violet|aqua|8CEAEF|140, ?234, ?239|140 234 239|#(4F46E5|4338CA|818CF8|A5B4FC|6366F1|3730A3)|79, ?70, ?229|129, ?140, ?248|67 56 202|165 180 252|99 102 241/i.exec(readFileSync(join(ROOT, 'index.html'), 'utf8')); if (old) bad('the old accent is still in the page: ' + old[0]); }
     // What a page shows, read in it: the colours of the accent's places, the page, the glow and the bars, and the contrast of every pairing
     // against the backgrounds as they are drawn (the chip tab's pill, a ::before, included; the heading's texts over the glow at its strongest)
     const COLOURS = () => {
@@ -1851,8 +2213,14 @@ try {
       }
       r.hasCore = !!q('#main #core'); r.hasTypes = !!q('#main [data-tview]');
       const go = q('#main .core-go'); if (go) r.places.link = { color: col(go) };
-      const card = [...document.querySelectorAll('#main .glass')].find((e) => e.getClientRects().length); if (card) r.places.card = { bg: col(card, 'backgroundColor') };
+      const card = [...document.querySelectorAll('#main .glass')].find((e) => e.getClientRects().length); if (card) r.places.card = { bg: col(card, 'backgroundColor'), want: parse(getComputedStyle(document.documentElement).getPropertyValue(card.matches('.bv-box') ? '--raised' : '--card')) }; // the big view's box is a level up
       const sn = q('.secnav'); if (sn) r.places.secnav = { bg: col(sn, 'backgroundColor') };
+      r.sidebar = col(q('#sidebar'), 'backgroundColor');
+      // dark mode's blue can't be read on white: in light mode no text, icon or edge that shows is in it (a soft fill may be)
+      const isPale = (c) => !!c && c[3] > 0 && Math.abs(c[0] - 126) + Math.abs(c[1] - 183) + Math.abs(c[2] - 255) < 12;
+      r.pale = document.documentElement.classList.contains('dark') ? [] : [...document.querySelectorAll('body *')].filter((e) => { if (!e.getClientRects().length) return false; const cs = getComputedStyle(e);
+        return isPale(parse(cs.color)) || (parseFloat(cs.borderTopWidth) > 0 && isPale(parse(cs.borderTopColor))) || (cs.outlineStyle !== 'none' && isPale(parse(cs.outlineColor))); }).map((e) => e.tagName + '.' + String(e.className.baseVal ?? e.className).slice(0, 40));
+      { const b = q('#main button, #main a') || q('#sidebar a'), o = document.activeElement; b.focus({ focusVisible: true, preventScroll: true }); r.ring = parse(getComputedStyle(b).outlineColor); if (o && o.focus) o.focus({ preventScroll: true }); else b.blur(); }
       const tb = q('#topbar'); if (tb && tb.getClientRects().length) r.places.topbar = { bg: col(tb, 'backgroundColor') };
       // the glow: from the top of the page to before the section nav (the first thing after the title), behind the title
       const g = glowEl.getBoundingClientRect(), h1 = q('#main h1'), head = q('#main .mhead') || (h1 && h1.closest('header'));
@@ -1885,9 +2253,9 @@ try {
         if (isMod) { await page.evaluate(() => { const b = document.querySelector('#main [data-cards] .ccard-btn'); if (b) b.click(); }); await page.waitForTimeout(450); }
         const c = await page.evaluate(COLOURS), t = tag + ' ' + route;
         seen.add(key(c.ac) + ' ' + key(c.page) + ' ' + key(c.glow));
-        if (!same(c.ac, want.ac)) bad(t + ': the accent should be Module 1\'s indigo ' + key(want.ac) + ', not ' + key(c.ac));
-        if (!same(c.page, want.page)) bad(t + ': the page should have Module 1\'s tint ' + key(want.page) + ', not ' + key(c.page));
-        if (!c.glow || !same(c.glow.slice(0, 3), want.glow) || c.glow[3] < 0.05 || c.glow[3] > 0.2) bad(t + ': the glow should be a faint wash of indigo, it is ' + key(c.glow));
+        if (!same(c.ac, want.ac)) bad(t + ': the accent should be ' + key(want.ac) + ', not ' + key(c.ac));
+        if (!same(c.page, want.page)) bad(t + ': the page should be ' + key(want.page) + ', not ' + key(c.page));
+        if (!dark && (!c.glow || !same(c.glow.slice(0, 3), want.glow) || c.glow[3] < 0.05 || c.glow[3] > 0.2)) bad(t + ': the glow should be a faint wash of ultramarine, it is ' + key(c.glow));
         // the accent on the section icons, and on a module page the number badges and the open tabs (and their number)
         const places = (c.places.icon ? ['icon'] : []).concat(isMod ? ['big view tab'] : [], c.hasCore ? ['.core-n'] : [], c.hasTypes ? ['.num-chip', 'question type tab'] : []);
         if (isMod && !c.places.icon) bad(t + ': no section icon to check');
@@ -1898,14 +2266,18 @@ try {
           if (pl.ratio < 4.5) bad(t + ': the ' + k + ' reads at ' + pl.ratio + ':1 (4.5 needed)');
           if (pl.n && (!same(pl.n, c.ac) || pl.nRatio < 4.5)) bad(t + ': the open tab\'s number should be on the accent at 4.5:1 or more ' + JSON.stringify(pl));
         }
-        // a faint tint, not a coloured page; the cards, the bars and links as they were
+        // light: a faint tint, not a coloured page. Dark: the page is the background itself, and every bar takes the same colour
         const d = dist(c.page, c.bg);
-        if (!(d >= 2 && d <= 12)) bad(t + ': the page\'s tint should be faint (2 to 12 away from ' + key(c.bg) + '), it is ' + key(c.page) + ' (' + d + ')');
-        if (c.places.card && !same(c.places.card.bg, c.card)) bad(t + ': a card should stay ' + key(c.card) + ', it is ' + key(c.places.card.bg));
+        if (dark ? d !== 0 || !same(c.bar, c.page) || !same(c.sidebar, c.page) : !(d >= 2 && d <= 12)) bad(t + ': the page is ' + key(c.page) + ', the background ' + key(c.bg) + ', the bars ' + key(c.bar) + ', the sidebar ' + key(c.sidebar));
+        if (c.pale.length) bad(t + ': dark mode\'s blue is a text, an icon, an edge or an outline in light mode: ' + c.pale.slice(0, 3).join(', '));
+        if (!same(c.ring, want.ac)) bad(t + ': the focus ring should be in the accent, it is ' + key(c.ring));
+        if (c.places.card && !same(c.places.card.bg, c.places.card.want)) bad(t + ': a card should stay ' + key(c.places.card.want) + ', it is ' + key(c.places.card.bg));
         if (c.places.secnav && !same(c.places.secnav.bg, c.bar)) bad(t + ': the section nav should stay in the bars\' colour ' + key(c.bar) + ', it is ' + key(c.places.secnav.bg));
         if (c.places.topbar && !same(c.places.topbar.bg.slice(0, 3).concat(1), c.bar)) bad(t + ': the title bar should stay in the bars\' colour, it is ' + key(c.places.topbar.bg));
-        if (c.places.link && !same(c.places.link.color, c.accentInk)) bad(t + ': links stay in the app\'s purple ' + key(c.accentInk) + ', not ' + key(c.places.link.color));
-        // the glow behind the title; on a module page gone before the section nav and the first card; the heading reads over it
+        if (c.places.link && !same(c.places.link.color, c.accentInk)) bad(t + ': links should be in the accent ' + key(c.accentInk) + ', not ' + key(c.places.link.color));
+        if (!same(c.accentInk, want.ac)) bad(t + ': the accent\'s ink should be ' + key(want.ac) + ', not ' + key(c.accentInk));
+        // light mode's glow behind the title; on a module page gone before the section nav and the first card; the heading reads over it (dark mode's band: the sky, below)
+        if (dark) continue;
         const g = c.glowBox;
         if (g.h1Top != null && !(g.h1Top < g.bottom && g.top <= g.h1Top)) bad(t + ': the glow should sit behind the title ' + JSON.stringify(g));
         if (isMod && (g.bottom > g.navTop || g.bottom > g.firstCard)) bad(t + ': the glow should end before the section nav and the first card ' + JSON.stringify(g));
@@ -1913,7 +2285,7 @@ try {
       }
       if (seen.size !== 1) bad(tag + ': every page should have the same colours, found ' + [...seen].join(' | '));
       // the title bar (phones) looks the same with the glow and the tint under it
-      if (w < 1024) {
+      if (w < 1024 && !dark) {
         await page.goto(BASE + '#/m5'); await settle(page);
         await page.evaluate(() => window.scrollTo(0, 60)); await page.waitForTimeout(400);
         const clip = await page.evaluate(() => { const b = document.querySelector('#topbar').getBoundingClientRect(); return { x: 0, y: 0, width: Math.round(b.width), height: Math.round(b.bottom) }; });
@@ -1963,7 +2335,7 @@ try {
         document.querySelector('#sidebar [data-action="theme"]').click();
         requestAnimationFrame(() => res({ page: getComputedStyle(document.body).backgroundColor, trans: document.getAnimations().filter((a) => a.transitionProperty === 'background-color' && a.effect.target === document.body).length }));
       }));
-      if (th.trans || th.page !== 'rgb(10, 11, 16)') bad('a theme switch should change the colours at once ' + JSON.stringify(th));
+      if (th.trans || th.page !== 'rgb(9, 13, 22)') bad('a theme switch should change the colours at once ' + JSON.stringify(th));
       await ctx.close();
     }
     // Print: no tint and no glow, the accent in its light ink (dark mode or not)
@@ -1972,9 +2344,251 @@ try {
       await page.goto(BASE + '#/m3'); await settle(page);
       await page.emulateMedia({ media: 'print' });
       const pr = await page.evaluate(() => ({ page: getComputedStyle(document.body).backgroundColor, glow: getComputedStyle(document.getElementById('mod-glow')).display, ac: getComputedStyle(document.querySelector('#main .core-n')).color }));
-      if (pr.page !== 'rgb(255, 255, 255)' || pr.glow !== 'none' || pr.ac !== 'rgb(67, 56, 202)') bad('print' + (dark ? ' (dark)' : '') + ': no tint, no glow and the light ink, not ' + JSON.stringify(pr));
+      if (pr.page !== 'rgb(255, 255, 255)' || pr.glow !== 'none' || pr.ac !== 'rgb(46, 74, 209)') bad('print' + (dark ? ' (dark)' : '') + ': no tint, no glow and the light ink, not ' + JSON.stringify(pr));
       await ctx.close();
     }
+  }
+
+  console.log('The sky (dark mode): a glow band with a sharp horizon under every title, the haze along the bottom edge and the grain over the page: text on them at 4.5:1 against its real pixels, none on the cards, the bars or the map, still while the page scrolls or fades; none in light mode (nor its room) or in print; a theme switch keeps the reading place');
+  {
+    const SKIES = ['#/', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/quizzes', '#/quizzes/17', '#/exam', '#/lab/det', '#/lab/transform', '#/lab/rref', '#/nope'];
+    const go = async (page, route) => { await page.evaluate((r) => { location.hash = r; window.scrollTo(0, 0); }, route); await settle(page); };
+    // Where the band is. The horizon's top (.hz's own top edge: the arc touches it in the middle) sits below the last line of the heading, and the
+    // band ends before what follows the heading (a module's section nav, the Overview's search or canvas) and before the first card
+    const GEO = () => {
+      const hd = document.querySelector('#main .hd'), sky = hd && hd.querySelector('.sky'), hz = hd && hd.querySelector('.hz'); if (!sky || !hz) return { missing: true };
+      const Y = (v) => Math.round((v + scrollY) * 10) / 10, area = { left: Math.max(0, document.querySelector('#sidebar').getBoundingClientRect().right), right: innerWidth }, s = sky.getBoundingClientRect(), h = hz.getBoundingClientRect();
+      let text = 0; const cut = (el) => { let m = 1e9; for (let e = el; e && e !== hd; e = e.parentElement) if (getComputedStyle(e).overflowY !== 'visible') m = Math.min(m, e.getBoundingClientRect().bottom); return m; };
+      const walk = document.createTreeWalker(hd, NodeFilter.SHOW_TEXT);
+      for (let t = walk.nextNode(); t; t = walk.nextNode()) { if (!t.nodeValue.trim() || !t.parentElement.getClientRects().length) continue; const g = document.createRange(); g.selectNodeContents(t); const c = cut(t.parentElement); for (const b of g.getClientRects()) if (b.top + b.height / 2 < c) text = Math.max(text, Math.min(b.bottom, c)); }
+      for (const b of hd.querySelectorAll('button')) if (b.getClientRects().length) { const n = b.querySelector('span') || b; text = Math.max(text, n.getBoundingClientRect().bottom); }
+      const next = hd.nextElementSibling, card = [...document.querySelectorAll('#main .glass, #main .ccard, #main .ov-canvas')].find((e) => e.getClientRects().length);
+      return { text: Y(text), horizon: Y(h.top), low: Y(h.bottom), end: Y(s.bottom), next: Y(next.getBoundingClientRect().top), nextIs: next.id || next.className, card: card ? Y(card.getBoundingClientRect().top) : null,
+        left: s.left - area.left, right: area.right - s.right, hzLeft: h.left - area.left, hzRight: area.right - h.right, sideways: document.documentElement.scrollWidth - innerWidth, hd: Math.round(hd.getBoundingClientRect().height * 10) / 10 };
+    };
+    const place = (tag, g) => {
+      if (g.missing) { bad(tag + ': no band behind the title'); return; }
+      // the band has its own room (22 Dec 2026, at the user's request): at least 28 px from the heading's last line down to the horizon, and 22 px from its ends to what follows
+      if (g.horizon < g.text + 28 || g.next < g.low + 22) bad(tag + ': the band needs its room: the horizon at least 28 px below the heading\'s last line, and 22 px of dark before what follows ' + JSON.stringify(g));
+      if (g.end > g.next + 0.5 || (g.card != null && g.end > g.card + 0.5)) bad(tag + ': the band should end before what follows the heading (' + g.nextIs + ') and the first card ' + JSON.stringify(g));
+      if (g.left > 0.5 || g.right > 0.5 || g.hzLeft > 0.5 || g.hzRight > 0.5) bad(tag + ': the band and the horizon should run past both edges ' + JSON.stringify(g));
+      if (g.sideways > 0) bad(tag + ': the page scrolls sideways by ' + g.sideways + ' px');
+    };
+    await Promise.all([[360, 760], [390, 844], [820, 1180], [1024, 768], [1280, 800], [1440, 900], [1920, 1080]].map(async ([w, h]) => {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark: true, mobile: w < 800, reduce: true }), gaps = [], room = [];
+      await page.goto(BASE + SKIES[0]); await settle(page); await page.evaluate(() => document.fonts.ready);
+      for (const route of SKIES) {
+        await go(page, route);
+        const tag = w + ' dark ' + route, g = await page.evaluate(GEO); place(tag, g);
+        if (!g.missing) { gaps.push(g.horizon - g.text); room.push(Math.min(g.next, g.card ?? 1e9) - g.end); }
+        // light mode has no sky and no room for one; it keeps its faint glow, which dark mode doesn't show
+        const light = await page.evaluate(() => { const c = document.documentElement.classList, pad = () => getComputedStyle(document.querySelector('#main .hd')).paddingBottom, glow = () => getComputedStyle(document.getElementById('mod-glow')).display, dark = { pad: pad(), glow: glow() }; c.remove('dark'); const l = { pad: pad(), glow: glow(), shown: [...document.querySelectorAll('.sky, .hz, #sky')].filter((e) => getComputedStyle(e).display !== 'none').length }; c.add('dark'); return { dark, light: l }; });
+        if (light.light.shown || light.light.pad !== '0px' || light.light.glow === 'none' || light.dark.glow !== 'none') bad(tag + ': light mode should have its faint glow, no sky and no room for one ' + JSON.stringify(light));
+        // the whole intro open (phones): the band goes down with it
+        if (w < 640 && (await page.evaluate(() => { const b = document.querySelector('#main .mmore button, #main button.mmore'); if (!b || !b.getClientRects().length) return false; b.click(); return true; }))) { await page.waitForTimeout(60); place(tag + ' with the whole intro', await page.evaluate(GEO)); }
+      }
+      console.log('  ' + w + ' px: the horizon runs ' + Math.min(...gaps).toFixed(0) + ' to ' + Math.max(...gaps).toFixed(0) + ' px below the heading\'s text, the band ends ' + Math.min(...room).toFixed(0) + ' to ' + Math.max(...room).toFixed(0) + ' px before what follows');
+      // the heading is taller in dark mode: a theme switch part way down keeps what is being read where it is, there and back
+      await go(page, '#/m5'); await page.evaluate(() => window.scrollTo(0, 1500)); await page.waitForTimeout(150);
+      const spot = await page.evaluate(() => { const el = [...document.querySelectorAll('#main [data-card], #main section')].find((e) => { const t = e.getBoundingClientRect().top; return t > 120 && t < innerHeight; }), top = () => Math.round(el.getBoundingClientRect().top * 10) / 10, press = () => document.querySelector('#sidebar [data-action="theme"]').click(), out = [top()]; press(); out.push(top()); press(); out.push(top()); return { out, dark: document.documentElement.classList.contains('dark') }; });
+      if (!spot.dark || spot.out.some((v) => Math.abs(v - spot.out[0]) > 1)) bad(w + ' dark: a theme switch should keep the reading place ' + JSON.stringify(spot));
+      if (w >= 768) { // the map's canvas takes the height the heading leaves, in both modes (900 px at most)
+        await go(page, '#/'); const fits = async () => page.evaluate(() => { const b = document.querySelector('.ov-canvas').getBoundingClientRect(), gap = Math.round(innerHeight - b.bottom); return Math.round(b.height) === 900 && gap > 20 ? 20 : gap; }), d = await fits();
+        await page.evaluate(() => document.querySelector('#sidebar [data-action="theme"]').click()); await page.waitForTimeout(250); const l = await fits();
+        if (Math.abs(d - 20) > 1 || Math.abs(l - 20) > 1) bad(w + ' #/: the map should end 20 px above the window\'s bottom in both modes (dark ' + d + ', light ' + l + ')');
+      }
+      for (const e of page.errors.splice(0)) bad(w + ' sky: ' + e);
+      await ctx.close();
+    }));
+
+    // The rest is read from the screen's own pixels. SEE: decode a screenshot in the page, and run fn(data, width, height, arg) on it
+    const see = (page, png, fn, arg) => page.evaluate(async ([png, fn, arg]) => {
+      const read = async (s) => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); return { d: g.getImageData(0, 0, i.width, i.height).data, w: i.width, h: i.height }; };
+      const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, lum = (r, g, b) => 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+      const im = []; for (const p of [].concat(png)) im.push(await read(p));
+      return (0, eval)('(' + fn + ')')(im, arg, lum);
+    }, [Array.isArray(png) ? png.map((p) => p.toString('base64')) : png.toString('base64'), String(fn), arg]);
+    const style = (page, css) => page.evaluate((css) => { let s = document.getElementById('check-css'); if (!s) { s = document.createElement('style'); s.id = 'check-css'; document.head.appendChild(s); } s.textContent = css; }, css);
+    const NOTEXT = '.pagewrap *, .pagewrap *::before, .pagewrap *::after { color: transparent !important; } .pagewrap svg:not(.hz):not(.sky svg) { visibility: hidden; }', NOSKY = '.sky, .hz, #sky { visibility: hidden !important; }';
+    await Promise.all([[1440, 900, 1, SKIES], [820, 1180, 2, ['#/', '#/m5', '#/quizzes']], [390, 844, 3, SKIES], [360, 760, 3, ['#/', '#/m1', '#/m9', '#/quizzes', '#/exam']]].map(async ([w, h, dsf, PAGES]) => {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark: true, mobile: w < 800, reduce: true, dsf }), t0 = w + ' dark at ' + dsf + '×';
+      await page.goto(BASE + SKIES[0]); await settle(page); await page.evaluate(() => document.fonts.ready);
+      // the grain is one tile drawn at the screen's own pixels; the two still layers lie behind everything and cover the screen beside the sidebar
+      const sky = await page.evaluate(() => { const e = document.getElementById('sky'), cs = getComputedStyle(e), b = e.getBoundingClientRect(), side = document.querySelector('#sidebar').getBoundingClientRect(); return { size: getComputedStyle(e, '::after').backgroundSize, pos: cs.position, z: cs.zIndex, pe: cs.pointerEvents, hidden: e.getAttribute('aria-hidden'), left: b.left, right: innerWidth - b.right, top: b.top, below: b.bottom - innerHeight, side: Math.max(0, side.right) }; });
+      if (Math.abs(parseFloat(sky.size) * dsf - 192) > 0.6) bad(t0 + ': the grain\'s tile should be 192 pixels of the screen, not ' + sky.size);
+      if (sky.pos !== 'fixed' || sky.z !== '-1' || sky.pe !== 'none' || sky.hidden !== 'true' || sky.left > sky.side || sky.right > 0 || sky.top > 0 || sky.below < 0) bad(t0 + ': the haze and the grain should lie fixed behind everything ' + JSON.stringify(sky));
+      // the sky alone: its brightest pixel is the worst any text on the page can meet, wherever the page is scrolled
+      await style(page, 'body > *:not(#sky) { visibility: hidden !important; } .sky, .hz { visibility: hidden !important; }'); await page.waitForTimeout(80);
+      const bare = await see(page, await page.screenshot(), (im, a, lum) => {
+        const { d, w, h } = im[0], x0 = Math.ceil(a.x * a.dsf) + 2; let best = -1, px = null; const row = (y0, y1) => { let s = [0, 0, 0], n = 0, q = 0, m = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < w; x++) { const i = (y * w + x) * 4, L = d[i] + d[i + 1] + d[i + 2]; s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; m += L; q += L * L; n++; } return { mean: s.map((v) => +(v / n).toFixed(1)), dev: +Math.sqrt(q / n - (m / n) ** 2).toFixed(1) }; };
+        for (let y = 0; y < h; y++) for (let x = x0; x < w; x++) { const i = (y * w + x) * 4, L = lum(d[i], d[i + 1], d[i + 2]); if (L > best) { best = L; px = [d[i], d[i + 1], d[i + 2]]; } }
+        return { best, px, top: row(0, Math.round(h * 0.2)), bottom: row(Math.round(h * 0.95), h) };
+      }, { x: sky.side, dsf });
+      await style(page, '');
+      if (!(bare.bottom.mean[2] >= bare.top.mean[2] + 10 && bare.bottom.mean[2] <= 70 && bare.bottom.mean[2] > 1.6 * bare.bottom.mean[0])) bad(t0 + ': the haze should be a faint ultramarine along the bottom edge ' + JSON.stringify(bare));
+      if (bare.top.dev < 4) bad(t0 + ': there is hardly any grain ' + JSON.stringify(bare.top));
+      let worst = null, low = 99, lowAt = '';
+      for (const route of PAGES) {
+        await go(page, route); const t = t0 + ' ' + route;
+        // every text on the page itself (no solid box behind it), outside the heading, against that brightest pixel
+        const texts = await page.evaluate(() => {
+          document.querySelectorAll('#main details').forEach((d) => { d.open = true; }); LA.UI.flush();
+          const parse = (s) => { const m = String(s).match(/[\d.]+/g).map(Number); return m.length < 4 ? m.concat(1) : m; }, out = new Map(), walk = document.createTreeWalker(document.querySelector('.pagewrap'), NodeFilter.SHOW_TEXT);
+          for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+            const el = t.parentElement; if (!t.nodeValue.trim() || !el.getClientRects().length || el.closest('.hd, .katex-mathml, .sr-only, .is-dim, button:disabled') || getComputedStyle(el).visibility === 'hidden') continue;
+            const layers = []; let solid = false; for (let e = el; e && e !== document.body; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c[3] >= 0.99) { solid = true; break; } if (c[3] > 0) layers.unshift(c); const b = getComputedStyle(e, '::before'); if (e.matches('.chiptab, .secnav a') && b.content !== 'none') { const q = parse(b.backgroundColor); if (q[3] >= 0.99) { solid = true; break; } if (q[3] > 0) layers.unshift(q); } }
+            if (solid) continue; const cs = getComputedStyle(el), k = cs.color + '|' + layers.join(';'); if (!out.has(k)) out.set(k, { t: t.nodeValue.trim().slice(0, 30), c: parse(cs.color), layers });
+          }
+          return [...out.values()];
+        });
+        const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, L = (c) => 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+        for (const x of texts) { let b = bare.px; for (const c of x.layers) b = [0, 1, 2].map((i) => c[i] * c[3] + b[i] * (1 - c[3])); const r = (L(x.c) + 0.05) / (L(b) + 0.05); if (!worst || r < worst.r) worst = { r, t: x.t, route }; if (r < 4.5) bad(t + ': "' + x.t + '" reads at ' + r.toFixed(2) + ':1 over the haze and the grain at their brightest'); }
+        // the heading, each line against the brightest pixel really behind it; and the band itself
+        const lines = await page.evaluate(() => {
+          const hd = document.querySelector('#main .hd'), out = [], walk = document.createTreeWalker(hd, NodeFilter.SHOW_TEXT);
+          for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+            const el = t.parentElement; if (!t.nodeValue.trim() || !el.getClientRects().length || el.closest('.sr-only')) continue; let cut = 1e9; for (let e = el; e && e !== hd; e = e.parentElement) if (getComputedStyle(e).overflowY !== 'visible') cut = Math.min(cut, e.getBoundingClientRect().bottom);
+            const g = document.createRange(); g.selectNodeContents(t); for (const b of g.getClientRects()) if (b.width > 2 && b.height > 4 && b.top + b.height / 2 < cut) out.push({ t: t.nodeValue.trim().slice(0, 30), c: getComputedStyle(el).color.match(/[\d.]+/g).map(Number), x: b.left, y: b.top, w: b.width, h: Math.min(b.bottom, cut) - b.top });
+          }
+          const z = hd.querySelector('.hz').getBoundingClientRect(), s = hd.querySelector('.sky').getBoundingClientRect(); return { out, z: { x: z.left, y: z.top, w: z.width, h: z.height }, s: { y: s.top, b: s.bottom } };
+        });
+        await style(page, NOTEXT); await page.waitForTimeout(40);
+        const band = await see(page, await page.screenshot({ clip: { x: 0, y: 0, width: w, height: Math.min(h, Math.ceil(lines.s.b) + 2) } }), (im, a, lum) => {
+          const { d, w, h } = im[0], k = a.dsf, box = (x, y, bw, bh) => { const X = Math.max(0, Math.floor(x * k)), Y = Math.max(0, Math.floor(y * k)), X1 = Math.min(w, Math.ceil((x + bw) * k)), Y1 = Math.min(h, Math.ceil((y + bh) * k)); let best = -1, px = null, s = [0, 0, 0], n = 0; for (let j = Y; j < Y1; j++) for (let i = X; i < X1; i++) { const o = (j * w + i) * 4, L = lum(d[o], d[o + 1], d[o + 2]); s[0] += d[o]; s[1] += d[o + 1]; s[2] += d[o + 2]; n++; if (L > best) { best = L; px = [d[o], d[o + 1], d[o + 2]]; } } return { best, px, mean: s.map((v) => Math.round(v / n)) }; };
+          const arc = (t) => a.z.y + a.z.h * (1 - 4 * t * (1 - t)), X = (t) => a.z.x + a.z.w * t; // the horizon's height at t (0 to 1) of its width
+          return { lines: a.out.map((l) => { const b = box(l.x, l.y, l.w, l.h); return { t: l.t, r: (lum(...l.c) + 0.05) / (b.best + 0.05), px: b.px }; }), glow: box(X(0.6) - 20, arc(0.6) - 7, 40, 3).mean, line: box(X(0.5) - 3, arc(0.5) - 1, 6, 3).best, under: box(X(0.5) - 60, a.s.b - 3, 120, 3).mean };
+        }, { ...lines, dsf });
+        await style(page, '');
+        for (const l of band.lines) { if (l.r < low) { low = l.r; lowAt = route + ' "' + l.t + '"'; } if (l.r < 4.5) bad(t + ': the heading\'s "' + l.t + '" reads at ' + l.r.toFixed(2) + ':1 over the band (' + l.px + ')'); }
+        if (!(band.glow[2] >= 150 && band.glow[2] > 1.7 * band.glow[0])) bad(t + ': the band should be a bright ultramarine just above the horizon, it is ' + band.glow);
+        if (band.line < 0.55) bad(t + ': the horizon should be a bright aqua line (its brightest pixel has a luminance of ' + band.line.toFixed(2) + ')');
+        if (Math.max(...band.under) > 60) bad(t + ': it should be dark under the horizon, it is ' + band.under);
+      }
+      console.log('  ' + t0 + ': the lowest contrast on the page itself ' + worst.r.toFixed(2) + ':1 ("' + worst.t + '", ' + worst.route + '), in the headings ' + low.toFixed(2) + ':1 (' + lowAt + ')');
+
+      // solid boxes: with the sky taken away, not a pixel changes inside a card, a bar, the sidebar or the map; around them it does
+      for (const [route, y] of [['#/', 0], ['#/m5', 60], ['#/m5', 900], ['#/quizzes', 300]]) {
+        await go(page, route); await page.evaluate((y) => window.scrollTo(0, y), y); await page.waitForTimeout(400);
+        const boxes = await page.evaluate(() => [...document.querySelectorAll('#topbar, .secnav, #sidebar, .ov-canvas, #main .glass, #main .ccard, #main a.node, #main .ov-node')].filter((e) => { const c = getComputedStyle(e).backgroundColor.match(/[\d.]+/g).map(Number); return e.getClientRects().length && (c.length < 4 || c[3] >= 0.99); }).map((e) => { const b = e.getBoundingClientRect(); return { n: e.id || String(e.className).slice(0, 24), x: b.left + 11, y: b.top + 11, r: b.right - 11, b: b.bottom - 11 }; /* 11 px in: inside a 32 px corner */ }).filter((b) => b.r > b.x && b.b > b.y && b.b > 0 && b.y < innerHeight && b.r > 0 && b.x < innerWidth));
+        const on = await page.screenshot(); await style(page, NOSKY); await page.waitForTimeout(60); const off = await page.screenshot(); await style(page, '');
+        const r = await see(page, [on, off], (im, a) => {
+          const [p, q] = im, w = p.w, h = p.h, diff = (x, y) => { const i = (y * w + x) * 4; return Math.max(Math.abs(p.d[i] - q.d[i]), Math.abs(p.d[i + 1] - q.d[i + 1]), Math.abs(p.d[i + 2] - q.d[i + 2])); };
+          const hit = []; const cover = new Uint8Array(w * h);
+          for (const b of a.boxes) { let n = 0, m = 0; for (let y = Math.max(0, Math.ceil(b.y * a.dsf)); y < Math.min(h, b.b * a.dsf); y++) for (let x = Math.max(0, Math.ceil(b.x * a.dsf)); x < Math.min(w, b.r * a.dsf); x++) { cover[y * w + x] = 1; const e = diff(x, y); if (e > 1) { n++; m = Math.max(m, e); } } if (n) hit.push(b.n + ' ' + n + ' px, up to ' + m); }
+          let out = 0, ch = 0; for (let i = 0; i < w * h; i++) if (!cover[i]) { out++; const o = i * 4; if (p.d[o] !== q.d[o] || p.d[o + 1] !== q.d[o + 1] || p.d[o + 2] !== q.d[o + 2]) ch++; } return { hit, around: ch / out, n: a.boxes.length };
+        }, { boxes, dsf });
+        if (!r.n || r.hit.length) bad(t0 + ' ' + route + ' at ' + y + ': the sky shows through a solid box: ' + (r.hit.slice(0, 4).join('; ') || 'no boxes found'));
+        if (r.around < 0.3) bad(t0 + ' ' + route + ' at ' + y + ': the sky hardly shows around the boxes (' + Math.round(r.around * 100) + '% of the pixels)');
+      }
+
+      // the band scrolls away with the title; the haze and the grain stay where they are, pixel for pixel, while the page moves
+      await go(page, '#/m5'); await style(page, '.totop { display: none !important; } #main * { box-shadow: none !important; }'); // the cards' soft shadows reach into the margin
+     
+      const strip = async () => { const png = await page.screenshot(); return png; }, first = await page.evaluate(() => ({ band: document.querySelector('.sky').getBoundingClientRect().bottom, sky: document.getElementById('sky').getBoundingClientRect().top }));
+      await page.evaluate(() => window.scrollTo(0, 1400)); await page.waitForTimeout(400); const a = await strip(), moved = await page.evaluate(() => ({ band: document.querySelector('.sky').getBoundingClientRect().bottom, sky: document.getElementById('sky').getBoundingClientRect().top, x: innerWidth - Math.max(...[...document.querySelectorAll('#main section')].map((e) => e.getBoundingClientRect().right)) }));
+      if (Math.abs(first.band - moved.band - 1400) > 1 || moved.sky !== first.sky) bad(t0 + ': the band should scroll away with the title, the haze and the grain stay ' + JSON.stringify({ first, moved }));
+      await page.evaluate(() => window.scrollTo(0, 2100)); await page.waitForTimeout(400); const b = await strip();
+      if (moved.x > 6) { const d = await see(page, [a, b], (im, a) => { const [p, q] = im, w = p.w; let m = 0; for (let y = 0; y < p.h; y++) for (let x = Math.ceil(w - (a.x - 3) * a.dsf); x < w; x++) for (let k = 0; k < 3; k++) m = Math.max(m, Math.abs(p.d[(y * w + x) * 4 + k] - q.d[(y * w + x) * 4 + k])); return m; }, { x: moved.x, dsf }); if (d > 0) bad(t0 + ': the haze and the grain should not move with the page (' + d + '/255 apart beside the cards)'); }
+      else bad(t0 + ': no room beside the cards to look at the grain (' + moved.x + ' px)');
+      for (const e of page.errors.splice(0)) bad(t0 + ' sky: ' + e);
+      await ctx.close();
+    }));
+
+    // On a page zoomed with two fingers (a drawing scaled in between whole pixels, as deviceScaleFactor does it here), nothing of the glow is left along the band's end: every row of the screen there is as dark as the ones around it
+    await Promise.all([[1396, 664, 1.1], [1536, 730, 1.25], [1280, 610, 1.5], [1097, 523, 1.75]].map(async ([w, h, dsf]) => {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark: true, reduce: true, dsf }), t0 = w + ' dark zoomed ' + dsf + '×'; let rows = 0, most = 0;
+      await page.goto(BASE + SKIES[0]); await settle(page); await page.evaluate(() => document.fonts.ready);
+      for (const route of SKIES) {
+        await go(page, route); const at = await page.evaluate(() => { const s = document.querySelector('#main .sky').getBoundingClientRect(), side = document.querySelector('#sidebar').getBoundingClientRect(); return { b: s.bottom, x: Math.max(0, side.right) + 2 }; }), y0 = Math.floor(at.b - 3), clip = { x: Math.ceil(at.x), y: y0, width: Math.floor(w - at.x - 20), height: 14 };
+        const line = await see(page, await page.screenshot({ clip }), (im, dsf) => { const { d, w, h } = im[0], mean = []; for (let y = 0; y < h; y++) { const s = [0, 0, 0]; for (let x = 0; x < w; x++) for (let k = 0; k < 3; k++) s[k] += d[(y * w + x) * 4 + k]; mean.push(s.map((v) => v / w)); }
+          let m = 0, row = -1; for (let y = 2; y < h - 2; y++) for (let k = 0; k < 3; k++) { const v = Math.abs(mean[y][k] - (mean[y - 2][k] + mean[y + 2][k]) / 2); if (v > m) { m = v; row = y; } } return { m: +m.toFixed(1), row, n: h, px: row < 0 ? [] : mean[row].map(Math.round), by: row < 2 ? [] : mean[row - 2].map(Math.round) }; }, dsf);
+        rows += line.n; most = Math.max(most, line.m); if (line.m > 7) bad(t0 + ' ' + route + ': a line runs along the end of the band ' + JSON.stringify(line));
+      }
+      console.log('  ' + t0 + ': no line along the band\'s end (' + rows + ' rows of pixels read, at most ' + most + ' of 255 from the rows beside them)');
+      for (const e of page.errors.splice(0)) bad(t0 + ' sky: ' + e);
+      await ctx.close();
+    }));
+
+    // During a page's fade the haze and the grain stay still: half way through it, the screen beside the content is what it was before (4/255 of rounding, as two pictures are mixed)
+    for (const [w, h] of [[1440, 900], [390, 844]]) {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark: true, mobile: w < 800 });
+      await page.goto(BASE + '#/m5'); await settle(page); await page.waitForTimeout(400); const before = await page.screenshot();
+      const half = await page.evaluate(() => new Promise((res) => { location.hash = '#/m6'; const t0 = performance.now(), tick = () => { const an = document.getAnimations().filter((x) => /view-transition/.test((x.effect && x.effect.pseudoElement) || '')); if (an.length) { an.forEach((x) => { x.pause(); x.currentTime = 160; }); window.__held = an; requestAnimationFrame(() => requestAnimationFrame(() => res(an.length))); } else if (performance.now() - t0 > 4000) res(0); else requestAnimationFrame(tick); }; tick(); }));
+      if (!half) bad(w + ' dark: no page fade to stop half way');
+      else {
+        const mid = await page.screenshot(); await page.evaluate(() => { window.__held.forEach((x) => x.finish()); }); await settle(page);
+        const d = await see(page, [before, mid], (im) => { const [p, q] = im, w = p.w, x0 = w - 8; let m = 0; for (let y = Math.round(p.h * 0.45); y < p.h; y++) for (let x = x0; x < w; x++) for (let k = 0; k < 3; k++) m = Math.max(m, Math.abs(p.d[(y * w + x) * 4 + k] - q.d[(y * w + x) * 4 + k])); return m; });
+        if (d > 4) bad(w + ' dark: the haze and the grain move during a page\'s fade (' + d + '/255 apart half way)');
+      }
+      for (const e of page.errors.splice(0)) bad(w + ' sky, fade: ' + e);
+      await page.emulateMedia({ media: 'print' });
+      const pr = await page.evaluate(() => [...document.querySelectorAll('.sky, .hz, #sky, #mod-glow')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.id || e.className.baseVal || e.className));
+      if (pr.length) bad(w + ' dark: the sky should not print: ' + pr.join(', '));
+      await ctx.close();
+    }
+  }
+
+  console.log('Surfaces: in dark mode each level up is a little lighter (the page, a card, what sits on a card: the big view\'s box, the search list) with soft, see-through edges, and a well shows the level below; concentric corners: an inner box\'s radius is its card\'s minus the gap between them, at least 4 px');
+  {
+    // Colours read as OKLab lightness; a box's fill, and its edge's opacity
+    const LEVELS = () => {
+      const px = (s) => { const m = String(s).match(/[\d.]+/g).map(Number); return m.length < 4 ? m.concat(1) : m; }, lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+      const L = (c) => { const [r, g, b] = c.slice(0, 3).map(lin); return 0.2104542553 * Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) + 0.793617785 * Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) - 0.0040720468 * Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b); };
+      const see = (e) => { if (!e || !e.getClientRects().length) return null; const cs = getComputedStyle(e), f = px(cs.backgroundColor), b = px(cs.borderTopColor); return { bg: f.slice(0, 3).join(), l: +L(f).toFixed(3), solid: f[3] === 1, edge: b[3], edgeW: parseFloat(cs.borderTopWidth) }; };
+      return { page: see(document.body), card: see(document.querySelector('#main .ccard')), box: see(document.querySelector('.sec.is-big .bv-box')), wellCard: see([...document.querySelectorAll('.ccard .sc-ex')].find((e) => e.getClientRects().length)), wellBox: see(document.querySelector('.bv-doc .sc-ex')), list: see(document.querySelector('#ov-results')), node: see(document.querySelector('.mnode')) };
+    };
+    for (const dark of [true, false]) {
+      const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }, { dark, reduce: true }), tag = dark ? 'dark' : 'light';
+      await page.goto(BASE + '#/m5'); await settle(page); await page.click('#m5-short-3 .ccard-btn'); await page.waitForTimeout(200);
+      const m = await page.evaluate(LEVELS);
+      await page.evaluate(() => { location.hash = '#/'; }); await settle(page); await page.click('#ov-q'); await page.keyboard.type('Cramer'); await page.waitForTimeout(200);
+      const o = await page.evaluate(LEVELS), t = JSON.stringify({ ...m, list: o.list, node: o.node });
+      if (!m.card || !m.box || !m.wellCard || !m.wellBox || !o.list || !o.node) bad(tag + ': surfaces missing ' + t);
+      else if (dark) {
+        if (!(m.card.l >= m.page.l + 0.03 && m.box.l >= m.card.l + 0.03 && m.box.l <= m.card.l + 0.08)) bad('dark: each level up should be a little lighter ' + t);
+        if (m.box.bg !== o.list.bg || m.card.bg !== o.node.bg) bad('dark: the big view\'s box and the search list are one level, a card and a map node another ' + t);
+        if (!(m.wellCard.l < m.card.l && m.wellCard.l > m.page.l && m.wellBox.l < m.box.l && m.wellBox.l >= m.card.l - 0.005)) bad('dark: a well should show the level below ' + t);
+        for (const [k, x] of Object.entries({ card: m.card, box: m.box, list: o.list, node: o.node })) if (!x.solid || x.edgeW !== 1 || !(x.edge >= 0.04 && x.edge <= 0.25)) bad('dark: the ' + k + ' should have a solid fill and a soft, see-through edge ' + JSON.stringify(x));
+      } else if ([m.card, m.box, o.list, o.node].some((x) => x.bg !== '255,255,255')) bad('light: cards and what sits on them stay white ' + t);
+      for (const e of page.errors.splice(0)) bad(tag + ' surfaces: ' + e);
+      await ctx.close();
+    }
+    // Every box inside a card, against what holds it (the card, or a box inside it): its radius is the holder's minus the gap at its sides, at
+    // least 4 px. One that stands further in (a code cell in a numbered step, a chip in a row) has the radius of the card's other boxes
+    const CORNERS = () => {
+      const INNER = '.inset, .tint, .warn, .bad, .sc-ex, .mcode, .mout, .kw', out = []; let n = 0;
+      const vis = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden', zoom = (e) => { let z = 1; for (let p = e; p && p.nodeType === 1; p = p.parentElement) z *= parseFloat(getComputedStyle(p).zoom) || 1; return z; };
+      const rad = (e) => parseFloat(getComputedStyle(e).borderTopLeftRadius) * zoom(e);
+      for (const box of document.querySelectorAll('#main :is(' + INNER + ')')) {
+        if (!vis(box) || box.matches('select, input, button, textarea, .rounded-full, .past-row')) continue;
+        const holder = box.parentElement.closest('#main :is(.glass, ' + INNER + ')'); if (!holder) continue; // a note on the page itself
+        const h = holder.getBoundingClientRect(), b = box.getBoundingClientRect(), side = Math.min(b.left - h.left, h.right - b.right), cs = getComputedStyle(holder), pad = (parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth)) * zoom(holder);
+        const gap = side >= 5 && side <= 27 ? side : holder.matches('.glass') ? pad : 99, want = Math.max(4, rad(holder) - gap), got = rad(box); n++; // under 5 px: a wide box in a step that scrolls sideways
+        if (Math.abs(want - got) > 0.6) out.push(String(box.className).slice(0, 34) + ' in ' + String(holder.className).slice(0, 24) + ': ' + got.toFixed(1) + ' px, not ' + want.toFixed(1) + ' (its holder ' + rad(holder).toFixed(1) + ', the gap ' + gap.toFixed(1) + ')');
+      }
+      return { n, out: [...new Set(out)], cards: [...new Set([...document.querySelectorAll('#main .glass')].filter(vis).map((e) => rad(e)))] };
+    };
+    await Promise.all([[390, 844], [820, 1180], [1440, 900]].map(async ([w, h]) => {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark: true, mobile: w < 800, reduce: true }), sizes = new Set(); let total = 0;
+      const look = async (t) => { await page.evaluate(() => { document.querySelectorAll('#main details').forEach((d) => { d.open = true; }); LA.UI.flush(); }); const r = await page.evaluate(CORNERS); total += r.n; r.cards.forEach((c) => sizes.add(c)); for (const x of r.out.slice(0, 5)) bad(w + ' ' + t + ': a corner off its card\'s: ' + x); return r.n; };
+      for (const route of ['#/', '#/m1', '#/m5', '#/m8', '#/m9', '#/quizzes', '#/quizzes/17', '#/lab/transform', '#/lab/det', '#/lab/rref']) { await page.goto(BASE + route); await settle(page); await look(route); }
+      for (const id of ['m5-short-1', 'm5-check-1', 'm9-core-1', 'm1-rule-3']) { await page.goto('about:blank'); await page.goto(BASE + '#/' + id.slice(0, 2) + '/' + id); await settle(page); await page.waitForTimeout(150); await look('#/' + id + ' in its big view'); }
+      await page.goto(BASE + '#/exam'); await settle(page); await page.click('[data-ex="new"]'); await page.waitForTimeout(900); await settle(page); if (!(await look('an exam paper'))) bad(w + ': no box to check in the exam paper');
+      await page.goto(BASE + '#/quizzes'); await settle(page); await page.click('[data-qz="tpl"][data-v="like:12"]'); await page.click('[data-qz="mode"][data-v="test"]'); await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await settle(page);
+      if ((await look('a quiz as a test')) < 3) bad(w + ': no answer boxes to check in a test');
+      for (let k = 0; k < 2; k++) await page.click('#qz-bar [data-qz="finish"]'); // empty boxes: Finish asks twice
+      await page.waitForTimeout(200); await look('a marked test');
+      if (w >= 768) { // the map: the canvas, and at its corners the search box and the zoom buttons; on the list, its options and their badges
+        await page.goto(BASE + '#/'); await settle(page); await page.click('#ov-q'); await page.keyboard.type('LDU'); await page.waitForTimeout(200);
+        const o = await page.evaluate(() => { const q = (s) => document.querySelector(s), r = (e) => parseFloat(getComputedStyle(e).borderTopLeftRadius), b = (e) => e.getBoundingClientRect(), cv = q('.ov-canvas'), z = q('.ov-zbtn'), s = q('.ov-search'), l = q('#ov-results'), op = q('.ov-opt'), bd = q('.ov-opt-b'), k = q('.ov-kbd');
+          return { zoom: [r(z), r(cv) - (b(z).left - b(cv).left)], search: [r(s), r(cv) - (b(s).top - b(cv).top)], option: [r(op), r(l) - (b(op).left - b(l).left)], badge: [r(bd), Math.max(4, r(op) - (b(op).right - b(bd).right))], key: [r(k), Math.max(4, r(s) - (b(s).right - b(k).right))] }; });
+        for (const [k, [got, want]] of Object.entries(o)) if (Math.abs(got - want) > 0.6) bad(w + ' the map: the ' + k + '\'s corners are ' + got + ' px, not ' + want.toFixed(1));
+      }
+      if (total < 60) bad(w + ': only ' + total + ' boxes were checked');
+      console.log('  ' + w + ' px: ' + total + ' boxes inside cards follow their card\'s corners (cards of ' + [...sizes].sort((a, b) => a - b).map((v) => +v.toFixed(1)).join(', ') + ' px)');
+      for (const e of page.errors.splice(0)) bad(w + ' corners: ' + e);
+      await ctx.close();
+    }));
   }
 
   console.log('The compact pass: one level of cards (the big view too), soft shadows (and none in print), the height budgets, the phone header, the plural');
@@ -2048,7 +2662,7 @@ try {
       const card = '#qz-sheets a.glass';
       const s0 = await page.$eval(card, (a) => getComputedStyle(a).boxShadow);
       await page.hover(card); await page.waitForTimeout(400);
-      const s1 = await page.$eval(card, (a) => ({ sh: getComputedStyle(a).boxShadow, tf: getComputedStyle(a).transform }));
+      const s1 = await page.$eval(card, (a) => ({ sh: getComputedStyle(document.querySelector('.tilt-plate.is-on') || a).boxShadow, tf: getComputedStyle(a).transform }));
       if (s1.sh === s0 || s1.tf === 'none') bad(tag + ': a quiz card does not lift with a deeper shadow on hover ' + JSON.stringify(s1));
       await page.goto(BASE + '#/'); await settle(page); await page.waitForTimeout(150);
       const z = await page.evaluate(() => [getComputedStyle(document.querySelector('.ov-zbtn')).boxShadow, getComputedStyle(document.querySelector('.mnode')).boxShadow, getComputedStyle(document.documentElement).getPropertyValue('--pop-shadow').trim()]);
@@ -2189,7 +2803,7 @@ try {
       return { first: document.body.firstElementChild === e, n: document.querySelectorAll('.sb-edge').length, pos: cs.position, top: r.top, left: r.left, w: r.width, h: r.height, vw: document.documentElement.clientWidth,
         z: cs.zIndex, pe: cs.pointerEvents, bg: cs.backgroundColor, clip: cs.backgroundClip || cs.webkitBackgroundClip, hidden: e.getAttribute('aria-hidden'),
         tc: (document.querySelector('meta[name="theme-color"]') || { getAttribute: () => '' }).getAttribute('content'), dark: document.documentElement.classList.contains('dark') }; };
-    const COLOUR = { false: ['rgb(250, 250, 250)', '#FAFAFA'], true: ['rgb(8, 8, 10)', '#08080A'] };
+    const COLOUR = { false: ['rgb(250, 250, 250)', '#FAFAFA'], true: ['rgb(9, 13, 22)', '#090D16'] };
     const edgeOK = (e) => e && e.first && e.n === 1 && e.pos === 'fixed' && e.top === 0 && e.left === 0 && Math.abs(e.w - e.vw) <= 1 && e.h > 10 && e.z === '2147483647' && e.pe === 'none'
       && e.bg === COLOUR[e.dark][0] && e.clip === 'text' && e.hidden === 'true' && e.tc === COLOUR[e.dark][1];
     for (const [vp, dark] of [[{ width: 1180, height: 820 }, false], [{ width: 1180, height: 820 }, true], [{ width: 820, height: 1180 }, false], [{ width: 390, height: 844 }, true]]) {
