@@ -410,6 +410,10 @@
      the same in both still: the bars, the sidebar), while the new page's sections fade in and rise as they always did: the content fades
      out and the new one fades in */
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .32s; }
+  /* between the home screen and the course map: the small map and the large one are the same thing, so one grows into the other */
+  html.vt-map :is(.hm-mini, .ov-canvas) { view-transition-name: course-map; }
+  ::view-transition-group(course-map) { animation-duration: .42s; animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+  ::view-transition-old(course-map), ::view-transition-new(course-map) { width: 100%; height: 100%; object-fit: contain; animation-duration: .3s; }
   @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
   .arrive { animation: arrive .36s var(--ease) both; animation-delay: calc(var(--i, 0) * 50ms); } /* what a press made (a paper's questions): one after another from the top */
   @keyframes arrive { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
@@ -423,7 +427,77 @@
     100% { box-shadow: 0 0 0 0 rgb(var(--ac-rgb) / 0); }
   }
 
-  /* ---------- Overview: the study map ---------- */
+  /* ---------- The home screen (la-app-home): the days to the next exam above the horizon, then its cards. From 1400 px three cards in a row and two
+     below them, from 720 px two in a row, on phones one ---------- */
+  .hm { position: relative; max-width: 84rem; margin: 0 auto; }
+  @media (min-width: 1024px) { .hd.hm-head { --hz-gap: 28px; --hz-d: 46; --hz-tail: 8px; } }
+  .hm-k { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-ink); }
+  .hm-k span { margin-left: .6em; font-size: 12px; font-weight: 500; letter-spacing: .04em; color: var(--btn2-fg); white-space: nowrap; }
+  .hm-title { margin: .4rem 0 0; font-size: clamp(2rem, 9.3vw, 2.25rem); font-weight: 600; line-height: 1.1; letter-spacing: -.045em; text-wrap: balance; }
+  .hm-about { margin: .5rem 0 0; font-size: 15px; line-height: 1.55; color: var(--fg); max-width: 34rem; text-wrap: balance; }
+  html.dark .hm-about { color: #D4D4D8; }
+  .hm-acts { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .9rem; }
+  .hm-acts > a { height: 2.75rem; padding: 0 1.15rem; }
+  html.dark .hm-acts > .btn-2 { color: #E4E4E7; background: rgba(9, 13, 22, .42); border-color: rgba(165, 195, 255, .26); } /* over the bright end of the band */
+  html.dark .hm-acts > .btn-1 { box-shadow: 0 8px 28px -8px rgba(126, 183, 255, .5); }
+  .hm-find { position: relative; z-index: 6; margin-top: 1rem; } html:not(.dark) .hm-find { margin-top: 1.5rem; }
+  @media (min-width: 1024px) { .hm-title { font-size: 2.55rem; } .hm-title .jn { --jn-size: 24px; --jt-size: 12px; } .hm-acts > a { height: 2.5rem; } }
+  .hm-find .ov-searchwrap { max-width: none; }
+  @media (min-width: 1400px) { .hm-find, html:not(.dark) .hm-find { position: absolute; top: 0; right: 0; width: 21rem; margin: 0; } .hm-hero { padding-right: 22.5rem; } } /* beside the title, which never runs under it */
+  .hm-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; margin-top: 1rem; }
+  @media (min-width: 1400px) { html:not(.dark) .hm-grid { margin-top: 1.75rem; } } /* light mode has no horizon to keep the cards apart from the title */
+  .hm-tile { --gap: 16px; position: relative; display: flex; flex-direction: column; min-width: 0; padding: var(--gap); animation: arrive .36s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 35ms); }
+  @media (max-width: 719px) { #hm-next { order: -2; } #hm-last { order: -1; } } /* one below the other: Carry on second */
+  @media (min-width: 720px) { .hm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .875rem; } #hm-next, #hm-asked { order: -2; } #hm-last { order: -1; } #hm-map { grid-column: 1 / -1; } }
+  @media (min-width: 1400px) { .hm-grid { grid-template-columns: repeat(24, minmax(0, 1fr)); } .hm-tile { order: 0 !important; } #hm-next { grid-column: span 9; } #hm-asked { grid-column: span 8; } #hm-touch { grid-column: span 7; } #hm-last { grid-column: span 10; } #hm-map { grid-column: span 14; } }
+  .hm-th { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; min-height: 1.375rem; }
+  .hm-h { margin: 0; min-width: 0; font-size: 14.5px; font-weight: 600; line-height: 1.5; letter-spacing: -.01em; }
+  .hm-h .jn { --jn-size: 13px; --jt-gap: 2px; z-index: 1; } /* above a link that covers its card */
+  .hm-note { flex: none; font-size: 12px; color: var(--fg); }
+  @media (max-width: 399px), (min-width: 1024px) and (max-width: 1199px) { .hm-note.is-extra { display: none; } }
+  @media (max-width: 1199px) { .hm-note .is-extra { display: none; } }
+  /* Up next */
+  .hm-list { list-style: none; margin: .35rem calc(var(--r-in) * -1) 0; padding: 0; flex: 1; display: flex; flex-direction: column; }
+  .hm-list > li { flex: 1; display: flex; position: relative; }
+  .hm-list > li + li::before { content: ''; position: absolute; left: var(--r-in); right: var(--r-in); top: 0; border-top: 1px solid var(--line); }
+  .hm-row { flex: 1; min-width: 0; min-height: 3.25rem; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: .75rem; align-content: center; align-items: center; padding: .4rem var(--r-in); border-radius: var(--r-in); color: var(--fg); text-decoration: none; transition: background-color .2s ease; }
+  .hm-row .core-n { grid-row: 1 / 3; margin: 0; }
+  .hm-rt { font-size: 14.5px; font-weight: 600; line-height: 1.35; color: var(--fg-strong); text-wrap: balance; } .hm-rs { grid-column: 2; font-size: 12.5px; line-height: 1.4; } .hm-re { grid-column: 3; grid-row: 1 / 3; opacity: .55; transition: transform .25s var(--ease); }
+  @media (hover: hover) { .hm-row:hover { background: var(--ac-soft); } .hm-row:hover .hm-rt, .hm-col:hover b { color: var(--accent-ink); } .hm-row:hover .hm-re { transform: translateX(2px); } }
+  /* What the tests ask */
+  .hm-cols { flex: 1; display: flex; gap: 4px; min-height: 7.5rem; margin-top: .75rem; }
+  .hm-col { flex: var(--n) 1 0; min-width: 0; display: flex; flex-direction: column; gap: .35rem; text-align: center; text-decoration: none; color: var(--fg); border-radius: var(--r-in); }
+  .hm-well { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: .6rem 0 .5rem; border-radius: var(--r-in); background: var(--well); transition: background-color .2s ease; }
+  .hm-well .mnode-ic { width: 20px; height: 20px; } .hm-well b { font-size: 17px; font-weight: 600; line-height: 1; letter-spacing: -.02em; color: var(--fg-strong); transition: color .2s ease; } .hm-cl { font-size: 11px; line-height: 1.2; }
+  .hm-col.is-top .hm-well { background: var(--ac-soft); } .hm-col.is-top :is(b, .mnode-ic) { color: var(--accent-ink); }
+  @media (hover: hover) { .hm-col:hover .hm-well { background: var(--ac-soft); } .hm-col:hover .mnode-ic { color: var(--accent); } }
+  .hm-say { margin: .6rem 0 0; min-height: 1.2rem; font-size: 12.5px; line-height: 1.2rem; color: var(--fg); } .hm-say b { font-weight: 600; color: var(--fg-strong); }
+  /* Touch an answer: the entries on a grid of equal cells, so a highlight only has to move by whole cells */
+  .hm-mx { flex: 1; display: flex; align-items: center; justify-content: center; margin-top: .5rem; font: 1.15rem/1 KaTeX_Main, 'Times New Roman', serif; color: var(--fg-strong); --cw: 1.6em; --ch: 1.85em; }
+  .mx { --br: calc(var(--ch) * .68); position: relative; display: grid; grid-template-columns: repeat(2, var(--cw)); grid-auto-rows: var(--ch); margin: 0 calc(var(--br) * .56); } .mx-B { margin-left: calc(var(--br) * .56 + .16em); } .mx-P { --cw: 1.7em; } .mx-eq { margin: 0 .18em; }
+  .mx::before, .mx::after { position: absolute; top: 50%; font-family: KaTeX_Size4, KaTeX_Main, serif; font-size: var(--br); line-height: 3em; transform: translateY(-50%); pointer-events: none; } .mx::before { content: '('; right: calc(100% - .03em); } .mx::after { content: ')'; left: calc(100% - .03em); }
+  .mx-c { position: relative; display: grid; place-items: center; padding: 0; border: 0; background: none; color: inherit; font: inherit; border-radius: 7px; } button.mx-c { cursor: pointer; touch-action: manipulation; }
+  .mx-hl { position: absolute; left: 0; top: 0; border-radius: 7px; background: var(--ac-soft); transition: transform .28s var(--ease); }
+  .mx-A .mx-hl { width: 100%; height: var(--ch); transform: translateY(calc(var(--r) * 100%)); } .mx-B .mx-hl { width: var(--cw); height: 100%; transform: translateX(calc(var(--c) * 100%)); }
+  .mx-P .mx-hl { width: var(--cw); height: var(--ch); transform: translate(calc(var(--c) * 100%), calc(var(--r) * 100%)); background: var(--ac-line); }
+  #hm-touch .hm-say { text-align: center; } #hm-touch .hm-say b { color: var(--accent-ink); }
+  .hm-new { flex: none; align-self: center; position: relative; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; margin: -.25rem -.35rem -.25rem 0; border-radius: 99px; color: var(--fg); } .hm-new::after { content: ''; position: absolute; inset: -11px -8px -5px; } .hm-new:hover { color: var(--accent-ink); }
+  @media (max-width: 719px), (pointer: coarse) and (max-width: 1399px) { .hm-mx { font-size: clamp(1rem, 5.15vw, 1.3rem); --cw: 1.5em; --ch: 2.3em; } .mx { --br: calc(var(--ch) * .6); } .mx-P { --cw: 2.1em; } } /* for a finger: an entry has 44 px to press */
+  @media (pointer: coarse) { button.mx-c::after { content: ''; position: absolute; inset: -2px 0; } button.mx-c:nth-of-type(odd)::after { left: -6px; } button.mx-c:nth-of-type(even)::after { right: -6px; } }
+  /* Carry on, and the map in small: the whole card opens the page */
+  .hm-link { cursor: pointer; transition: transform .3s var(--ease), box-shadow .3s var(--ease), border-color .3s var(--ease); }
+  .hm-go { color: inherit; text-decoration: none; } .hm-go::after { content: ''; position: absolute; inset: 0; border-radius: var(--r-card); } .hm-go:focus-visible { outline: none; } .hm-go:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; } /* round the whole card */
+  @media (hover: hover) { .hm-link:hover { transform: translateY(-1px); box-shadow: var(--card-shadow-hover); } .hm-link:hover .hm-lt { color: var(--accent-ink); } .hm-link:hover .hm-open svg { transform: translateX(3px); } }
+  .hm-lt { margin: .6rem 0 0; font-size: 16px; font-weight: 600; line-height: 1.35; letter-spacing: -.01em; color: var(--fg-strong); transition: color .2s ease; }
+  .hm-ls { margin: .25rem 0 0; font-size: 13px; line-height: 1.5; color: var(--fg); }
+  .hm-foot { margin: auto 0 0; padding-top: .2rem; font-size: 13px; line-height: 1.5; }
+  .hm-bar { height: 4px; margin-top: .7rem; border-radius: 99px; background: var(--well); overflow: hidden; } .hm-bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); transform: translateX(calc((var(--p) - 1) * 100%)); animation: hm-bar .7s var(--ease) backwards .2s; }
+  @keyframes hm-bar { from { transform: translateX(-100%); } }
+  .hm-mapb { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1.25rem; margin-top: .25rem; }
+  .hm-open { display: inline-flex; align-items: center; gap: .3rem; margin-top: .35rem; font-weight: 600; color: var(--accent-ink); } .hm-open svg { transition: transform .25s var(--ease); }
+  .hm-mini { width: clamp(9rem, 24vw, 18.5rem); height: auto; display: block; } .mm-w { fill: none; stroke: var(--line-strong); stroke-width: 4; } .mm-n { fill: var(--raised); stroke: var(--node-line-hover); stroke-width: 4; } .mm-n.is-exam { stroke: var(--accent); } .mm-n.is-done { fill: var(--accent); stroke: var(--accent); }
+
+  /* ---------- The course map ---------- */
   #main.is-wide { max-width: none; }
   @media (min-width: 1024px) { #main.is-wide { padding-top: calc(1.75rem + var(--sat)); padding-left: 2rem; padding-right: 2rem; } }
   .ov-canvas { position: relative; margin-top: 1.25rem; }
@@ -438,6 +512,7 @@
   .ov-search input::placeholder { color: var(--fg-faint); opacity: 1; }
   .ov-kbd { flex: none; font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: .3rem .4rem; border-radius: 4px;
     border: 1px solid var(--line-strong); background: var(--inset-bg); color: var(--fg); white-space: nowrap; }
+  @media (pointer: coarse) { .ov-kbd { display: none; } } /* no keyboard to press them on */
   .ov-pill { flex: none; display: inline-flex; align-items: center; gap: .375rem; height: 2rem; padding: 0 .75rem; border-radius: 99px; font-size: 12px; font-weight: 500;
     background: var(--node); border: 1px solid var(--node-line); color: var(--fg); box-shadow: var(--card-shadow); white-space: nowrap; }
   .ov-pill b { color: var(--fg-strong); font-weight: 600; }
@@ -673,6 +748,7 @@
   @media (max-width: 639px) { /* phones: the number sits beside the title only, so the formulas get the card's whole width */
     .core-item { display: block; }
     .core-n { float: left; margin: 0 .6rem 0 0; }
+    .core-t { display: flow-root; } /* a box beside the number, so a long title wraps there: a button doesn't flow around it, and dropped below */
     .core-l { clear: left; padding-top: .2rem; }
   }
   .flow { list-style: none; margin: .6rem 0 0; padding: 0; }
@@ -833,7 +909,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .secnav a, .secnav a::before, .mmore .chev { transition: none; }
-    .fade-in, .arrive { animation: none; } #sidebar { transition: none; } details > summary .chev { transition: none; }
+    .fade-in, .arrive, .hm-tile, .hm-bar i { animation: none; } .mx-hl, .hm-link, .hm-open svg { transition: none !important; } #sidebar { transition: none; } details > summary .chev { transition: none; }
     .btn-1, .btn-2, a.glass, button.glass, .mnode, .mnode-ic, .ov-world, .ov-world.is-anim, .ov-canvas.is-anim, .ov-wire, .ov-anchor, .ov-zbtn { transition: none; }
     .btn-1:hover, .btn-2:hover, a.glass:hover, a.glass:focus-visible, button.glass:hover, .mnode:hover, .mnode:focus-visible { transform: none; }
     .la-pulse { animation: none; border-color: var(--pulse); box-shadow: 0 0 0 1px var(--pulse); }
@@ -2041,6 +2117,13 @@ C.labs = [
   { id: 'transform', title: '2D transformation visualizer', phase: 'c', desc: 'Watch a 2×2 matrix act on the plane: grid, unit square, T(e₁), T(e₂), eigenvector lines, |A| and trace.' },
   { id: 'rref', title: 'RREF / system solver', phase: 'c', desc: 'Every row operation, in exact fractions, up to 4×5; ranks, solution type and roots with parameters.' },
   { id: 'det', title: 'Determinant & inverse stepper', phase: 'c', desc: 'Cofactor expansion along any row or column, the row-reduction method, and the inverse via [A | I] and the adjugate.' }
+];
+
+/* The exams the home screen counts down to, in order. The dates are Japan's; one that isn't known yet follows the study site's own list
+   (../site.json, by the exam's name there) once it is announced (LA.HOME.dates). */
+C.exams = [
+  { id: 'xmas', name: 'Christmas exam', site: 'Linear Algebra midterm', date: '2026-12-25', about: '60 minutes, on Classes 35–52 (Modules 1–7). A calculator is provided.', href: '#/exam/xmas', action: 'Take a mock exam' },
+  { id: 'final', name: 'final exam', site: 'Linear Algebra final', date: null, about: 'After the wrap-up class. It covers everything.', href: '#/exam/final', action: 'Take a mock final' }
 ];
 
 C.phaseName = { a: 'phase (a)', b: 'phase (b)', c: 'phase (c)', d: 'phase (d)' };
@@ -11115,7 +11198,7 @@ Q.past.push({
   ]
 });
 Q.past.push({
-  id: 'p25-12', year: 'AY2025', no: '12', name: 'AY2025 Quiz 12', title: 'QUIZ 12 (from L37-L39)', date: '28 Nov 2025', covers: 'Classes 37–39', modules: ['m1', 'm2', 'm4'],
+  id: 'p25-12', year: 'AY2025', no: '12', name: 'AY2025 Quiz 12', title: 'QUIZ 12 (from L37-L39)', date: '28 Nov 2025', covers: 'Classes 37–39', modules: ['m2', 'm3', 'm4'],
   topics: 'The inverse of a 2 × 2, the Hermitian conjugate of a complex matrix, an orthogonal matrix with two unknowns, a linear map from the images of two points with unknown coordinates, and the unknowns of a Hermitian matrix in two cases.',
   shape: [
     { label: '[1]', kind: 'q.invhermorth', like: { parts: ['inv', 'herm', 'orth'], sizeB: [2, 3], form: 'plus', pos: '12' } },
@@ -11124,7 +11207,7 @@ Q.past.push({
   ]
 });
 Q.past.push({
-  id: 'p24-08', year: 'AY2024', no: '8', name: 'AY2024 Quiz 8', title: 'QUIZ 8 (from L37-L39)', date: '29 Nov 2024', covers: 'Classes 37–39', modules: ['m1', 'm2', 'm4'],
+  id: 'p24-08', year: 'AY2024', no: '8', name: 'AY2024 Quiz 8', title: 'QUIZ 8 (from L37-L39)', date: '29 Nov 2024', covers: 'Classes 37–39', modules: ['m2', 'm3', 'm4'],
   topics: 'The inverse of a 2 × 2, the Hermitian conjugate of a complex matrix, a 3 × 3 orthogonal matrix with three unknowns, a linear map from the images of two points and a rotation, and the two sets of unknowns that make a matrix Hermitian.',
   shape: [
     { label: '[1]', kind: 'q.invhermorth', like: { parts: ['inv', 'herm', 'orth3'], sizeB: [3, 2], form: null } },
@@ -11202,11 +11285,11 @@ Q.past.push({
    their titles, minutes and points are public, as on the site; each paper's note and questions, retyped with worked
    answers, are sealed in Q.box with the sheets (seal-quizzes.mjs reads src/math/private/past-linear-algebra.mjs). */
 Q.papers = [
-  { id: 'p2025', title: 'Christmas exam AY2025', sub: 'Fall semester, 22 Dec', minutes: 60, points: 100, group: 'xmas' },
-  { id: 'p2024', title: 'Christmas exam AY2024', sub: 'Fall semester, 23 Dec', minutes: 60, points: 100, group: 'xmas' },
-  { id: 'p2022', title: 'Final AY2022', sub: 'Linear Algebra part', minutes: 90, points: 100, group: 'final' },
-  { id: 'p2023', title: 'Final AY2023', sub: 'Linear Algebra part', minutes: 90, points: 100, group: 'final' },
-  { id: 'p2023r', title: 'Remedial exam AY2023', sub: 'Linear Algebra, the retake', minutes: 90, points: 100, group: 'final' }
+  { id: 'p2025', title: 'Christmas exam AY2025', sub: 'Fall semester, 22 Dec', minutes: 60, points: 100, group: 'xmas', modules: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'] },
+  { id: 'p2024', title: 'Christmas exam AY2024', sub: 'Fall semester, 23 Dec', minutes: 60, points: 100, group: 'xmas', modules: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'] },
+  { id: 'p2022', title: 'Final AY2022', sub: 'Linear Algebra part', minutes: 90, points: 100, group: 'final', modules: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7'] },
+  { id: 'p2023', title: 'Final AY2023', sub: 'Linear Algebra part', minutes: 90, points: 100, group: 'final', modules: ['m1', 'm2', 'm3', 'm5', 'm6', 'm7', 'm9'] },
+  { id: 'p2023r', title: 'Remedial exam AY2023', sub: 'Linear Algebra, the retake', minutes: 90, points: 100, group: 'final', modules: ['m2', 'm3', 'm5', 'm6', 'm7', 'm9'] }
 ];
 
 /* The sealed sheets, written by linear-algebra-app/seal-quizzes.mjs (never by hand). */
@@ -11217,16 +11300,17 @@ Q.box = {"v":1,"kdf":"PBKDF2-SHA256","iter":600000,"salt":"TCbMpW7oKqaNkyepgdDny
 </script>
 
 <!-- ===================================================================
-     la-overview: what the Overview needs, without DOM: the routes and deep links,
-     the study map's 16 nodes, wires and phone stages, plain text from TeX and HTML,
-     and the search index, built at run time from the content. tests.mjs runs it in Node.
+     la-overview: what the home screen and the course map need, without DOM: the routes and
+     deep links, the Japanese names, the map's 16 nodes, wires, two layouts and phone stages,
+     plain text from TeX and HTML, the search index, built at run time from the content, and
+     what the home screen says (LA.HOME). tests.mjs runs it in Node.
      =================================================================== -->
 <script id="la-overview">
 (function (G) {
 'use strict';
 const LA = G.LA, C = LA.CONTENT;
 
-/* ---------- Routes: #/, #/m5, #/m5/m5-rule-3 (a deep link), #/lab/det, #/exam, #/exam/xmas, #/quizzes/12 ---------- */
+/* ---------- Routes: #/ (the home screen), #/map, #/m5, #/m5/m5-rule-3 (a deep link), #/lab/det, #/exam, #/exam/xmas, #/quizzes/12 ---------- */
 const ruleId = (mid, i) => mid + '-rule-' + (i + 1); // i counts from 0; the ids count from 1
 const typeId = (mid, i) => mid + '-type-' + (i + 1);
 const coreId = (mid, i) => mid + '-core-' + (i + 1); // the 80/20 layer: Core 20%, Exam shortcuts, Fast checks
@@ -11236,6 +11320,7 @@ function parse(hash) {
   const parts = String(hash || '').replace(/^#\/?/, '').split('/').filter(Boolean);
   if (!parts.length) return { page: 'home' };
   if (C.modules.some((m) => m.id === parts[0])) return { page: 'module', id: parts[0], anchor: /^[A-Za-z][\w-]*$/.test(parts[1] || '') ? parts[1] : '' };
+  if (parts[0] === 'map') return { page: 'map' };
   if (parts[0] === 'lab' && C.labs.some((l) => l.id === parts[1])) return { page: 'lab', id: parts[1] };
   if (parts[0] === 'exam') return { page: 'exam', mode: parts[1] === 'xmas' || parts[1] === 'final' ? parts[1] : '' };
   if (parts[0] === 'quizzes') return { page: 'quizzes', sub: parts[1] || '' };
@@ -11244,7 +11329,7 @@ function parse(hash) {
 // The sidebar link that stands for a page: a deep link marks its module, an exam mode marks the exam page
 function navKey(hash) {
   const r = parse(hash);
-  return r.page === 'home' ? '#/' : r.page === 'module' ? '#/' + r.id : r.page === 'lab' ? '#/lab/' + r.id
+  return r.page === 'home' ? '#/' : r.page === 'map' ? '#/map' : r.page === 'module' ? '#/' + r.id : r.page === 'lab' ? '#/lab/' + r.id
     : r.page === 'exam' ? '#/exam' : r.page === 'quizzes' ? '#/quizzes' : '';
 }
 LA.ROUTE = { parse, navKey, ruleId, typeId, coreId, shortId, checkId };
@@ -11253,7 +11338,7 @@ LA.ROUTE = { parse, navKey, ruleId, typeId, coreId, shortId, checkId };
    and a tap shows how it is read; the search finds a page by it. A reading stands in brackets after its kanji and goes above them.
    Keys: the pages (home, m1 …, lab-<id>, quizzes, exam), the map's two exams, and the sections by their id ---------- */
 const JA = {
-  home: '線形代数[せんけいだいすう]',
+  home: '線形代数[せんけいだいすう]', map: '学習[がくしゅう]マップ',
   m1: '行列[ぎょうれつ]とベクトル', m2: '複素行列[ふくそぎょうれつ]', m3: '逆行列[ぎゃくぎょうれつ]', m4: '線形変換[せんけいへんかん]',
   m5: '行列式[ぎょうれつしき]', m6: '連立一次方程式[れんりついちじほうていしき]', m7: 'LDU分解[ぶんかい]', m8: '応用[おうよう]', m9: 'MATLAB演習[えんしゅう]',
   'lab-transform': '平面[へいめん]の線形変換[せんけいへんかん]', 'lab-rref': '掃[は]き出[だ]し法[ほう]', 'lab-det': '行列式[ぎょうれつしき]と逆行列[ぎゃくぎょうれつ]',
@@ -11261,7 +11346,8 @@ const JA = {
   // a module page's sections
   core: '要点[ようてん]', shortcuts: '近道[ちかみち]', checks: '検算[けんざん]', big: '本質[ほんしつ]', rules: '定義[ていぎ]と公式[こうしき]',
   types: '頻出問題[ひんしゅつもんだい]', worked: '例題[れいだい]', practice: '練習問題[れんしゅうもんだい]',
-  // the Overview's cards, the Quizzes page and its follow-ups, the exam page
+  // the home screen's cards (its title counts the days: LA.HOME.headline), the map page's, the Quizzes page and its follow-ups, the exam page
+  'hm-next': '次[つぎ]にやること', 'hm-asked': '出題傾向[しゅつだいけいこう]', 'hm-touch': '積[せき]の仕組[しく]み', 'hm-last': '続[つづ]きから', 'hm-first': '初[はじ]めから', 'hm-map': '学習[がくしゅう]マップ',
   notation: '記号[きごう]と用語[ようご]', how: '使[つか]い方[かた]',
   'qz-sheets': '授業内[じゅぎょうない]テスト', 'qz-past': '過去[かこ]の小[しょう]テスト', 'qz-new': '新規作成[しんきさくせい]', 'qz-history': '成績[せいせき]',
   'fu-A': '類題[るいだい]', 'fu-B': '落[お]とし穴[あな]',
@@ -11271,7 +11357,8 @@ const JA = {
   'lab-rr': '入力[にゅうりょく]', 'lab-rr-out': '手順[てじゅん]と結果[けっか]',
   'lab-dt': '入力[にゅうりょく]', 'lab-dt-det': '行列式[ぎょうれつしき]', 'lab-dt-inv': '逆行列[ぎゃくぎょうれつ]'
 };
-const jaParts = (key) => Array.from((JA[key] || '').matchAll(/([\u3400-\u9fff々]+)\[([^\]]+)\]|[^[\]\u3400-\u9fff々]+/g), (m) => [m[1] || m[0], m[2] || '']); // [text, its reading or '']
+// [text, its reading or '']. A key, or a name of its own (あと3日[みっか]): digits before a kanji are read with it
+const jaParts = (key) => Array.from((JA[key] || (/\[/.test(key) ? key : '')).matchAll(/([0-9]*[\u3400-\u9fff々]+)\[([^\]]+)\]|(?:(?![0-9]*[\u3400-\u9fff々]+\[)[^[\]])+/g), (m) => [m[1] || m[0], m[2] || '']);
 const jaName = (key) => jaParts(key).map((p) => p[0]).join('');
 const jaYomi = (key) => jaParts(key).map((p) => p[1] || p[0]).join(''); // the whole name as it is read
 LA.JA = { names: JA, parts: jaParts, name: jaName, yomi: jaYomi };
@@ -11279,7 +11366,8 @@ LA.JA = { names: JA, parts: jaParts, name: jaName, yomi: jaYomi };
 /* ---------- The study map ----------
    Syllabus order from left to right: Block 1 (m1–m4) → Block 2 (m5) → Block 3 (m6, m7) → Christmas exam → Block 4 (m8) → Final.
    Each lab sits by the module it serves, Quizzes and Exam-style practice by the Christmas exam, the MATLAB corner by the Final.
-   Positions are [column, row] in a grid of node-sized cells; rows may be halves, which centres a node between two. */
+   Positions are [column, row] in a grid of node-sized cells; rows may be halves, which centres a node between two. Two layouts: 'tall', and 'wide',
+   three rows with Block 1 in two columns, for a canvas much wider than high, where it can be drawn larger. */
 const GEO = { NW: 156, NH: 124, GX: 40, GY: 24, HEAD: 92 }; // node width and height, the gaps between them, the room for the column headings (a block's name and what it covers)
 const POS = {
   m1: [0, 0], m2: [0, 1], m3: [0, 2], m4: [0, 3],
@@ -11288,22 +11376,28 @@ const POS = {
   quizzes: [3, 0], xmas: [3, 1.5], practice: [3, 3],
   m8: [4, 1], final: [4, 2], m9: [4, 3]
 };
+const WIDE = {
+  m1: [0, 0], m2: [0, 1], m3: [1, 0], m4: [1, 1], 'lab-transform': [1, 2],
+  'lab-det': [2, 0], m5: [2, 1], m6: [3, 0], m7: [3, 1], 'lab-rref': [3, 2],
+  quizzes: [4, 0], xmas: [4, 1], practice: [4, 2], m8: [5, 0], final: [5, 1], m9: [5, 2]
+};
+const WIDE_COL = { b1: 0, b2: 2, b3: 3, mid: 4, b4: 5 }; // the column a stage's heading heads there
 const EDGES = [
   ['m1', 'm2', 'spine'], ['m2', 'm3', 'spine'], ['m3', 'm4', 'spine'], ['m4', 'm5', 'spine'], ['m5', 'm6', 'spine'], ['m6', 'm7', 'spine'],
   ['m7', 'xmas', 'spine'], ['xmas', 'm8', 'spine'], ['m8', 'final', 'spine'],
   ['m4', 'lab-transform', 'branch'], ['lab-det', 'm5', 'branch'], ['lab-rref', 'm6', 'branch'],
   ['quizzes', 'xmas', 'branch'], ['xmas', 'practice', 'branch'], ['final', 'm9', 'branch']
 ];
-function mapNodes() {
+function mapNodes(pos = POS) {
   const out = [];
   for (const m of C.modules) out.push({ id: m.id, kind: 'module', n: m.n, title: m.title, sub: 'Module ' + m.n + (m.block === 'tools' ? ' · ' + C.blocks.tools.name : ''), href: '#/' + m.id });
   for (const l of C.labs) out.push({ id: 'lab-' + l.id, kind: 'lab', title: l.title, sub: 'Interactive lab', href: '#/lab/' + l.id, text: l.desc });
-  out.push({ id: 'xmas', kind: 'exam', title: 'Christmas exam (midterm)', sub: '25 Dec · 60 min · Classes 35–52 (Modules 1–7)', href: '#/exam/xmas' });
+  out.push({ id: 'xmas', kind: 'exam', title: 'Christmas exam (midterm)', sub: '25 Dec · 60 min · Classes 35–52', href: '#/exam/xmas' });
   out.push({ id: 'final', kind: 'exam', title: 'Final exam', sub: 'After the wrap-up class · covers everything', href: '#/exam/final' });
   out.push({ id: 'quizzes', kind: 'tool', title: 'Quizzes', sub: 'In-class sheets and tests', href: '#/quizzes' });
   out.push({ id: 'practice', kind: 'tool', title: 'Exam-style practice', sub: 'Whole papers, with a timer', href: '#/exam' });
   for (const n of out) {
-    const p = POS[n.id];
+    const p = pos[n.id];
     n.col = p[0]; n.row = p[1];
     n.x = p[0] * (GEO.NW + GEO.GX); n.y = GEO.HEAD + p[1] * (GEO.NH + GEO.GY);
   }
@@ -11337,9 +11431,10 @@ function wire(a, b) {
   }
   return { p0, p1, d };
 }
-function layout() {
-  const nodes = mapNodes(), by = Object.fromEntries(nodes.map((n) => [n.id, n]));
+function layout(kind) {
+  const wide = kind === 'wide', nodes = mapNodes(wide ? WIDE : POS), by = Object.fromEntries(nodes.map((n) => [n.id, n]));
   const stages = mapStages();
+  if (wide) for (const s of stages) if (s.col != null) s.col = WIDE_COL[s.id];
   for (const s of stages) { // on phones an exam, or a node left alone at the end of its stage, takes the whole row
     let k = 0;
     for (const id of s.items) {
@@ -11481,8 +11576,8 @@ function snippet(text, toks, n = 140) {
 /* ---------- The index: every module (title, topics, intro), lab and page, then each module's 80/20 layer
    (Core 20%, Exam shortcuts, Fast checks), its big idea, its rules (title and body) and its question types (title).
    Built the first time something is searched. ---------- */
-const KIND = { module: 'Module', lab: 'Lab', exam: 'Exam', tool: 'Practice', core: 'Core 20%', short: 'Shortcut', check: 'Fast check', big: 'Big idea', rule: 'Rule', type: 'Question type' };
-const BOOST = { module: 40, exam: 34, tool: 30, lab: 28, core: 16, short: 14, check: 11, rule: 12, type: 10, big: 4 };
+const KIND = { module: 'Module', lab: 'Lab', exam: 'Exam', tool: 'Practice', page: 'Page', core: 'Core 20%', short: 'Shortcut', check: 'Fast check', big: 'Big idea', rule: 'Rule', type: 'Question type' };
+const BOOST = { module: 40, exam: 34, tool: 30, page: 29, lab: 28, core: 16, short: 14, check: 11, rule: 12, type: 10, big: 4 };
 let INDEX = null;
 function build() {
   const recs = [];
@@ -11494,6 +11589,7 @@ function build() {
       add({ kind: 'module', group: 0, title: m.title, text: m.topics.join(' · ') + (c && c.intro ? '. ' + plain(c.intro) : ''), href: n.href, node: n.id, badge: 'Module ' + m.n, ja });
     } else add({ kind: n.kind, group: 0, title: n.title, text: n.text || n.sub, href: n.href, node: n.id, badge: KIND[n.kind], ja });
   }
+  add({ kind: 'page', group: 0, title: 'Course map', text: 'Every module, lab and exam, in the order of the course, and how they build on each other', href: '#/map', node: '', badge: KIND.page, ja: 'map' });
   for (const m of C.modules) {
     const c = C[m.id];
     if (!c) continue;
@@ -11546,6 +11642,72 @@ function search(q) {
   return res;
 }
 LA.SEARCH = { texPlain, plain, fold, highlight, snippet, tokens, search, index, KIND };
+
+/* ---------- The home screen (no DOM): the days to the next exam, what comes next, what the tests ask, where the reader was ---------- */
+const DAY = 864e5, Q = LA.QUIZ;
+const today = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now); // '2026-12-22': the day it is in Japan
+const daysTo = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
+// A number of days as it is read: 1日 いちにち, 2日 ふつか, 3日 みっか … 14日 じゅうよっか, 20日 はつか
+const DAYS = { 1: 'いちにち', 2: 'ふつか', 3: 'みっか', 4: 'よっか', 5: 'いつか', 6: 'むいか', 7: 'なのか', 8: 'ようか', 9: 'ここのか', 10: 'とおか', 20: 'はつか' };
+const ONES = ['', 'いち', 'に', 'さん', 'よん', 'ご', 'ろく', 'しち', 'はち', 'く'], TENS = ['', '', 'に', 'さん', 'よん', 'ご', 'ろく', 'なな', 'はち', 'きゅう'];
+const dayYomi = (n) => (n < 1 || n > 99 ? '' : DAYS[n] || TENS[Math.floor(n / 10)] + 'じゅう' + (n % 10 === 4 ? 'よっか' : ONES[n % 10] + 'にち'));
+// The dates in the study site's list, by the exams' ids here
+const dates = (site) => Object.fromEntries(C.exams.flatMap((x) => { const e = ((site || {}).exams || []).find((y) => y.name === x.site); return e && /^\d{4}-\d\d-\d\d$/.test(e.date) ? [[x.id, e.date]] : []; }));
+// The exam to count down to: the next one that has a date (today's too), else the first that has none yet, else none
+function nextExam(day, known = {}) {
+  const l = C.exams.map((x) => Object.assign({}, x, { date: known[x.id] || x.date }));
+  return l.filter((x) => x.date && x.date >= day).sort((a, b) => (a.date < b.date ? -1 : 1))[0] || l.find((x) => !x.date) || null;
+}
+// The home screen's title, and what stands beside it in Japanese (あと3日: three days left; 本番: the real thing, the day itself)
+function headline(day, known) {
+  const x = nextExam(day, known), n = x && x.date ? daysTo(day, x.date) : -1;
+  if (!x) return { exam: null, days: -1, title: 'Linear Algebra', ja: 'home', about: 'Rules, question types, worked examples and endless practice, with exact answers.' };
+  const title = n > 1 ? n + ' days to the ' + x.name : n === 1 ? 'The ' + x.name + ' is tomorrow' : n === 0 ? 'The ' + x.name + ' is today' : 'Next: the ' + x.name;
+  return { exam: x, days: n, title, ja: n > 0 ? 'あと' + n + '日' + (dayYomi(n) ? '[' + dayYomi(n) + ']' : '') : n === 0 ? '本番[ほんばん]' : x.id, about: x.about };
+}
+// How many of the past tests ask each module's topic at least once: the past papers, this year's quizzes and the earlier years', each by its own list of modules
+function asked() {
+  const tests = [...Q.papers, ...Q.sheets, ...Q.past], by = {};
+  for (const t of tests) for (const m of new Set(t.modules)) by[m] = (by[m] || 0) + 1;
+  return { total: tests.length, by };
+}
+// What to do next, before there is any practice to go by: the first thing to learn in the modules the tests ask most, leaving out those marked complete
+function upNext(done = {}, n = 3) {
+  const a = asked(), all = C.modules.filter((m) => a.by[m.id] && C[m.id] && C[m.id].core && m.block !== 'tools').sort((x, y) => a.by[y.id] - a.by[x.id]), left = all.filter((m) => !done[m.id]);
+  return (left.length ? left : all).slice(0, n).map((m) => ({ id: m.id, n: m.n, module: m.title, href: '#/' + m.id + '/' + coreId(m.id, 0), title: plain(C[m.id].core[0].title), asked: a.by[m.id], total: a.total }));
+}
+// Two small matrices to multiply, new each day (seed: the day, or a draw): whole numbers, four different entries in the product, none of them 0
+function product(seed) {
+  let h = 7; for (const ch of String(seed)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  for (let k = 0; ; k++) {
+    const R = LA.rng(h + k * 7919), M = () => [0, 1].map(() => [0, 1].map(() => R.int(-2, 5))), A = M(), B = M(), at = (i, j) => A[i][0] * B[0][j] + A[i][1] * B[1][j], P = [0, 1].map((i) => [0, 1].map((j) => at(i, j))), e = P.flat();
+    if (new Set(e).size === 4 && !e.includes(0) && e.every((x) => x > -10 && x < 30) && [...A.flat(), ...B.flat()].filter((x) => x === 0).length < 2 && [...A.flat(), ...B.flat()].filter((x) => x < 0).length < 3) return { A, B, P };
+  }
+}
+const minus = (x) => String(x).replace('-', '−'), inBr = (x) => (x < 0 ? '(' + minus(x) + ')' : String(x));
+const working = (p, i, j) => inBr(p.A[i][0]) + '·' + inBr(p.B[0][j]) + ' + ' + inBr(p.A[i][1]) + '·' + inBr(p.B[1][j]); // 2·4 + 1·5
+// A saved place, said in words: which page, which section or card, and how far down the module it is (0 to 1)
+const PARTS = [['core', 'Core 20%', 'core'], ['shortcuts', 'Exam shortcuts', 'short'], ['checks', 'Fast checks', 'check'], ['big', 'Big idea', ''], ['rules', 'Rules', 'rule'], ['types', 'Question types', 'type'], ['worked', 'Worked example', ''], ['practice', 'Practice', '']];
+function place(href) {
+  const r = parse(href);
+  if (r.page === 'module') {
+    const m = C.modules.find((x) => x.id === r.id), c = C[m.id]; if (!c) return null;
+    const secs = PARTS.filter(([id]) => !['core', 'shortcuts', 'checks'].includes(id) || c[id]), k = /^m\d+-(core|short|check|rule|type)-(\d+)$/.exec(r.anchor), at = secs.findIndex(([id, , kind]) => (k ? kind === k[1] : id === r.anchor));
+    const items = k && at >= 0 ? c[secs[at][0]] : null, it = items && items[+k[2] - 1], name = it && plain(k[1] === 'rule' ? it[0] : k[1] === 'type' ? it.name : it.title);
+    if (at < 0 || (k && !it)) return { kicker: 'Module ' + m.n, title: m.title, sub: 'From the top', part: 0 };
+    return { kicker: 'Module ' + m.n + ' · ' + m.title, title: it ? name : secs[at][1], sub: it ? secs[at][1] + ' · ' + (k[1] === 'type' ? '' : 'card ') + k[2] + ' of ' + items.length : 'Section ' + (at + 1) + ' of ' + secs.length, part: (at + (it ? +k[2] / items.length : 0.5)) / secs.length };
+  }
+  if (r.page === 'lab') return { kicker: 'Interactive lab', title: C.labs.find((l) => l.id === r.id).title, sub: '', part: null };
+  if (r.page === 'quizzes') { const q = r.sub && Q.sheet(r.sub); return q ? { kicker: q.year ? 'An earlier year’s quiz' : 'In-class quiz', title: Q.nameOf(q), sub: q.covers, part: null } : null; }
+  return null;
+}
+// How long ago: just now, 12 minutes ago, 3 hours ago, yesterday, 5 days ago, on 2 December (days as they change in Japan)
+function ago(at, now = new Date()) {
+  const t = new Date(at); if (!(t <= now)) return ''; // not a time, or one still to come
+  const min = Math.floor((now - t) / 6e4), d = daysTo(today(t), today(now));
+  return d === 0 || min < 180 ? (min < 2 ? 'just now' : min < 60 ? min + ' minutes ago' : Math.floor(min / 60) === 1 ? 'an hour ago' : Math.floor(min / 60) + ' hours ago') : d === 1 ? 'yesterday' : d < 8 ? d + ' days ago' : 'on ' + new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tokyo', day: 'numeric', month: 'long' }).format(t);
+}
+LA.HOME = { today, daysTo, dayYomi, dates, nextExam, headline, asked, upNext, product, working, minus, place, ago };
 
 /* ---------- Layout rules the interface uses, kept here (no DOM) so tests.mjs can check them: the column rule of the card grids, and the
    scroll-direction tracker behind the title bar that hides and the back-to-top button ---------- */
@@ -11601,6 +11763,8 @@ const store = (() => {
   return s;
 })();
 function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); return true; } catch (e) { return false; /* storage blocked or full: keep the state for this visit */ } }
+// Writes one part of the store, and leaves the rest of what is stored as it is: another tab may have changed it since (a score, a module marked)
+function keep(k) { try { const now = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; now[k] = store[k]; localStorage.setItem(KEY, JSON.stringify(now)); } catch (e) { /* blocked, or full: kept for this visit */ } }
 
 /* ---------- KaTeX ---------- */
 const MACROS = { '\\R': '\\mathbb{R}', '\\C': '\\mathbb{C}' };
@@ -11897,6 +12061,7 @@ const IC = {
   flask: '<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   home: '<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/>',
+  map: '<path d="M9 4L4 6v14l5-2 6 2 5-2V4l-5 2z"/><path d="M9 4v14M15 6v14"/>',
   star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   chev: '<path d="M9 6l6 6-6 6"/>',
@@ -11967,7 +12132,7 @@ const jn = (key) => { const p = LA.JA.parts(key); return p.length ? '<span class
   p.map(([t, yomi]) => (yomi ? '<span class="jr">' + t + '<span class="jt">' + yomi + '</span></span>' : t)).join('') + '</button>' : ''; };
 function yomiRoom(el) { // where its readings have room: a name on a line of its own starts them at its own edge; on a section heading's second line they go below it
   const r = el.getBoundingClientRect(), t = el.parentElement.getBoundingClientRect();
-  el.classList.toggle('is-first', r.left - t.left < 2); el.classList.toggle('is-low', !!el.closest('.sec-h') && r.top - t.top > 14);
+  el.classList.toggle('is-first', r.left - t.left < 2); el.classList.toggle('is-low', !!el.closest('.sec-h, .hm-h') && r.top - t.top > 14);
 }
 function secHead(id, icon, title, action) { // action: buttons beside the heading (they wrap below it when there is no room)
   const h = '<h2 class="sec-h"><span class="icon-chip grid place-items-center shrink-0">' + svg(IC[icon], 'w-4 h-4') + '</span><span class="min-w-0"><span class="sec-t">' + title + '</span>' + jn(id) + '</span></h2>';
@@ -12007,7 +12172,7 @@ function renderSidebar() {
       '</div>' +
     '</div>' +
     '<nav class="flex-1 overflow-y-auto px-2.5 pb-4" aria-label="Modules, labs and practice">' +
-      navLink('#/', 'Overview', { icon: 'home' }) +
+      navLink('#/', 'Home', { icon: 'home' }) + navLink('#/map', 'Course map', { icon: 'map' }) +
       navHead('Block 1 · ' + C.blocks.intro.name) + byBlock('intro') +
       navHead('Block 2 · ' + C.blocks.det.name) + byBlock('det') +
       navHead('Block 3 · Simultaneous equations') + byBlock('sle') +
@@ -12069,8 +12234,8 @@ function pageHead(kicker, title, lede, ja) { // ja: the title's key in LA.JA
     (lede ? '<p class="mt-2 text-[15px] sm:text-base text-zinc-600 dark:text-zinc-300 max-w-2xl leading-relaxed">' + lede + '</p>' : '') + '</div></header>';
 }
 
-// The Overview: the study map (la-app-map: its nodes, search, zoom and pan), with the notation and the guide below it
-function homePage() {
+// The course map (la-app-map: its nodes, search, zoom and pan), with the notation and the guide below it
+function mapPage() {
   const notation = [
     [String.raw`$|A|$, $\begin{vmatrix}a&b\\c&d\end{vmatrix}$`, String.raw`$\det(A)$`, 'determinant'],
     [String.raw`$A^{T}$`, 'transpose', String.raw`$(A^{T})_{ij} = a_{ji}$`],
@@ -12602,7 +12767,7 @@ function placePlate(el, p) { // where the card lies without its 1 px lift, on wh
 function plateOf(el) {
   let p = plates.get(el);
   if (!p) {
-    p = document.createElement('div'); p.className = el.className; p.classList.remove('is-cut', 'fade-in'); p.classList.add('tilt-plate');
+    p = document.createElement('div'); p.className = el.className; p.classList.remove('is-cut', 'fade-in'); p.classList.add('tilt-plate'); p.style.animation = 'none';
     p.setAttribute('aria-hidden', 'true'); if (el.hasAttribute('aria-pressed')) p.setAttribute('aria-pressed', el.getAttribute('aria-pressed'));
     if (new DOMMatrixReadOnly(getComputedStyle(el).transform).m42 < -0.9) p.classList.add('is-on'); // up already (after a click on it): its surface is the one under the pointer
     mainEl().append(p); plates.set(el, p); placePlate(el, p);
@@ -12639,7 +12804,7 @@ function lean() {
   tilt.till = performance.now() + 700; if (!tilt.tend) tilt.tend = requestAnimationFrame(tending);
 }
 function onTilt(e) {
-  const el = e.pointerType !== 'touch' && tiltMQ.matches && e.target.closest ? e.target.closest('#main :is(.ccard, a.glass, button.glass)') : null;
+  const el = e.pointerType !== 'touch' && tiltMQ.matches && e.target.closest ? e.target.closest('#main :is(.ccard, a.glass, button.glass, .hm-link)') : null;
   if (el !== tilt.el) { untilt(); tilt.el = el; }
   if (!el) return;
   tilt.x = e.clientX; tilt.y = e.clientY;
@@ -12867,6 +13032,7 @@ function initModule(main) {
     hold = k; mark(k); clearTimeout(holdT); clearTimeout(holdMax);
     holdT = setTimeout(release, 160); holdMax = setTimeout(release, 4000);
     if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+    if (big.sec) bigClose({ animate: false, focus: false }); // an open card closes first: the page's height changes with it, and the glide would stop short
     typesetTo(el);
     barFor(el);
     el.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' });
@@ -12885,7 +13051,7 @@ function initModule(main) {
   };
 }
 
-LA.UI = { card, group, plural, pageHead, jn, SKY, lbl, setLabel, ico, fromIcon, toast, reduced, btnPrimary, btnGlass, svg, IC, fold, pick, renew, regrow, swapIn, change, answer, pop, glideFrom, crossfade, go: (after) => crossfade(() => { render(); if (after) after(); }), typeset, typesetTo, typesetSteps: (el, first = window.innerHeight, wait) => typesetPage(el, first, wait), flush, esc, store, save, render, cardGrid, cardBtn, typeView, selectType, fitCards,
+LA.UI = { card, group, plural, pageHead, jn, SKY, lbl, setLabel, ico, fromIcon, toast, reduced, btnPrimary, btnGlass, svg, IC, fold, pick, renew, regrow, swapIn, change, answer, pop, glideFrom, crossfade, go: (after) => crossfade(() => { render(); if (after) after(); }), typeset, typesetTo, typesetSteps: (el, first = window.innerHeight, wait) => typesetPage(el, first, wait), flush, esc, store, save, keep, render, cardGrid, cardBtn, typeView, selectType, fitCards,
   big: { open: bigOpen, close: bigClose, show: bigSwitch, state: () => ({ sec: big.sec ? big.sec.id : null, i: big.i }) }, track };
 
 /* ---------- Practice problems ---------- */
@@ -12971,12 +13137,30 @@ function goAnchor(el, inPage) { // inPage: a link on the same page, so the glide
 }
 let labCleanup = null;
 const labUI = (id) => (LA.LABUI && LA.LABUI[id]) || null;
+// Where the reader is, kept for the home screen's Carry on (store.last): a card that is open, the question type that shows, else the section on the screen
+function placeNow() {
+  const main = $('#main'), route = main.dataset.route; if (route == null) return ''; // nothing drawn yet
+  const r = LA.ROUTE.parse(route);
+  if (r.page === 'lab') return '#/lab/' + r.id;
+  if (r.page === 'quizzes') return r.sub && LA.QUIZ.sheet(r.sub) ? '#/quizzes/' + r.sub : '';
+  if (r.page !== 'module') return '';
+  const top = window.scrollY < 40, nav = main.querySelector('.secnav a[aria-current]'), sec = nav && !top ? nav.dataset.sec : '', tv = main.querySelector('[data-tview]'); // at the top: the page itself
+  const id = big.sec && (top || big.sec.id === sec) ? big.cards[big.i].id : sec === 'types' && tv && !tv.classList.contains('is-all') ? tv.querySelectorAll('.type-box')[curType(tv)].id : sec;
+  return '#/' + r.id + (id ? '/' + id : '');
+}
+function remember() {
+  try { const at = placeNow(); if (at) { store.last = { href: at, at: new Date().toISOString() }; keep('last'); } } catch (e) { console.error(e); } // whatever happens here, the page still changes
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') remember(); }); // the tab is left, or the app closed
 function render() {
+  remember(); // of the page that is left
   if (labCleanup) { try { labCleanup(); } catch (e) { /* the lab is gone anyway */ } labCleanup = null; }
   big.sec = null; big.cards = []; // a new page: no big view open
   const r = LA.ROUTE.parse(location.hash), main = $('#main');
   let html, title = 'CLA1 Linear Algebra · Study app';
-  if (r.page === 'home') html = homePage();
+  if (r.page === 'home') { try { html = LA.HOMEUI.html(); } catch (e) { console.error(e); r.page = 'map'; } } // the app always opens: should the home screen fail, on the course map
+  if (r.page === 'home') { /* drawn above */ }
+  else if (r.page === 'map') { html = mapPage(); title = 'Course map · CLA1 Linear Algebra'; }
   else if (r.page === 'module') { const m = MODS.find((x) => x.id === r.id); html = modulePage(r.id); title = m.n + '. ' + m.title + ' · CLA1 Linear Algebra'; }
   else if (r.page === 'lab') { const l = LABS.find((x) => x.id === r.id), ui = labUI(r.id); html = ui ? ui.html() : placeholderPage(l.title, 'Interactive lab', l.desc, [l.desc], l.phase); title = l.title + ' · CLA1 Linear Algebra'; }
   else if (r.page === 'exam' && LA.EXAMUI) { html = LA.EXAMUI.html(r.mode); title = 'Exam-style practice · CLA1 Linear Algebra'; }
@@ -12985,17 +13169,18 @@ function render() {
     html = placeholderPage('Exam-style practice', 'Exam', 'Full questions in the style of past Christmas exams and finals, with new numbers.',
       ['Products, Hermitian conjugates, determinants and inverses of 3–4 matrices', 'A linear transformation from images of points; rotation', 'A 4-equation system with parameters', 'A 4×4 determinant and a patterned n×n one', 'A system with constants a, k', 'Hermitian parameters; true/false on determinants and unitary matrices', 'A block 6×6 determinant', 'LDU of a symmetric 3×3 and its inverse', 'Christmas exam mode (Modules 1–6), Final mode (everything), optional 60/90-minute timer'], 'd');
     title = 'Exam-style practice · CLA1 Linear Algebra';
-  } else html = pageHead('Not found', 'No such page', 'That address doesn’t match a page of this app.', 'missing') + '<p class="mt-4"><a class="' + btnPrimary + '" href="#/">Go to the overview</a></p>';
-  main.classList.toggle('is-wide', r.page === 'home'); // the map uses the whole width
+  } else html = pageHead('Not found', 'No such page', 'That address doesn’t match a page of this app.', 'missing') + '<p class="mt-4"><a class="' + btnPrimary + '" href="#/">Go to the home screen</a></p>';
+  main.classList.toggle('is-wide', r.page === 'home' || r.page === 'map'); // the home screen's cards and the map use the whole width
   main.classList.toggle('is-mod', r.page === 'module'); // a module page: wider from 1280 px, for its two columns
   main.dataset.route = location.hash; // the page drawn (a page change fades in after the address changes)
   main.innerHTML = html;
   document.title = title;
   if (r.page === 'module' && C[r.id]) { if (!current[r.id]) newProblem(r.id, true); else renderProblem(r.id, true); }
-  if (r.page === 'module' || r.page === 'home') typesetPage(main, window.innerHeight * 1.5);
+  if (r.page === 'module' || r.page === 'map') typesetPage(main, window.innerHeight * 1.5);
   else if (r.page === 'quizzes' && r.sub) { const run = $('#qz-run'); if (run) { laterReset(); typeset(main.firstElementChild); } typesetPage(run || main, window.innerHeight); } // a quiz or a sheet: its questions
   else { laterReset(); typeset(main); main.dataset.ready = '1'; }
-  if (r.page === 'home' && LA.MAPUI) labCleanup = LA.MAPUI.init(main) || null;
+  if (r.page === 'home') { try { labCleanup = LA.HOMEUI.init(main); } catch (e) { console.error(e); } }
+  if (r.page === 'map') labCleanup = LA.MAPUI.init(main) || null;
   if (r.page === 'module' && C[r.id]) { labCleanup = initModule(main); watchCards(main); }
   if (r.page === 'lab' && labUI(r.id)) labCleanup = labUI(r.id).init(main) || null;
   if (r.page === 'exam' && LA.EXAMUI) labCleanup = LA.EXAMUI.init(main) || null;
@@ -13125,9 +13310,14 @@ function crossfade(draw) { // draw: draws the page (a new one, or this one with 
   document.querySelectorAll('#topbar, .secnav').forEach((el) => el.getAnimations().forEach((a) => a.finish()));
   const t = vtNow = document.startViewTransition(draw);
   t.ready.catch(() => {}); // a page change during the fade skips it (the new page is drawn all the same): not an error
-  t.finished.catch(() => {}).then(() => { if (vtNow === t) vtNow = null; if (--vtRuns === 0) rootEl.classList.remove('vt'); });
+  t.finished.catch(() => {}).then(() => { if (vtNow === t) vtNow = null; if (--vtRuns === 0) rootEl.classList.remove('vt', 'vt-map'); });
 }
-const go = () => { markCurrent(); crossfade(render); };
+const go = () => {
+  markCurrent();
+  const from = LA.ROUTE.parse($('#main').dataset.route).page, to = LA.ROUTE.parse(location.hash).page;
+  rootEl.classList.toggle('vt-map', [from, to].sort().join() === 'home,map' && window.innerWidth >= 1024 && !reduced() && !!document.startViewTransition); // the small map on the home screen opens into the large one
+  crossfade(render);
+};
 // A press during the fade lands on the fade, not on the page: it ends the fade there and then, and counts for what is under it
 document.addEventListener('pointerdown', (e) => { vtPress = !!vtNow && e.isTrusted; if (vtPress) vtNow.skipTransition(); }, true);
 document.addEventListener('click', (e) => {
@@ -14190,9 +14380,111 @@ LA.QUIZUI = {
 </script>
 
 <!-- ===================================================================
-     la-app-map: the Overview (DOM): the study map with its search, zoom and pan.
-     Its data (nodes, wires, stages, the search index) comes from la-overview.
+     la-app-find: the search box and its results, on the home screen and the course map.
+     la-app-map: the course map with its zoom and pan. la-app-home: the home screen.
+     Their data (nodes, wires, stages, the search index, what the home screen says) comes
+     from la-overview.
      =================================================================== -->
+<script id="la-app-find">
+/* The search box and its list of results (LA.SEARCH): on the home screen, and on the course map, whose nodes follow it (tell) */
+(function () {
+'use strict';
+const LA = window.LA, U = LA.UI, S = LA.SEARCH, esc = U.esc;
+const reduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MAC = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '');
+const html = (hint = 'Type a keyword, theorem, or module (e.g., LDU, Cramer, Eigenvalues)...') => '<div class="ov-searchwrap">' +
+      '<div class="ov-search">' + U.svg('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>', 'w-[18px] h-[18px] shrink-0') +
+        '<input id="ov-q" type="text" role="combobox" aria-expanded="false" aria-controls="ov-results" aria-autocomplete="list" aria-label="Search the modules, rules and theorems"' +
+        ' autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="' + hint + '">' +
+        '<kbd class="ov-kbd" aria-hidden="true" title="Press ' + (MAC ? '⌘K' : 'Ctrl+K') + ' or / to search">' + (MAC ? '⌘K' : 'Ctrl K') + ' / /</kbd>' +
+      '</div>' +
+      '<div id="ov-results" class="ov-results" role="listbox" aria-label="Search results" hidden></div>' +
+    '</div>' +
+    '<p class="sr-only" id="ov-status" aria-live="polite"></p>';
+// A combobox with a listbox of results. tell(res) is called with what a search found, and with null once the box is empty
+function init(root, tell = () => {}) {
+  const input = root.querySelector('#ov-q'), list = root.querySelector('#ov-results'), status = root.querySelector('#ov-status');
+  let res = null, act = -1;
+  const optId = (i) => 'ov-opt-' + i;
+  function setActive(i) {
+    act = i;
+    list.querySelectorAll('.ov-opt').forEach((o, k) => o.setAttribute('aria-selected', String(k === i)));
+    if (i >= 0) { input.setAttribute('aria-activedescendant', optId(i)); const o = list.querySelector('#' + optId(i)); if (o) o.scrollIntoView({ block: 'nearest' }); }
+    else input.removeAttribute('aria-activedescendant');
+  }
+  function setOpen(open) {
+    if (open && list.hidden && !reduce() && list.animate) grow = true;
+    list.hidden = !open; input.setAttribute('aria-expanded', String(open)); if (!open) setActive(-1);
+    if (grow) { // the list grows out of the box: uncovered from its top edge down, the first time it shows (not while typing goes on)
+      grow = false;
+      list.animate([{ opacity: 0, clipPath: 'inset(0 0 100% 0 round 14px)', transform: 'translateY(-10px)' }, { opacity: 1, offset: 0.5 }, { opacity: 1, clipPath: 'inset(0 -40px -80px -40px round 14px)', transform: 'none' }], { duration: 260, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+    }
+  }
+  let grow = false;
+  function draw() {
+    const q = input.value.replace(/([ぁ-ヶー])[A-Za-zａ-ｚ]+$/, '$1'); // Japanese input: a syllable still being typed (ぎょうれt) isn't searched yet
+    if (!q.trim()) { res = null; list.innerHTML = ''; setOpen(false); tell(null); status.textContent = ''; return; }
+    res = S.search(q);
+    let k = 0;
+    list.innerHTML = res.total
+      ? res.groups.map((g) => '<div role="group" aria-labelledby="ov-g-' + g.id + '"><div class="ov-gh" id="ov-g-' + g.id + '" role="presentation">' + esc(g.label) + '</div>' +
+          g.items.map((it) => '<div class="ov-opt" role="option" id="' + optId(k) + '" data-i="' + (k++) + '" data-href="' + esc(it.href) + '" aria-selected="false">' +
+            '<span class="ov-opt-t">' + it.titleHTML + (it.jaHTML ? ' <span class="ov-opt-j" lang="ja">' + it.jaHTML + '</span>' : '') + '</span><span class="ov-opt-b">' + esc(it.badge) + '</span>' +
+            (it.snippet ? '<span class="ov-opt-s">' + (it.kind === 'module' ? '' : '<span class="ov-opt-k">' + esc(it.label) + ' · </span>') + it.snippetHTML + '</span>' : '') +
+          '</div>').join('') + '</div>').join('')
+      : '<div class="ov-empty" role="presentation">No matches for <b>“' + esc(q.trim()) + '”</b>. Try a module name, or a term such as LDU, Cramer or 行列式.</div>';
+    setOpen(true);
+    setActive(res.flat.length ? 0 : -1);
+    tell(res);
+    status.textContent = res.total ? res.flat.length + (res.flat.length === 1 ? ' result' : ' results') + '. Use the arrow keys, then Enter to open one.' : 'No matches.';
+  }
+  function choose(i) {
+    const it = res && res.flat[i];
+    if (!it) return;
+    input.value = ''; draw();
+    if (location.hash === it.href) U.render(); else location.hash = it.href;
+  }
+  const onSearchKey = (e) => {
+    if (e.isComposing || e.keyCode === 229) return; // Japanese input: these keys choose the word, they don't open a result
+    const n = res ? res.flat.length : 0;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!input.value.trim()) return;
+      e.preventDefault();
+      if (list.hidden) { draw(); return; }
+      if (n) setActive(e.key === 'ArrowDown' ? (act + 1) % n : (act - 1 + n) % n);
+    } else if (e.key === 'Enter') {
+      if (list.hidden || !n) return;
+      e.preventDefault(); choose(act >= 0 ? act : 0);
+    } else if (e.key === 'Escape') {
+      e.stopPropagation(); // Esc in the search box never reaches the drawer's Esc
+      if (!input.value && list.hidden) return;
+      e.preventDefault(); input.value = ''; draw();
+    }
+  };
+  const onFocus = () => { if (input.value.trim()) draw(); };
+  const onBlur = () => setOpen(false); // Tab away closes the list; the query and the dimming stay until it is cleared
+  const onListDown = (e) => e.preventDefault(); // a click on a result keeps the focus in the box
+  const onListClick = (e) => { const o = e.target.closest('.ov-opt'); if (o) choose(+o.dataset.i); };
+  const onListMove = (e) => { const o = e.target.closest('.ov-opt'); if (o && +o.dataset.i !== act) setActive(+o.dataset.i); };
+  const onDocDown = (e) => { if (!list.hidden && !e.target.closest('.ov-searchwrap')) setOpen(false); };
+  // ⌘K / Ctrl+K anywhere, and / when not typing, open the search; only while a page with it shows
+  const typing = (el) => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+  const onKey = (e) => {
+    if (e.defaultPrevented || e.altKey) return;
+    if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey) && !e.shiftKey) { e.preventDefault(); input.focus(); input.select(); }
+    else if (e.key === '/' && !e.metaKey && !e.ctrlKey && !typing(e.target)) { e.preventDefault(); input.focus(); input.select(); }
+  };
+  const on = [
+    [input, 'input', draw], [input, 'focus', onFocus], [input, 'blur', onBlur], [input, 'keydown', onSearchKey],
+    [list, 'mousedown', onListDown], [list, 'click', onListClick], [list, 'mousemove', onListMove], [document, 'pointerdown', onDocDown], [document, 'keydown', onKey]
+  ];
+  on.forEach(([el, ev, fn]) => el.addEventListener(ev, fn));
+  return () => on.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+}
+LA.FINDUI = { html, init };
+})();
+</script>
+
 <script id="la-app-map">
 (function () {
 'use strict';
@@ -14241,32 +14533,23 @@ function nodeHTML(n) {
     '<span class="mnode-tx"><span class="mnode-t">' + esc(n.title) + '</span><span class="mnode-s">' + esc(n.sub) + '</span></span>' +
     (done ? '<span class="mnode-badge" aria-hidden="true">' + CHECK + '</span>' : '') + '</a>';
 }
-function worldHTML(L) {
-  const g = L.GEO, ends = new Map(); // one anchor per point where wires meet a node
+function wiresHTML(L) {
+  const ends = new Map(); // one anchor per point where wires meet a node
   L.wires.forEach((w, i) => [w.p0, w.p1].forEach((p) => { const k = p.join(','); if (!ends.has(k)) ends.set(k, { p, w: [] }); ends.get(k).w.push(i); }));
-  const wires = '<svg class="ov-wires" width="' + L.W + '" height="' + L.H + '" viewBox="0 0 ' + L.W + ' ' + L.H + '" aria-hidden="true" focusable="false">' +
-    L.wires.map((w, i) => '<path class="ov-wire" data-w="' + i + '" data-a="' + w.a + '" data-b="' + w.b + '" d="' + w.d + '"/>').join('') +
-    [...ends.values()].map((e) => '<circle class="ov-anchor" data-w="' + e.w.join(' ') + '" cx="' + e.p[0] + '" cy="' + e.p[1] + '" r="3"/>').join('') + '</svg>';
-  const stages = L.stages.map((s) => '<div class="ov-stage" data-stage="' + s.id + '">' +
+  return L.wires.map((w, i) => '<path class="ov-wire" data-w="' + i + '" data-a="' + w.a + '" data-b="' + w.b + '" d="' + w.d + '"/>').join('') +
+    [...ends.values()].map((e) => '<circle class="ov-anchor" data-w="' + e.w.join(' ') + '" cx="' + e.p[0] + '" cy="' + e.p[1] + '" r="3"/>').join('');
+}
+function worldHTML(L) {
+  const g = L.GEO, stages = L.stages.map((s) => '<div class="ov-stage" data-stage="' + s.id + '">' +
     '<div class="ov-stage-h' + (s.col == null ? ' ov-m-only' : '') + '"' + (s.col == null ? '' : ' style="--x:' + s.col * (g.NW + g.GX) + 'px"') + '>' +
       '<h2 class="ov-col-l">' + esc(s.label) + '</h2>' + (s.name ? '<p class="ov-col-n">' + esc(s.name) + '</p>' : '') + (s.desc ? '<p class="ov-col-d">' + esc(s.desc) + '</p>' : '') + '</div>' +
     '<div class="ov-grid">' + s.items.map((id) => nodeHTML(L.by[id])).join('') + '</div></div>').join('');
-  return '<div class="ov-world" id="ov-world" style="--w:' + L.W + 'px;--h:' + L.H + 'px;--nw:' + g.NW + 'px;--nh:' + g.NH + 'px">' + wires + stages + '</div>';
+  return '<div class="ov-world" id="ov-world" style="--w:' + L.W + 'px;--h:' + L.H + 'px;--nw:' + g.NW + 'px;--nh:' + g.NH + 'px"><svg class="ov-wires" aria-hidden="true" focusable="false"></svg>' + stages + '</div>'; // init draws the wires
 }
-const MAC = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '');
-function searchHTML() {
+function topHTML() {
   const n = doneCount();
-  return '<div class="ov-top">' +
-    '<div class="ov-searchwrap">' +
-      '<div class="ov-search">' + U.svg('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>', 'w-[18px] h-[18px] shrink-0') +
-        '<input id="ov-q" type="text" role="combobox" aria-expanded="false" aria-controls="ov-results" aria-autocomplete="list" aria-label="Search the modules, rules and theorems"' +
-        ' autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Type a keyword, theorem, or module (e.g., LDU, Cramer, Eigenvalues)...">' +
-        '<kbd class="ov-kbd" aria-hidden="true" title="Press ' + (MAC ? '⌘K' : 'Ctrl+K') + ' or / to search">' + (MAC ? '⌘K' : 'Ctrl K') + ' / /</kbd>' +
-      '</div>' +
-      '<div id="ov-results" class="ov-results" role="listbox" aria-label="Search results" hidden></div>' +
-    '</div>' +
+  return '<div class="ov-top">' + LA.FINDUI.html() +
     '<span class="ov-pill" id="ov-progress" title="Modules marked complete on this device">' + U.svg(U.IC.check, 'w-3.5 h-3.5 text-accent') + '<span><b>' + n + '</b>/' + MODS.length + ' modules done</span></span>' +
-    '<p class="sr-only" id="ov-status" aria-live="polite"></p>' +
   '</div>';
 }
 const ZOOM = '<div class="ov-zoom no-print" role="group" aria-label="Map view">' +
@@ -14276,23 +14559,29 @@ const ZOOM = '<div class="ov-zoom no-print" role="group" aria-label="Map view">'
 
 function html(after) {
   return '<header class="hd ov-head">' + U.SKY + '<div class="fade-in flex flex-wrap items-end justify-between gap-x-8 gap-y-2">' +
-      '<div class="min-w-0"><p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-ink">CLA1 · Calculus &amp; Linear Algebra 1 — the Linear Algebra half</p>' +
-      '<h1 class="mt-1.5 text-[1.6rem] sm:text-[1.75rem] font-semibold tracking-[-0.03em] leading-tight">Linear Algebra study app' + U.jn('home') + '</h1></div>' +
-      '<p class="m-0 grow basis-80 max-w-[30rem] text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-300">Rules, the standard question types with their methods and tricks, full worked examples, and endless practice with exact answers that work out by hand. Built for paper exams: exact fractions and roots, no decimals.</p>' +
+      '<div class="min-w-0"><p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-ink">CLA1 · Calculus &amp; Linear Algebra 1</p>' +
+      '<h1 class="mt-1.5 text-[1.6rem] sm:text-[1.75rem] font-semibold tracking-[-0.03em] leading-tight">Course map' + U.jn('map') + '</h1></div>' +
+      '<p class="m-0 grow basis-80 max-w-[30rem] text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-300">Every module, lab, quiz page and exam, in the order of the course, and how they build on each other.</p>' +
     '</div></header>' +
-    '<section class="ov-canvas" id="ov-canvas" aria-label="Study map: the modules in syllabus order, the labs, the practice and the exams">' + searchHTML() + worldHTML(MAP.layout()) + ZOOM + '</section>' +
+    '<section class="ov-canvas" id="ov-canvas" aria-label="Course map: the modules in syllabus order, the labs, the practice and the exams">' + topHTML() + worldHTML(MAP.layout()) + ZOOM + '</section>' +
     '<div class="ov-after">' + after + '</div>';
+}
+// The map in small, for the home screen's card: the wide layout, the modules marked complete filled in
+function mini() {
+  const L = MAP.layout('wide'), g = L.GEO, y0 = g.HEAD - 8;
+  return '<svg class="hm-mini" viewBox="-8 ' + y0 + ' ' + (L.W + 16) + ' ' + (L.H - y0 + 8) + '" aria-hidden="true" focusable="false">' + L.wires.map((w) => '<path class="mm-w" d="' + w.d + '"/>').join('') +
+    L.nodes.map((n) => '<rect class="mm-n' + (isDone(n) ? ' is-done' : '') + (n.kind === 'exam' ? ' is-exam' : '') + '" x="' + n.x + '" y="' + n.y + '" width="' + g.NW + '" height="' + g.NH + '" rx="24"/>').join('') + '</svg>';
 }
 
 function init(root) {
   const cv = root.querySelector('#ov-canvas');
   if (!cv) return null;
   const world = cv.querySelector('#ov-world'), wiresEl = cv.querySelector('.ov-wires'), top = cv.querySelector('.ov-top');
-  const input = cv.querySelector('#ov-q'), list = cv.querySelector('#ov-results'), status = cv.querySelector('#ov-status'), head = root.querySelector('.ov-head');
-  const L = MAP.layout();
-  const nodes = Array.from(world.querySelectorAll('.mnode'));
-  const wireEls = Array.from(world.querySelectorAll('.ov-wire')), anchorEls = Array.from(world.querySelectorAll('.ov-anchor'));
+  const head = root.querySelector('.ov-head'), nodes = Array.from(world.querySelectorAll('.mnode'));
+  const LAYOUTS = { tall: MAP.layout(), wide: MAP.layout('wide') };
+  let L = LAYOUTS.tall, kind = 'tall', wireEls = [], anchorEls = [];
   const v = { s: 1, tx: 0, ty: 0, fit: 1, user: false };
+  let hotId;
   const desk = () => wideMQ.matches;
 
   /* ---------- View: one transform for the nodes and the wires; the dot grid moves with it ---------- */
@@ -14303,11 +14592,22 @@ function init(root) {
     cv.style.setProperty('--grid', (20 * v.s).toFixed(2) + 'px'); cv.style.setProperty('--gx', v.tx.toFixed(2) + 'px'); cv.style.setProperty('--gy', v.ty.toFixed(2) + 'px');
     cv.dataset.scale = v.s.toFixed(4);
   }
-  function fit(anim) { // the whole map in the canvas, below the search and above the zoom buttons
+  function lay(k) { // the nodes, the columns' headings and the wires take their places in a layout
+    kind = k; L = LAYOUTS[k];
+    world.style.setProperty('--w', L.W + 'px'); world.style.setProperty('--h', L.H + 'px');
+    nodes.forEach((el) => { const n = L.by[el.dataset.node]; el.style.setProperty('--x', n.x + 'px'); el.style.setProperty('--y', n.y + 'px'); });
+    L.stages.forEach((s) => { const el = world.querySelector('[data-stage="' + s.id + '"] .ov-stage-h'); if (el && s.col != null) el.style.setProperty('--x', s.col * (L.GEO.NW + L.GEO.GX) + 'px'); });
+    wiresEl.setAttribute('width', L.W); wiresEl.setAttribute('height', L.H); wiresEl.setAttribute('viewBox', '0 0 ' + L.W + ' ' + L.H); wiresEl.innerHTML = wiresHTML(L);
+    wireEls = Array.from(wiresEl.querySelectorAll('.ov-wire')); anchorEls = Array.from(wiresEl.querySelectorAll('.ov-anchor'));
+    cv.dataset.layout = k; hotId = undefined;
+  }
+  function fit(anim) { // the whole map in the canvas, below the search and above the zoom buttons, in the layout that shows it larger
     if (!desk()) return false;
     const w = cv.clientWidth, h = cv.clientHeight;
     if (!w || !h) return false;
-    const t = top.offsetTop + top.offsetHeight + 14, aw = w - 2 * SIDE, ah = h - t - BOTTOM;
+    const t = top.offsetTop + top.offsetHeight + 14, aw = w - 2 * SIDE, room = { tall: h - t - BOTTOM, wide: h - t - SIDE }; // wide: the zoom buttons have the empty place at its bottom left
+    const size = (k) => Math.min(aw / LAYOUTS[k].W, room[k] / LAYOUTS[k].H), best = size('wide') > size('tall') ? 'wide' : 'tall', ah = room[best];
+    if (best !== kind) lay(best);
     v.s = v.fit = clamp(Math.min(aw / L.W, ah / L.H), 0.2, 1.1);
     v.tx = (w - L.W * v.s) / 2; v.ty = t + Math.max(0, (ah - L.H * v.s) / 2); v.user = false;
     apply(anim);
@@ -14373,9 +14673,8 @@ function init(root) {
   };
 
   /* ---------- Hover or focus a node: its wires and its neighbours light up ---------- */
-  const rel = {};
+  const rel = {}; // which wires and neighbours a node has: the same in both layouts
   L.wires.forEach((w, i) => [[w.a, w.b], [w.b, w.a]].forEach(([a, b]) => { const r = rel[a] = rel[a] || { w: new Set(), n: new Set() }; r.w.add(i); r.n.add(b); }));
-  let hotId;
   function hot(id) {
     if (!desk()) id = null;
     if (id === hotId) return;
@@ -14391,24 +14690,7 @@ function init(root) {
   const onFocusIn = (e) => { const a = e.target.closest('.mnode'); if (a) hot(a.dataset.node); };
   const onFocusOut = (e) => { if (!e.relatedTarget || !world.contains(e.relatedTarget)) hot(null); };
 
-  /* ---------- Search: a combobox with a listbox of results; non-matching nodes dim ---------- */
-  let res = null, act = -1;
-  const optId = (i) => 'ov-opt-' + i;
-  function setActive(i) {
-    act = i;
-    list.querySelectorAll('.ov-opt').forEach((o, k) => o.setAttribute('aria-selected', String(k === i)));
-    if (i >= 0) { input.setAttribute('aria-activedescendant', optId(i)); const o = list.querySelector('#' + optId(i)); if (o) o.scrollIntoView({ block: 'nearest' }); }
-    else input.removeAttribute('aria-activedescendant');
-  }
-  function setOpen(open) {
-    if (open && list.hidden && !reduce() && list.animate) grow = true;
-    list.hidden = !open; input.setAttribute('aria-expanded', String(open)); if (!open) setActive(-1);
-    if (grow) { // the list grows out of the box: uncovered from its top edge down, the first time it shows (not while typing goes on)
-      grow = false;
-      list.animate([{ opacity: 0, clipPath: 'inset(0 0 100% 0 round 14px)', transform: 'translateY(-10px)' }, { opacity: 1, offset: 0.5 }, { opacity: 1, clipPath: 'inset(0 -40px -80px -40px round 14px)', transform: 'none' }], { duration: 260, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
-    }
-  }
-  let grow = false;
+  /* ---------- While a search shows results, the nodes without a match fade ---------- */
   function dim(set) {
     for (const a of nodes) {
       const n = L.by[a.dataset.node], hit = !set || set.has(n.id);
@@ -14418,60 +14700,6 @@ function init(root) {
     }
     wiresEl.classList.toggle('is-search', !!set);
   }
-  function draw() {
-    const q = input.value.replace(/([ぁ-ヶー])[A-Za-zａ-ｚ]+$/, '$1'); // Japanese input: a syllable still being typed (ぎょうれt) isn't searched yet
-    if (!q.trim()) { res = null; list.innerHTML = ''; setOpen(false); dim(null); status.textContent = ''; return; }
-    res = S.search(q);
-    let k = 0;
-    list.innerHTML = res.total
-      ? res.groups.map((g) => '<div role="group" aria-labelledby="ov-g-' + g.id + '"><div class="ov-gh" id="ov-g-' + g.id + '" role="presentation">' + esc(g.label) + '</div>' +
-          g.items.map((it) => '<div class="ov-opt" role="option" id="' + optId(k) + '" data-i="' + (k++) + '" data-href="' + esc(it.href) + '" aria-selected="false">' +
-            '<span class="ov-opt-t">' + it.titleHTML + (it.jaHTML ? ' <span class="ov-opt-j" lang="ja">' + it.jaHTML + '</span>' : '') + '</span><span class="ov-opt-b">' + esc(it.badge) + '</span>' +
-            (it.snippet ? '<span class="ov-opt-s">' + (it.kind === 'module' ? '' : '<span class="ov-opt-k">' + esc(it.label) + ' · </span>') + it.snippetHTML + '</span>' : '') +
-          '</div>').join('') + '</div>').join('')
-      : '<div class="ov-empty" role="presentation">No matches for <b>“' + esc(q.trim()) + '”</b>. Try a module name, or a term such as LDU, Cramer or 行列式.</div>';
-    setOpen(true);
-    setActive(res.flat.length ? 0 : -1);
-    dim(res.nodes);
-    status.textContent = res.total ? res.flat.length + (res.flat.length === 1 ? ' result' : ' results') + '. Use the arrow keys, then Enter to open one.' : 'No matches.';
-  }
-  function choose(i) {
-    const it = res && res.flat[i];
-    if (!it) return;
-    input.value = ''; draw();
-    if (location.hash === it.href) U.render(); else location.hash = it.href;
-  }
-  const onSearchKey = (e) => {
-    if (e.isComposing || e.keyCode === 229) return; // Japanese input: these keys choose the word, they don't open a result
-    const n = res ? res.flat.length : 0;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      if (!input.value.trim()) return;
-      e.preventDefault();
-      if (list.hidden) { draw(); return; }
-      if (n) setActive(e.key === 'ArrowDown' ? (act + 1) % n : (act - 1 + n) % n);
-    } else if (e.key === 'Enter') {
-      if (list.hidden || !n) return;
-      e.preventDefault(); choose(act >= 0 ? act : 0);
-    } else if (e.key === 'Escape') {
-      e.stopPropagation(); // Esc in the search box never reaches the drawer's Esc
-      if (!input.value && list.hidden) return;
-      e.preventDefault(); input.value = ''; draw();
-    }
-  };
-  const onFocus = () => { if (input.value.trim()) draw(); };
-  const onBlur = () => setOpen(false); // Tab away closes the list; the query and the dimming stay until it is cleared
-  const onListDown = (e) => e.preventDefault(); // a click on a result keeps the focus in the box
-  const onListClick = (e) => { const o = e.target.closest('.ov-opt'); if (o) choose(+o.dataset.i); };
-  const onListMove = (e) => { const o = e.target.closest('.ov-opt'); if (o && +o.dataset.i !== act) setActive(+o.dataset.i); };
-  const onDocDown = (e) => { if (!list.hidden && !e.target.closest('.ov-searchwrap')) setOpen(false); };
-  // ⌘K / Ctrl+K anywhere, and / when not typing, open the search; registered only while the Overview shows
-  const typing = (el) => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
-  const onKey = (e) => {
-    if (e.defaultPrevented || e.altKey) return;
-    if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey) && !e.shiftKey) { e.preventDefault(); input.focus(); input.select(); }
-    else if (e.key === '/' && !e.metaKey && !e.ctrlKey && !typing(e.target)) { e.preventDefault(); input.focus(); input.select(); }
-  };
-
   /* ---------- Wire it up ---------- */
   const ro = new ResizeObserver(() => { if (!desk()) return; if (!v.user) fit(false); else { bound(); apply(false); } });
   const roHead = new ResizeObserver(() => sizeCanvas());
@@ -14483,23 +14711,118 @@ function init(root) {
     [cv, 'pointerdown', onDown], [cv, 'pointermove', onMove], [cv, 'pointerup', onUp], [cv, 'pointercancel', onUp],
     [cv.querySelector('.ov-zoom'), 'click', onZoom],
     [world, 'pointerover', onOver], [world, 'pointerleave', onLeave], [world, 'focusin', onFocusIn], [world, 'focusout', onFocusOut],
-    [input, 'input', draw], [input, 'focus', onFocus], [input, 'blur', onBlur], [input, 'keydown', onSearchKey],
-    [list, 'mousedown', onListDown], [list, 'click', onListClick], [list, 'mousemove', onListMove],
-    [document, 'pointerdown', onDocDown], [document, 'keydown', onKey], [document, 'visibilitychange', onVis], [window, 'resize', onResize]
+    [document, 'visibilitychange', onVis], [window, 'resize', onResize]
   ];
   on.forEach(([el, ev, fn, opt]) => el.addEventListener(ev, fn, opt));
   wideMQ.addEventListener('change', onMQ);
-  sizeCanvas(); fit(false);
+  const findOff = LA.FINDUI.init(cv, (res) => dim(res ? res.nodes : null));
+  lay('tall'); sizeCanvas(); fit(false);
   ro.observe(cv); if (head) roHead.observe(head, { box: 'border-box' }); // its padding too: dark mode's sky needs room
   return () => {
     on.forEach(([el, ev, fn, opt]) => el.removeEventListener(ev, fn, opt));
-    wideMQ.removeEventListener('change', onMQ); ro.disconnect(); roHead.disconnect();
+    wideMQ.removeEventListener('change', onMQ); ro.disconnect(); roHead.disconnect(); findOff();
   };
 }
-LA.MAPUI = { html, init };
+LA.MAPUI = { html, init, mini, icon: (id) => art(ART[id]) };
 })();
 </script>
 
+<script id="la-app-home">
+/* The home screen: the days to the next exam, the search, what to do next, what the tests ask, a product to touch, the last place read and the
+   course map in small. What it says comes from LA.HOME, which knows no page */
+(function () {
+'use strict';
+const LA = window.LA, U = LA.UI, H = LA.HOME, MODS = LA.CONTENT.modules, esc = U.esc, store = U.store;
+const link = (href, text, cls) => '<a class="' + cls + '" href="' + esc(href) + '">' + text + '</a>';
+// A card: its title with its Japanese name, a few words at its right, and what it holds (i: its turn to come in)
+const tile = (id, title, note, body, { ja = id, cls = '', i = 0 } = {}) => '<section id="' + id + '" class="hm-tile glass ' + cls + '" style="--i:' + i + '"><div class="hm-th"><h2 class="hm-h"><span class="sec-t">' + title + '</span>' + U.jn(ja) + '</h2>' + note + '</div>' + body + '</section>';
+const note = (t, extra) => '<span class="hm-note' + (extra ? ' is-extra' : '') + '">' + t + '</span>'; // extra: left out where the card is narrow
+
+/* ---------- The title: the day it is, the days that are left ---------- */
+function dayWords(day) { // Wednesday 23 December, 12月23日（水）
+  const t = new Date(day + 'T03:00:00Z'), f = (l, o) => new Intl.DateTimeFormat(l, Object.assign({ timeZone: 'Asia/Tokyo' }, o)).format(t);
+  return [f('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', ''), f('ja-JP', { month: 'long', day: 'numeric' }) + '（' + f('ja-JP', { weekday: 'short' }) + '）'];
+}
+function heroHTML(day) {
+  const h = H.headline(day, store.dates), x = h.exam || { href: '#/exam', action: 'Take a mock exam' }, [en, ja] = dayWords(day);
+  return '<p class="hm-k">' + en + ' <span lang="ja">' + ja + '</span></p><h1 class="hm-title">' + esc(h.title) + U.jn(h.ja) + '</h1><p class="hm-about">' + esc(h.about) + '</p>' +
+    '<div class="hm-acts no-print">' + link(x.href, x.action, U.btnPrimary) + link('#/quizzes', 'Start a quiz', U.btnGlass) + '</div>';
+}
+
+/* ---------- The cards ---------- */
+const nextTile = () => tile('hm-next', 'Up next', note('asked most first'), '<ol class="hm-list">' + H.upNext(store.done).map((x) => '<li><a class="hm-row" href="' + x.href + '"><span class="core-n" aria-hidden="true">' + x.n + '</span>' +
+  '<span class="hm-rt">' + esc(x.title) + '</span><span class="hm-rs">' + esc(x.module) + ' · <span class="whitespace-nowrap">in ' + x.asked + ' of ' + x.total + ' tests</span></span>' + U.svg(U.IC.chev, 'hm-re w-4 h-4') + '</a></li>').join('') + '</ol>');
+// What the tests ask: a column per module, as wide as the number of tests that ask it, with that number on it. The line below says it in words, of the column pointed at
+const inTests = (m, a) => 'Module ' + m.n + ', ' + m.title + ': in ' + a.by[m.id] + ' of ' + a.total + ' tests';
+function askedTile() {
+  const a = H.asked(), l = MODS.filter((m) => a.by[m.id] && m.block !== 'tools'), top = l.reduce((x, m) => (a.by[m.id] > a.by[x.id] ? m : x));
+  const say = '<b>' + esc(top.title) + '</b> come up most: in ' + a.by[top.id] + ' of ' + a.total + ' tests';
+  return tile('hm-asked', 'What the tests ask', note('wider = asked more', true), '<div class="hm-cols" role="group" aria-label="How many of the past tests ask each module">' + l.map((m) => '<a class="hm-col' + (m === top ? ' is-top' : '') + '" href="#/' + m.id + '" style="--n:' + a.by[m.id] + '" aria-label="' + esc(inTests(m, a)) + '" data-say="' + esc(inTests(m, a)) + '">' +
+    '<span class="hm-well">' + LA.MAPUI.icon(m.id) + '<b>' + a.by[m.id] + '</b></span><span class="hm-cl">M' + m.n + '</span></a>').join('') + '</div><p class="hm-say" aria-hidden="true"><span>' + say + '</span></p>', { i: 1 });
+}
+// A product to touch: every entry of AB is a button; the row and the column it comes from light up, and the line below works it out
+let mx = null;
+const working = (p, i, j) => 'row ' + (i + 1) + ' × column ' + (j + 1) + ': ' + H.working(p, i, j) + ' = <b>' + H.minus(p.P[i][j]) + '</b>';
+function matrix(M, k) {
+  const cell = (x, i, j) => (k === 'P' ? '<button type="button" class="mx-c" data-mx="' + i + j + '" aria-label="Row ' + (i + 1) + ', column ' + (j + 1) + ': ' + H.minus(x) + '" aria-pressed="' + (i === mx.i && j === mx.j) + '">' : '<span class="mx-c">') + H.minus(x) + (k === 'P' ? '</button>' : '</span>');
+  return '<span class="mx mx-' + k + '"' + (k === 'P' ? '' : ' aria-hidden="true"') + '><i class="mx-hl" aria-hidden="true"></i>' + M.map((r, i) => r.map((x, j) => cell(x, i, j)).join('')).join('') + '</span>';
+}
+const rowsOf = (M) => M.map((r) => r.map(H.minus).join(', ')).join('; ');
+const mxHTML = () => '<p class="sr-only">A = (' + rowsOf(mx.p.A) + ') times B = (' + rowsOf(mx.p.B) + ')</p>' + matrix(mx.p.A, 'A') + matrix(mx.p.B, 'B') + '<span class="mx-eq" aria-hidden="true">=</span>' + matrix(mx.p.P, 'P');
+const touchTile = () => tile('hm-touch', 'Touch an answer', '<button type="button" class="hm-new no-print" data-mx="new" aria-label="New numbers" title="New numbers">' + U.ico(U.IC.refresh, 'w-4 h-4') + '</button>',
+  '<div class="hm-mx" role="group" aria-label="The entries of AB" style="--r:' + mx.i + ';--c:' + mx.j + '">' + mxHTML() + '</div><p class="hm-say" id="hm-working" aria-live="polite"><span>' + working(mx.p, mx.i, mx.j) + '</span></p>', { i: 2 });
+function lastTile() {
+  const at = store.last && H.place(store.last.href), when = at && H.ago(store.last.at), first = H.upNext(store.done, 1)[0];
+  const x = at ? { href: store.last.href, k: at.kicker, title: at.title, sub: [at.sub, when && 'read ' + when].filter(Boolean).join(' · '), part: at.part } : { href: '#/' + first.id, k: 'Module ' + first.n, title: first.module, sub: 'The tests ask this topic most. The last page read will be kept here.', part: null };
+  return tile('hm-last', at ? 'Carry on' : 'Begin here', note(esc(x.k).replace(/( · .*)$/, '<span class="is-extra">$1</span>')), '<p class="hm-lt">' + link(x.href, esc(x.title), 'hm-go') + '</p><p class="hm-ls">' + esc(x.sub) + '</p>' + '<p class="hm-foot"><span class="hm-open">' + (at ? 'Continue ' : 'Open Module ' + first.n + ' ') + U.svg(U.IC.arrow, 'w-4 h-4') + '</span></p>' + (x.part == null ? '' : '<div class="hm-bar" aria-hidden="true"><i style="--p:' + Math.max(0.02, x.part).toFixed(3) + '"></i></div>'), { ja: at ? 'hm-last' : 'hm-first', cls: 'hm-link', i: 3 });
+}
+function mapTile() {
+  const n = MODS.filter((m) => store.done[m.id]).length;
+  return tile('hm-map', 'Course map', note(n + ' of ' + MODS.length + ' modules done'), '<div class="hm-mapb"><p class="hm-ls">Every module, lab and exam, and how they build on each other.<br>' + link('#/map', 'Open the map ' + U.svg(U.IC.arrow, 'w-4 h-4'), 'hm-go hm-open') + '</p>' + LA.MAPUI.mini() + '</div>', { cls: 'hm-link', i: 4 });
+}
+function html() {
+  const day = H.today(); mx = { p: H.product(day), i: 0, j: 1, day };
+  return '<div class="hm"><header class="hd hm-head">' + U.SKY + '<div class="fade-in hm-hero">' + heroHTML(day) + '</div></header>' +
+    '<div class="hm-find no-print">' + LA.FINDUI.html('Search, e.g. LDU or 行列式') + '</div>' +
+    '<div class="hm-grid">' + nextTile() + askedTile() + touchTile() + lastTile() + mapTile() + '</div></div>';
+}
+
+function init(root) {
+  const findOff = LA.FINDUI.init(root), at = (s) => root.querySelector(s);
+  // the line under a card: the new words take the old ones' place, quickly
+  const say = (p, words) => { const el = p.firstElementChild; if (el.innerHTML === words) return; el.innerHTML = words; if (!U.reduced() && el.animate) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' }); };
+  const asked = at('#hm-asked'), line = asked.querySelector('.hm-say'), rest = line.firstElementChild.innerHTML;
+  const point = (e) => { const c = e.target.closest('.hm-col'); if (c) say(line, esc(c.dataset.say)); }, away = (e) => { if (!e.relatedTarget || !e.relatedTarget.closest || !e.relatedTarget.closest('.hm-cols')) say(line, rest); };
+  const touch = at('#hm-touch'), box = touch.querySelector('.hm-mx'), work = touch.querySelector('.hm-say');
+  const look = (b) => { // the entry pointed at: its row of A and its column of B
+    mx.i = +b.dataset.mx[0]; mx.j = +b.dataset.mx[1]; box.style.setProperty('--r', mx.i); box.style.setProperty('--c', mx.j);
+    box.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); say(work, working(mx.p, mx.i, mx.j));
+  };
+  const onLook = (e) => { const b = e.target.closest('.mx-c[data-mx]'); if (b && b.getAttribute('aria-pressed') !== 'true') look(b); };
+  const onNew = (e) => { // other numbers: the matrices stay, their entries change
+    const b = e.target.closest('[data-mx="new"]'); if (!b) return;
+    const old = mx.p; do mx.p = H.product(Math.random()); while (H.minus(old.P[0][0]) === H.minus(mx.p.P[0][0]));
+    const put = () => { const was = document.activeElement === b; box.innerHTML = mxHTML(); say(work, working(mx.p, mx.i, mx.j)); if (was) b.focus({ preventScroll: true }); };
+    if (U.reduced() || !box.animate) { put(); return; }
+    b.querySelector('svg').animate([{ transform: 'none' }, { transform: 'rotate(180deg)' }], { duration: 340, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+    put(); box.querySelectorAll('.mx-c').forEach((c, k) => c.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: k * 12, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' }));
+  };
+  asked.addEventListener('pointerover', point); asked.addEventListener('focusin', point); asked.addEventListener('pointerout', away); asked.addEventListener('focusout', away);
+  touch.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') onLook(e); }); touch.addEventListener('focusin', onLook); touch.addEventListener('click', (e) => { onLook(e); onNew(e); });
+  // The exams' dates follow the study site's list, once it is reached; kept for the next visit
+  let here = true;
+  fetch('../site.json').then((r) => (r.ok ? r.json() : null)).then((d) => {
+    const got = d && H.dates(d); if (!got || JSON.stringify(got) === JSON.stringify(store.dates || {})) return;
+    const old = JSON.stringify(H.headline(mx.day, store.dates)); store.dates = got; U.keep('dates');
+    if (here && JSON.stringify(H.headline(mx.day, got)) !== old) { const hero = at('.hm-hero'); U.change(hero, () => { hero.innerHTML = heroHTML(mx.day); }); }
+  }).catch(() => { /* not reachable: the dates known here stay */ });
+  const onVis = () => { if (document.visibilityState === 'visible' && H.today() !== mx.day) U.render(); }; // left open past midnight
+  document.addEventListener('visibilitychange', onVis);
+  return () => { here = false; findOff(); document.removeEventListener('visibilitychange', onVis); };
+}
+LA.HOMEUI = { html, init };
+})();
+</script>
 
 </body>
 </html>

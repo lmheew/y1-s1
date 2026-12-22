@@ -23,6 +23,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 
 const server = createServer((req, res) => {
   const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (p === '/site.json') { const f = join(ROOT, '..', 'site.json'); res.writeHead(200, { 'content-type': 'application/json' }); res.end(existsSync(f) ? readFileSync(f) : '{}'); return; } // the study site's own list, which the home screen reads
   const file = join(ROOT, p === '/' ? 'index.html' : p.slice(1));
   if (!file.startsWith(ROOT) || !existsSync(file)) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' });
@@ -166,7 +167,7 @@ if (PW) {
 }
 const opened = (page) => page.waitForFunction(() => window.LA && LA.QUIZ && !LA.QUIZ.lockedNos().length, null, { timeout: 20000 });
 
-const ROUTES = ['#/', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/lab/transform', '#/lab/rref', '#/lab/det', '#/exam', '#/exam/xmas', '#/exam/final',
+const ROUTES = ['#/', '#/map', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/lab/transform', '#/lab/rref', '#/lab/det', '#/exam', '#/exam/xmas', '#/exam/final',
   '#/m5/m5-rule-3', '#/m2/m2-type-2', '#/quizzes', '#/quizzes/11', '#/quizzes/12', '#/quizzes/run', '#/quizzes/99', '#/nope'];
 const browser = await chromium.launch();
 try {
@@ -664,7 +665,90 @@ try {
     }
   }
 
-  console.log('The Overview: the map at 1024, 1280×800 and 1440×900, search, shortcuts, zoom and pan, deep links, phones, reduced motion');
+  console.log('The home screen: its title on every kind of day (Japan\'s calendar, the study site\'s dates), its cards at six sizes without an overlap or a wrapped heading, the counts, a product to touch, New numbers, the search over the cards, Carry on after real visits, the whole card as a link, the keyboard, the motion and the small map that opens into the large one');
+  {
+    const DAYS = [['2026-12-23T03:00:00Z', '2 days to the Christmas exam', 'あと2日', '#/exam/xmas'], ['2026-12-24T14:59:00Z', 'The Christmas exam is tomorrow', 'あと1日', '#/exam/xmas'], ['2026-12-24T15:01:00Z', 'The Christmas exam is today', '本番', '#/exam/xmas'],
+      ['2026-12-26T03:00:00Z', 'Next: the final exam', '期末試験', '#/exam/final'], ['2026-11-30T03:00:00Z', '25 days to the Christmas exam', 'あと25日', '#/exam/xmas']];
+    const HEAD = () => { const h = document.querySelector('.hm-title'), j = h.querySelector('.jn'), t = h.firstChild.data, r = document.createRange(); r.selectNodeContents(h); const q = document.querySelector('.ov-search').getBoundingClientRect(), hit = (a, b) => a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
+      return { title: t, ja: j ? [...j.childNodes].map((n) => (n.nodeType === 1 ? n.firstChild.data : n.data)).join('') : '', go: document.querySelector('.hm-acts a').getAttribute('href'), over: [...r.getClientRects(), ...document.querySelector('.hm-about').getClientRects(), ...document.querySelector('.hm-acts').getClientRects()].some((x) => hit(x, q)), lines: Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight)), wide: document.documentElement.scrollWidth - innerWidth }; };
+    const CARDS = () => { const box = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top + scrollY), r: Math.round(r.right), b: Math.round(r.bottom + scrollY) }; }, ids = ['hm-next', 'hm-last', 'hm-asked', 'hm-touch', 'hm-map'], b = Object.fromEntries(ids.map((i) => [i, box(i)])), out = [];
+      for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) { const p = b[ids[i]], q = b[ids[j]]; if (p.l < q.r && p.r > q.l && p.t < q.b && p.b > q.t) out.push(ids[i] + ' and ' + ids[j] + ' overlap'); }
+      document.querySelectorAll('.hm-tile').forEach((t) => { if (t.scrollWidth > t.clientWidth + 1 || t.scrollHeight > t.clientHeight + 1) out.push(t.id + ' holds more than it shows'); const h = t.querySelector('.hm-h'); if (h.getBoundingClientRect().height > 24) out.push('the heading of ' + t.id + ' wraps'); const n = t.querySelector('.hm-note'); if (n && n.offsetWidth && n.getBoundingClientRect().left < h.getBoundingClientRect().right + 6) out.push('the heading of ' + t.id + ' meets its note'); });
+      const mx = document.querySelector('.hm-mx'), inner = mx.getBoundingClientRect(), P = document.querySelector('.mx-P').getBoundingClientRect(), A = document.querySelector('.mx-A').getBoundingClientRect(), br = parseFloat(getComputedStyle(document.querySelector('.mx-A'), '::before').fontSize) * 0.56; if (A.left - br < inner.left - 6 || P.right + br > inner.right + 6) out.push('the product is wider than its card ' + JSON.stringify([A.left - br, inner.left, P.right + br, inner.right].map(Math.round)));
+      return { b, out }; };
+    const SUMS = () => { // the line under the product against the entries drawn, and the highlights against the cells they stand on
+      const c = (k) => [...document.querySelectorAll('.mx-' + k + ' .mx-c')], n = (e) => +e.textContent.replace('−', '-'), A = c('A').map(n), B = c('B').map(n), P = c('P').map(n), on = c('P').findIndex((e) => e.getAttribute('aria-pressed') === 'true'), i = on >> 1, j = on & 1, out = [];
+      [0, 1, 2, 3].forEach((k) => { const r = k >> 1, q = k & 1; if (A[2 * r] * B[q] + A[2 * r + 1] * B[2 + q] !== P[k]) out.push('entry ' + k + ' is wrong'); });
+      const s = document.querySelector('#hm-working').textContent, m = /^row (\d) × column (\d): \(?(−?\d+)\)?·\(?(−?\d+)\)? \+ \(?(−?\d+)\)?·\(?(−?\d+)\)? = (−?\d+)$/.exec(s), v = m && m.slice(1).map((x) => +x.replace('−', '-')); if (!v || v[0] !== i + 1 || v[1] !== j + 1 || v[2] * v[3] + v[4] * v[5] !== v[6] || v[6] !== P[on]) out.push('the line says ' + s);
+      const at = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, near = (a, b) => a.every((x, k) => Math.abs(x - b[k]) < 1.5), join = (x, y) => { const p = at(x), q = at(y); return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[2], q[2]), Math.max(p[3], q[3])]; }, hl = (k) => at(document.querySelector('.mx-' + k + ' .mx-hl'));
+      if (!near(hl('A'), join(c('A')[2 * i], c('A')[2 * i + 1])) || !near(hl('B'), join(c('B')[j], c('B')[2 + j])) || !near(hl('P'), at(c('P')[on]))) out.push('the highlights do not stand on row ' + (i + 1) + ', column ' + (j + 1)); return { out, on, all: [...A, ...B].join() }; };
+    const rest = (page) => page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === 'running'));
+    const errs = (page, tag) => { for (const e of page.errors.splice(0)) bad(tag + ': ' + e); };
+    await Promise.all([[1536, 736, true, false], [1280, 800, false, false], [1024, 768, true, false], [820, 1180, false, false], [390, 844, true, false], [360, 740, false, true]].map(async ([w, h, dark, reduce]) => {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce, mobile: w < 1000 }), tag = 'home ' + w + (dark ? ' dark' : '') + (reduce ? ', reduced motion' : ''), home = async () => { await page.goto('about:blank'); await page.goto(BASE + '#/'); await settle(page); await page.evaluate(() => document.fonts.ready); await rest(page); };
+      for (const [t, title, ja, go] of DAYS) { // the title on every kind of day, clear of the search box
+        await page.clock.setFixedTime(new Date(t)); await home(); const s = await page.evaluate(HEAD);
+        if (s.title !== title || s.ja !== ja || s.go !== go) bad(tag + ' at ' + t + ': ' + JSON.stringify(s)); if (s.over || s.wide > 0 || s.lines > (w < 720 ? 3 : 2)) bad(tag + ' at ' + t + ': the title and the search get in each other\'s way ' + JSON.stringify(s));
+        const c = await page.evaluate(CARDS); for (const x of c.out) bad(tag + ' at ' + t + ': ' + x);
+        if (t === DAYS[0][0]) { const { b } = c, same = (...l) => new Set(l.map((x) => b[x].t)).size === 1; // where the cards stand
+          const ok = w >= 1400 ? same('hm-next', 'hm-asked', 'hm-touch') && same('hm-last', 'hm-map') && b['hm-last'].t > b['hm-next'].b : w >= 720 ? same('hm-next', 'hm-asked') && same('hm-last', 'hm-touch') && b['hm-map'].t > b['hm-last'].b && b['hm-map'].r - b['hm-map'].l > 1.9 * (b['hm-next'].r - b['hm-next'].l) : ['hm-next', 'hm-last', 'hm-asked', 'hm-touch', 'hm-map'].every((id, k, l) => !k || b[id].t >= b[l[k - 1]].b);
+          if (!ok) bad(tag + ': the cards do not stand in their places ' + JSON.stringify(b)); if (w === 1536 && b['hm-map'].b > h) bad(tag + ': the cards should all fit on a laptop\'s screen, not end at ' + b['hm-map'].b); }
+      }
+      await page.clock.setFixedTime(new Date(DAYS[0][0])); await home();
+      // what the tests ask: the numbers, the widths, and the line below, which follows the pointer or the focus
+      const ask = await page.evaluate(() => { const a = LA.HOME.asked(), l = [...document.querySelectorAll('.hm-col')].map((c) => ({ m: c.getAttribute('href').slice(2), n: +c.querySelector('b').textContent, w: c.getBoundingClientRect().width, label: c.getAttribute('aria-label') })), k = l.map((c) => c.w / c.n);
+        return { n: l.length, ok: l.every((c) => a.by[c.m] === c.n && c.label.endsWith('in ' + c.n + ' of ' + a.total + ' tests')), spread: Math.max(...k) / Math.min(...k), say: document.querySelector('#hm-asked .hm-say').textContent, next: [...document.querySelectorAll('.hm-row')].map((r) => r.getAttribute('href')).join() === LA.HOME.upNext(LA.UI.store.done).map((x) => x.href).join() }; });
+      if (ask.n !== 7 || !ask.ok || ask.spread > 1.06 || !/^Determinants come up most: in \d+ of \d+ tests$/.test(ask.say) || !ask.next) bad(tag + ': what the tests ask, and Up next: ' + JSON.stringify(ask));
+      await page.focus('.hm-col[href="#/m3"]'); if (!/^Module 3, Inverses: in \d+ of \d+ tests$/.test(await page.$eval('#hm-asked .hm-say', (e) => e.textContent))) bad(tag + ': the line does not follow the focus'); await page.evaluate(() => document.activeElement.blur());
+      if ((await page.$eval('#hm-asked .hm-say', (e) => e.textContent)) !== ask.say) bad(tag + ': the line should go back to what it said');
+      // every entry of the product, by finger, mouse or key; New numbers
+      for (const k of ['00', '11', '10', '01']) { if (w < 1000) await page.tap('[data-mx="' + k + '"]'); else if (k === '10') await page.focus('[data-mx="10"]'); else await page.hover('[data-mx="' + k + '"]'); await rest(page); const s = await page.evaluate(SUMS); for (const x of s.out) bad(tag + ', entry ' + k + ': ' + x); if (s.on !== 2 * +k[0] + +k[1]) bad(tag + ': entry ' + k + ' is not the one chosen'); }
+      let was = (await page.evaluate(SUMS)).all; for (let k = 0; k < 4; k++) { await page.click('[data-mx="new"]'); const f = await page.evaluate(() => document.activeElement.dataset.mx); await rest(page); const s = await page.evaluate(SUMS); for (const x of s.out) bad(tag + ', new numbers: ' + x); if (s.all === was || f !== 'new') bad(tag + ': New numbers should change the numbers and keep the focus (' + f + ')'); was = s.all; for (const x of (await page.evaluate(CARDS)).out) bad(tag + ', new numbers: ' + x); }
+      if (w < 1000) { const small = await page.evaluate(() => [...document.querySelectorAll('.mx-P .mx-c, .hm-new, .hm-row, .hm-acts a, .ov-search')].map((b) => { b.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = b.getBoundingClientRect(), x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2, far = (i, j) => { let k = 0; for (; k < 60; k++) { const e = document.elementFromPoint(x + i * k, y + j * k); if (!e || !(e === b || b.contains(e))) break; } return k; }, W = far(-1, 0) + far(1, 0), H = far(0, -1) + far(0, 1); return W < 41 || H < 43 ? (b.getAttribute('aria-label') || b.className) + ' ' + W + ' × ' + H : ''; }).filter(Boolean)); if (small.length) bad(tag + ': too little to press: ' + small.join(', ')); await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' })); }
+      // the search opens over the cards; a result opens its page
+      await page.keyboard.press('Control+k'); await page.keyboard.type('Hermitian'); await rest(page); const list = await page.evaluate(() => { const l = document.querySelector('#ov-results'), r = l.getBoundingClientRect(), top = [0.1, 0.5, 0.9].every((k) => { const e = document.elementFromPoint(r.left + r.width / 2, Math.min(innerHeight - 2, r.top + r.height * k)); return e && l.contains(e); }); return { top, n: l.querySelectorAll('.ov-opt').length, in: r.left >= 0 && r.right <= innerWidth }; }); if (!list.top || list.n < 3 || !list.in) bad(tag + ': the search list over the cards ' + JSON.stringify(list));
+      await contrast(page, tag + ', the search open'); await page.keyboard.press('Escape'); if (await page.evaluate(() => !document.querySelector('#ov-results').hidden || document.querySelector('#ov-q').value)) bad(tag + ': Esc should empty the search'); await page.evaluate(() => document.activeElement.blur());
+      // Carry on: nothing read yet, then after real visits; the whole card opens the place, its Japanese name doesn't
+      const card = () => page.$eval('#hm-last', (e) => ({ h: e.querySelector('.sec-t').textContent, note: e.querySelector('.hm-note').textContent, title: e.querySelector('.hm-lt').textContent, sub: e.querySelector('.hm-ls').textContent, href: e.querySelector('.hm-go').getAttribute('href'), bar: e.querySelector('.hm-bar i') ? +getComputedStyle(e.querySelector('.hm-bar i')).getPropertyValue('--p') : null }));
+      const first = await card(); if (first.h !== 'Begin here' || first.href !== '#/m5' || first.bar !== null) bad(tag + ': nothing read yet: ' + JSON.stringify(first));
+      const visit = async (hash, act) => { await page.evaluate((h) => { location.hash = h; }, hash); await settle(page); if (act) await act(); await page.evaluate(() => { location.hash = '#/'; }); await settle(page); await rest(page); return card(); };
+      const landed = (sec) => async () => { await page.waitForFunction((s) => { const a = document.querySelector('.secnav a[aria-current]'); return a && a.dataset.sec === s; }, sec); await stillScroll(page); };
+      const SEEN = [['#/m2', null, '#/m2', 'Complex matrices', /^From the top · read just now$/], ['#/m5', async () => { await page.click('.secnav a[data-sec="rules"]'); await page.waitForFunction(() => Math.abs(document.querySelector('#rules').getBoundingClientRect().top - document.querySelector('.secnav').getBoundingClientRect().bottom) < 40); await stillScroll(page); await page.waitForTimeout(250); }, '#/m5/rules', 'Rules', /^Section \d of 8 · read just now$/], ['#/m5/m5-check-2', landed('checks'), '#/m5/m5-check-2', null, /^Fast checks · card 2 of \d+ · read just now$/],
+        ['#/m6/m6-type-3', landed('types'), '#/m6/m6-type-3', null, /^Question types · 3 of \d+ · read just now$/], ['#/lab/det', null, '#/lab/det', 'Determinant & inverse stepper', /^read just now$/], ['#/quizzes/14', null, '#/quizzes/14', 'Quiz 14', /· read just now$/], ['#/exam', null, '#/quizzes/14', 'Quiz 14', /· read just now$/]];
+      for (const [go, act, href, title, sub] of SEEN) { const c = await visit(go, act); if (c.h !== 'Carry on' || c.href !== href || (title && c.title !== title) || !sub.test(c.sub) || (href.startsWith('#/m') && !(c.bar > 0 && c.bar <= 1))) bad(tag + ': after ' + go + ' Carry on says ' + JSON.stringify(c)); }
+      await page.click('#hm-last .jn'); if ((await page.evaluate(() => location.hash)) !== '#/' || (await page.$eval('#hm-last .jn', (b) => b.getAttribute('aria-pressed'))) !== 'true') bad(tag + ': the card\'s Japanese name should show its reading, not open the page');
+      const spot = await page.$eval('#hm-last', (e) => { e.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = e.getBoundingClientRect(); return [r.right - 40, r.bottom - 40]; }); await page.mouse.click(...spot); await settle(page); if ((await page.evaluate(() => location.hash)) !== '#/quizzes/14') bad(tag + ': a press anywhere on Carry on should open it');
+      await page.reload(); await settle(page); await home(); if ((await card()).href !== '#/quizzes/14') bad(tag + ': the place should be kept after a reload');
+      // the keyboard: the ring stands round a card whose link has the focus; Enter opens the map
+      await page.focus('#hm-map .jn'); await page.keyboard.press('Tab'); const ring = await page.$eval('#hm-map', (e) => ({ on: e.contains(document.activeElement) && document.activeElement.classList.contains('hm-go'), w: parseFloat(getComputedStyle(document.activeElement, '::after').outlineWidth), s: getComputedStyle(document.activeElement, '::after').outlineStyle, covers: Math.abs(parseFloat(getComputedStyle(document.activeElement, '::after').width) - e.clientWidth) < 2 })); if (!ring.on || ring.w < 2 || ring.s !== 'solid' || !ring.covers) bad(tag + ': the focus ring round the map\'s card ' + JSON.stringify(ring));
+      await page.evaluate(() => { window.__vt = new Set(); const t = () => { document.getAnimations().forEach((a) => { const p = a.effect.pseudoElement || ''; if (/view-transition/.test(p)) window.__vt.add(p); }); if (window.__vt.on !== false) requestAnimationFrame(t); }; t(); }); // every part of the page's fade, frame by frame
+      await page.keyboard.press('Enter'); await page.waitForFunction(() => location.hash === '#/map'); await settle(page); const vt = await page.evaluate(() => { window.__vt.on = false; return [...window.__vt].join(' '); });
+      if (reduce ? vt : w >= 1024 ? !/group\(course-map\)/.test(vt) : /course-map/.test(vt)) bad(tag + ': from the home screen to the map: ' + (vt || 'no transition')); await settle(page); if (await page.evaluate(() => document.documentElement.classList.contains('vt-map'))) bad(tag + ': the map\'s name in the transition is left behind'); if (!(await page.$('#ov-canvas'))) bad(tag + ': the map did not open');
+      // the cards come in one after another, by transform and opacity alone; with reduced motion they are simply there
+      await page.evaluate(() => { location.hash = '#/'; }); await page.waitForFunction(() => document.querySelector('.hm-tile')); const come = await page.evaluate(() => { const l = document.getAnimations().filter((a) => a.effect.target && a.effect.target.closest && a.effect.target.closest('.hm-tile') && !a.effect.pseudoElement); return { n: l.filter((a) => a.effect.target.matches('.hm-tile')).length, props: [...new Set(l.flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k))))].filter((k) => !['offset', 'easing', 'composite', 'computedOffset'].includes(k)).sort().join(), end: Math.max(0, ...l.filter((a) => a.effect.target.matches('.hm-tile')).map((a) => a.effect.getComputedTiming().endTime)) }; });
+      if (reduce ? come.n : come.n !== 5 || come.props !== 'opacity,transform' || come.end > 520) bad(tag + ': how the cards come in ' + JSON.stringify(come)); await settle(page); await rest(page); await contrast(page, tag); await audit(page, tag); errs(page, tag); await ctx.close();
+    }));
+    { // the dates of the study site's list: the final's days once it is known, kept for the next visit; a list that can't be reached or is damaged changes nothing; past midnight the page is a new day
+      const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }, {}); let list = { exams: [{ name: 'Linear Algebra final', date: '2027-01-26' }] }; await ctx.route('**/site.json', (r) => (list ? r.fulfill({ json: list }) : r.fulfill({ status: 200, body: 'not a list' }))); const title = () => page.$eval('.hm-title', (e) => e.firstChild.data);
+      await page.clock.setFixedTime(new Date('2027-01-09T03:00:00Z')); await page.goto(BASE + '#/'); await settle(page); await page.waitForFunction(() => /17 days to the final exam/.test(document.querySelector('.hm-title').textContent)); list = null; await page.reload(); await settle(page); if ((await title()) !== '17 days to the final exam') bad('the final\'s date should be kept: ' + (await title())); await page.waitForTimeout(200); if ((await title()) !== '17 days to the final exam') bad('a damaged list should change nothing');
+      await page.clock.setFixedTime(new Date('2027-01-24T14:58:00Z')); await page.reload(); await settle(page); const before = await title(); await page.clock.setFixedTime(new Date('2027-01-24T15:02:00Z')); await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await settle(page); if (before !== '2 days to the final exam' || (await title()) !== 'The final exam is tomorrow') bad('past midnight in Japan: ' + before + ', then ' + (await title()));
+      await page.clock.setFixedTime(new Date('2027-02-01T03:00:00Z')); await page.reload(); await settle(page); const end = await page.evaluate(HEAD); if (end.title !== 'Linear Algebra' || end.ja !== '線形代数' || end.go !== '#/exam') bad('after the last exam: ' + JSON.stringify(end)); errs(page, 'the exams\' dates');
+      { // an old tab left in the background writes only the place it was at, over nothing another tab has saved since
+        await page.goto(BASE + '#/m3'); await settle(page); await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('cla1-la-app')); s.done = { m1: true }; s.quiz = Object.assign({}, s.quiz, { hist: [{ id: 'x', at: '2027-02-01T00:00:00Z', title: 'Quiz 17', got: 9, total: 10 }] }); localStorage.setItem('cla1-la-app', JSON.stringify(s)); });
+        await page.evaluate(() => { location.hash = '#/m4'; }); await settle(page); const s = await page.evaluate(() => JSON.parse(localStorage.getItem('cla1-la-app'))); if (!s.done.m1 || s.quiz.hist.length !== 1 || s.last.href !== '#/m3') bad('an old tab overwrote what another one saved: ' + JSON.stringify({ done: s.done, hist: (s.quiz.hist || []).length, last: s.last }));
+        await page.goto(BASE + '#/'); await settle(page);
+      }
+      { // should the home screen ever fail, the app still opens, on the course map; and if only its buttons fail, it still shows
+        const was = page.errors.splice(0); for (const e of was) bad('before the fallback: ' + e);
+        await page.evaluate(() => { const H = LA.HOME, f = H.headline; H.headline = () => { throw new Error('on purpose'); }; LA.UI.render(); H.headline = f; }); const map = await page.evaluate(() => !!document.querySelector('#ov-canvas') && document.querySelectorAll('.mnode').length); await page.evaluate(() => { const F = LA.FINDUI, f = F.init; F.init = () => { throw new Error('on purpose'); }; LA.UI.render(); F.init = f; }); const home = await page.evaluate(() => document.querySelectorAll('.hm-tile').length + ' ' + document.querySelector('#sidebar [aria-current]').textContent);
+        const said = page.errors.splice(0).filter((e) => !/on purpose/.test(e)); if (map !== 16 || home !== '5 Home' || said.length) bad('a failing home screen should fall back to the map: ' + JSON.stringify({ map, home, said })); await page.evaluate(() => LA.UI.render());
+        for (const [h, t] of [['#/', 'CLA1 Linear Algebra · Study app'], ['#/map', 'Course map · CLA1 Linear Algebra'], ['#/nowhere', 'CLA1 Linear Algebra · Study app'], ['#/m5', '5. Determinants · CLA1 Linear Algebra'], ['#/', 'CLA1 Linear Algebra · Study app']]) { await page.evaluate((x) => { location.hash = x; }, h); await settle(page); if ((await page.title()) !== t) bad(h + ' is titled "' + (await page.title()) + '", not "' + t + '"'); }
+      }
+      await page.evaluate(() => localStorage.setItem('cla1-la-app', JSON.stringify({ done: { m5: true }, last: { href: '#/m99/x', at: 'nonsense' }, dates: { final: 'soon' } }))); await page.reload(); await settle(page); const odd = await page.evaluate(() => [document.querySelector('#hm-last .sec-t').textContent, document.querySelector('.hm-title').textContent.slice(0, 40), document.querySelectorAll('.hm-row').length].join(' | ')); if (!/^Begin here/.test(odd) || !/3$/.test(odd)) bad('damaged storage should not break the home screen: ' + odd); errs(page, 'damaged storage'); await ctx.close();
+    }
+  }
+
+  console.log('The course map: at 1024, 1280×800, 1440×900 and 1536×736, a low, wide window (in the layout that shows it larger), search, shortcuts, zoom and pan, deep links, phones, reduced motion');
   {
     const WANT = { m1: '#/m1', m2: '#/m2', m3: '#/m3', m4: '#/m4', m5: '#/m5', m6: '#/m6', m7: '#/m7', m8: '#/m8', m9: '#/m9', xmas: '#/exam/xmas', final: '#/exam/final',
       'lab-transform': '#/lab/transform', 'lab-rref': '#/lab/rref', 'lab-det': '#/lab/det', quizzes: '#/quizzes', practice: '#/exam' };
@@ -686,13 +770,16 @@ try {
     const current = (page) => page.evaluate(() => { const a = document.querySelector('#sidebar [aria-current="page"]'); return a ? a.getAttribute('data-nav') : ''; });
 
     // Fit to view on first load, light and dark: every node a real link with its page, inside the canvas, the canvas inside the window
-    for (const [w, h, dark] of [[1024, 768, false], [1280, 800, true], [1440, 900, false], [1280, 800, false], [1024, 768, true]]) {
+    for (const [w, h, dark] of [[1024, 768, false], [1280, 800, true], [1440, 900, false], [1280, 800, false], [1024, 768, true], [1536, 736, true]]) {
       const tag = w + '×' + h + (dark ? ' dark' : '');
       const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark });
-      await page.goto(BASE + '#/'); await settle(page); await page.waitForTimeout(150);
+      await page.goto(BASE + '#/map'); await settle(page); await page.waitForTimeout(150);
       const nodes = await nodesOf(page);
       if (nodes.length !== 16) bad(tag + ': ' + nodes.length + ' nodes on the map');
       for (const n of nodes) if (n.tag !== 'A' || WANT[n.id] !== n.href) bad(tag + ': node ' + n.id + ' is <' + n.tag + '> to ' + n.href);
+      const lay = await page.evaluate(() => { const c = document.querySelector('#ov-canvas'), over = [...document.querySelectorAll('.mnode')].filter((n) => n.querySelector('.mnode-tx').getBoundingClientRect().bottom > n.getBoundingClientRect().bottom - 3).map((n) => n.dataset.node); return { layout: c.dataset.layout, scale: +c.dataset.scale, over }; });
+      const size = await page.evaluate(() => { const c = document.querySelector('#ov-canvas'), t = document.querySelector('.ov-top'), top = t.offsetTop + t.offsetHeight + 14, f = (L, foot) => Math.min((c.clientWidth - 32) / L.W, (c.clientHeight - top - foot) / L.H); return { tall: f(LA.MAP.layout(), 60), wide: f(LA.MAP.layout('wide'), 16) }; }); // how large each layout could be drawn
+      if (lay.layout !== (size.wide > size.tall ? 'wide' : 'tall') || Math.abs(lay.scale - Math.min(1.1, Math.max(size.wide, size.tall))) > 0.005 || lay.scale < { 1024: 0.62, 1280: 0.77, 1440: 0.95, 1536: 0.85 }[w] || (h === 736 && lay.layout !== 'wide')) bad(tag + ': the map should be drawn in the layout that shows it larger ' + JSON.stringify(lay)); if (lay.over.length) bad(tag + ': the words run over the edge of ' + lay.over);
       const out = await notInView(page); if (out.length) bad(tag + ': not in view on first load: ' + out.join(', '));
       const st = await page.evaluate(() => ({ wide: document.querySelector('#main').classList.contains('is-wide'), zoom: getComputedStyle(document.querySelector('.ov-zoom')).display,
         names: [...document.querySelectorAll('.ov-zoom button')].map((b) => b.getAttribute('aria-label')).join('|'), ph: document.querySelector('#ov-q').placeholder, kbd: document.querySelector('.ov-kbd').textContent,
@@ -709,12 +796,12 @@ try {
       }));
       for (const x of heads) if (!(x.gap >= 2)) bad(tag + ': the heading of ' + x.id + ' runs into its nodes (' + x.gap + ' px)');
       if (heads.filter((x) => x.what).length !== 4) bad(tag + ': ' + heads.filter((x) => x.what).length + ' block headings say what the block covers, not 4');
-      await audit(page, tag + ' overview');
+      await audit(page, tag + ' course map');
       await ctx.close();
     }
 
     const { ctx, page } = await newPage(browser, { width: 1280, height: 800 });
-    await page.goto(BASE + '#/'); await settle(page); await page.waitForTimeout(150);
+    await page.goto(BASE + '#/map'); await settle(page); await page.waitForTimeout(150);
     // ⌘K / Ctrl+K and / focus the search; / still types into the search box itself and into any other box
     for (const k of ['Control+k', 'Meta+k', '/']) {
       await page.evaluate(() => document.activeElement && document.activeElement.blur());
@@ -729,7 +816,7 @@ try {
     if ((await page.$eval('#other-box', (i) => i.value)) !== 'x/y' || (await active(page)) !== 'other-box') bad('/ was taken from another input');
     await page.evaluate(() => document.getElementById('other-box').remove());
     const prevented = (key, ctrl) => page.evaluate(([key, ctrl]) => { document.activeElement && document.activeElement.blur(); const e = new KeyboardEvent('keydown', { key, ctrlKey: ctrl, bubbles: true, cancelable: true }); document.body.dispatchEvent(e); const p = e.defaultPrevented; document.activeElement && document.activeElement.blur(); return p; }, [key, ctrl]);
-    if (!(await prevented('/', false)) || !(await prevented('k', true))) bad('the Overview does not handle / and Ctrl+K');
+    if (!(await prevented('/', false)) || !(await prevented('k', true))) bad('the map\'s page does not handle / and Ctrl+K');
     if (await prevented('j', true)) bad('Ctrl+J should be left to the browser');
 
     // Search: a title match, the results list (combobox), keyboard navigation, the dimming, Enter, Back
@@ -751,7 +838,7 @@ try {
     if ((await current(page)) !== '#/m7') bad('a deep link into Module 7 does not mark it in the sidebar');
     await page.goBack(); await settle(page);
     s = await search(page);
-    if ((await page.evaluate(() => location.hash)) !== '#/' || s.value !== '' || s.dim.length) bad('Back from a result does not return to a clear Overview');
+    if ((await page.evaluate(() => location.hash)) !== '#/map' || s.value !== '' || s.dim.length) bad('Back from a result does not return to a clear map');
 
     // A content result on a question type that isn't the one shown: it shows in the one-box view, scrolls into view and pulses
     await page.click('#ov-q'); await page.keyboard.type('Cramer'); await page.waitForTimeout(100);
@@ -769,7 +856,7 @@ try {
     await page.waitForTimeout(1500);
     if (await page.$eval('#m5-type-7', (el) => el.classList.contains('la-pulse'))) bad('the pulse does not end');
     await page.goBack(); await settle(page);
-    if (!(await page.$('#ov-canvas'))) bad('Back from a deep link does not return to the Overview');
+    if (!(await page.$('#ov-canvas'))) bad('Back from a deep link does not return to the map');
 
     // The empty state; Esc clears the search, closes the list and stops there (the drawer never sees it)
     await page.click('#ov-q'); await page.keyboard.type('zzzz'); await page.waitForTimeout(100);
@@ -821,7 +908,7 @@ try {
       v0 = await view(page);
       await page.mouse.move(spot.x, spot.y); await page.mouse.down(); await page.mouse.move(spot.x - 120, spot.y - 40, { steps: 8 }); await page.mouse.up();
       v1 = await view(page);
-      if (Math.abs(v1.tx - v0.tx + 120) > 2 || Math.abs(v1.ty - v0.ty + 40) > 2 || v1.s !== v0.s || (await page.evaluate(() => location.hash)) !== '#/') bad('pan: ' + JSON.stringify([v0, v1]));
+      if (Math.abs(v1.tx - v0.tx + 120) > 2 || Math.abs(v1.ty - v0.ty + 40) > 2 || v1.s !== v0.s || (await page.evaluate(() => location.hash)) !== '#/map') bad('pan: ' + JSON.stringify([v0, v1]));
       if (await page.evaluate(() => getSelection().toString())) bad('panning selected text');
     }
     await page.click('[data-zoom="fit"]'); await page.waitForTimeout(600);
@@ -830,16 +917,16 @@ try {
     await page.mouse.move(nb.x, nb.y); await page.mouse.down(); await page.mouse.move(nb.x - 60, nb.y - 30, { steps: 6 }); await page.mouse.up();
     v1 = await view(page);
     if (v1.tx !== v0.tx || v1.ty !== v0.ty) bad('a drag that starts on a node panned the map');
-    await page.evaluate(() => { if (location.hash !== '#/') location.hash = '#/'; }); await settle(page); await page.waitForTimeout(200);
+    await page.evaluate(() => { if (location.hash !== '#/map') location.hash = '#/map'; }); await settle(page); await page.waitForTimeout(200);
     await page.click('.mnode[data-node="m6"]'); await settle(page);
     if ((await page.evaluate(() => location.hash)) !== '#/m6') bad('a click on a node does not open its page');
-    // the shortcuts belong to the Overview only
+    // the shortcuts belong to the pages with a search only
     if ((await prevented('/', false)) || (await prevented('k', true))) bad('/ or Ctrl+K are still taken on a module page');
 
     // Completion: a check badge and ", done" on the node, kept after a reload; exams and tools are never marked
     await page.goto(BASE + '#/m5'); await settle(page);
     await page.click('[data-action="toggle-done"][data-mod="m5"]');
-    await page.goto(BASE + '#/'); await settle(page);
+    await page.goto(BASE + '#/map'); await settle(page);
     for (const round of ['after marking', 'after a reload']) {
       const ns = await nodesOf(page), m5 = ns.find((x) => x.id === 'm5');
       if (!m5.badge || !m5.done || m5.label !== 'Module 5, Determinants, done') bad('Module 5 ' + round + ': ' + JSON.stringify(m5));
@@ -862,14 +949,14 @@ try {
     await page.goto(BASE + '#/m5/m5-rule-3'); await settle(page); await page.waitForTimeout(200); await stillScroll(page);
     d = await page.evaluate(LANDED, 'm5-rule-3');
     if (!d.ok || !d.pulse || d.top < 0 || d.top > 200 || (await current(page)) !== '#/m5') bad('#/m5/m5-rule-3: ' + JSON.stringify(d));
-    await audit(page, 'Overview interactions');
+    await audit(page, 'course map interactions');
     await ctx.close();
 
     // Phones: the stages stacked, two columns, an exam a full row; no wires, zoom or transform; no sideways scroll; 44 px targets
     for (const [w, h, dark] of [[390, 844, false], [390, 844, true], [360, 760, false]]) {
       const tag = 'phone ' + w + (dark ? ' dark' : '');
       const p = await newPage(browser, { width: w, height: h }, { dark });
-      await p.page.goto(BASE + '#/'); await settle(p.page); await p.page.waitForTimeout(150);
+      await p.page.goto(BASE + '#/map'); await settle(p.page); await p.page.waitForTimeout(150);
       const st = await p.page.evaluate(() => {
         const disp = (sel) => getComputedStyle(document.querySelector(sel)).display, grid = document.querySelector('.ov-grid').getBoundingClientRect();
         const xm = document.querySelector('[data-node="xmas"]').getBoundingClientRect(), m1 = document.querySelector('[data-node="m1"]').getBoundingClientRect();
@@ -889,14 +976,14 @@ try {
       if (!dr[0] || dr[1] !== 'false' || dr[2]) bad(tag + ': Esc in the search changed the drawer or kept the query: ' + dr);
       await p.page.click('.mnode[data-node="xmas"]'); await settle(p.page);
       if ((await p.page.evaluate(() => location.hash)) !== '#/exam/xmas') bad(tag + ': tapping the Christmas exam');
-      await audit(p.page, tag + ' overview');
+      await audit(p.page, tag + ' course map');
       await p.ctx.close();
     }
 
     // Reduced motion: no lifts, no animated zoom, no pulse (a still highlighted border), no smooth scroll
     {
       const p = await newPage(browser, { width: 1280, height: 800 }, { reduce: true });
-      await p.page.goto(BASE + '#/'); await settle(p.page); await p.page.waitForTimeout(100);
+      await p.page.goto(BASE + '#/map'); await settle(p.page); await p.page.waitForTimeout(100);
       await p.page.hover('.mnode[data-node="m2"]'); await p.page.waitForTimeout(80);
       const rm = await p.page.evaluate(() => ({ lift: getComputedStyle(document.querySelector('.mnode[data-node="m2"]')).transform, world: getComputedStyle(document.querySelector('#ov-world')).transitionDuration }));
       await p.page.click('[data-zoom="in"]');
@@ -1043,6 +1130,21 @@ try {
       if ((await page.$eval('#core', (e) => getComputedStyle(e).display)) === 'none') bad('print: Core 20% is not printed');
       await page.emulateMedia({ media: 'screen' });
       await ctx.close();
+    }
+    { // a section link while a card is open above: the card closes first, and the glide lands on the section (it stopped short of it by the card's change of height)
+      await Promise.all([[1440, 900, false], [390, 844, true]].map(async ([w, h, mobile]) => {
+        const { ctx, page } = await newPage(browser, { width: w, height: h }, { mobile });
+        for (const [card, sec] of [['m3-core-1', 'rules'], ['m5-short-3', 'types'], ['m5-check-1', 'worked'], ['m5-rule-2', 'core']]) {
+          await page.goto('about:blank'); await page.goto(BASE + '#/' + card.slice(0, 2) + '/' + card); await settle(page); await stillScroll(page); await page.waitForTimeout(300);
+          await page.$eval('.secnav a[data-sec="' + sec + '"]', (a) => a.click()); await page.waitForTimeout(400); await stillScroll(page); await page.waitForTimeout(200);
+          const r = await page.evaluate((s) => ({ gap: Math.round(document.getElementById(s).getBoundingClientRect().top - document.querySelector('.secnav').getBoundingClientRect().bottom), cur: (document.querySelector('.secnav a[aria-current]') || { dataset: {} }).dataset.sec || '', big: !!document.querySelector('.is-big') }), sec);
+          if (r.gap < 0 || r.gap > 30 || r.big || r.cur !== sec) bad(w + ': from the open card ' + card + ' the link to ' + sec + ' lands in the wrong place ' + JSON.stringify(r));
+        }
+        for (const e of page.errors.splice(0)) bad(w + ' section links: ' + e); await ctx.close();
+      }));
+    }
+    { // on phones the title of a Core item stands beside its number, however long it is
+      for (const w of [360, 390]) { const { ctx, page } = await newPage(browser, { width: w, height: 800 }, { mobile: true }); for (const m of LAYERS.filter((l) => l.core).map((l) => l.id)) { await page.goto(BASE + '#/' + m); await settle(page); const l = await page.$$eval('#core .core-item', (c) => c.map((e) => { const n = e.querySelector('.core-n').getBoundingClientRect(), t = e.querySelector('.core-t').getBoundingClientRect(); return t.left < n.right + 4 || t.top > n.top + 12 ? e.id : ''; }).filter(Boolean)); if (l.length) bad(w + ': the title drops below its number in ' + l.join(', ')); } await ctx.close(); }
     }
   }
 
@@ -1731,8 +1833,8 @@ try {
     const slow = (on) => cdp.send('Emulation.setCPUThrottlingRate', { rate: on ? 4 : 1 });
     const now = () => page.evaluate(() => performance.now());
     const steps = [];
-    // Overview -> Module 5 and Module 1, and Module 5 -> Module 6: the switch never holds the page for a second (it held it 1.8-2.6 s)
-    for (const [from, to] of [['#/', '#/m5'], ['#/', '#/m1'], ['#/m5', '#/m6']]) {
+    // the home screen -> Module 5, Module 1 and the map (whose first screen has no maths), the map -> Module 5, and Module 5 -> Module 6: the switch never holds the page for a second (it held it 1.8-2.6 s)
+    for (const [from, to] of [['#/', '#/m5'], ['#/', '#/m1'], ['#/m5', '#/m6'], ['#/', '#/map'], ['#/map', '#/m5']]) {
       await page.goto(BASE + from); await settle(page); await page.evaluate(() => document.fonts.ready);
       await slow(true); const t0 = await now();
       await page.evaluate((h) => { location.hash = h; }, to);
@@ -1748,7 +1850,7 @@ try {
       const lt = await since(page, t0); await slow(false);
       steps.push(from + ' -> ' + to + ': longest ' + lt.max + ' ms');
       if (lt.max > 1200) bad('phone: ' + from + ' -> ' + to + ' held the page ' + lt.max + ' ms (long tasks ' + lt.all.join(', ') + ')');
-      if (!first.firstTypeset || first.onScreen) bad('phone: ' + from + ' -> ' + to + ': the first screen should be typeset before it shows ' + JSON.stringify(first));
+      if ((to !== '#/map' && !first.firstTypeset) || first.onScreen) bad('phone: ' + from + ' -> ' + to + ': the first screen should be typeset before it shows ' + JSON.stringify(first));
       if (first.ready === '0' && (!first.waiting || !first.skipped || !first.hidden)) bad('phone: ' + from + ' -> ' + to + ': the sections waiting for their maths should be hidden and skipped ' + JSON.stringify(first));
       const done = await page.evaluate(() => ({ left: document.querySelectorAll('.tex-wait, .sec-wait').length, ready: document.querySelector('#main').dataset.ready }));
       if (done.left || done.ready !== '1') bad('phone: ' + to + ' never finished its maths ' + JSON.stringify(done));
@@ -2071,7 +2173,7 @@ try {
       await page.goto(BASE + '#/m5'); await settle(page); await page.$eval('#m5-check-1', (e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.hover('#m5-check-1'); await page.waitForTimeout(400); const o0 = await off();
       await page.evaluate(() => { document.getElementById('checks').animate([{ transform: 'translateY(50px)' }, { transform: 'none' }], { duration: 340 }); }); const at = await page.$eval('#m5-check-1', (e) => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }); await page.mouse.move(at.x + 3, at.y); await page.waitForTimeout(650); const o1 = await off();
       await page.evaluate(() => { document.getElementById('shortcuts').style.paddingBottom = '37px'; }); await page.waitForTimeout(250); const o2 = await off(); if (Math.max(o0, o1, o2) > 1) bad(tag0 + ': the surface should stay under its card while the page moves (off by ' + [o0, o1, o2].join(', ') + ' px)');
-      await page.goto(BASE + '#/'); await settle(page); await page.hover('.mnode[data-node="m5"]'); await page.waitForTimeout(250); if (await page.$('.tilt-plate')) bad(tag0 + ': the map\'s nodes should not tilt');
+      await page.goto(BASE + '#/map'); await settle(page); await page.hover('.mnode[data-node="m5"]'); await page.waitForTimeout(250); if (await page.$('.tilt-plate')) bad(tag0 + ': the map\'s nodes should not tilt');
       for (const e of page.errors.splice(0)) bad(tag0 + ': ' + e);
       await ctx.close();
     }
@@ -2143,7 +2245,7 @@ try {
         for (let e = p; e && e !== document.body; e = e.parentElement) { const c = clip(e); if (!c) continue; if (e.classList.contains('is-cut') || (e.scrollHeight > e.clientHeight + 24 && /auto|scroll/.test(c.overflowY))) break; const b = e.getBoundingClientRect(), top = b.top + parseFloat(c.borderTopWidth), bot = b.bottom - parseFloat(c.borderBottomWidth);
           for (const q of rects) { if (q.top >= bot - 2 || q.bottom <= top + 2) continue; const z = q.height / ((m.fontBoundingBoxAscent + m.fontBoundingBoxDescent) || 1), base = q.bottom - m.fontBoundingBoxDescent * z, over = Math.max(base + m.actualBoundingBoxDescent * z - bot, top - (base - m.actualBoundingBoxAscent * z)); if (over > 0.3) { const k = String(e.className || e.tagName).slice(0, 40); out[k] = out[k] || [0, 0, '']; out[k][0]++; if (over > out[k][1]) { out[k][1] = +over.toFixed(1); out[k][2] = s.slice(0, 30); } } } } }
       return { n, out }; };
-    const PAGES = [['#/m1', '#/m5', '#/m9', '#/exam', 'exam', '#/lab/det'], ['#/m2', '#/m6', '#/m8', '#/', 'search', '#/lab/rref'], ['#/m3', '#/m7', '#/quizzes', 'fold', 'quiz'], ['#/m4', '#/quizzes/14', '#/lab/transform', 'drawer']];
+    const PAGES = [['#/m1', '#/m5', '#/m9', '#/exam', 'exam', '#/lab/det', '#/map'], ['#/m2', '#/m6', '#/m8', '#/', 'search', '#/lab/rref'], ['#/m3', '#/m7', '#/quizzes', 'fold', 'quiz'], ['#/m4', '#/quizzes/14', '#/lab/transform', 'drawer']];
     let read = 0;
     // The display's own scaling, which lays the page out on the screen's pixels (a 1 px border is 0.8 px at 125%); deviceScaleFactor only scales the drawing, and shows lines there that no Windows screen has
     const EDGES = async (png, a) => { const i = new Image(); i.src = 'data:image/png;base64,' + png; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); const out = { line: 0, cards: [] };
@@ -2381,10 +2483,10 @@ try {
   console.log('Japanese names beside the titles: every page and section has its own (LA.JA), whole, beside the title or at the edge of a line of its own; a tap (a 44 px target on a phone; Enter or Space on a keyboard) shows each reading by its kanji, clear of everything around it, and moves nothing; a second press takes it away; a turned screen, a page change, reduced motion, print; the search by name and by reading, and typing with Japanese input');
   {
     // Every title on the page with its name, against LA.JA: the words, the readings (hidden or shown), where the name stands, and where each reading does
-    const NAMES = (shown) => { const R = LA.ROUTE.parse(location.hash), h1Key = { home: 'home', module: R.id, lab: 'lab-' + R.id, exam: 'exam', missing: 'missing', quizzes: R.sub === 'run' ? (/^Christmas exam/.test(document.querySelector('#main h1').textContent) ? 'exam' : 'quizzes') : 'quizzes' }[R.page];
+    const NAMES = (shown) => { const R = LA.ROUTE.parse(location.hash), kept = LA.UI.store.last, h1Key = { home: LA.HOME.headline(LA.HOME.today(), LA.UI.store.dates).ja, map: 'map', module: R.id, lab: 'lab-' + R.id, exam: 'exam', missing: 'missing', quizzes: R.sub === 'run' ? (/^Christmas exam/.test(document.querySelector('#main h1').textContent) ? 'exam' : 'quizzes') : 'quizzes' }[R.page];
       const out = { keys: [], bad: [], n: 0, alone: 0, low: 0 }, say = (k, w, d) => out.bad.push(k + ' ' + w + (d ? ' ' + JSON.stringify(d) : '')), r1 = (r) => [r.left, r.top, r.right, r.bottom].map((v) => Math.round(v * 10) / 10);
-      for (const h of document.querySelectorAll('#main h1, #main .sec-h')) {
-        const sec = h.closest('section'), key = h.tagName === 'H1' ? h1Key : sec ? sec.id : '', want = LA.JA.parts(key), all = h.querySelectorAll('.jn'), b = all[0];
+      for (const h of document.querySelectorAll('#main h1, #main .sec-h, #main .hm-h')) {
+        const sec = h.closest('section'), key = h.tagName === 'H1' ? h1Key : sec && sec.id === 'hm-last' && !(kept && LA.HOME.place(kept.href)) ? 'hm-first' : sec ? sec.id : '', want = LA.JA.parts(key), all = h.querySelectorAll('.jn'), b = all[0];
         if (all.length !== (want.length ? 1 : 0)) { say(key, 'has ' + all.length + ' names'); continue; } if (!b) continue;
         out.keys.push(key); out.n++;
         const rts = [...b.querySelectorAll('.jt')], text = [...b.childNodes].map((n) => (n.nodeType === 1 ? n.firstChild.data : n.data)).join(''), cs = getComputedStyle(b), r = b.getBoundingClientRect(), size = parseFloat(cs.fontSize);
@@ -2418,7 +2520,7 @@ try {
     const press = (page, on) => page.evaluate((on) => document.querySelectorAll('#main .jn').forEach((b) => { if ((b.getAttribute('aria-pressed') === 'true') !== on) b.click(); }), on);
     const pair = async (page) => { await page.evaluate(() => { document.activeElement.blur(); document.documentElement.classList.add('no-jt'); }); const off = (await page.screenshot({ fullPage: true })).toString('base64'); await page.evaluate(() => document.documentElement.classList.remove('no-jt')); const on = (await page.screenshot({ fullPage: true })).toString('base64'); return page.evaluate(CLEAR, [off, on]); };
     const clear = async (page, at) => { let l = await pair(page); if (l.length) { await page.waitForTimeout(300); l = await pair(page); } for (const x of l.slice(0, 6)) bad(at + ': ' + x); }; // twice: on a busy machine a part of a long picture may not be drawn yet
-    const PAGES = ['#/', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/lab/transform', '#/lab/rref', '#/lab/det', '#/exam', '#/quizzes', '#/quizzes/17', '#/nowhere'], seen = new Set(), count = { names: 0, alone: 0, low: 0 };
+    const PAGES = ['#/', '#/map', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/lab/transform', '#/lab/rref', '#/lab/det', '#/exam', '#/quizzes', '#/quizzes/17', '#/nowhere', '#/'], seen = new Set(), count = { names: 0, alone: 0, low: 0 };
     await Promise.all([[1280, 800, true, false], [820, 1180, false, false], [390, 844, true, false], [360, 780, false, true]].map(async ([w, h, dark, reduce]) => {
       const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce, mobile: w < 800 }), tag = w + (dark ? ' dark' : '') + (reduce ? ', reduced motion' : '');
       for (const p of PAGES) {
@@ -2460,14 +2562,14 @@ try {
       await ctx.close();
     }));
     const inApp = await (async () => { const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }); await page.goto(BASE + '#/'); await settle(page); const k = await page.evaluate(() => Object.keys(LA.JA.names)); await ctx.close(); return k; })();
-    for (const k of inApp) if (!seen.has(k) && k !== 'xmas' && k !== 'final') bad('the Japanese name of ' + k + ' is on no page');
+    for (const k of inApp) if (!seen.has(k) && !['xmas', 'final', 'home'].includes(k)) bad('the Japanese name of ' + k + ' is on no page');
     console.log('  ' + count.names + ' names looked at, ' + count.alone + ' on a line of their own, ' + count.low + ' with the reading below'); if (count.alone < 8 || count.low < 3) bad('the names should have been seen on lines of their own, and with the reading below');
   }
 
   console.log('One colour on every page: ultramarine in light mode, a light blue in dark (the number badges, the open tabs, the section icons, links, the focus ring), the page\'s colour and light mode\'s faint glow behind the title; the dark bars in the page\'s colour; dark mode\'s blue never the ink of light mode; AA contrast in light and dark; a change of page keeps the colours; print without tint or glow');
   {
     const MODIDS = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9'];
-    const ROUTES18 = ['#/', ...MODIDS.map((m) => '#/' + m), '#/quizzes', '#/exam', '#/lab/det', '#/lab/transform', '#/nope'];
+    const ROUTES18 = ['#/', '#/map', ...MODIDS.map((m) => '#/' + m), '#/quizzes', '#/exam', '#/lab/det', '#/lab/transform', '#/nope'];
     const WANT = { light: { ac: [46, 74, 209, 1], page: [248, 249, 253, 1], glow: [46, 74, 209] }, dark: { ac: [126, 183, 255, 1], page: [9, 13, 22, 1], glow: [46, 74, 209] } };
     // the old accents (indigo, until 22 Dec 2026, and aqua, that morning) are gone from the page: its classes and its values
     { const old = /indigo|violet|aqua|8CEAEF|140, ?234, ?239|140 234 239|#(4F46E5|4338CA|818CF8|A5B4FC|6366F1|3730A3)|79, ?70, ?229|129, ?140, ?248|67 56 202|165 180 252|99 102 241/i.exec(readFileSync(join(ROOT, 'index.html'), 'utf8')); if (old) bad('the old accent is still in the page: ' + old[0]); }
@@ -2640,7 +2742,7 @@ try {
 
   console.log('The sky (dark mode): a glow band with a sharp horizon under every title, the haze along the bottom edge and the grain over the page: text on them at 4.5:1 against its real pixels, none on the cards, the bars or the map, still while the page scrolls or fades; none in light mode (nor its room) or in print; a theme switch keeps the reading place');
   {
-    const SKIES = ['#/', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/quizzes', '#/quizzes/17', '#/exam', '#/lab/det', '#/lab/transform', '#/lab/rref', '#/nope'];
+    const SKIES = ['#/', '#/map', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/quizzes', '#/quizzes/17', '#/exam', '#/lab/det', '#/lab/transform', '#/lab/rref', '#/nope'];
     const go = async (page, route) => { await page.evaluate((r) => { location.hash = r; window.scrollTo(0, 0); }, route); await settle(page); };
     // Where the band is. The horizon's top (.hz's own top edge: the arc touches it in the middle) sits below the last line of the heading, and the
     // band ends before what follows the heading (a module's section nav, the Overview's search or canvas) and before the first card
@@ -2651,7 +2753,7 @@ try {
       const walk = document.createTreeWalker(hd, NodeFilter.SHOW_TEXT);
       for (let t = walk.nextNode(); t; t = walk.nextNode()) { if (!t.nodeValue.trim() || !t.parentElement.getClientRects().length) continue; const g = document.createRange(); g.selectNodeContents(t); const c = cut(t.parentElement); for (const b of g.getClientRects()) if (b.top + b.height / 2 < c) text = Math.max(text, Math.min(b.bottom, c)); }
       for (const b of hd.querySelectorAll('button')) if (b.getClientRects().length) { const n = b.querySelector('span') || b; text = Math.max(text, n.getBoundingClientRect().bottom); }
-      const next = hd.nextElementSibling, card = [...document.querySelectorAll('#main .glass, #main .ccard, #main .ov-canvas')].find((e) => e.getClientRects().length);
+      let next = hd.nextElementSibling; while (next && getComputedStyle(next).position === 'absolute') next = next.nextElementSibling; /* the home screen's search stands beside its title */ const card = [...document.querySelectorAll('#main .glass, #main .ccard, #main .ov-canvas')].find((e) => e.getClientRects().length);
       return { text: Y(text), horizon: Y(h.top), low: Y(h.bottom), end: Y(s.bottom), next: Y(next.getBoundingClientRect().top), nextIs: next.id || next.className, card: card ? Y(card.getBoundingClientRect().top) : null,
         left: s.left - area.left, right: area.right - s.right, hzLeft: h.left - area.left, hzRight: area.right - h.right, sideways: document.documentElement.scrollWidth - innerWidth, hd: Math.round(hd.getBoundingClientRect().height * 10) / 10 };
     };
@@ -2685,7 +2787,7 @@ try {
         await press(); await press(); return { out, went, dark: root.classList.contains('dark') }; });
       if (!spot.dark || spot.went.join() !== 'true,true' || spot.out.some((v) => Math.abs(v - spot.out[0]) > 1)) bad(w + ' dark: a theme switch should keep the reading place ' + JSON.stringify(spot));
       if (w >= 768) { // the map's canvas takes the height the heading leaves, in both modes (900 px at most)
-        await go(page, '#/'); const fits = async () => page.evaluate(() => { const b = document.querySelector('.ov-canvas').getBoundingClientRect(), gap = Math.round(innerHeight - b.bottom); return Math.round(b.height) === 900 && gap > 20 ? 20 : gap; }), d = await fits();
+        await go(page, '#/map'); const fits = async () => page.evaluate(() => { const b = document.querySelector('.ov-canvas').getBoundingClientRect(), gap = Math.round(innerHeight - b.bottom); return Math.round(b.height) === 900 && gap > 20 ? 20 : gap; }), d = await fits();
         await page.evaluate(() => document.querySelector('#sidebar [data-action="theme"]').click()); await done(page); await settle(page); const l = await fits();
         if (Math.abs(d - 20) > 1 || Math.abs(l - 20) > 1) bad(w + ' #/: the map should end 20 px above the window\'s bottom in both modes (dark ' + d + ', light ' + l + ')');
       }
@@ -2740,7 +2842,7 @@ try {
           const hd = document.querySelector('#main .hd'), out = [], walk = document.createTreeWalker(hd, NodeFilter.SHOW_TEXT);
           for (let t = walk.nextNode(); t; t = walk.nextNode()) {
             const el = t.parentElement; if (!t.nodeValue.trim() || !el.getClientRects().length || el.closest('.sr-only')) continue; let cut = 1e9; for (let e = el; e && e !== hd; e = e.parentElement) if (getComputedStyle(e).overflowY !== 'visible') cut = Math.min(cut, e.getBoundingClientRect().bottom);
-            const g = document.createRange(); g.selectNodeContents(t); for (const b of g.getClientRects()) if (b.width > 2 && b.height > 4 && b.top + b.height / 2 < cut) out.push({ t: t.nodeValue.trim().slice(0, 30), c: getComputedStyle(el).color.match(/[\d.]+/g).map(Number), x: b.left, y: b.top, w: b.width, h: Math.min(b.bottom, cut) - b.top });
+            const g = document.createRange(); g.selectNodeContents(t); for (const b of g.getClientRects()) if (b.width > 2 && b.height > 4 && b.top + b.height / 2 < cut) out.push({ t: t.nodeValue.trim().slice(0, 30), own: !!el.closest('.btn-1'), c: getComputedStyle(el).color.match(/[\d.]+/g).map(Number), x: b.left, y: b.top, w: b.width, h: Math.min(b.bottom, cut) - b.top });
           }
           const z = hd.querySelector('.hz').getBoundingClientRect(), s = hd.querySelector('.sky').getBoundingClientRect(); return { out, z: { x: z.left, y: z.top, w: z.width, h: z.height }, s: { y: s.top, b: s.bottom } };
         });
@@ -2748,10 +2850,10 @@ try {
         const band = await see(page, await page.screenshot({ clip: { x: 0, y: 0, width: w, height: Math.min(h, Math.ceil(lines.s.b) + 2) } }), (im, a, lum) => {
           const { d, w, h } = im[0], k = a.dsf, box = (x, y, bw, bh) => { const X = Math.max(0, Math.floor(x * k)), Y = Math.max(0, Math.floor(y * k)), X1 = Math.min(w, Math.ceil((x + bw) * k)), Y1 = Math.min(h, Math.ceil((y + bh) * k)); let best = -1, px = null, s = [0, 0, 0], n = 0; for (let j = Y; j < Y1; j++) for (let i = X; i < X1; i++) { const o = (j * w + i) * 4, L = lum(d[o], d[o + 1], d[o + 2]); s[0] += d[o]; s[1] += d[o + 1]; s[2] += d[o + 2]; n++; if (L > best) { best = L; px = [d[o], d[o + 1], d[o + 2]]; } } return { best, px, mean: s.map((v) => Math.round(v / n)) }; };
           const arc = (t) => a.z.y + a.z.h * (1 - 4 * t * (1 - t)), X = (t) => a.z.x + a.z.w * t; // the horizon's height at t (0 to 1) of its width
-          return { lines: a.out.map((l) => { const b = box(l.x, l.y, l.w, l.h); return { t: l.t, r: (lum(...l.c) + 0.05) / (b.best + 0.05), px: b.px }; }), glow: box(X(0.6) - 20, arc(0.6) - 7, 40, 3).mean, line: box(X(0.5) - 3, arc(0.5) - 1, 6, 3).best, under: box(X(0.5) - 60, a.s.b - 3, 120, 3).mean };
+          return { lines: a.out.map((l) => { const b = box(l.x, l.y, l.w, l.h); return { t: l.t, own: l.own, r: (lum(...l.c) + 0.05) / (b.best + 0.05), px: b.px }; }), glow: box(X(0.6) - 20, arc(0.6) - 7, 40, 3).mean, line: box(X(0.5) - 3, arc(0.5) - 1, 6, 3).best, under: box(X(0.5) - 60, a.s.b - 3, 120, 3).mean };
         }, { ...lines, dsf });
         await style(page, '');
-        for (const l of band.lines) { if (l.r < low) { low = l.r; lowAt = route + ' "' + l.t + '"'; } if (l.r < 4.5) bad(t + ': the heading\'s "' + l.t + '" reads at ' + l.r.toFixed(2) + ':1 over the band (' + l.px + ')'); }
+        for (const l of band.lines) { if (l.own) continue; /* a button with a fill of its own (the Contrast block reads it) */ if (l.r < low) { low = l.r; lowAt = route + ' "' + l.t + '"'; } if (l.r < 4.5) bad(t + ': the heading\'s "' + l.t + '" reads at ' + l.r.toFixed(2) + ':1 over the band (' + l.px + ')'); }
         if (!(band.glow[2] >= 150 && band.glow[2] > 1.7 * band.glow[0])) bad(t + ': the band should be a bright ultramarine just above the horizon, it is ' + band.glow);
         if (band.line < 0.55) bad(t + ': the horizon should be a bright aqua line (its brightest pixel has a luminance of ' + band.line.toFixed(2) + ')');
         if (Math.max(...band.under) > 60) bad(t + ': it should be dark under the horizon, it is ' + band.under);
@@ -2833,7 +2935,7 @@ try {
       const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }, { dark, reduce: true }), tag = dark ? 'dark' : 'light';
       await page.goto(BASE + '#/m5'); await settle(page); await page.click('#m5-short-3 .ccard-btn'); await page.waitForTimeout(200);
       const m = await page.evaluate(LEVELS);
-      await page.evaluate(() => { location.hash = '#/'; }); await settle(page); await page.click('#ov-q'); await page.keyboard.type('Cramer'); await page.waitForTimeout(200);
+      await page.evaluate(() => { location.hash = '#/map'; }); await settle(page); await page.click('#ov-q'); await page.keyboard.type('Cramer'); await page.waitForTimeout(200);
       const o = await page.evaluate(LEVELS), t = JSON.stringify({ ...m, list: o.list, node: o.node });
       if (!m.card || !m.box || !m.wellCard || !m.wellBox || !o.list || !o.node) bad(tag + ': surfaces missing ' + t);
       else if (dark) {
@@ -2848,7 +2950,7 @@ try {
     // Every box inside a card, against what holds it (the card, or a box inside it): its radius is the holder's minus the gap at its sides, at
     // least 4 px. One that stands further in (a code cell in a numbered step, a chip in a row) has the radius of the card's other boxes
     const CORNERS = () => {
-      const INNER = '.inset, .tint, .warn, .bad, .sc-ex, .mcode, .mout, .kw', out = []; let n = 0;
+      const INNER = '.inset, .tint, .warn, .bad, .sc-ex, .mcode, .mout, .kw, .hm-well', out = []; let n = 0;
       const vis = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden', zoom = (e) => { let z = 1; for (let p = e; p && p.nodeType === 1; p = p.parentElement) z *= parseFloat(getComputedStyle(p).zoom) || 1; return z; };
       const rad = (e) => parseFloat(getComputedStyle(e).borderTopLeftRadius) * zoom(e);
       for (const box of document.querySelectorAll('#main :is(' + INNER + ')')) {
@@ -2863,7 +2965,7 @@ try {
     await Promise.all([[390, 844], [820, 1180], [1440, 900]].map(async ([w, h]) => {
       const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark: true, mobile: w < 800, reduce: true }), sizes = new Set(); let total = 0;
       const look = async (t) => { await page.evaluate(() => { document.querySelectorAll('#main details').forEach((d) => { d.open = true; }); LA.UI.flush(); }); const r = await page.evaluate(CORNERS); total += r.n; r.cards.forEach((c) => sizes.add(c)); for (const x of r.out.slice(0, 5)) bad(w + ' ' + t + ': a corner off its card\'s: ' + x); return r.n; };
-      for (const route of ['#/', '#/m1', '#/m5', '#/m8', '#/m9', '#/quizzes', '#/quizzes/17', '#/lab/transform', '#/lab/det', '#/lab/rref']) { await page.goto(BASE + route); await settle(page); await look(route); }
+      for (const route of ['#/', '#/map', '#/m1', '#/m5', '#/m8', '#/m9', '#/quizzes', '#/quizzes/17', '#/lab/transform', '#/lab/det', '#/lab/rref']) { await page.goto(BASE + route); await settle(page); await look(route); }
       for (const id of ['m5-short-1', 'm5-check-1', 'm9-core-1', 'm1-rule-3']) { await page.goto('about:blank'); await page.goto(BASE + '#/' + id.slice(0, 2) + '/' + id); await settle(page); await page.waitForTimeout(150); await look('#/' + id + ' in its big view'); }
       await page.goto(BASE + '#/exam'); await settle(page); await page.click('[data-ex="new"]'); await page.waitForTimeout(900); await settle(page); if (!(await look('an exam paper'))) bad(w + ': no box to check in the exam paper');
       await page.goto(BASE + '#/quizzes'); await settle(page); await page.click('[data-qz="tpl"][data-v="like:12"]'); await page.click('[data-qz="mode"][data-v="test"]'); await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await settle(page);
@@ -2871,7 +2973,7 @@ try {
       for (let k = 0; k < 2; k++) await page.click('#qz-bar [data-qz="finish"]'); // empty boxes: Finish asks twice
       await done(page); await look('a marked test');
       if (w >= 768) { // the map: the canvas, and at its corners the search box and the zoom buttons; on the list, its options and their badges
-        await page.goto(BASE + '#/'); await settle(page); await page.click('#ov-q'); await page.keyboard.type('LDU'); await page.waitForTimeout(200);
+        await page.goto(BASE + '#/map'); await settle(page); await page.click('#ov-q'); await page.keyboard.type('LDU'); await page.waitForTimeout(200);
         const o = await page.evaluate(() => { const q = (s) => document.querySelector(s), r = (e) => parseFloat(getComputedStyle(e).borderTopLeftRadius), b = (e) => e.getBoundingClientRect(), cv = q('.ov-canvas'), z = q('.ov-zbtn'), s = q('.ov-search'), l = q('#ov-results'), op = q('.ov-opt'), bd = q('.ov-opt-b'), k = q('.ov-kbd');
           return { zoom: [r(z), r(cv) - (b(z).left - b(cv).left)], search: [r(s), r(cv) - (b(s).top - b(cv).top)], option: [r(op), r(l) - (b(op).left - b(l).left)], badge: [r(bd), Math.max(4, r(op) - (b(op).right - b(bd).right))], key: [r(k), Math.max(4, r(s) - (b(s).right - b(k).right))] }; });
         for (const [k, [got, want]] of Object.entries(o)) if (Math.abs(got - want) > 0.6) bad(w + ' the map: the ' + k + '\'s corners are ' + got + ' px, not ' + want.toFixed(1));
@@ -2917,7 +3019,7 @@ try {
         await page.goto(BASE + h); await settle(page); await page.waitForTimeout(150);
         await nested(page, tag + ' ' + h);
       }
-      await page.goto(BASE + '#/'); await settle(page); await nested(page, tag + ' the Overview\'s cards', '.ov-after');
+      await page.goto(BASE + '#/map'); await settle(page); await nested(page, tag + ' the map page\'s cards', '.ov-after'); await page.goto(BASE + '#/'); await settle(page); await nested(page, tag + ' the home screen');
       // the big box is the only card of its section: what it shows sits in wells, its tabs are chips
       await page.goto(BASE + '#/m5'); await settle(page);
       for (const c of ['#m5-short-1', '#m5-core-2', '#m5-check-1', '#m5-rule-5']) {
@@ -2956,7 +3058,7 @@ try {
       await page.hover(card); await page.waitForTimeout(400);
       const s1 = await page.$eval(card, (a) => ({ sh: getComputedStyle(document.querySelector('.tilt-plate.is-on') || a).boxShadow, tf: getComputedStyle(a).transform }));
       if (s1.sh === s0 || s1.tf === 'none') bad(tag + ': a quiz card does not lift with a deeper shadow on hover ' + JSON.stringify(s1));
-      await page.goto(BASE + '#/'); await settle(page); await page.waitForTimeout(150);
+      await page.goto(BASE + '#/map'); await settle(page); await page.waitForTimeout(150);
       const z = await page.evaluate(() => [getComputedStyle(document.querySelector('.ov-zbtn')).boxShadow, getComputedStyle(document.querySelector('.mnode')).boxShadow, getComputedStyle(document.documentElement).getPropertyValue('--pop-shadow').trim()]);
       if (z[0] === 'none' || z[0] === z[1]) bad(tag + ': the zoom buttons should have the stronger shadow ' + JSON.stringify(z));
       await page.hover('.mnode[data-node="m3"]'); await page.waitForTimeout(400);
@@ -3162,7 +3264,7 @@ try {
 
   console.log('Contrast of the text (every page, light and dark, desktop and phone) and the focus ring');
   {
-    const PAGES = ['#/', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/lab/transform', '#/lab/rref', '#/lab/det', '#/exam', '#/quizzes', '#/quizzes/12'];
+    const PAGES = ['#/', '#/map', '#/m1', '#/m2', '#/m3', '#/m4', '#/m5', '#/m6', '#/m7', '#/m8', '#/m9', '#/lab/transform', '#/lab/rref', '#/lab/det', '#/exam', '#/quizzes', '#/quizzes/12'];
     for (const dark of [false, true]) for (const vp of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
       const tag = vp.width + 'px ' + (dark ? 'dark' : 'light');
       const { ctx, page } = await newPage(browser, vp, { dark, reduce: true });
@@ -3186,7 +3288,7 @@ try {
         await page.keyboard.press('Escape'); await page.waitForTimeout(150);
       }
       // the search list, with its highlights and the chosen option
-      await page.goto(BASE + '#/'); await settle(page);
+      await page.goto(BASE + '#/map'); await settle(page);
       await page.click('#ov-q'); await page.keyboard.type('Cramer'); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(100);
       n += await contrast(page, tag + ' search list', '#ov-results');
       // a module ticked done: its badge and its border
@@ -3205,7 +3307,7 @@ try {
     // the focus ring: a node reached with Tab, the search box, a button and a link on a module page
     for (const dark of [false, true]) {
       const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }, { dark });
-      await page.goto(BASE + '#/'); await settle(page);
+      await page.goto(BASE + '#/map'); await settle(page);
       const ring = (sel) => page.$eval(sel, (el) => { const s = getComputedStyle(el); return { style: s.outlineStyle, width: parseFloat(s.outlineWidth), color: s.outlineColor, fv: el.matches(':focus-visible') || el.matches(':focus-within') }; });
       await page.click('#ov-q'); let r = await ring('.ov-search');
       if (r.style === 'none' || r.width < 2) bad((dark ? 'dark' : 'light') + ': the search box shows no focus ring ' + JSON.stringify(r));
@@ -3294,9 +3396,9 @@ try {
 
   if (SHOTS) {
     console.log('Screenshots → ' + SHOTS);
-    const shots = [['desktop-overview-dark.png', { width: 1280, height: 800 }, true, '#/', false], ['desktop-overview-light.png', { width: 1280, height: 800 }, false, '#/', false],
+    const shots = [['desktop-home-dark.png', { width: 1536, height: 736 }, true, '#/', false], ['desktop-home-light.png', { width: 1536, height: 736 }, false, '#/', false], ['desktop-map-dark.png', { width: 1536, height: 736 }, true, '#/map', false], ['desktop-map-light.png', { width: 1280, height: 800 }, false, '#/map', false],
       ['desktop-search-dark.png', { width: 1280, height: 800 }, true, '#/', 'search'], ['desktop-search-light.png', { width: 1280, height: 800 }, false, '#/', 'search'],
-      ['phone-overview-light.png', { width: 390, height: 844 }, false, '#/', false], ['phone-overview-dark.png', { width: 390, height: 844 }, true, '#/', false],
+      ['phone-home-light.png', { width: 390, height: 844 }, false, '#/', false], ['phone-home-dark.png', { width: 390, height: 844 }, true, '#/', false], ['phone-map-light.png', { width: 390, height: 844 }, false, '#/map', false],
       ['desktop-answer-dark.png', { width: 1280, height: 800 }, true, '#/m1', 'answer'], ['desktop-answer-light.png', { width: 1280, height: 800 }, false, '#/m1', 'answer'],
       ['desktop-m1-dark.png', { width: 1280, height: 900 }, true, '#/m1', false], ['phone-practice.png', { width: 390, height: 844 }, false, '#/m1', 'practice'],
       ['phone-worked-dark.png', { width: 390, height: 844 }, true, '#/m1', 'worked'], ['desktop-types.png', { width: 1280, height: 900 }, false, '#/m1', 'types'],
@@ -3308,7 +3410,7 @@ try {
     // the compact pass: the Overview, Module 5 (top and scrolled), Quizzes and the exam page, at 1440×900 and 390×844, light and dark
     for (const [w, h] of [[1440, 900], [390, 844]]) for (const dark of [false, true]) {
       const t = w + '-' + (dark ? 'dark' : 'light');
-      shots.push(['compact-overview-' + t + '.png', { width: w, height: h }, dark, '#/', false], ['compact-m5-top-' + t + '.png', { width: w, height: h }, dark, '#/m5', false],
+      shots.push(['compact-home-' + t + '.png', { width: w, height: h }, dark, '#/', false], ['compact-m5-top-' + t + '.png', { width: w, height: h }, dark, '#/m5', false],
         ['compact-m5-scrolled-' + t + '.png', { width: w, height: h }, dark, '#/m5', 'shortcuts'], ['compact-quizzes-' + t + '.png', { width: w, height: h }, dark, '#/quizzes', false],
         ['compact-exam-' + t + '.png', { width: w, height: h }, dark, '#/exam', false]);
     }
@@ -3321,7 +3423,7 @@ try {
     }
     // the module colours: three modules and the Overview at 390×844 and 1440×900, light and dark
     for (const [w, h] of [[390, 844], [1440, 900]]) for (const dark of [false, true]) for (const r of ['#/', '#/m2', '#/m5', '#/m7']) {
-      shots.push(['colours-' + (r === '#/' ? 'overview' : r.slice(2)) + '-' + w + '-' + (dark ? 'dark' : 'light') + '.png', { width: w, height: h }, dark, r, false]);
+      shots.push(['colours-' + (r === '#/' ? 'home' : r.slice(2)) + '-' + w + '-' + (dark ? 'dark' : 'light') + '.png', { width: w, height: h }, dark, r, false]);
     }
     shots.push(['hover-desktop-dark.png', { width: 1280, height: 800 }, true, '#/m5', 'hover:#m5-short-2'], ['hover-desktop-light.png', { width: 1280, height: 800 }, false, '#/m5', 'hover:#m5-short-2'],
       ['grid-1440-m4-rules-light.png', { width: 1440, height: 900 }, false, '#/m4', 'grid:rules'], ['grid-1440-m7-core-dark.png', { width: 1440, height: 900 }, true, '#/m7', 'grid:core'],

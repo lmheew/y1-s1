@@ -60,6 +60,13 @@
   ],
   "news": [
     {
+      "date": "2026-12-23",
+      "subject": "math",
+      "link": "linear-algebra-app/",
+      "title": "Study app: a home screen, Japanese names, and smoother motion",
+      "text": "The Linear Algebra study app opens on a home screen: the days to the next exam, what to do next, how often the past tests ask each topic, a product to touch, and the last place read, to carry on from there. The map has a page of its own, Course map, and is drawn larger on a laptop. Titles have their Japanese names beside them: press one to see how it is read. The search finds pages by those names too. Answers, new papers, quizzes and the labs now open and change smoothly."
+    },
+    {
       "date": "2026-12-22",
       "subject": "math",
       "link": "linear-algebra-app/",
