@@ -165,7 +165,7 @@
   /* ---------- One colour on every page (18 Dec 2026, at the user's request: "make every page the same color as this", Module 1's page;
      the colours are Noctilucent's since 22 Dec). The accent (--ac: ultramarine in light mode, a light blue in dark) is on the number badges, the
      open tab of the tab rows and the section icons (--ac-soft and --ac-line are its fill and edge there); --page is the page's own
-     colour, and an ultramarine glow sits behind the title (#mod-glow, --glow). The bars and the cards keep their colours. Both inks read
+     colour, and in light mode an ultramarine glow sits behind the title (#mod-glow, --glow; dark mode has the sky). The bars and the cards keep their colours. Both inks read
      at 4.5:1 or more against every background they meet ---------- */
   @property --ac { syntax: '<color>'; inherits: true; initial-value: #18181B; }
   @property --ac-soft { syntax: '<color>'; inherits: true; initial-value: transparent; }
@@ -174,8 +174,7 @@
     --on-ac: #FFFFFF; --page: #F8F9FD; --glow: rgb(var(--glow-rgb) / .1); }
   html.dark { --on-ac: #090D16; }
   @media screen { /* print keeps the light ink, dark mode or not */
-    html.dark { --ac: #7EB7FF; --ac-rgb: 126 183 255; --ac-soft: rgb(var(--ac-rgb) / .1); --ac-line: rgb(var(--ac-rgb) / .3); --page: #090D16;
-      --glow: rgb(var(--glow-rgb) / .2); }
+    html.dark { --ac: #7EB7FF; --ac-rgb: 126 183 255; --ac-soft: rgb(var(--ac-rgb) / .1); --ac-line: rgb(var(--ac-rgb) / .3); --page: #090D16; }
   }
   /* The glow: a static gradient behind the page's title, from the top of the page to transparent before what follows the title (shorter
      than every module's header: check-page measures it, and on the other pages too). Behind everything, above the page's own colour */
@@ -12359,7 +12358,7 @@ function ghostOf(el, r) { // a copy of a card or the box at r (in the stage), fo
    behind it; the card lies flat over it with its text as sharp as ever. When the pointer leaves, the plate eases back and goes. A click, or a key,
    takes every plate away at once, before the page changes ---------- */
 const TILT = 2.1, tiltMQ = window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
-const plates = new Map(), tilt = { el: null, x: 0, y: 0, raf: 0 }; // plates: card → its plate
+const plates = new Map(), tilt = { el: null, x: 0, y: 0, raf: 0, till: 0, tend: 0 }; // plates: card → its plate
 function placePlate(el, p) { // where the card lies without its 1 px lift, on whole pixels of the screen, as the card itself is drawn
   const o = p.offsetParent.getBoundingClientRect(), r = el.getBoundingClientRect(), up = new DOMMatrixReadOnly(getComputedStyle(el).transform).m42, k = window.devicePixelRatio || 1;
   const px = (v) => Math.round(v * k) / k, x = px(r.left), y = px(r.top - up);
@@ -12371,8 +12370,9 @@ function plateOf(el) {
   if (!p) {
     p = document.createElement('div'); p.className = el.className; p.classList.remove('is-cut', 'fade-in'); p.classList.add('tilt-plate');
     p.setAttribute('aria-hidden', 'true'); if (el.hasAttribute('aria-pressed')) p.setAttribute('aria-pressed', el.getAttribute('aria-pressed'));
+    if (new DOMMatrixReadOnly(getComputedStyle(el).transform).m42 < -0.9) p.classList.add('is-on'); // up already (after a click on it): its surface is the one under the pointer
     mainEl().append(p); plates.set(el, p); placePlate(el, p);
-    void p.offsetWidth; // the surface at rest first, then on to the one under the pointer
+    void p.offsetWidth; // the surface as the card shows it now, then on to the one under the pointer
     el.classList.add('is-held');
   }
   clearTimeout(p._off); p.classList.add('is-on');
@@ -12383,6 +12383,11 @@ function dropPlate(el) { // the plate goes and the card has its own surface agai
   clearTimeout(p._off); p.remove(); plates.delete(el);
   el.style.transition = 'none'; el.classList.remove('is-held'); void el.offsetWidth; el.style.transition = '';
 }
+// A plate stays under its card while the page moves it (a glide, a change of height above): looked after for 0.7 s after the pointer last moved, longer
+// than any motion here, and whenever the page's height changes
+function tendPlates() { plates.forEach((p, el) => { if (el.isConnected) placePlate(el, p); else dropPlate(el); }); }
+function tending() { tilt.tend = 0; tendPlates(); if (plates.size && performance.now() < tilt.till) tilt.tend = requestAnimationFrame(tending); }
+if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (plates.size) tendPlates(); }).observe(mainEl());
 function untilt(now) { // the pointer has left the card; now: every plate goes at once
   const el = tilt.el, p = el && plates.get(el); tilt.el = null;
   if (tilt.raf) { cancelAnimationFrame(tilt.raf); tilt.raf = 0; }
@@ -12397,6 +12402,7 @@ function lean() {
   const p = plateOf(el); placePlate(el, p);
   const r = el.getBoundingClientRect(), at = (v, a, len) => Math.max(-1, Math.min(1, (2 * (v - a)) / len - 1)); // -1 at one edge, 1 at the other
   p.style.setProperty('--ry', (TILT * at(tilt.x, r.left, r.width)).toFixed(2) + 'deg'); p.style.setProperty('--rx', (-TILT * at(tilt.y, r.top, r.height)).toFixed(2) + 'deg');
+  tilt.till = performance.now() + 700; if (!tilt.tend) tilt.tend = requestAnimationFrame(tending);
 }
 function onTilt(e) {
   const el = e.pointerType !== 'touch' && tiltMQ.matches && e.target.closest ? e.target.closest('#main :is(.ccard, a.glass, button.glass)') : null;
