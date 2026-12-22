@@ -64,6 +64,13 @@
     --card-shadow-hover: 0 1px 2px rgba(0, 0, 0, .05), 0 12px 28px -10px rgba(0, 0, 0, .16); /* links and map nodes only */
     --card-hover: #FFFFFF;         /* a clickable card under the pointer: white already in light mode, so its edge and shadow deepen instead */
     --card-line-hover: rgba(0, 0, 0, .1);
+    --raised: #FFFFFF;             /* what sits on a card or over the page: the big view's box, the search list (a step lighter in dark mode) */
+    --raised-line: rgba(0, 0, 0, .06);
+    --raised-well: #F4F4F5;        /* a well inside it */
+    /* Corners. An inner box's radius is its card's radius minus the gap between them (at least 4 px), so the two curves run side by side:
+       --r-in, worked out on every card (.glass) from its own --r-card, its padding --gap and its 1 px edge. A bigger gap takes a rounder card */
+    --r-card: 22px; --gap: 14px;
+    --r-in: max(4px, calc(var(--r-card) - var(--gap) - 1px));
     --card-cap: 15rem;             /* the height of a card grid's cards at most: a taller card is cut, fading out, with Show more */
     --sb-thumb: rgba(0, 0, 0, .2); /* thin scrollbars: the thumb, and under the pointer */
     --sb-thumb-hover: rgba(0, 0, 0, .36);
@@ -100,6 +107,7 @@
     --btn2-bg: #FFFFFF; --btn2-fg: #52525B; --btn2-hover-fg: #18181B; --btn2-line: rgba(0, 0, 0, .1); --btn2-line-hover: rgba(0, 0, 0, .22);
     --ease: cubic-bezier(0.16, 1, 0.3, 1);
   }
+  @media (min-width: 640px) { :root { --r-card: 28px; --gap: 20px; } }
   /* Dark mode, "Noctilucent": a night sky. The page and every bar are #090D16, the cards a little lighter in the same blue; the accent
      is a light blue (9.4:1 on the page), the colour of the horizon. Ultramarine is too dark for text here (2.8:1): only glows and fills */
   html.dark {
@@ -108,14 +116,17 @@
     --fg: #A1A1AA;
     --fg-strong: #F4F4F5;
     --fg-faint: #A1A1AA;
-    --line: rgba(255, 255, 255, .08);
-    --line-strong: rgba(255, 255, 255, .16);
+    --line: rgba(165, 195, 255, .1);
+    --line-strong: rgba(165, 195, 255, .19);
     --card: #121722;               /* a little lighter than the page */
-    --card-line: rgba(255, 255, 255, .05);
+    --card-line: rgba(165, 195, 255, .08); /* dark mode's edges are soft: a pale blue at a low opacity */
     --card-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 1px 2px rgba(0, 0, 0, .5), 0 8px 24px -12px rgba(0, 0, 0, .8); /* a top highlight and a dark drop shadow */
     --card-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, .07), 0 2px 4px rgba(0, 0, 0, .5), 0 16px 32px -12px rgba(0, 0, 0, .9);
     --card-hover: #171D2B;         /* a little brighter than the card */
-    --card-line-hover: rgba(255, 255, 255, .1);
+    --card-line-hover: rgba(165, 195, 255, .17);
+    --raised: #1B2333;             /* each level up is a little lighter: the page, a card, then what sits on a card */
+    --raised-line: rgba(165, 195, 255, .12);
+    --raised-well: #121722;        /* a well shows the level below: the card's colour here, almost the page's in a card */
     --sb-thumb: rgba(255, 255, 255, .18);
     --sb-thumb-hover: rgba(255, 255, 255, .34);
     --well: #0D111B;
@@ -141,13 +152,13 @@
     --wire: rgba(255, 255, 255, .15);
     --wire-hot: rgba(126, 183, 255, .85);
     --node: #121722;
-    --node-line: rgba(255, 255, 255, .06);
-    --node-line-hover: rgba(255, 255, 255, .2);
+    --node-line: var(--card-line);
+    --node-line-hover: rgba(165, 195, 255, .24);
     --node-shadow: var(--card-shadow);
     --node-shadow-hover: var(--card-shadow-hover);
     --pop-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 0 1px rgba(255, 255, 255, .02), 0 24px 52px -12px rgba(0, 0, 0, .9);
     --btn1-bg: #FAFAFA; --btn1-fg: #090D16; --btn1-hover: #FFFFFF;
-    --btn2-bg: rgba(255, 255, 255, .03); --btn2-fg: #B0B0B9; --btn2-hover-fg: #F4F4F5; --btn2-line: rgba(255, 255, 255, .1); --btn2-line-hover: rgba(255, 255, 255, .24);
+    --btn2-bg: rgba(255, 255, 255, .03); --btn2-fg: #B0B0B9; --btn2-hover-fg: #F4F4F5; --btn2-line: rgba(165, 195, 255, .13); --btn2-line-hover: rgba(165, 195, 255, .28);
   }
   /* ---------- One colour on every page (18 Dec 2026, at the user's request: "make every page the same color as this", Module 1's page;
      the colours are Noctilucent's since 22 Dec). The accent (--ac: ultramarine in light mode, a light blue in dark) is on the number badges, the
@@ -253,7 +264,10 @@
   /* Surfaces: cards, bars, boxes inside cards, answer callouts, notes.
      One level of cards: a section is flat (its heading on the page) and its items are cards (.glass); a section of running text is one card.
      Inside a card, a box is a borderless tinted well: no border and no shadow, so nothing sits inside two bordered boxes. */
-  .glass { background: var(--card); border: 1px solid var(--card-line); box-shadow: var(--card-shadow); }
+  .glass { background: var(--card); border: 1px solid var(--card-line); box-shadow: var(--card-shadow); border-radius: var(--r-card); --r-in: max(4px, calc(var(--r-card) - var(--gap) - 1px)); }
+  .r-card { border-radius: var(--r-card); } /* a note on the page itself, and the quiz and exam bars: a card's corners */
+  .r-in { border-radius: var(--r-in); }     /* a box inside a card */
+  :is(.r-in, .kw, .sc-ex) > * { --r-in: 4px; } /* a box inside that one: its 7 px minus any gap leaves the least there is */
   a.glass, button.glass { transition: transform .3s var(--ease), box-shadow .3s var(--ease), border-color .3s var(--ease); }
   a.glass:hover, a.glass:focus-visible, button.glass:hover { transform: translateY(-1px); box-shadow: var(--card-shadow-hover); }
   /* Every bar is solid (the title bar, the section nav, the quiz and exam bars; the sidebar in its own colour): the page's glow never
@@ -330,7 +344,7 @@
   #main:focus { outline: none; }
   .glue { white-space: nowrap; } /* inline maths and the punctuation after it */
   /* MATLAB code and output, Live Script style */
-  .mcode, .mout { font: 500 .82rem/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow-x: auto; margin: .55rem 0 0; padding: .6rem .85rem; border-radius: .7rem; }
+  .mcode, .mout { font: 500 .82rem/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow-x: auto; margin: .55rem 0 0; padding: .6rem .85rem; border-radius: var(--r-in); }
   .mcode { background: var(--inset-bg); border: 1px solid var(--line); border-left: 3px solid var(--accent); color: var(--fg-strong); }
   .mout { background: transparent; border: 1px dashed var(--line-strong); border-left: 3px solid var(--fg-faint); color: var(--fg); margin-top: .35rem; }
   /* Entry grids in the labs: a matrix of boxes in round brackets */
@@ -339,7 +353,7 @@
   .matwrap::before { left: 0; border-right: 0; border-radius: .75rem 0 0 .75rem; }
   .matwrap::after { right: 0; border-left: 0; border-radius: 0 .75rem .75rem 0; }
   .cell { width: 3.4rem; text-align: center; font: 500 .95rem/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: .42rem .15rem;
-    border-radius: .6rem; background: var(--node); border: 1px solid var(--line-strong); color: var(--fg-strong); }
+    border-radius: var(--r-in); background: var(--node); border: 1px solid var(--line-strong); color: var(--fg-strong); }
   .cell::placeholder { color: var(--fg-faint); opacity: .75; }
   .cell:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
   .cell.cell-bad { outline: 2px solid #f43f5e; outline-offset: 1px; }
@@ -384,20 +398,20 @@
   @media (min-width: 768px) { .ov-search input { font-size: 14px; } }
   .ov-search input:focus, .ov-search input:focus-visible { outline: none; }
   .ov-search input::placeholder { color: var(--fg-faint); opacity: 1; }
-  .ov-kbd { flex: none; font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: .3rem .4rem; border-radius: .375rem;
+  .ov-kbd { flex: none; font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: .3rem .4rem; border-radius: 4px;
     border: 1px solid var(--line-strong); background: var(--inset-bg); color: var(--fg); white-space: nowrap; }
   .ov-pill { flex: none; display: inline-flex; align-items: center; gap: .375rem; height: 2rem; padding: 0 .75rem; border-radius: 99px; font-size: 12px; font-weight: 500;
     background: var(--node); border: 1px solid var(--node-line); color: var(--fg); box-shadow: var(--card-shadow); white-space: nowrap; }
   .ov-pill b { color: var(--fg-strong); font-weight: 600; }
   .ov-results { position: absolute; left: 0; right: 0; top: calc(100% + .375rem); max-height: min(60vh, 28rem); overflow-y: auto; overscroll-behavior: contain;
-    padding: .375rem; border-radius: .75rem; background: var(--node); border: 1px solid var(--node-line); box-shadow: var(--pop-shadow); text-align: left; }
+    padding: 6px; border-radius: 14px; background: var(--raised); border: 1px solid var(--raised-line); box-shadow: var(--pop-shadow); text-align: left; }
   .ov-gh { margin: 0; padding: .5rem .625rem .3rem; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--fg); }
-  .ov-opt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .15rem .75rem; align-items: start; padding: .5rem .625rem; border-radius: .5rem; cursor: pointer; scroll-margin: .375rem; }
+  .ov-opt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .15rem .75rem; align-items: start; padding: .5rem .625rem; border-radius: 7px; cursor: pointer; scroll-margin: .375rem; }
   .ov-opt[aria-selected="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); }
   .ov-opt-t { font-size: 13.5px; font-weight: 600; line-height: 1.35; color: var(--fg-strong); overflow-wrap: anywhere; }
   .ov-opt-k { font-weight: 500; color: var(--fg); }
   .ov-opt-s { grid-column: 1 / -1; font-size: 12px; line-height: 1.5; color: var(--fg); overflow-wrap: anywhere; }
-  .ov-opt-b { font-size: 11px; font-weight: 500; line-height: 1; padding: .25rem .4rem; border-radius: .375rem; border: 1px solid var(--line-strong); color: var(--fg); white-space: nowrap; }
+  .ov-opt-b { font-size: 11px; font-weight: 500; line-height: 1; padding: .25rem .4rem; border-radius: 4px; border: 1px solid var(--line-strong); color: var(--fg); white-space: nowrap; }
   .ov-results mark { background: var(--mark-bg); color: var(--fg-strong); border-radius: .2rem; padding: 0 .08em; }
   .ov-empty { margin: 0; padding: .875rem .75rem; font-size: 13px; line-height: 1.5; color: var(--fg); }
   .ov-empty b { color: var(--fg-strong); }
@@ -427,18 +441,18 @@
   .ov-col-l { margin: 0; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--accent-ink); white-space: nowrap; }
   .ov-col-n { margin: .2rem 0 0; font-size: 12px; line-height: 1.3; color: var(--fg-strong); font-weight: 500; }
   .ov-col-d { margin: .2rem 0 0; font-size: 11px; line-height: 1.35; color: var(--fg); }
-  .ov-zbtn { width: 2.25rem; height: 2.25rem; display: grid; place-items: center; border-radius: .5rem; background: var(--node); border: 1px solid var(--node-line);
+  .ov-zbtn { width: 2.25rem; height: 2.25rem; display: grid; place-items: center; border-radius: .75rem; background: var(--node); border: 1px solid var(--node-line);
     color: var(--fg); box-shadow: var(--pop-shadow); transition: color .3s var(--ease), border-color .3s var(--ease); }
   .ov-zbtn:hover { color: var(--fg-strong); border-color: var(--node-line-hover); }
   .ov-after { max-width: 56rem; margin: 0 auto; }
 
   /* From 768 px: a canvas with a dot grid; the nodes and the wires share one transformed layer */
   @media (min-width: 768px) {
-    .ov-canvas { height: clamp(31rem, calc(100svh - 10.5rem - var(--sat)), 56rem); overflow: hidden; border: 1px solid var(--line); border-radius: 1rem; cursor: grab; touch-action: pan-y;
+    .ov-canvas { height: clamp(31rem, calc(100svh - 10.5rem - var(--sat)), 56rem); overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-card); cursor: grab; touch-action: pan-y;
       background-color: var(--page); background-image: radial-gradient(circle, var(--dot) 1px, transparent 1.3px);
       background-size: var(--grid, 20px) var(--grid, 20px); background-position: var(--gx, 0px) var(--gy, 0px); }
     .ov-canvas.is-panning { cursor: grabbing; }
-    .ov-top { position: absolute; top: 1rem; left: 1rem; right: 1rem; }
+    .ov-top { position: absolute; top: 15px; left: 15px; right: 15px; } /* 15 px and the canvas's edge: the search box's 12 px corners are the canvas's 28 minus that gap */
     .ov-world { position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); transform-origin: 0 0; user-select: none; -webkit-user-select: none;
       transform: translate(var(--tx, 0px), var(--ty, 0px)) scale(var(--s, 1)); }
     .ov-world.is-anim { transition: transform .45s var(--ease); }
@@ -452,7 +466,7 @@
     .ov-stage-h { position: absolute; left: var(--x); top: 0; width: calc(var(--nw) + 2rem); }
     .ov-stage-h.ov-m-only { display: none; }
     .mnode { position: absolute; left: var(--x); top: var(--y); width: var(--nw); height: var(--nh); cursor: pointer; }
-    .ov-zoom { position: absolute; left: .75rem; bottom: .75rem; z-index: 5; display: flex; gap: .25rem; }
+    .ov-zoom { position: absolute; left: 15px; bottom: 15px; z-index: 5; display: flex; gap: .25rem; }
   }
   /* Phones: the stages stacked, no transform, no zoom */
   @media (max-width: 767px) {
@@ -461,7 +475,7 @@
     .ov-results { max-height: 65vh; z-index: 30; }
     .ov-stage-h { margin: 0 0 .625rem; }
     .ov-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .625rem; }
-    .mnode { min-height: 6.5rem; }
+    .mnode { min-height: 6.5rem; border-radius: 18px; }
     .mnode.is-wide { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: .75rem; min-height: 4.5rem; }
     .ov-stage + .ov-stage::before { content: ''; display: block; width: 1px; height: 1.75rem; margin: .5rem auto; background: var(--line-strong); }
   }
@@ -474,7 +488,7 @@
   .sec-hrow > .sec-h { flex: 1 1 14rem; min-width: 0; }
   .sec-b { margin-top: .5rem; min-width: 0; font-size: 15px; }
   .sec-intro { margin: 0 0 .5rem !important; }
-  .sec-card { margin-top: .5rem; padding: .875rem; border-radius: 1rem; min-width: 0; font-size: 15px; }
+  .sec-card { margin-top: .5rem; padding: .875rem; min-width: 0; font-size: 15px; }
   @media (min-width: 640px) { .sec-b, .sec-card { margin-top: .625rem; } .sec-intro { margin-bottom: .625rem !important; } .sec-card { padding: 1.25rem; } }
   .sec-card > :first-child, .sec-b > :first-child { margin-top: 0; }
   .sec-card > :last-child, .sec-b > :last-child { margin-bottom: 0; }
@@ -483,7 +497,7 @@
   /* the earlier years' quizzes: folded at first (a Show more button opens it in place), each year's quizzes as one-line rows in one card */
   .past-yr { margin: .875rem 0 .375rem; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--fg); }
   .past-yr:first-child { margin-top: 0; }
-  .past-list { border-radius: 1rem; overflow: hidden; }
+  .past-list { overflow: hidden; }
   .past-row { display: flex; align-items: center; gap: .625rem; min-height: 44px; padding: .5rem .875rem; font-size: .875rem; line-height: 1.25rem; color: var(--fg); text-decoration: none; }
   .past-row + .past-row { border-top: 1px solid var(--line); }
   .past-row .pr-no { font-weight: 600; color: var(--fg-strong); white-space: nowrap; }
@@ -496,11 +510,11 @@
   .past-fold-btn[aria-expanded="true"] svg { transform: rotate(-90deg); }
   @media (prefers-reduced-motion: reduce) { .past-fold-btn svg { transition: none; } }
   /* option cards (a choice of template, mode or exam): the chosen one has an accent edge */
-  .opt { display: block; width: 100%; text-align: left; border-radius: 1rem; padding: .75rem 1rem; min-width: 0; }
+  .opt { display: block; width: 100%; text-align: left; padding: .75rem 1rem; min-width: 0; --r-card: 18px; } /* a low card: smaller corners */
   .opt[aria-pressed="true"] { border-color: var(--accent); box-shadow: var(--card-shadow), 0 0 0 1px var(--accent); }
   .opt[aria-pressed="true"]:hover { box-shadow: var(--card-shadow-hover), 0 0 0 1px var(--accent); }
   /* a typed answer in a quiz: a well, tinted green or red once it is marked */
-  .kw { min-width: 0; padding: .75rem; border-radius: .75rem; }
+  .kw { min-width: 0; padding: .75rem; border-radius: var(--r-in); }
   .glass .kw.kw-ok { background: rgba(16, 185, 129, .08); }
   .glass .kw.kw-bad { background: rgba(244, 63, 94, .07); }
   html.dark .glass .kw.kw-ok { background: rgba(52, 211, 153, .09); }
@@ -545,7 +559,7 @@
   .mlbl-in { display: block; margin-bottom: .15rem; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--accent-ink); }
   .core-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
   .core-list > li.core-item { margin: 0; padding: .875rem; }
-  .core-item { min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .75rem; border-radius: 1rem; }
+  .core-item { min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .75rem; }
   .core-n, .num-chip { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; flex: none; border-radius: .5rem; border: 1px solid var(--ac-line);
     background: var(--ac-soft); font-size: 12px; font-weight: 700; color: var(--ac); font-variant-numeric: tabular-nums; } /* number badges: the module's accent */
   .core-t, .sc-t { margin: .1rem 0 0; font-size: 15.5px; font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; }
@@ -559,7 +573,7 @@
   .core-go svg { display: inline; margin-left: .2rem; vertical-align: -.15em; }
   .core-go:hover span { text-decoration: underline; text-underline-offset: 3px; }
   .sc-list, .ck-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
-  .sc-item, .ck-item { min-width: 0; padding: .875rem; border-radius: 1rem; }
+  .sc-item, .ck-item { min-width: 0; padding: .875rem; }
   .ck-item > p { margin-top: .35rem !important; }
   .ck-ic { display: grid; place-items: center; width: 1.375rem; height: 1.375rem; flex: none; border-radius: 99px; border: 1px solid var(--accent-line); color: var(--accent-ink); }
   /* a shortcut's labels run in: each opens its line; only the example's label stands above it */
@@ -574,7 +588,7 @@
     .sc-dl dt, .sc-dl dt.sc-exl { float: none; margin: .3rem 0 0; }
     .sc-dl dd { margin: 0; }
   }
-  .sc-ex { min-width: 0; padding: .4rem .6rem; border-radius: .75rem; background: var(--sub-bg); border: 1px solid var(--line); }
+  .sc-ex { min-width: 0; padding: .4rem .6rem; border-radius: var(--r-in); background: var(--sub-bg); border: 1px solid var(--line); }
   @media (min-width: 640px) { .sc-ex { padding: .5rem .75rem; } }
   .sc-ex > p { margin: .25rem 0; }
   .sc-ex .katex-display { margin: .3rem 0; }
@@ -658,12 +672,12 @@
   .bigview { display: none; }
   .sec.is-big .bigview { display: block; }
   .sec.is-big .cgrid { display: none; }
-  .bv-box { margin-top: .5rem; padding: 1.25rem 1.5rem 1.5rem; border-radius: 1rem; }
+  .bv-box { margin-top: .5rem; padding: 1.25rem 1.5rem 1.5rem; --gap: 24px; --r-card: 32px; --card: var(--raised); --card-line: var(--raised-line); --well: var(--raised-well); } /* one level up; a bigger gap, so rounder */
   .bv-box:focus { outline: none; }
-  .bv-doc { zoom: 1.12; } /* the same content, larger: text, formulas and wells alike */
+  .bv-doc { zoom: 1.12; --r-in: max(4px, calc((var(--r-card) - var(--gap) - 1px) / 1.12)); } /* the same content, larger: text, formulas and wells alike; a radius is zoomed too */
   .bv-card > :first-child { margin-top: 0; }
   .bv-card > [data-card-title] { margin-bottom: .1rem; }
-  @media (max-width: 639px) { .bv-box { padding: 1rem 1rem 1.25rem; } .bv-doc { zoom: 1.04; } }
+  @media (max-width: 639px) { .bv-box { padding: 1rem 1rem 1.25rem; --gap: 16px; --r-card: 24px; } .bv-doc { zoom: 1.04; --r-in: max(4px, calc((var(--r-card) - var(--gap) - 1px) / 1.04)); } }
   .cg-ghosts { position: absolute; inset: 0; z-index: 3; pointer-events: none; } /* copies of the cards, for the motion only */
   /* A big box a glide has just brought into view: a soft ring in the accent that fades out over a second (still, and short, with
      reduced motion). While a big view opens or closes, the browser's scroll anchoring is off, so every browser moves the same way */
@@ -679,7 +693,7 @@
   .tview.is-all > .tab-bar { display: none; }
   html.is-print .types-list > .type-box { display: block !important; }
   .types-list > .type-box + .type-box { margin-top: .5rem; }
-  .type-box { min-width: 0; border-radius: 1rem; }
+  .type-box { min-width: 0; }
   .type-box:focus { outline: none; }
   .type-h { display: flex; align-items: center; gap: .75rem; margin: 0; padding: .625rem .875rem 0; font-size: 1rem; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; }
   .type-b { padding: .5rem .875rem .875rem; font-size: 15px; }
@@ -1493,7 +1507,7 @@ H.expand3 = (A) => { // cofactor expansion of a 3x3 along the first row, as two 
   return '\\begin{aligned}' + l1 + ' \\\\ &= ' + l2 + ' \\\\ &= ' + l3 + ' = ' + tex(det(A)) + '\\end{aligned}';
 };
 H.ul = (items) => '<ul>' + items.map((x) => '<li>' + x + '</li>').join('') + '</ul>';
-H.chip = (s, ok) => '<div class="inset rounded-lg px-2.5 py-1.5 text-sm">' + s + (ok === undefined ? '' : ok ? ' <span class="text-emerald-700 dark:text-emerald-400 font-semibold">✓</span>' : ' <span class="text-rose-700 dark:text-rose-400 font-semibold">✗</span>') + '</div>';
+H.chip = (s, ok) => '<div class="inset r-in px-2.5 py-1.5 text-sm">' + s + (ok === undefined ? '' : ok ? ' <span class="text-emerald-700 dark:text-emerald-400 font-semibold">✓</span>' : ' <span class="text-rose-700 dark:text-rose-400 font-semibold">✗</span>') + '</div>';
 const { D, M } = H;
 const sz = (A) => dims(A)[0] + '\\times ' + dims(A)[1];
 
@@ -4908,7 +4922,7 @@ const C = LA.CONTENT;
 C.m8 = {};
 C.m8.intro = String.raw`<span class="inline-block rounded-lg warn px-2 py-0.5 text-sm font-medium text-amber-800 dark:text-amber-200">May or may not be in this course — update after the Application classes.</span> A short start on two classic applications: eigenvalues with diagonalisation, and orthogonality with least squares.`;
 C.m8.bigIdea = String.raw`
-<div class="rounded-xl warn p-3 text-sm text-amber-900 dark:text-amber-100"><strong>Starter module.</strong> The Application block (4–15 Jan) hasn't been taught yet, so this page follows the usual first-year topics from Anton, not the course's slides. It may or may not be in this course: update it after the Application classes.</div>
+<div class="r-in warn p-3 text-sm text-amber-900 dark:text-amber-100"><strong>Starter module.</strong> The Application block (4–15 Jan) hasn't been taught yet, so this page follows the usual first-year topics from Anton, not the course's slides. It may or may not be in this course: update it after the Application classes.</div>
 <p><strong>Eigenvalues.</strong> Most vectors change direction when multiplied by $A$. An <strong>eigenvector</strong> keeps its line: $A\mathbf v = \lambda\mathbf v$, so $A$ just stretches it by its <strong>eigenvalue</strong> $\lambda$ (try the transformation lab: the dashed lines). Since $(A - \lambda I)\mathbf v = \mathbf 0$ must have a non-zero root, $|A - \lambda I| = 0$: the characteristic equation.</p>
 <p>With a full set of eigenvectors as the columns of $P$, $A = PDP^{-1}$ with $D$ diagonal. Then $A^{n} = PD^{n}P^{-1}$: powers of a matrix become powers of numbers.</p>
 <p><strong>Least squares.</strong> A system with no roots, such as “a line through four points that aren't on a line”, still has a best approximate root: the one that makes $\|A\mathbf x - \mathbf b\|$ smallest. The leftover $\mathbf b - A\mathbf x$ is then orthogonal to the columns of $A$, which gives the <strong>normal equations</strong> $A^{T}A\mathbf x = A^{T}\mathbf b$.</p>`;
@@ -5390,7 +5404,7 @@ const LA = G.LA, X = LA.H_, { D, M } = X;
 const { F, F0, F1, Frac, Cx, Sq, simp, num, mat, mul, det, detCofactor, inv, eye, hstack, cols, minor, rowReduce, solve, tex, texP, texMat, texDet, texTuple, surd, texCoefSurd, trigExact, isIdentity } = LA;
 const L = LA.LABS = {};
 const head = (t) => '<p class="mt-4 mb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">' + t + '</p>';
-const chip = (label, value, tone) => '<div class="rounded-xl ' + (tone || 'inset') + ' px-3 py-2 min-w-0"><p class="m-0 text-xs text-zinc-600 dark:text-zinc-400">' + label + '</p><p class="m-0 font-semibold">' + value + '</p></div>';
+const chip = (label, value, tone) => '<div class="r-in ' + (tone || 'inset') + ' px-3 py-2 min-w-0"><p class="m-0 text-xs text-zinc-600 dark:text-zinc-400">' + label + '</p><p class="m-0 font-semibold">' + value + '</p></div>';
 L.head = head; L.chip = chip;
 
 /* ---------- One typed entry ---------- */
@@ -5551,7 +5565,7 @@ L.detReport = function (A, opt = {}) {
         const [i, j] = ln.line === 'row' ? [ln.k, t] : [t, ln.k];
         if (A[i][j].isZero()) continue;
         const Mi = minor(A, i, j), bl = X.bestLine(Mi), me = X.expandLine(Mi, bl.line, bl.k);
-        terms.push('<details class="inset rounded-xl mt-2 overflow-hidden"><summary class="px-3 py-2 text-sm font-medium">' + M('M_{' + (i + 1) + (j + 1) + '} = ' + tex(det(Mi))) + ' — how</summary><div class="px-3 pb-2">' +
+        terms.push('<details class="inset r-in mt-2 overflow-hidden"><summary class="px-3 py-2 text-sm font-medium">' + M('M_{' + (i + 1) + (j + 1) + '} = ' + tex(det(Mi))) + ' — how</summary><div class="px-3 pb-2">' +
           D('\\begin{aligned}M_{' + (i + 1) + (j + 1) + '} &= ' + me.l1 + ' \\\\ &= ' + me.l2 + ' = ' + tex(det(Mi)) + '\\end{aligned}') + '</div></details>');
       }
       html += '<p class="mt-2">Each ' + M('3\\times3') + ' minor, expanded along its own best line:</p>' + terms.join('');
@@ -11791,7 +11805,7 @@ function homePage() {
   ].map((r) => '<tr class="border-t border-zinc-500/15"><td class="py-2 pr-3 align-top font-medium">' + r[0] + '</td><td class="py-2 pr-3 align-top">' + r[1] + '</td><td class="py-2 align-top text-zinc-600 dark:text-zinc-400">' + r[2] + '</td></tr>').join('');
   return LA.MAPUI.html(card('notation', 'pencil', 'Course notation', '<p>Exams use the course words; the textbook (Anton) uses the words in the middle column. Matrices are written with round brackets.</p>' +
       '<div class="scroll-x"><table class="w-full text-sm mt-2 min-w-[30rem]"><thead><tr class="text-left text-[11px] uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400"><th class="pb-1.5 pr-3 font-semibold">Course / exam</th><th class="pb-1.5 pr-3 font-semibold">Anton</th><th class="pb-1.5 font-semibold">Meaning</th></tr></thead><tbody>' + notation + '</tbody></table></div>' +
-      '<div class="mt-3 rounded-xl tint px-4 py-3"><p class="m-0 font-semibold text-accent-ink">Three rules to get right every time</p>' + String.raw`$$(AB)^{T} = B^{T}A^{T},\qquad (AB)^{-1} = B^{-1}A^{-1},\qquad |cA| = c^{n}|A|\ \ (A\ \text{is}\ n\times n)$$` + '</div>') +
+      '<div class="mt-3 r-in tint px-4 py-3"><p class="m-0 font-semibold text-accent-ink">Three rules to get right every time</p>' + String.raw`$$(AB)^{T} = B^{T}A^{T},\qquad (AB)^{-1} = B^{-1}A^{-1},\qquad |cA| = c^{n}|A|\ \ (A\ \text{is}\ n\times n)$$` + '</div>') +
     card('how', 'bulb', 'How each module page works', '<ol><li><strong>Big idea</strong>: the intuition in a few lines.</li><li><strong>Key definitions & rules</strong>: compact, with formulas.</li><li><strong>Common question types</strong>: what each looks like, the method step by step, shortcuts, and the usual mistakes. The most important card.</li><li><strong>Worked example</strong>: one exam-style question with every step.</li><li><strong>Practice generator</strong>: new numbers every time, built so the answer comes out clean, with a step-by-step solution that checks itself.</li></ol><p>Tick <strong>Mark module complete</strong> at the top of a module to fill the progress bar; the module gets a tick on the map. Progress and the theme stay on this device.</p><p>The search above the map finds modules, rules and question types: a rule or a question type opens its module at that card.</p>'));
 }
 
@@ -11832,12 +11846,12 @@ const moreBtn = (title) => '<button type="button" class="cg-more" data-more>Show
 // Every rule and question type has a stable id (m5-rule-3, m5-type-2), so a deep link #/m5/m5-rule-3 lands on it
 function rulesCard(rules, mid) {
   return group('rules', 'book', 'Key definitions & rules', cardGrid('div', 'grid md:grid-cols-2 gap-2 sm:gap-2.5',
-    rules.map(([t, b], i) => '<div id="' + LA.ROUTE.ruleId(mid, i) + '" class="glass ccard rounded-2xl p-3.5 sm:px-5 min-w-0 scroll-mt-20" data-card><p class="m-0 font-semibold text-[15px]" data-card-title>' + cardBtn(t) + '</p>' + b + moreBtn(t) + '</div>')));
+    rules.map(([t, b], i) => '<div id="' + LA.ROUTE.ruleId(mid, i) + '" class="glass ccard p-3.5 sm:px-5 min-w-0 scroll-mt-20" data-card><p class="m-0 font-semibold text-[15px]" data-card-title>' + cardBtn(t) + '</p>' + b + moreBtn(t) + '</div>')));
 }
 function workedCard(w) {
-  return card('worked', 'pencil', 'Worked example', '<div class="inset rounded-xl px-4 py-3">' + w.question + '</div>' +
+  return card('worked', 'pencil', 'Worked example', '<div class="inset r-in px-4 py-3">' + w.question + '</div>' +
     '<p class="mt-3 mb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-600 dark:text-zinc-400">Solution</p><ol class="steps">' + w.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol>' +
-    '<div class="mt-2.5 rounded-xl tint px-4 py-3"><p class="m-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-ink">Answer</p>' + w.answer + '</div>');
+    '<div class="mt-2.5 r-in tint px-4 py-3"><p class="m-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-ink">Answer</p>' + w.answer + '</div>');
 }
 const gensOf = (mid) => Object.keys(LA.GEN).filter((k) => LA.GEN[k].module === mid);
 function practiceCard(mid) {
@@ -12076,7 +12090,7 @@ function bigSelect(k, smooth, stripAfter) { // the tab of card k becomes the cho
   box.setAttribute('aria-labelledby', tabs[k].id);
   if (!stripAfter) stripTo(bv.querySelector('.bv-tabs'), tabs[k], smooth);
   const card = big.cards[k];
-  return () => { const doc = box.querySelector('.bv-doc'); doc.replaceChildren(bigClone(card)); refit(doc); if (stripAfter) stripTo(bv.querySelector('.bv-tabs'), tabs[k], smooth); };
+  return () => { const doc = box.querySelector('.bv-doc'); doc.replaceChildren(bigClone(card)); refit(doc); if (document.fonts && document.fonts.status === 'loading') document.fonts.ready.then(() => refit(doc)); if (stripAfter) stripTo(bv.querySelector('.bv-tabs'), tabs[k], smooth); };
 }
 // The section's top stays where it was on screen; if the tab row would then sit above the visible part (under the bars), it comes down below them.
 // These jumps are the page's, not the reader's: the title bar stays as it is (track.jumped)
@@ -12411,11 +12425,11 @@ function makeProblem(mid, only) {
 function renderProblem(mid, withPage) { // withPage: the page typesets it, in its turn
   const box = document.getElementById('prob-' + mid); if (!box) return;
   const p = current[mid];
-  if (!p) { box.innerHTML = '<div class="rounded-xl warn p-4 text-sm">Could not make a problem just now. Press <strong>New problem</strong> again.</div>'; return; }
+  if (!p) { box.innerHTML = '<div class="r-in warn p-4 text-sm">Could not make a problem just now. Press <strong>New problem</strong> again.</div>'; return; }
   box.innerHTML = '<div class="fade-in">' +
-    '<div class="inset rounded-xl px-4 py-3"><div class="flex flex-wrap items-center gap-2 mb-1">' + pill(esc(p.label), 'bg-accent-soft text-accent-ink') + '<span class="text-[11px] text-zinc-600 dark:text-zinc-400">#' + p.seed.toString(36) + '</span></div>' + p.prompt + '</div>' +
-    '<details class="mt-2.5 rounded-xl tint overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-accent-ink"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Answer</summary><div class="px-4 pb-4">' + p.answer + '</div></details>' +
-    '<details class="mt-2 rounded-xl inset overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3"><ol class="steps">' + p.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' +
+    '<div class="inset r-in px-4 py-3"><div class="flex flex-wrap items-center gap-2 mb-1">' + pill(esc(p.label), 'bg-accent-soft text-accent-ink') + '<span class="text-[11px] text-zinc-600 dark:text-zinc-400">#' + p.seed.toString(36) + '</span></div>' + p.prompt + '</div>' +
+    '<details class="mt-2.5 r-in tint overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-accent-ink"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Answer</summary><div class="px-4 pb-4">' + p.answer + '</div></details>' +
+    '<details class="mt-2 r-in inset overflow-hidden"><summary class="flex items-center gap-2 px-4 py-3 font-semibold"><span class="chev">' + svg(IC.chev, 'w-4 h-4') + '</span>Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3"><ol class="steps">' + p.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' +
     '<p class="mt-2.5 text-xs text-zinc-600 dark:text-zinc-400 flex gap-1.5"><span class="text-emerald-700 dark:text-emerald-400 font-bold">✓</span><span>Self-checked from its own numbers: ' + p.check.notes.map(esc).join(' · ') + '.</span></p></div>';
   if (!withPage) { typesetTo(box); typeset(box); }
 }
@@ -12632,7 +12646,7 @@ function start() {
   if (typeof window.renderMathInElement !== 'function') {
     const n = document.createElement('div');
     n.className = 'max-w-4xl mx-auto px-4 sm:px-6 pt-4';
-    n.innerHTML = '<div class="rounded-2xl warn p-3 text-sm">The maths renderer (KaTeX) did not load, so formulas show as raw TeX. Check the internet connection and reload.</div>';
+    n.innerHTML = '<div class="r-card warn p-3 text-sm">The maths renderer (KaTeX) did not load, so formulas show as raw TeX. Check the internet connection and reload.</div>';
     $('#main').before(n);
   }
 }
@@ -12709,7 +12723,7 @@ UI.transform = {
     const legend = [['#ef4444', 'T(e₁): column 1'], ['#16a34a', 'T(e₂): column 2'], ['#0ea5e9', 'image of the unit square'], ['#f59e0b', 'eigenvector lines (dashed)']]
       .map(([c, t]) => '<span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-sm" style="background:' + c + '"></span>' + t + '</span>').join('');
     const body = '<div class="grid md:grid-cols-[minmax(0,1fr)_15.5rem] gap-5 items-start">' +
-      '<div class="min-w-0"><div id="tf-box" class="rounded-2xl overflow-hidden inset"><canvas id="tf-canvas" class="block w-full" role="img" aria-label="The plane under the matrix A"></canvas></div>' +
+      '<div class="min-w-0"><div id="tf-box" class="r-in overflow-hidden inset"><canvas id="tf-canvas" class="block w-full" role="img" aria-label="The plane under the matrix A"></canvas></div>' +
         '<div class="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-zinc-600 dark:text-zinc-400">' + legend + '</div></div>' +
       '<div class="space-y-4 min-w-0">' +
         '<div>' + label('Matrix A') + gridHTML('tf-grid', S.cells) + '<p id="tf-err" class="m-0 mt-1 text-sm text-rose-700 dark:text-rose-400" aria-live="polite"></p></div>' +
@@ -13014,13 +13028,13 @@ function questionHTML(x, i, inPaper) {
   const lock = inPaper && st.running ? ' data-locked="1"' : '';
   const marks = inPaper ? '<div class="flex flex-wrap items-center gap-1.5 mt-3 no-print" role="group" aria-label="Mark question ' + (i + 1) + '"><span class="text-sm text-zinc-600 dark:text-zinc-400 mr-1">Mark it yourself:</span>' +
     [[1, 'Full marks'], [0.5, 'Half'], [0, 'Missed']].map(([v, t]) => '<button type="button" data-ex="mark" data-q="' + i + '" data-v="' + v + '" aria-pressed="' + (st.marks[i] === v) + '" class="' + small + (st.marks[i] === v ? ' ring-2 ring-accent' : '') + '">' + t + '</button>').join('') + '</div>' : '';
-  return '<section class="glass rounded-2xl p-4 sm:p-5 mt-3 min-w-0 fade-in" id="' + (inPaper ? 'exq-' : 'exb-') + i + '">' +
+  return '<section class="glass p-3.5 sm:p-5 mt-3 min-w-0 fade-in" id="' + (inPaper ? 'exq-' : 'exb-') + i + '">' +
     '<div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="m-0 text-lg font-semibold tracking-[-0.02em]">' + (inPaper ? (x.label ? x.label + ' ' : 'Q' + (i + 1) + '. ') : '') + x.title + '</h2>' +
       (inPaper ? '<span class="shrink-0 inline-flex rounded-full bg-accent-soft text-accent-ink px-2.5 py-0.5 text-xs font-semibold">' + x.pts + ' pt</span>' : '') + '</div>' +
     (x.starter ? '<p class="m-0 mt-2 inline-block rounded-lg warn px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-200">Starter topic: may or may not be on the final.</p>' : '') +
     '<div class="prose-la mt-2 text-[15px] leading-relaxed min-w-0">' + x.q.prompt + '</div>' +
-    '<details class="ex-ans mt-3 rounded-xl tint overflow-hidden"' + lock + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-accent-ink">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + x.q.answer + '</div></details>' +
-    '<details class="ex-ans mt-2 rounded-xl inset overflow-hidden"' + lock + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold">' + chev + 'Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3 prose-la min-w-0"><ol class="steps">' + x.q.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' +
+    '<details class="ex-ans mt-3 r-in tint overflow-hidden"' + lock + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-accent-ink">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + x.q.answer + '</div></details>' +
+    '<details class="ex-ans mt-2 r-in inset overflow-hidden"' + lock + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold">' + chev + 'Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3 prose-la min-w-0"><ol class="steps">' + x.q.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' +
     marks + '</section>';
 }
 function scoreText() {
@@ -13035,10 +13049,10 @@ function barStatus() {
 function paperHTML() {
   if (!st.paper) return '<p class="mt-4 text-sm text-zinc-600 dark:text-zinc-400">Choose a mode and press <strong>New paper</strong>.</p>';
   const p = st.paper;
-  return '<div id="ex-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-4 rounded-2xl border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + (p.mode === 'past' ? esc(p.title) : NAME[p.mode] + ' paper') + '</span><span class="text-sm text-zinc-600 dark:text-zinc-400">' + U.plural(p.questions.length, 'question') + ' · ' + (p.total || 100) + ' pt</span>' + barStatus() + '<span id="ex-msg" class="w-full text-xs text-rose-700 dark:text-rose-400" aria-live="polite"></span></div>' +
+  return '<div id="ex-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-4 r-card border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + (p.mode === 'past' ? esc(p.title) : NAME[p.mode] + ' paper') + '</span><span class="text-sm text-zinc-600 dark:text-zinc-400">' + U.plural(p.questions.length, 'question') + ' · ' + (p.total || 100) + ' pt</span>' + barStatus() + '<span id="ex-msg" class="w-full text-xs text-rose-700 dark:text-rose-400" aria-live="polite"></span></div>' +
     (p.focus ? '<p class="mt-3 mb-0 text-sm text-zinc-600 dark:text-zinc-400">' + esc(p.focus) + '</p>' : '') +
     p.questions.map((x, i) => questionHTML(x, i, true)).join('') +
-    '<div id="ex-score" class="glass rounded-2xl p-4 sm:p-5 mt-3 text-[15px]">' + scoreText() + '</div>';
+    '<div id="ex-score" class="glass p-3.5 sm:p-5 mt-3 text-[15px]">' + scoreText() + '</div>';
 }
 function setupHTML() {
   const pool = EX.pool(st.mode), sel = 'inset rounded-full pl-3 pr-7 py-1.5 text-sm font-medium';
@@ -13207,13 +13221,13 @@ const pill = (t, cls) => '<span class="inline-flex items-center rounded-full px-
 /* ---------- A question with its answer and steps (practice, and after marking) ---------- */
 function answerHTML(q, open) {
   const o = open ? ' open' : '';
-  return '<details class="mt-3 rounded-xl tint overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-accent-ink">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + q.answer + '</div></details>' +
-    (q.steps.length ? '<details class="mt-2 rounded-xl inset overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold">' + chev + 'Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3 prose-la min-w-0"><ol class="steps">' + q.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' : ''); // a true-or-false claim whose reason is all in the answer has no steps
+  return '<details class="mt-3 r-in tint overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold text-accent-ink">' + chev + 'Answer</summary><div class="px-4 pb-4 prose-la min-w-0">' + q.answer + '</div></details>' +
+    (q.steps.length ? '<details class="mt-2 r-in inset overflow-hidden"' + o + '><summary class="flex items-center gap-2 px-4 py-3 font-semibold">' + chev + 'Step-by-step solution</summary><div class="px-2 sm:px-3 pb-3 prose-la min-w-0"><ol class="steps">' + q.steps.map((s) => '<li class="step">' + s + '</li>').join('') + '</ol></div></details>' : ''); // a true-or-false claim whose reason is all in the answer has no steps
 }
 function qHead(q) {
   return '<div class="flex flex-wrap items-center gap-2"><h2 class="m-0 text-lg font-semibold tracking-[-0.02em]">' + (q.label || 'Question') + '</h2>' + (q.tag ? pill(esc(q.tag), 'bg-accent-soft text-accent-ink') : '') + '</div>';
 }
-const sectionQ = (id, inner, cls = 'glass rounded-2xl p-4 sm:p-5 mt-3') => '<section id="' + id + '" class="' + cls + ' min-w-0 fade-in">' + inner + '</section>';
+const sectionQ = (id, inner, cls = 'glass p-3.5 sm:p-5 mt-3') => '<section id="' + id + '" class="' + cls + ' min-w-0 fade-in">' + inner + '</section>';
 const promptHTML = (q) => '<div class="prose-la mt-2 text-[15px] leading-relaxed min-w-0">' + q.prompt + '</div>';
 
 /* ---------- Answer boxes ---------- */
@@ -13306,7 +13320,7 @@ function historyHTML() {
     '<button type="button" data-qz="clear" class="' + small + (st.clearArmed ? ' ring-2 ring-rose-500' : '') + '">' + (st.clearArmed ? 'Press again to clear' : 'Clear scores') + '</button></div>';
 }
 function hubHTML() {
-  const list = Q.sheets.map((s) => '<a href="#/quizzes/' + s.no + '" class="glass rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 block min-w-0 no-underline">' +
+  const list = Q.sheets.map((s) => '<a href="#/quizzes/' + s.no + '" class="glass px-4 py-3 sm:px-5 sm:py-3.5 block min-w-0 no-underline">' +
     '<span class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5"><span class="font-semibold text-base">Quiz ' + s.no + '</span><span class="text-xs text-zinc-600 dark:text-zinc-400">' + esc(s.date) + ' · ' + esc(s.set) + '</span></span>' +
     '<span class="block mt-1 text-sm">Covers ' + esc(s.covers) + ' (' + esc(s.coversWhen) + ') · ' + U.plural(s.shape.length, 'question') + ' · follow-ups A and B</span>' +
     (s.qs ? '' : '<span class="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-accent-ink">' + U.svg(U.IC.lock, 'w-3.5 h-3.5') + 'The sheet opens with the site password; the follow-ups are open</span>') +
@@ -13371,7 +13385,7 @@ function barHTML() {
     const { got, total } = score();
     status = '<span id="qz-state" class="text-sm font-semibold text-accent-ink">' + (st.timeUp ? 'Time is up. ' : '') + 'Marked: ' + got + ' of ' + total + ' right</span>';
   } else status = '<span class="text-sm text-zinc-600 dark:text-zinc-400">Practice: open the answer and the steps under each question.</span>';
-  return '<div id="qz-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-4 rounded-2xl border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + esc(z.title) + '</span><span class="text-sm text-zinc-600 dark:text-zinc-400">' + U.plural(z.questions.length, 'question') + (st.mode0 === 'test' ? ' · ' + U.plural(nk, 'answer') : '') + '</span>' + status + '<span id="qz-msg" class="w-full text-xs text-rose-700 dark:text-rose-400" aria-live="polite"></span></div>';
+  return '<div id="qz-bar" class="sticky top-[4.25rem] lg:top-3 z-20 mt-4 r-card border glass-bar px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-semibold">' + esc(z.title) + '</span><span class="text-sm text-zinc-600 dark:text-zinc-400">' + U.plural(z.questions.length, 'question') + (st.mode0 === 'test' ? ' · ' + U.plural(nk, 'answer') : '') + '</span>' + status + '<span id="qz-msg" class="w-full text-xs text-rose-700 dark:text-rose-400" aria-live="polite"></span></div>';
 }
 function scoreHTML() {
   const z = st.quiz, again = '<button type="button" data-qz="again" class="' + U.btnPrimary + '">' + U.svg(U.IC.refresh, 'w-4 h-4') + (z.real ? 'New quiz like it' : 'New quiz, same template') + '</button>';
@@ -13380,7 +13394,7 @@ function scoreHTML() {
   if (!st.finished) return '<div class="mt-4 flex flex-wrap gap-2 no-print"><button type="button" data-qz="finish" class="' + U.btnPrimary + '">' + (st.armed ? 'Finish anyway' : 'Finish and mark') + '</button>' + back + '</div>';
   const { got, total } = score(), pct = total ? Math.round((100 * got) / total) : 0;
   const per = z.questions.map((q, i) => { const m = st.marks[i], g = m.filter((x) => x.ok).length; return '<span class="inline-flex items-center rounded-full inset px-2.5 py-0.5 text-sm tabular-nums">' + (q.label || 'Question') + ' ' + g + '/' + m.length + '</span>'; }).join(' ');
-  return '<div id="qz-score" class="glass rounded-2xl p-4 sm:p-5 mt-4 min-w-0"><p class="m-0 text-lg">Score: <strong class="tabular-nums">' + got + ' / ' + total + '</strong> <span class="text-zinc-600 dark:text-zinc-400">(' + pct + '%)</span></p>' +
+  return '<div id="qz-score" class="glass p-3.5 sm:p-5 mt-4 min-w-0"><p class="m-0 text-lg">Score: <strong class="tabular-nums">' + got + ' / ' + total + '</strong> <span class="text-zinc-600 dark:text-zinc-400">(' + pct + '%)</span></p>' +
     '<p class="m-0 mt-1 text-sm text-zinc-600 dark:text-zinc-400">Time: ' + fmt(st.usedSecs * 1000) + (st.timer0 ? ' of ' + st.timer0 + ' minutes' : '') + (st.timeUp ? ' (the time ran out)' : '') + '. Saved with today’s date under Scores.</p>' +
     '<div class="mt-3 flex flex-wrap gap-1.5">' + per + '</div>' +
     '<div class="mt-4 flex flex-wrap gap-2 no-print">' + again + '<button type="button" data-qz="retry" class="' + U.btnGlass + '">Retake the same questions</button>' + back + '</div></div>';

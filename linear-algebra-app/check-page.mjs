@@ -1853,7 +1853,7 @@ try {
       }
       r.hasCore = !!q('#main #core'); r.hasTypes = !!q('#main [data-tview]');
       const go = q('#main .core-go'); if (go) r.places.link = { color: col(go) };
-      const card = [...document.querySelectorAll('#main .glass')].find((e) => e.getClientRects().length); if (card) r.places.card = { bg: col(card, 'backgroundColor') };
+      const card = [...document.querySelectorAll('#main .glass')].find((e) => e.getClientRects().length); if (card) r.places.card = { bg: col(card, 'backgroundColor'), want: parse(getComputedStyle(document.documentElement).getPropertyValue(card.matches('.bv-box') ? '--raised' : '--card')) }; // the big view's box is a level up
       const sn = q('.secnav'); if (sn) r.places.secnav = { bg: col(sn, 'backgroundColor') };
       r.sidebar = col(q('#sidebar'), 'backgroundColor');
       // dark mode's blue can't be read on white: in light mode no text, icon or edge that shows is in it (a soft fill may be)
@@ -1911,7 +1911,7 @@ try {
         if (dark ? d !== 0 || !same(c.bar, c.page) || !same(c.sidebar, c.page) : !(d >= 2 && d <= 12)) bad(t + ': the page is ' + key(c.page) + ', the background ' + key(c.bg) + ', the bars ' + key(c.bar) + ', the sidebar ' + key(c.sidebar));
         if (c.pale.length) bad(t + ': dark mode\'s blue is a text, an icon, an edge or an outline in light mode: ' + c.pale.slice(0, 3).join(', '));
         if (!same(c.ring, want.ac)) bad(t + ': the focus ring should be in the accent, it is ' + key(c.ring));
-        if (c.places.card && !same(c.places.card.bg, c.card)) bad(t + ': a card should stay ' + key(c.card) + ', it is ' + key(c.places.card.bg));
+        if (c.places.card && !same(c.places.card.bg, c.places.card.want)) bad(t + ': a card should stay ' + key(c.places.card.want) + ', it is ' + key(c.places.card.bg));
         if (c.places.secnav && !same(c.places.secnav.bg, c.bar)) bad(t + ': the section nav should stay in the bars\' colour ' + key(c.bar) + ', it is ' + key(c.places.secnav.bg));
         if (c.places.topbar && !same(c.places.topbar.bg.slice(0, 3).concat(1), c.bar)) bad(t + ': the title bar should stay in the bars\' colour, it is ' + key(c.places.topbar.bg));
         if (c.places.link && !same(c.places.link.color, c.accentInk)) bad(t + ': links should be in the accent ' + key(c.accentInk) + ', not ' + key(c.places.link.color));
@@ -2109,7 +2109,7 @@ try {
       // solid boxes: with the sky taken away, not a pixel changes inside a card, a bar, the sidebar or the map; around them it does
       for (const [route, y] of [['#/', 0], ['#/m5', 60], ['#/m5', 900], ['#/quizzes', 300]]) {
         await go(page, route); await page.evaluate((y) => window.scrollTo(0, y), y); await page.waitForTimeout(400);
-        const boxes = await page.evaluate(() => [...document.querySelectorAll('#topbar, .secnav, #sidebar, .ov-canvas, #main .glass, #main .ccard, #main a.node, #main .ov-node')].filter((e) => { const c = getComputedStyle(e).backgroundColor.match(/[\d.]+/g).map(Number); return e.getClientRects().length && (c.length < 4 || c[3] >= 0.99); }).map((e) => { const b = e.getBoundingClientRect(); return { n: e.id || String(e.className).slice(0, 24), x: b.left + 7, y: b.top + 7, r: b.right - 7, b: b.bottom - 7 }; }).filter((b) => b.r > b.x && b.b > b.y && b.b > 0 && b.y < innerHeight && b.r > 0 && b.x < innerWidth));
+        const boxes = await page.evaluate(() => [...document.querySelectorAll('#topbar, .secnav, #sidebar, .ov-canvas, #main .glass, #main .ccard, #main a.node, #main .ov-node')].filter((e) => { const c = getComputedStyle(e).backgroundColor.match(/[\d.]+/g).map(Number); return e.getClientRects().length && (c.length < 4 || c[3] >= 0.99); }).map((e) => { const b = e.getBoundingClientRect(); return { n: e.id || String(e.className).slice(0, 24), x: b.left + 11, y: b.top + 11, r: b.right - 11, b: b.bottom - 11 }; /* 11 px in: inside a 32 px corner */ }).filter((b) => b.r > b.x && b.b > b.y && b.b > 0 && b.y < innerHeight && b.r > 0 && b.x < innerWidth));
         const on = await page.screenshot(); await style(page, NOSKY); await page.waitForTimeout(60); const off = await page.screenshot(); await style(page, '');
         const r = await see(page, [on, off], (im, a) => {
           const [p, q] = im, w = p.w, h = p.h, diff = (x, y) => { const i = (y * w + x) * 4; return Math.max(Math.abs(p.d[i] - q.d[i]), Math.abs(p.d[i + 1] - q.d[i + 1]), Math.abs(p.d[i + 2] - q.d[i + 2])); };
@@ -2151,6 +2151,69 @@ try {
       if (pr.length) bad(w + ' dark: the sky should not print: ' + pr.join(', '));
       await ctx.close();
     }
+  }
+
+  console.log('Surfaces: in dark mode each level up is a little lighter (the page, a card, what sits on a card: the big view\'s box, the search list) with soft, see-through edges, and a well shows the level below; concentric corners: an inner box\'s radius is its card\'s minus the gap between them, at least 4 px');
+  {
+    // Colours read as OKLab lightness; a box's fill, and its edge's opacity
+    const LEVELS = () => {
+      const px = (s) => { const m = String(s).match(/[\d.]+/g).map(Number); return m.length < 4 ? m.concat(1) : m; }, lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+      const L = (c) => { const [r, g, b] = c.slice(0, 3).map(lin); return 0.2104542553 * Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) + 0.793617785 * Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) - 0.0040720468 * Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b); };
+      const see = (e) => { if (!e || !e.getClientRects().length) return null; const cs = getComputedStyle(e), f = px(cs.backgroundColor), b = px(cs.borderTopColor); return { bg: f.slice(0, 3).join(), l: +L(f).toFixed(3), solid: f[3] === 1, edge: b[3], edgeW: parseFloat(cs.borderTopWidth) }; };
+      return { page: see(document.body), card: see(document.querySelector('#main .ccard')), box: see(document.querySelector('.sec.is-big .bv-box')), wellCard: see([...document.querySelectorAll('.ccard .sc-ex')].find((e) => e.getClientRects().length)), wellBox: see(document.querySelector('.bv-doc .sc-ex')), list: see(document.querySelector('#ov-results')), node: see(document.querySelector('.mnode')) };
+    };
+    for (const dark of [true, false]) {
+      const { ctx, page } = await newPage(browser, { width: 1280, height: 800 }, { dark, reduce: true }), tag = dark ? 'dark' : 'light';
+      await page.goto(BASE + '#/m5'); await settle(page); await page.click('#m5-short-3 .ccard-btn'); await page.waitForTimeout(200);
+      const m = await page.evaluate(LEVELS);
+      await page.evaluate(() => { location.hash = '#/'; }); await settle(page); await page.click('#ov-q'); await page.keyboard.type('Cramer'); await page.waitForTimeout(200);
+      const o = await page.evaluate(LEVELS), t = JSON.stringify({ ...m, list: o.list, node: o.node });
+      if (!m.card || !m.box || !m.wellCard || !m.wellBox || !o.list || !o.node) bad(tag + ': surfaces missing ' + t);
+      else if (dark) {
+        if (!(m.card.l >= m.page.l + 0.03 && m.box.l >= m.card.l + 0.03 && m.box.l <= m.card.l + 0.08)) bad('dark: each level up should be a little lighter ' + t);
+        if (m.box.bg !== o.list.bg || m.card.bg !== o.node.bg) bad('dark: the big view\'s box and the search list are one level, a card and a map node another ' + t);
+        if (!(m.wellCard.l < m.card.l && m.wellCard.l > m.page.l && m.wellBox.l < m.box.l && m.wellBox.l >= m.card.l - 0.005)) bad('dark: a well should show the level below ' + t);
+        for (const [k, x] of Object.entries({ card: m.card, box: m.box, list: o.list, node: o.node })) if (!x.solid || x.edgeW !== 1 || !(x.edge >= 0.04 && x.edge <= 0.25)) bad('dark: the ' + k + ' should have a solid fill and a soft, see-through edge ' + JSON.stringify(x));
+      } else if ([m.card, m.box, o.list, o.node].some((x) => x.bg !== '255,255,255')) bad('light: cards and what sits on them stay white ' + t);
+      for (const e of page.errors.splice(0)) bad(tag + ' surfaces: ' + e);
+      await ctx.close();
+    }
+    // Every box inside a card, against what holds it (the card, or a box inside it): its radius is the holder's minus the gap at its sides, at
+    // least 4 px. One that stands further in (a code cell in a numbered step, a chip in a row) has the radius of the card's other boxes
+    const CORNERS = () => {
+      const INNER = '.inset, .tint, .warn, .bad, .sc-ex, .mcode, .mout, .kw', out = []; let n = 0;
+      const vis = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden', zoom = (e) => { let z = 1; for (let p = e; p && p.nodeType === 1; p = p.parentElement) z *= parseFloat(getComputedStyle(p).zoom) || 1; return z; };
+      const rad = (e) => parseFloat(getComputedStyle(e).borderTopLeftRadius) * zoom(e);
+      for (const box of document.querySelectorAll('#main :is(' + INNER + ')')) {
+        if (!vis(box) || box.matches('select, input, button, textarea, .rounded-full, .past-row')) continue;
+        const holder = box.parentElement.closest('#main :is(.glass, ' + INNER + ')'); if (!holder) continue; // a note on the page itself
+        const h = holder.getBoundingClientRect(), b = box.getBoundingClientRect(), side = Math.min(b.left - h.left, h.right - b.right), cs = getComputedStyle(holder), pad = (parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth)) * zoom(holder);
+        const gap = side >= 5 && side <= 27 ? side : holder.matches('.glass') ? pad : 99, want = Math.max(4, rad(holder) - gap), got = rad(box); n++; // under 5 px: a wide box in a step that scrolls sideways
+        if (Math.abs(want - got) > 0.6) out.push(String(box.className).slice(0, 34) + ' in ' + String(holder.className).slice(0, 24) + ': ' + got.toFixed(1) + ' px, not ' + want.toFixed(1) + ' (its holder ' + rad(holder).toFixed(1) + ', the gap ' + gap.toFixed(1) + ')');
+      }
+      return { n, out: [...new Set(out)], cards: [...new Set([...document.querySelectorAll('#main .glass')].filter(vis).map((e) => rad(e)))] };
+    };
+    await Promise.all([[390, 844], [820, 1180], [1440, 900]].map(async ([w, h]) => {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark: true, mobile: w < 800, reduce: true }), sizes = new Set(); let total = 0;
+      const look = async (t) => { await page.evaluate(() => { document.querySelectorAll('#main details').forEach((d) => { d.open = true; }); LA.UI.flush(); }); const r = await page.evaluate(CORNERS); total += r.n; r.cards.forEach((c) => sizes.add(c)); for (const x of r.out.slice(0, 5)) bad(w + ' ' + t + ': a corner off its card\'s: ' + x); return r.n; };
+      for (const route of ['#/', '#/m1', '#/m5', '#/m8', '#/m9', '#/quizzes', '#/quizzes/17', '#/lab/transform', '#/lab/det', '#/lab/rref']) { await page.goto(BASE + route); await settle(page); await look(route); }
+      for (const id of ['m5-short-1', 'm5-check-1', 'm9-core-1', 'm1-rule-3']) { await page.goto('about:blank'); await page.goto(BASE + '#/' + id.slice(0, 2) + '/' + id); await settle(page); await page.waitForTimeout(150); await look('#/' + id + ' in its big view'); }
+      await page.goto(BASE + '#/exam'); await settle(page); await page.click('[data-ex="new"]'); await page.waitForTimeout(900); await settle(page); if (!(await look('an exam paper'))) bad(w + ': no box to check in the exam paper');
+      await page.goto(BASE + '#/quizzes'); await settle(page); await page.click('[data-qz="tpl"][data-v="like:12"]'); await page.click('[data-qz="mode"][data-v="test"]'); await page.click('[data-qz="new"]'); await page.waitForFunction(() => document.getElementById('qz-bar')); await settle(page);
+      if ((await look('a quiz as a test')) < 3) bad(w + ': no answer boxes to check in a test');
+      for (let k = 0; k < 2; k++) await page.click('#qz-bar [data-qz="finish"]'); // empty boxes: Finish asks twice
+      await page.waitForTimeout(200); await look('a marked test');
+      if (w >= 768) { // the map: the canvas, and at its corners the search box and the zoom buttons; on the list, its options and their badges
+        await page.goto(BASE + '#/'); await settle(page); await page.click('#ov-q'); await page.keyboard.type('LDU'); await page.waitForTimeout(200);
+        const o = await page.evaluate(() => { const q = (s) => document.querySelector(s), r = (e) => parseFloat(getComputedStyle(e).borderTopLeftRadius), b = (e) => e.getBoundingClientRect(), cv = q('.ov-canvas'), z = q('.ov-zbtn'), s = q('.ov-search'), l = q('#ov-results'), op = q('.ov-opt'), bd = q('.ov-opt-b'), k = q('.ov-kbd');
+          return { zoom: [r(z), r(cv) - (b(z).left - b(cv).left)], search: [r(s), r(cv) - (b(s).top - b(cv).top)], option: [r(op), r(l) - (b(op).left - b(l).left)], badge: [r(bd), Math.max(4, r(op) - (b(op).right - b(bd).right))], key: [r(k), Math.max(4, r(s) - (b(s).right - b(k).right))] }; });
+        for (const [k, [got, want]] of Object.entries(o)) if (Math.abs(got - want) > 0.6) bad(w + ' the map: the ' + k + '\'s corners are ' + got + ' px, not ' + want.toFixed(1));
+      }
+      if (total < 60) bad(w + ': only ' + total + ' boxes were checked');
+      console.log('  ' + w + ' px: ' + total + ' boxes inside cards follow their card\'s corners (cards of ' + [...sizes].sort((a, b) => a - b).map((v) => +v.toFixed(1)).join(', ') + ' px)');
+      for (const e of page.errors.splice(0)) bad(w + ' corners: ' + e);
+      await ctx.close();
+    }));
   }
 
   console.log('The compact pass: one level of cards (the big view too), soft shadows (and none in print), the height budgets, the phone header, the plural');
