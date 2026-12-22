@@ -1729,7 +1729,7 @@ try {
         return { onScreen: wait.filter((e) => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < vh; }).length,
           firstTypeset: !document.querySelector('.mhead .tex-wait, #core .tex-wait') && !!document.querySelector('#core .katex'),
           waiting: document.querySelectorAll('#main .sec-wait').length, skipped: Array.from(document.querySelectorAll('#main .sec-wait')).every((e) => getComputedStyle(e).contentVisibility === 'auto'),
-          hidden: wait.every((e) => getComputedStyle(e).visibility === 'hidden'), ready: document.querySelector('#main').dataset.ready };
+          hidden: wait.every((e) => (e.matches('.sk-box') ? [...e.children] : [e]).every((x) => getComputedStyle(x).visibility === 'hidden')), ready: document.querySelector('#main').dataset.ready };
       });
       await settle(page);
       const lt = await since(page, t0); await slow(false);
@@ -1769,7 +1769,10 @@ try {
     if (lt.max > 1200) bad('phone: a new exam paper held the page ' + lt.max + ' ms (long tasks ' + lt.all.join(', ') + ')');
     await audit(page, 'phone exam paper');
     // The big view opening and closing, a switch, and a question type: no long task over 250 ms, and no animation of height, top or width
-    await page.goto(BASE + '#/m5'); await settle(page); await page.evaluate(() => document.fonts.ready);
+    // A long task's length swings by half on a busy machine, so a step over its limit is tried again, up to three times: a real one is over every time
+    for (let go = 1, held = ['']; held.length && go <= 3; go++) {
+    held = [];
+    await page.goto('about:blank'); await page.goto(BASE + '#/m5'); await settle(page); await page.evaluate(() => document.fonts.ready);
     await page.evaluate(() => { const el = document.getElementById('core'), nb = document.querySelector('.secnav').getBoundingClientRect().bottom; scrollTo(0, el.getBoundingClientRect().top + scrollY - nb - 10); }); await page.waitForTimeout(500);
     for (const [name, act] of [['big view opens', () => page.click('#m5-core-2 .ccard-btn')], ['big view switches', () => page.click('#core .bv-next')], ['big view closes', () => page.click('#core .bv-x')],
       ['a question type', async () => { await page.evaluate(() => { const el = document.getElementById('types'), nb = document.querySelector('.secnav').getBoundingClientRect().bottom; scrollTo(0, el.getBoundingClientRect().top + scrollY - nb - 10); }); await page.waitForTimeout(400); await page.click('#m5-tview .tview-next'); }]]) {
@@ -1781,9 +1784,11 @@ try {
       lt = await since(page, t0); await slow(false);
       steps.push(name + ': longest ' + lt.max + ' ms, ' + lt.n + ' long tasks');
       // the old motion laid the page out again in every frame (five to seven long tasks); now the start and the end at most, and one between
-      if (name === 'a question type' ? lt.max > 250 : (lt.n > 4 || lt.max > 450)) bad('phone: ' + name + ' held the page ' + lt.max + ' ms (long tasks ' + lt.all.join(', ') + ')');
+      if (name === 'a question type' ? lt.max > 250 : (lt.n > 4 || lt.max > 450)) held.push('phone: ' + name + ' held the page ' + lt.max + ' ms (long tasks ' + lt.all.join(', ') + ')');
       if (hs.length) bad('phone: ' + name + ' animates height, top or width: ' + hs.join(', '));
       if (mo.wide > 0) bad('phone: during ' + name + ' the page scrolls sideways by ' + mo.wide + ' px');
+    }
+    if (go === 3) held.forEach((m) => bad(m + ', three times over'));
     }
     console.log('  ' + steps.join(' · '));
     for (const e of page.errors.splice(0)) bad('phone transitions: ' + e);
@@ -1814,6 +1819,78 @@ try {
       if (twice !== '#/quizzes') bad(tag + ': after two quick page changes the page is ' + twice);
       for (const e of f.page.errors.splice(0)) bad(tag + ': ' + e);
       await f.ctx.close();
+    }
+  }
+
+  console.log('Loading and labels: skeleton lines where a part waits for its maths (a very slow phone), taking no room of their own, then its text fades in; labels that change cross-fade in 200 ms with the button\'s size changed at once; the theme and Mark complete icons swap with a blur in 150 ms; at once with reduced motion');
+  {
+    // A page whose stepwise typesetting is held after its first screen, as on a very slow phone; __hold = false and the held steps go on
+    const HOLD = () => { const st = window.setTimeout.bind(window); window.__held = []; window.setTimeout = (f, ms, ...a) => (window.__hold !== false && f && f.name === 'laterStep' ? window.__held.push(f) : st(f, ms, ...a)); window.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }; };
+    for (const [w, h, dark, reduce] of [[390, 844, true, false], [1280, 800, false, false], [390, 844, false, true]]) {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce, mobile: w < 800, initScript: HOLD }), tag = 'skeletons at ' + w + (dark ? ' dark' : '') + (reduce ? ', reduced motion' : '');
+      for (const route of ['#/m5', '#/m1']) {
+        await page.goto('about:blank'); await page.goto(BASE + route); await page.waitForFunction(() => { const m = document.querySelector('#main'); return m && m.dataset.ready === '0' && !document.documentElement.classList.contains('vt'); }); await page.waitForTimeout(400);
+        const s = await page.evaluate(() => {
+          const vis = (e) => getComputedStyle(e).visibility === 'visible', wait = [...document.querySelectorAll('#main .tex-wait')], hosts = [...document.querySelectorAll('#main .sk, #main .sk-box')].filter((e) => e.getClientRects().length || e.closest('.sec-wait'));
+          const lines = hosts.map((e) => { const b = e.matches('.sk-box'), p = getComputedStyle(e, b ? '::before' : '::after'); return { ok: p.content !== 'none' && p.visibility === 'visible' && /svg/.test(p.backgroundImage) && p.position === 'absolute' && p.pointerEvents === 'none', shows: b === vis(e) }; });
+          // no raw TeX to read: every text with a $ is hidden or see-through
+          const raw = []; const walk = document.createTreeWalker(document.querySelector('#main'), NodeFilter.SHOW_TEXT); for (let t = walk.nextNode(); t; t = walk.nextNode()) { const e = t.parentElement; if (/\$/.test(t.nodeValue) && !e.closest('.tex-later, script') && vis(e) && !/, 0\)$/.test(getComputedStyle(e).color)) raw.push(t.nodeValue.trim().slice(0, 40)); }
+          // the lines take no room: the page is as tall, and every waiting part where it was, without them
+          const at = () => [document.documentElement.scrollHeight, ...wait.map((e) => { const r = e.getBoundingClientRect(); return [r.top, r.height].map((v) => Math.round(v * 10)).join(); })].join(' ');
+          const a = at(), had = hosts.map((e) => [e, e.className]); had.forEach(([e]) => e.classList.remove('sk', 'sk-box')); const b = at(); had.forEach(([e, c]) => { e.className = c; });
+          const first = document.querySelector('#core'), heads = [...document.querySelectorAll('.tex-wait .sec-h')];
+          return { wait: wait.length, hosts: hosts.length, bare: wait.filter((e) => !e.matches('.sk, .sk-box') && !e.querySelector('.sk, .sk-box')).length, bad: lines.filter((x) => !x.ok || !x.shows).length, raw: raw.slice(0, 3), same: a === b, first: !!first && !first.querySelector('.tex-wait, .sk, .sk-box') && !!first.querySelector('.katex'), heads: heads.length, headsOk: heads.every(vis) };
+        });
+        if (s.wait < 10 || s.hosts < 10 || s.bare || s.bad) bad(tag + ' ' + route + ': lines should stand for every waiting part ' + JSON.stringify(s));
+        if (s.raw.length) bad(tag + ' ' + route + ': raw TeX shows: ' + s.raw.join(' | '));
+        if (!s.same) bad(tag + ' ' + route + ': the lines should take no room of their own');
+        if (!s.first) bad(tag + ' ' + route + ': the first screen should be typeset before it shows');
+        if (!s.headsOk) bad(tag + ' ' + route + ': a waiting section\'s heading should show');
+        // scrolled to a waiting card, then the steps go on: its text fades in over 0.25 s (only what is on the screen), and nothing of the lines is left
+        await page.evaluate(() => { const c = [...document.querySelectorAll('#main .sk-box')].find((e) => e.closest('[data-cards]')); window.scrollTo({ top: c.getBoundingClientRect().top + scrollY - 200, behavior: 'instant' }); }); await page.waitForTimeout(250);
+        const f = await page.evaluate(() => new Promise((res) => {
+          const seen = [], first = [...document.querySelectorAll('#main .sk-box')].find((e) => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }), top0 = Math.round(first.getBoundingClientRect().top); window.__hold = false; window.__held.splice(0).forEach((g) => g());
+          const t0 = performance.now(), tick = () => {
+            document.getAnimations().forEach((a) => { const k = a.effect.getKeyframes ? a.effect.getKeyframes() : []; if (a._seen || a instanceof CSSAnimation || k.length !== 2 || k[0].opacity !== '0' || !a.effect.target || !a.effect.target.closest('#main')) return; a._seen = 1; const r = a.effect.target.getBoundingClientRect(); seen.push([a.effect.getTiming().duration, Object.keys(k[0]).filter((p) => !/offset|easing|composite/i.test(p)).join(), r.bottom > -60 && r.top < innerHeight + 60]); });
+            if (document.querySelector('#main').dataset.ready === '1' && performance.now() - t0 > 600) { const m = document.querySelector('#main'); res({ n: seen.length, kinds: [...new Set(seen.map((x) => x.join(' ')))], left: m.querySelectorAll('.tex-wait, .sk, .sk-box, .sk-show').length, faint: [...m.querySelectorAll('.ccard > *, .katex')].filter((e) => e.getClientRects().length && getComputedStyle(e).opacity !== '1').length, moved: Math.round(first.getBoundingClientRect().top) - top0 }); } else requestAnimationFrame(tick);
+          }; tick();
+        }));
+        if (reduce ? f.n : !f.n || f.kinds.join() !== '250 opacity true') bad(tag + ' ' + route + ': what is on the screen should fade in ' + (reduce ? 'at once' : 'over 0.25 s, and only that') + ' ' + JSON.stringify(f));
+        if (f.left || f.faint) bad(tag + ' ' + route + ': lines or faint text left over ' + JSON.stringify(f));
+        if (Math.abs(f.moved) > 1) bad(tag + ' ' + route + ': the card being looked at moved by ' + f.moved + ' px when its maths came');
+      }
+      for (const e of page.errors.splice(0)) bad(tag + ': ' + e);
+      await ctx.close();
+    }
+
+    // Labels and icons. Right after the click the new text is in and the button has its final size; the old text is only a ::after
+    const PRESS = (sel) => new Promise((res) => {
+      const b = document.querySelector(sel); b.click(); const now = document.querySelector(sel), l = now.querySelector('.lbl'), i = now.querySelector('.ico');
+      const an = document.getAnimations().filter((a) => now.contains(a.effect.target) && a.effect.getKeyframes && !(a instanceof CSSTransition)).map((a) => ({ on: a.effect.pseudoElement || a.effect.target.tagName.toLowerCase(), ms: a.effect.getTiming().duration, keys: Object.keys(a.effect.getKeyframes()[0]).filter((p) => !/offset|easing|composite/i.test(p)).sort().join() }));
+      const size = () => { const r = now.getBoundingClientRect(); return [r.width, r.height].map((v) => Math.round(v * 10) / 10).join('×'); }, s0 = size(), text = l.textContent, old = l.dataset.old || '', svgs = i ? i.children.length : 0;
+      const t0 = performance.now(), end = () => { if ((l.dataset.old || (i && i.children.length > 1)) && performance.now() - t0 < 1500) setTimeout(end, 30); else res({ text, old, an, svgs, s0, s1: size(), left: !!l.dataset.old, svgs1: i ? i.children.length : 0, op: getComputedStyle(l.firstElementChild).opacity }); }; setTimeout(end, 230);
+    });
+    const LBL = ['span 200 opacity,transform', '::after 200 opacity,transform'], ICO = ['svg 150 filter,opacity,transform', 'svg 150 filter,opacity,transform'];
+    for (const [w, h, reduce] of [[1280, 800, false], [390, 844, false], [1280, 800, true]]) {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark: true, reduce, mobile: w < 800 }), tag = 'labels at ' + w + (reduce ? ', reduced motion' : '');
+      const press = async (sel, from, to, icon) => {
+        const r = await page.evaluate(PRESS, sel), got = r.an.map((a) => a.on + ' ' + a.ms + ' ' + a.keys).sort().join(' | '), want = reduce ? '' : [...LBL, ...(icon ? ICO : [])].sort().join(' | ');
+        if (r.text !== to || r.old !== (reduce ? '' : from) || got !== want || r.svgs !== (icon ? (reduce ? 1 : 2) : 0)) bad(tag + ': "' + from + '" to "' + to + '" ' + JSON.stringify(r) + ' wanted ' + want);
+        if (r.s0 !== r.s1) bad(tag + ': the button should have its new size at once: ' + r.s0 + ' then ' + r.s1);
+        if (r.left || r.op !== '1' || (icon && r.svgs1 !== 1)) bad(tag + ': something of the change is left ' + JSON.stringify(r));
+      };
+      await page.goto(BASE + '#/m5'); await settle(page); await page.evaluate(() => document.fonts.ready);
+      await press('#types [data-action="expand-all"]', 'Expand all', 'Collapse all'); await press('#types [data-action="expand-all"]', 'Collapse all', 'Expand all');
+      await press('[data-action="toggle-done"]', 'Mark module complete', 'Completed', true); await press('[data-action="toggle-done"]', 'Completed', 'Mark module complete', true);
+      await press('#sidebar [data-action="theme"]', 'Light mode', 'Dark mode', true); await press('#sidebar [data-action="theme"]', 'Dark mode', 'Light mode', true);
+      if (w < 640) { await press('#main .mmore', 'More', 'Less'); await press('#main .mmore', 'Less', 'More'); }
+      await page.goto(BASE + '#/quizzes'); await settle(page);
+      await press('[data-qz="pastfold"]', 'Show more', 'Show less'); await press('[data-qz="pastfold"]', 'Show less', 'Show more');
+      // two quick presses: the second change goes on from the first, and nothing is left of either
+      const quick = await page.evaluate(() => new Promise((res) => { const b = document.querySelector('[data-qz="pastfold"]'); b.click(); setTimeout(() => { b.click(); const t0 = performance.now(), end = () => { if (b.querySelector('.lbl').dataset.old && performance.now() - t0 < 1500) setTimeout(end, 30); else res({ text: b.querySelector('.lbl').textContent, old: b.querySelector('.lbl').dataset.old || '', n: b.querySelectorAll('.lbl > *').length }); }; setTimeout(end, 230); }, 60); }));
+      if (quick.text !== 'Show more' || quick.old || quick.n !== 1) bad(tag + ': two quick presses ' + JSON.stringify(quick));
+      for (const e of page.errors.splice(0)) bad(tag + ': ' + e);
+      await ctx.close();
     }
   }
 

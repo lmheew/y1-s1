@@ -67,6 +67,7 @@
     --raised: #FFFFFF;             /* what sits on a card or over the page: the big view's box, the search list (a step lighter in dark mode) */
     --raised-line: rgba(0, 0, 0, .06);
     --raised-well: #F4F4F5;        /* a well inside it */
+    --sk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 96' preserveAspectRatio='none'%3E%3Cpath d='M2 12H97M2 36H89M2 60H98M2 84H61' fill='none' stroke='%2318181B' stroke-opacity='.08' stroke-width='9' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"); /* skeleton lines */
     /* Corners. An inner box's radius is its card's radius minus the gap between them (at least 4 px), so the two curves run side by side:
        --r-in, worked out on every card (.glass) from its own --r-card, its padding --gap and its 1 px edge. A bigger gap takes a rounder card */
     --r-card: 22px; --gap: 14px;
@@ -127,6 +128,7 @@
     --raised: #1B2333;             /* each level up is a little lighter: the page, a card, then what sits on a card */
     --raised-line: rgba(165, 195, 255, .12);
     --raised-well: #121722;        /* a well shows the level below: the card's colour here, almost the page's in a card */
+    --sk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 96' preserveAspectRatio='none'%3E%3Cpath d='M2 12H97M2 36H89M2 60H98M2 84H61' fill='none' stroke='%23A5C3FF' stroke-opacity='.1' stroke-width='9' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
     --sb-thumb: rgba(255, 255, 255, .18);
     --sb-thumb-hover: rgba(255, 255, 255, .34);
     --well: #0D111B;
@@ -341,6 +343,14 @@
     ol.steps > li::before { position: static; float: left; margin: .1rem .5rem 0 0; }
   }
 
+  /* A label that changes (Show more and Show less, More and Less, Expand all and Collapse all): the button shows the new text, and has its size, at
+     once; the old text (data-old) fades out over it as the new one fades in, 200 ms (setLabel). An icon that changes blurs into the next (fromIcon) */
+  .lbl { position: relative; display: inline-block; }
+  .lbl > span { display: inline-block; }
+  .lbl[data-old]::after { content: attr(data-old); content: attr(data-old) / ''; position: absolute; left: 0; top: 0; max-width: 100%; overflow: hidden; white-space: nowrap; pointer-events: none; } /* cut at the new text's width: never out of a button that got narrower */
+  .ico { display: inline-grid; flex: none; place-items: center; }
+  .ico > svg { grid-area: 1 / 1; }
+
   #main:focus { outline: none; }
   .glue { white-space: nowrap; } /* inline maths and the punctuation after it */
   /* MATLAB code and output, Live Script style */
@@ -369,6 +379,15 @@
     outline: 2px solid var(--accent); outline-offset: 2px; }
   .fade-in { animation: fade .3s var(--ease) both; }
   .tex-wait { visibility: hidden; } /* a part of the page whose maths isn't typeset yet (typesetPage): hidden, so raw TeX never shows */
+  /* What stands in its place meanwhile (skeleton): lines in its cards and wells (.sk-box), whose surfaces show, or over the part itself (.sk), and a
+     section's heading, which has no maths. The lines are drawn over the part's own box, out of the flow, so they take no room of their own */
+  .sk, .sk-box { position: relative; }
+  .sk-box { visibility: visible; color: transparent; }
+  .sk-box > * { visibility: hidden; }
+  .tex-wait .sk-show { visibility: visible; }
+  .sk::after, .sk-box::before { content: ''; position: absolute; inset: 0; visibility: visible; pointer-events: none; background: var(--sk) 0 0 / 100% 96px repeat-y; }
+  .sk-box::before { padding: inherit; background-origin: content-box; background-clip: content-box; }
+  .type-box.sk-box::before { padding: .875rem; }
   .sec-wait { content-visibility: auto; } /* a section waiting for its maths: skipped by layout and paint while off screen */
   /* A page change fades (go(): a view transition). The old page and the new one cross-fade (the browser's own fade, which keeps what is
      the same in both still: the bars, the sidebar), while the new page's sections fade in and rise as they always did: the content fades
@@ -11483,7 +11502,7 @@ function typeset(el) { // el: an element, or a list of them (typeset together, t
    parts are typeset, so each section costs one layout. A section nearing the screen is typeset at once with everything above it (an
    IntersectionObserver), and so is anything a deep link, a Core link, the section nav, a card opened, a question type shown or print needs
    laid out (typesetTo, typesetAll). Once every section is done, #main gets data-ready="1" ---------- */
-const later = { units: [], tops: [], i: 0, timer: 0, io: null, root: null };
+const later = { units: [], tops: [], i: 0, timer: 0, io: null, root: null, shown: false }; // shown: the page is on the screen (what is typeset from now on fades in)
 const mathIn = (el) => { const m = el.textContent.match(/\$/g); return m ? m.length : 0; };
 // The parts to typeset one by one, in document order (an element with a few formulas, or a big one's children), each with the section
 // (a child of the page's root) it belongs to
@@ -11501,17 +11520,39 @@ function partsOf(root) {
   });
   return { units, tops };
 }
+// What stands in a waiting part's place: lines in its cards, or in the part itself if it is a card or a well (their surfaces show); in a part
+// without either, lines over it. A heading without maths shows as it is. Only classes: the lines are ::before and ::after, so nothing moves
+const SK_BOX = '.glass, .inset, .tint';
+function skeleton(p) {
+  const boxes = p.matches(SK_BOX) ? [p] : Array.from(p.querySelectorAll('.glass')), lines = boxes.length ? Array.from(p.querySelectorAll('.sec-intro')) : [p];
+  boxes.forEach((b) => b.classList.add('sk-box')); lines.forEach((l) => l.classList.add('sk'));
+  const heads = Array.from(p.querySelectorAll('.sec-h')).filter((h) => !mathIn(h)); heads.forEach((h) => h.classList.add('sk-show'));
+  p._sk = { boxes, lines, heads };
+}
+function unskeleton(p) { // back to the part itself; returns what fades in: its text, not the cards' surfaces or the heading, which showed all along
+  const k = p._sk; if (!k) return [];
+  p._sk = null;
+  k.boxes.forEach((b) => b.classList.remove('sk-box')); k.lines.forEach((l) => l.classList.remove('sk')); k.heads.forEach((h) => h.classList.remove('sk-show'));
+  return k.boxes.flatMap((b) => Array.from(b.children)).concat(k.lines);
+}
+function fadeIn(els) { // only what is on the screen: a slow phone, or a quick scroll past what is typeset
+  if (!els.length || reduced() || !els[0].animate) return;
+  const vh = window.innerHeight, on = els.filter((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.bottom > 0 && r.top < vh; });
+  on.forEach((e) => e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: 'ease-out' }));
+}
 // Sections whose parts are all typeset: shown, laid out again, then their wide formulas and their grids' cards fitted (reads before writes)
 function settleTops(gs) {
   if (!gs.length) return;
+  const fresh = [];
   gs.forEach((g) => {
     g.settled = true;
     g.el.classList.remove('sec-wait'); g.el.style.containIntrinsicSize = '';
     if (later.io) later.io.unobserve(g.el);
-    g.units.forEach((p) => { glue(p); p.classList.remove('tex-wait'); });
+    g.units.forEach((p) => { glue(p); p.classList.remove('tex-wait'); fresh.push(...unskeleton(p)); });
   });
   const parts = gs.flatMap((g) => g.units);
   refit(parts);
+  if (later.shown) fadeIn(fresh);
   const grids = new Set();
   parts.forEach((p) => { const c = p.closest('[data-cards]'); if (c) grids.add(c); p.querySelectorAll('[data-cards]').forEach((x) => grids.add(x)); });
   if (grids.size) fitGrids(Array.from(grids));
@@ -11559,13 +11600,13 @@ function typesetTo(el) {
   later.tops.forEach((g, k) => { if (g.el === el || g.el.contains(el) || el.contains(g.el) || (g.el.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) j = k; });
   if (j >= 0) laterRun((u) => u.top <= j);
 }
-function typesetAll() { if (later.root) laterRun(() => true); texAllNow(); }
+function typesetAll() { later.shown = false; if (later.root) laterRun(() => true); texAllNow(); } // at once, without a fade (print, and checks)
 // root: the page (#main, whose sections are its children, or a module page's) or a part of it whose children are its sections (an exam paper)
 function typesetPage(root, first) { // first: how far down (px) the sections typeset before it shows may start
   laterReset();
   if (typeof window.renderMathInElement !== 'function') { mainEl().dataset.ready = '1'; return; }
   const { units, tops } = partsOf(root.querySelector(':scope > .mpage') || root);
-  Object.assign(later, { units, tops, i: 0, root });
+  Object.assign(later, { units, tops, i: 0, root, shown: false });
   mainEl().dataset.ready = '0';
   units.forEach((u) => u.el.classList.add('tex-wait'));
   // every section skipped by layout until it is typeset (at a guessed height: the sections above the one being read are always typeset)
@@ -11576,6 +11617,8 @@ function typesetPage(root, first) { // first: how far down (px) the sections typ
   for (let k = 0; later.root && k < tops.length && tops[k].el.getBoundingClientRect().top - top0 < first; k++) laterRun((u) => u.top <= k);
   if (!later.root) return;
   const rest = tops.filter((g) => !g.settled);
+  rest.forEach((g) => g.units.forEach(skeleton)); // the parts further down, until their turn comes
+  later.shown = true;
   if (typeof IntersectionObserver === 'function') {
     later.io = new IntersectionObserver((es) => { const near = es.filter((e) => e.isIntersecting).map((e) => e.target); if (near.length) typesetTo(near[near.length - 1]); },
       { rootMargin: '50% 0px 50% 0px' });
@@ -11662,7 +11705,36 @@ document.addEventListener('toggle', (e) => { if (e.target.open) { texNow(e.targe
 let lastW = window.innerWidth, rT = 0;
 window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { if (Math.abs(window.innerWidth - lastW) > 30) { lastW = window.innerWidth; refit(document.getElementById('main')); } }, 250); });
 
+/* ---------- Labels and icons that change. setLabel: the new text is in at once, so the button has its new size at once; then the old text
+   (a ::after, so nobody hears it twice) fades out as it rises and the new one fades in from below, 200 ms. fromIcon: the old icon blurs out
+   as the new one comes in, in the same place, 150 ms. fromButton: both, for a button that was drawn again in its new state. With reduced
+   motion the change is made at once ---------- */
+const lbl = (t) => '<span class="lbl"><span>' + t + '</span></span>';
+function fromLabel(b, old) {
+  if (reduced() || !b.animate) return;
+  const opt = { duration: 200, easing: 'ease-out' };
+  b.dataset.old = old;
+  b.firstElementChild.animate([{ opacity: 0, transform: 'translateY(.35em)' }, { opacity: 1, transform: 'none' }], opt);
+  const out = b.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-.35em)' }], { ...opt, pseudoElement: '::after', fill: 'forwards' });
+  b._out = out; out.finished.catch(() => {}).then(() => { if (b._out === out) { b._out = null; delete b.dataset.old; } out.cancel(); });
+}
+function setLabel(b, text) { const el = b.firstElementChild, old = el.textContent; if (old !== text) { el.textContent = text; fromLabel(b, old); } }
+function fromIcon(box, old) { // box: an .ico that shows its new icon; old: the icon it had (a copy)
+  const now = box.firstElementChild; if (reduced() || !now.animate) return;
+  while (now.nextElementSibling) now.nextElementSibling.remove(); // a change still under way ends
+  box.append(old);
+  const off = { opacity: 0, filter: 'blur(3px)', transform: 'scale(.6)' }, on = { opacity: 1, filter: 'blur(0)', transform: 'none' };
+  now.animate([off, on], { duration: 150, easing: 'ease-out' });
+  old.animate([on, off], { duration: 150, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {}).then(() => old.remove());
+}
+function fromButton(now, was) {
+  const i = now.querySelector('.ico'), j = was.querySelector('.ico > svg'), l = now.querySelector('.lbl'), m = was.querySelector('.lbl > span');
+  if (i && j) fromIcon(i, j.cloneNode(true));
+  if (l && m && m.textContent !== l.textContent) fromLabel(l, m.textContent);
+}
+
 /* ---------- Icons ---------- */
+const ico = (d, cls) => '<span class="ico">' + svg(d, cls) + '</span>'; // an icon that changes
 const svg = (d, cls = 'w-5 h-5') => '<svg viewBox="0 0 24 24" class="' + cls + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
 const IC = {
   logo: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 8v8M16 8v8M8 8h1.5M8 16h1.5M16 8h-1.5M16 16h-1.5"/><circle cx="12" cy="10" r=".6" fill="currentColor"/><circle cx="12" cy="14" r=".6" fill="currentColor"/>',
@@ -11746,7 +11818,7 @@ function renderSidebar() {
     '</nav>' +
     '<div class="p-3 border-t border-zinc-500/15 grid gap-2">' +
       '<a href="../" class="w-full ' + btnGlass + ' justify-center" id="home-link">← Study Notes home</a>' +
-      '<button type="button" data-action="theme" class="w-full ' + btnGlass + ' justify-center">' + svg(dark ? IC.sun : IC.moon, 'w-4 h-4') + '<span>' + (dark ? 'Light mode' : 'Dark mode') + '</span></button>' +
+      '<button type="button" data-action="theme" class="w-full ' + btnGlass + ' justify-center">' + ico(dark ? IC.sun : IC.moon, 'w-4 h-4') + lbl(dark ? 'Light mode' : 'Dark mode') + '</button>' +
     '</div>';
   $('#top-progress').textContent = n + '/' + MODS.length + ' done';
   markCurrent();
@@ -11817,7 +11889,7 @@ function placeholderPage(title, kicker, lede, items, phase) {
 // Mark module complete: a pill beside the title; on phones a small round button there (its words stay its accessible name)
 function doneBtn(m) {
   const done = !!store.done[m.id];
-  return '<button type="button" data-action="toggle-done" data-mod="' + m.id + '" aria-pressed="' + done + '" class="mdone ' + (done ? btnPrimary : btnGlass) + '">' + svg(IC.check, 'w-4 h-4 shrink-0') + '<span class="mdone-t">' + (done ? 'Completed' : 'Mark module complete') + '</span></button>';
+  return '<button type="button" data-action="toggle-done" data-mod="' + m.id + '" aria-pressed="' + done + '" class="mdone ' + (done ? btnPrimary : btnGlass) + '">' + ico(IC.check, 'w-4 h-4') + '<span class="mdone-t">' + lbl(done ? 'Completed' : 'Mark module complete') + '</span></button>';
 }
 // A module's header. On phones its intro shows two lines, with a More button that opens it (hidden when two lines hold it all: fitIntro)
 function moduleHead(m) {
@@ -11827,7 +11899,7 @@ function moduleHead(m) {
       '<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-ink">' + kicker + '</p>' +
       '<h1 class="mt-1 text-[1.5rem] sm:text-[2rem] font-semibold tracking-[-0.03em] leading-tight">' + m.title + '</h1></div>' + doneBtn(m) + '</div>' +
     (intro ? '<div class="mintro-wrap"><p id="' + m.id + '-intro" class="mintro text-[15px] sm:text-base text-zinc-600 dark:text-zinc-300 max-w-3xl leading-relaxed">' + intro + '</p>' +
-      '<button type="button" class="mmore" data-action="intro-more" aria-expanded="false" aria-controls="' + m.id + '-intro"><span>More</span><span class="chev">' + svg('<path d="M6 9l6 6 6-6"/>', 'w-3.5 h-3.5') + '</span></button></div>' : '') +
+      '<button type="button" class="mmore" data-action="intro-more" aria-expanded="false" aria-controls="' + m.id + '-intro">' + lbl('More') + '<span class="chev">' + svg('<path d="M6 9l6 6 6-6"/>', 'w-3.5 h-3.5') + '</span></button></div>' : '') +
     '</div></header>';
 }
 function fitIntro(root) { // More shows only where the two lines cut the intro short
@@ -11937,7 +12009,7 @@ function typeView(id, label, noun, boxes) {
     html: '<div class="tview" id="' + id + '" data-tview><div class="tab-bar no-print">' + nav(-1, 'chevl', 'Previous ' + noun, true) +
       '<div class="tab-row tview-tabs" role="tablist" aria-label="' + label + '">' + boxes.map(tab).join('') + '</div>' +
       nav(1, 'chev', 'Next ' + noun, boxes.length < 2) + '</div><div class="types-list" id="' + id + '-list">' + boxes.map(box).join('') + '</div></div>',
-    action: '<button type="button" data-action="expand-all" aria-pressed="false" aria-controls="' + id + '" class="' + btnGlass + ' !py-1 text-[13px] shrink-0 no-print">Expand all</button>'
+    action: '<button type="button" data-action="expand-all" aria-pressed="false" aria-controls="' + id + '" class="' + btnGlass + ' !py-1 text-[13px] shrink-0 no-print">' + lbl('Expand all') + '</button>'
   };
 }
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)', MOVE = 340; // the app's --ease, and how long a card takes to open or close
@@ -12015,7 +12087,7 @@ function showAllTypes(tv, all) { // Expand all: every box listed open; Collapse 
   tv.classList.toggle('is-all', all);
   tv.querySelectorAll('.type-box').forEach((b) => { if (all) { b.removeAttribute('role'); } else b.setAttribute('role', 'tabpanel'); });
   const btn = tv.closest('section').querySelector('[data-action="expand-all"]');
-  if (btn) { btn.textContent = all ? 'Collapse all' : 'Expand all'; btn.setAttribute('aria-pressed', String(all)); }
+  if (btn) { setLabel(btn.querySelector('.lbl'), all ? 'Collapse all' : 'Expand all'); btn.setAttribute('aria-pressed', String(all)); }
   refit(tv);
 }
 // A key that scrolls a long formula, or moves in a box, never switches
@@ -12400,7 +12472,7 @@ function initModule(main) {
   };
 }
 
-LA.UI = { card, group, plural, pageHead, SKY, btnPrimary, btnGlass, svg, IC, fold, typeset, typesetSteps: (el) => typesetPage(el, window.innerHeight), flush: typesetAll, esc, store, save, render, cardGrid, cardBtn, typeView, selectType, fitCards,
+LA.UI = { card, group, plural, pageHead, SKY, lbl, setLabel, ico, fromIcon, btnPrimary, btnGlass, svg, IC, fold, typeset, typesetSteps: (el) => typesetPage(el, window.innerHeight), flush: typesetAll, esc, store, save, render, cardGrid, cardBtn, typeView, selectType, fitCards,
   big: { open: bigOpen, close: bigClose, show: bigSwitch, state: () => ({ sec: big.sec ? big.sec.id : null, i: big.i }) }, track };
 
 /* ---------- Practice problems ---------- */
@@ -12526,23 +12598,24 @@ document.addEventListener('click', (e) => {
   if (a === 'theme') {
     const dark = !document.documentElement.classList.contains('dark'), hd = $('#main .hd'), low = () => (hd ? hd.getBoundingClientRect().bottom : 0), was = low();
     noAnchor(0);
+    const btn0 = sidebar.querySelector('[data-action="theme"]');
     document.documentElement.classList.toggle('dark', dark);
     // dark mode's heading is taller (the sky's room): once it is off the screen, what is being read stays where it is
     if (was <= Math.max(0, $('#topbar').getBoundingClientRect().bottom) && low() !== was) { window.scrollBy({ top: low() - was, behavior: 'instant' }); track.jumped(window.scrollY); }
     store.theme = dark ? 'dark' : 'light'; save(); renderSidebar();
     const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute('content', dark ? '#090D16' : '#FAFAFA');
     document.querySelectorAll('.sb-edge, .sb-cap').forEach((e) => e.replaceWith(e.cloneNode())); // iPadOS reads the strip's colour again only from a new element
-    const b = sidebar.querySelector('[data-action="theme"]'); if (b) b.focus({ preventScroll: true });
+    const b = sidebar.querySelector('[data-action="theme"]'); if (b) { if (btn0) fromButton(b, btn0); b.focus({ preventScroll: true }); }
   } else if (a === 'toggle-done') {
     store.done[mid] = !store.done[mid]; if (!store.done[mid]) delete store.done[mid];
     save(); renderSidebar();
     const m = MODS.find((x) => x.id === mid), old = $('#main [data-action="toggle-done"]');
-    if (old) { const tmp = document.createElement('div'); tmp.innerHTML = doneBtn(m); old.replaceWith(tmp.firstChild); }
+    if (old) { const tmp = document.createElement('div'); tmp.innerHTML = doneBtn(m); const now = tmp.firstChild; old.replaceWith(now); fromButton(now, old); }
     const nb = document.querySelector('[data-action="toggle-done"]'); if (nb) nb.focus({ preventScroll: true });
   } else if (a === 'intro-more') {
     const wrap = el.closest('.mintro-wrap'), open = !wrap.classList.contains('is-open');
     wrap.classList.toggle('is-open', open); el.setAttribute('aria-expanded', String(open));
-    el.firstChild.textContent = open ? 'Less' : 'More';
+    setLabel(el.querySelector('.lbl'), open ? 'Less' : 'More');
   } else if (a === 'new-problem') {
     newProblem(mid);
   } else if (a === 'expand-all') {
@@ -13330,7 +13403,7 @@ function hubHTML() {
     (s.qs ? '' : U.svg(U.IC.lock, 'w-3.5 h-3.5 shrink-0 text-accent-ink')) + '</a>';
   const past = '<div id="qz-past-fold"' + (st.pastOpen ? '' : ' hidden') + '>' + Q.pastYears().map((y) => '<p class="past-yr">' + esc(y) + '</p><div class="glass past-list">' + Q.pastOf(y).map(pastRow).join('') + '</div>').join('') + '</div>' +
     '<button type="button" data-qz="pastfold" aria-expanded="' + st.pastOpen + '" aria-controls="qz-past-fold" class="' + small + ' past-fold-btn' + (st.pastOpen ? ' mt-3' : '') + '">' + U.svg(U.IC.chev, 'w-4 h-4') +
-      '<span data-lbl>' + (st.pastOpen ? 'Show less' : 'Show more') + '</span><span class="text-zinc-600 dark:text-zinc-300">· ' + (Q.past.length + (Q.past.length === 1 ? ' quiz' : ' quizzes')) + '</span></button>';
+      U.lbl(st.pastOpen ? 'Show less' : 'Show more') + '<span class="text-zinc-600 dark:text-zinc-300">· ' + (Q.past.length + (Q.past.length === 1 ? ' quiz' : ' quizzes')) + '</span></button>';
   return U.pageHead('Practice', 'Quizzes', 'The real in-class quizzes with worked answers and their follow-ups, and new quizzes in the same style. Practise with the steps open, or take one as a test: type each answer and get it marked.') +
     U.group('qz-sheets', 'list', 'In-class quizzes', '<div class="sec-list">' + list + '</div><p class="mt-2.5 mb-0 text-sm text-zinc-600 dark:text-zinc-400">Each one is added here, retyped with worked answers, after it is handed out.</p>') +
     (Q.past.length ? U.group('qz-past', 'list', 'Earlier years’ quizzes', past + '<p class="mt-2.5 mb-0 text-sm text-zinc-600 dark:text-zinc-400">The ' + Q.pastYears().slice().reverse().join(' and ') + ' quizzes on <span class="whitespace-nowrap">' + Q.pastSpan() + '</span>, the January classes included, retyped with worked answers. Each sheet opens with the site password.</p>') : '') +
@@ -13497,7 +13570,7 @@ LA.QUIZUI = {
       else if (a === 'pastpick') { st.pastId = b.dataset.v; savePrefs(); drawSetup(); root.querySelector('[data-qz="pastpick"][data-v="' + st.pastId + '"]').focus({ preventScroll: true }); }
       else if (a === 'pastfold') { // the earlier years' quizzes, opened or closed in place
         st.pastOpen = !st.pastOpen;
-        b.setAttribute('aria-expanded', String(st.pastOpen)); b.querySelector('[data-lbl]').textContent = st.pastOpen ? 'Show less' : 'Show more'; b.classList.toggle('mt-3', st.pastOpen);
+        b.setAttribute('aria-expanded', String(st.pastOpen)); U.setLabel(b.querySelector('.lbl'), st.pastOpen ? 'Show less' : 'Show more'); b.classList.toggle('mt-3', st.pastOpen);
         U.fold(root.querySelector('#qz-past-fold'), st.pastOpen);
       }
       else if (a === 'new' || a === 'again') {
