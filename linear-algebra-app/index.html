@@ -447,6 +447,7 @@
   .ov-opt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .15rem .75rem; align-items: start; padding: .5rem .625rem; border-radius: 7px; cursor: pointer; scroll-margin: .375rem; }
   .ov-opt[aria-selected="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); }
   .ov-opt-t { font-size: 13.5px; font-weight: 600; line-height: 1.35; color: var(--fg-strong); overflow-wrap: anywhere; }
+  .ov-opt-j { font-size: 12.5px; font-weight: 500; color: var(--fg); white-space: nowrap; }
   .ov-opt-k { font-weight: 500; color: var(--fg); }
   .ov-opt-s { grid-column: 1 / -1; font-size: 12px; line-height: 1.5; color: var(--fg); overflow-wrap: anywhere; }
   .ov-opt-b { font-size: 11px; font-weight: 500; line-height: 1; padding: .25rem .4rem; border-radius: 4px; border: 1px solid var(--line-strong); color: var(--fg); white-space: nowrap; }
@@ -517,6 +518,27 @@
     .mnode.is-wide { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: .75rem; min-height: 4.5rem; }
     .ov-stage + .ov-stage::before { content: ''; display: block; width: 1px; height: 1.75rem; margin: .5rem auto; background: var(--line-strong); }
   }
+
+  /* ---------- A title's Japanese name (jn): quiet, beside the title, with a dotted line that says it opens. A tap shows each reading above its kanji
+     (furigana) in the room the title's own line has, so nothing moves; it comes in from left to right, as it is written ---------- */
+  .jn-gap { word-spacing: .12em; } /* a space, so a name that goes to a line of its own starts at the edge */
+  .jn { --jn-size: 17px; --jt-size: 10px; --jt-gap: 1px; position: relative; display: inline-block; margin: 0; padding: 0; border: 0; background: none; border-radius: .2rem; cursor: pointer; white-space: nowrap;
+    font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans JP", sans-serif; font-size: var(--jn-size); font-weight: 500; line-height: 1; letter-spacing: .02em;
+    color: var(--btn2-fg); transition: color .2s ease; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  h1 .jn { --jn-size: 20px; } .mhead h1 .jn, .ov-head h1 .jn { --jn-size: 17px; }
+  .sec-h .jn { --jn-size: 13px; --jt-gap: 2px; }
+  @media (min-width: 640px) { h1 .jn { --jn-size: 22px; --jt-size: 11px; } .mhead h1 .jn { --jn-size: 20px; --jt-size: 11px; } .ov-head h1 .jn { --jn-size: 18px; } }
+  .jn::before { content: ''; position: absolute; left: 0; right: 0; bottom: -.3em; border-bottom: 1px dotted currentColor; opacity: .6; }
+  .jn::after { content: ''; position: absolute; inset: -.35rem; } /* the room to press */
+  .jr { display: inline-block; position: relative; } /* a kanji word and its reading (.jt): plain boxes, not <ruby>, which each browser lays out in its own way */
+  .jt { position: absolute; display: block; left: 50%; bottom: calc(100% + var(--jt-gap)); width: max-content; transform: translateX(-50%); font-size: var(--jt-size); font-weight: 500; line-height: 1.15; letter-spacing: 0;
+    visibility: hidden; opacity: 0; clip-path: inset(0 100% 0 0); transition: opacity .15s ease, visibility 0s linear .15s, clip-path 0s linear .15s; }
+  .jn.is-first .jt { left: 0; min-width: 100%; transform: none; text-align: center; } /* one longer than its kanji goes on to the right only */
+  .jn.is-low .jt { bottom: auto; top: calc(100% + 1px); } .jn.is-low[aria-pressed="true"]::before { opacity: 0; }
+  .jn[aria-pressed="true"] { color: var(--accent-ink); }
+  .jn[aria-pressed="true"] .jt { visibility: visible; opacity: 1; clip-path: inset(0); transition: opacity .1s ease, visibility 0s, clip-path .34s cubic-bezier(.3, 0, .3, 1); }
+  @media (hover: hover) { .jn:hover { color: var(--fg-strong); } .jn[aria-pressed="true"]:hover { color: var(--accent-ink); } }
+  @media (pointer: coarse) { .jn::after { inset: calc(50% - 26px) -.6rem calc(50% - 18px); } } /* a 44 px target for a finger, ending above what follows */
 
   /* ---------- Sections: flat, with the heading (icon and title) on the page; their items are cards. A section of running text is one card. ---------- */
   .sec { margin-top: 1rem; min-width: 0; }  /* 16 px between sections */
@@ -817,7 +839,7 @@
     .la-pulse { animation: none; border-color: var(--pulse); box-shadow: 0 0 0 1px var(--pulse); }
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
     .bv-box.la-ring { animation: none; box-shadow: 0 0 0 2px var(--pulse), var(--card-shadow); }
-    .ccard, .chiptab, .chiptab::before, .tab-nav, .bv-x, .bv-cp, .cg-more::before, .mcopy { transition: none; }
+    .ccard, .chiptab, .chiptab::before, .tab-nav, .bv-x, .bv-cp, .cg-more::before, .mcopy, .jn, .jt { transition: none !important; }
     .ccard:hover { transform: none; }
     .qz-track > i { transition: none; }
     .tab-row { scroll-behavior: auto; }
@@ -831,9 +853,10 @@
     .lg\:pl-72 { padding-left: 0 !important; }
     :root, html.dark { color-scheme: light; --bg: #FFFFFF; --fg: #3F3F46; --fg-strong: #18181B; --fg-faint: #52525B; --line: rgba(0, 0, 0, .14); --line-strong: rgba(0, 0, 0, .24);
       --card: #FFFFFF; --card-line: rgba(0, 0, 0, .18); --well: #FFFFFF; --answer-well: #FFFFFF; --inset-bg: #FFFFFF; --answer-bg: #FFFFFF; --sub-bg: #FFFFFF; --node: #FFFFFF;
-      --accent: #2E4AD1; --accent-ink: #243CB0; --accent-soft: rgba(46, 74, 209, .07); --accent-line: rgba(46, 74, 209, .32); --on-accent: #FFFFFF; --bad-ink: #9F1239; --warn-bg: #FFFFFF; --bad-bg: #FFFFFF;
+      --accent: #2E4AD1; --accent-ink: #243CB0; --accent-soft: rgba(46, 74, 209, .07); --accent-line: rgba(46, 74, 209, .32); --on-accent: #FFFFFF; --btn2-fg: #3F3F46; --bad-ink: #9F1239; --warn-bg: #FFFFFF; --bad-bg: #FFFFFF;
       --card-shadow: none; --card-shadow-hover: none; --node-shadow: none; --node-shadow-hover: none; --pop-shadow: none; --answer-glow: none; --btn2-shadow: none; }
     *, *::before, *::after { box-shadow: none !important; text-shadow: none !important; transition: none !important; }
+    .jn::before { display: none; }
     .mintro-wrap .mintro { display: block !important; overflow: visible !important; -webkit-line-clamp: none !important; }
     .cgrid { display: grid !important; grid-auto-rows: auto !important; }
     .ccard { max-height: none !important; overflow: visible !important; }
@@ -7522,7 +7545,7 @@ function parseSurd(t) { // a surd, or a sum with one kind of root: 7/2-7√3/2, 
 }
 function parseNum(s) {
   let t = String(s == null ? '' : s).replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
-    .replace(/[−–—]/g, '-').replace(/[×·]/g, '*').replace(/\s+/g, '');
+    .replace(/[−–—ー]/g, '-').replace(/[×·]/g, '*').replace(/\s+/g, ''); // ー: the minus key in Japanese input
   if (t === '') return { empty: true };
   if (/√|sqrt/.test(t)) return parseSurd(t);
   if (/[ij]/.test(t)) { if (!/[ij]$/.test(t)) return { bad: true }; try { return { v: simp(Cx.parse(t)) }; } catch (e) { return { bad: true }; } } // 2-3i, -i, 1/2i
@@ -11226,6 +11249,33 @@ function navKey(hash) {
 }
 LA.ROUTE = { parse, navKey, ruleId, typeId, coreId, shortId, checkId };
 
+/* ---------- Japanese names: what a page, or a section of one, is called in Japanese. The interface shows it beside the title (jn in la-app)
+   and a tap shows how it is read; the search finds a page by it. A reading stands in brackets after its kanji and goes above them.
+   Keys: the pages (home, m1 …, lab-<id>, quizzes, exam), the map's two exams, and the sections by their id ---------- */
+const JA = {
+  home: '線形代数[せんけいだいすう]',
+  m1: '行列[ぎょうれつ]とベクトル', m2: '複素行列[ふくそぎょうれつ]', m3: '逆行列[ぎゃくぎょうれつ]', m4: '線形変換[せんけいへんかん]',
+  m5: '行列式[ぎょうれつしき]', m6: '連立一次方程式[れんりついちじほうていしき]', m7: 'LDU分解[ぶんかい]', m8: '応用[おうよう]', m9: 'MATLAB演習[えんしゅう]',
+  'lab-transform': '平面[へいめん]の線形変換[せんけいへんかん]', 'lab-rref': '掃[は]き出[だ]し法[ほう]', 'lab-det': '行列式[ぎょうれつしき]と逆行列[ぎゃくぎょうれつ]',
+  quizzes: '小[しょう]テスト', exam: '模擬試験[もぎしけん]', xmas: '中間試験[ちゅうかんしけん]', final: '期末試験[きまつしけん]', missing: 'ページが見[み]つかりません',
+  // a module page's sections
+  core: '要点[ようてん]', shortcuts: '近道[ちかみち]', checks: '検算[けんざん]', big: '本質[ほんしつ]', rules: '定義[ていぎ]と公式[こうしき]',
+  types: '頻出問題[ひんしゅつもんだい]', worked: '例題[れいだい]', practice: '練習問題[れんしゅうもんだい]',
+  // the Overview's cards, the Quizzes page and its follow-ups, the exam page
+  notation: '記号[きごう]と用語[ようご]', how: '使[つか]い方[かた]',
+  'qz-sheets': '授業内[じゅぎょうない]テスト', 'qz-past': '過去[かこ]の小[しょう]テスト', 'qz-new': '新規作成[しんきさくせい]', 'qz-history': '成績[せいせき]',
+  'fu-A': '類題[るいだい]', 'fu-B': '落[お]とし穴[あな]',
+  'ex-setup': '問題作成[もんだいさくせい]', 'ex-past': '過去問[かこもん]', 'ex-bank-card': '一問一答[いちもんいっとう]',
+  // the labs' cards
+  'lab-tf': '作用[さよう]', 'lab-tf-read': '計算結果[けいさんけっか]', 'lab-tf-how': '図[ず]の見方[みかた]',
+  'lab-rr': '入力[にゅうりょく]', 'lab-rr-out': '手順[てじゅん]と結果[けっか]',
+  'lab-dt': '入力[にゅうりょく]', 'lab-dt-det': '行列式[ぎょうれつしき]', 'lab-dt-inv': '逆行列[ぎゃくぎょうれつ]'
+};
+const jaParts = (key) => Array.from((JA[key] || '').matchAll(/([\u3400-\u9fff々]+)\[([^\]]+)\]|[^[\]\u3400-\u9fff々]+/g), (m) => [m[1] || m[0], m[2] || '']); // [text, its reading or '']
+const jaName = (key) => jaParts(key).map((p) => p[0]).join('');
+const jaYomi = (key) => jaParts(key).map((p) => p[1] || p[0]).join(''); // the whole name as it is read
+LA.JA = { names: JA, parts: jaParts, name: jaName, yomi: jaYomi };
+
 /* ---------- The study map ----------
    Syllabus order from left to right: Block 1 (m1–m4) → Block 2 (m5) → Block 3 (m6, m7) → Christmas exam → Block 4 (m8) → Final.
    Each lab sits by the module it serves, Quizzes and Exam-style practice by the Christmas exam, the MATLAB corner by the Final.
@@ -11436,12 +11486,13 @@ const BOOST = { module: 40, exam: 34, tool: 30, lab: 28, core: 16, short: 14, ch
 let INDEX = null;
 function build() {
   const recs = [];
-  const add = (r) => { r.ft = fold(r.title); r.fx = fold(r.text || ''); recs.push(r); };
+  const add = (r) => { r.ft = fold(r.title); r.fx = fold(r.text || ''); r.fj = r.ja ? [jaName(r.ja), jaYomi(r.ja)].map((t) => kana(fold(t))) : []; recs.push(r); };
   for (const n of mapNodes()) {
+    const ja = n.id === 'practice' ? 'exam' : n.id; // the Exam-style practice node opens the exam page
     if (n.kind === 'module') {
       const m = C.modules.find((x) => x.id === n.id), c = C[m.id];
-      add({ kind: 'module', group: 0, title: m.title, text: m.topics.join(' · ') + (c && c.intro ? '. ' + plain(c.intro) : ''), href: n.href, node: n.id, badge: 'Module ' + m.n });
-    } else add({ kind: n.kind, group: 0, title: n.title, text: n.text || n.sub, href: n.href, node: n.id, badge: KIND[n.kind] });
+      add({ kind: 'module', group: 0, title: m.title, text: m.topics.join(' · ') + (c && c.intro ? '. ' + plain(c.intro) : ''), href: n.href, node: n.id, badge: 'Module ' + m.n, ja });
+    } else add({ kind: n.kind, group: 0, title: n.title, text: n.text || n.sub, href: n.href, node: n.id, badge: KIND[n.kind], ja });
   }
   for (const m of C.modules) {
     const c = C[m.id];
@@ -11457,17 +11508,20 @@ function build() {
   return recs;
 }
 const index = () => INDEX || (INDEX = build());
+const kana = (s) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96)); // katakana as hiragana, so べくとる finds ベクトル
 const atWord = (f, i) => i === 0 || !/[\p{L}\p{N}]/u.test(f[i - 1]);
 function scoreOf(r, toks, phrase) {
   let sc = 0;
   for (const t of toks) {
     const ti = r.ft.indexOf(t);
     if (ti >= 0) { sc += 20 + (atWord(r.ft, ti) ? 10 : 0); continue; }
+    const ji = r.fj.map((n) => n.indexOf(kana(t))).filter((i) => i >= 0); // a page's Japanese name, or its reading
+    if (ji.length) { sc += 20 + (ji.includes(0) ? 10 : 0); continue; }
     const xi = r.fx.indexOf(t);
     if (xi < 0) return -1; // every word of the query must be there
     sc += 4 + (atWord(r.fx, xi) ? 3 : 0);
   }
-  if (r.ft === phrase) sc += 60; else if (r.ft.startsWith(phrase)) sc += 35; else if (r.ft.includes(phrase)) sc += 25;
+  if (r.ft === phrase || r.fj.includes(kana(phrase))) sc += 60; else if (r.ft.startsWith(phrase)) sc += 35; else if (r.ft.includes(phrase)) sc += 25;
   return sc + BOOST[r.kind];
 }
 const GROUPS = [{ id: 'mods', label: 'Modules and tools', cap: 6 }, { id: 'terms', label: 'Rules, shortcuts and question types', cap: 8 }];
@@ -11483,7 +11537,7 @@ function search(q) {
     const items = all.slice(0, g.cap).map(({ r }) => {
       const snip = snippet(r.show != null ? r.show : r.text, toks);
       return { kind: r.kind, label: KIND[r.kind], title: r.title, href: r.href, node: r.node, badge: r.badge,
-        titleHTML: highlight(r.title, toks), snippet: snip, snippetHTML: highlight(snip, toks) };
+        titleHTML: highlight(r.title, toks), jaHTML: r.ja ? highlight(jaName(r.ja), toks) : '', snippet: snip, snippetHTML: highlight(snip, toks) };
     });
     if (items.length) res.groups.push({ id: g.id, label: g.label, items, more: all.length - items.length });
   });
@@ -11795,7 +11849,7 @@ function refit(root) { // root: an element, or a list of them
 }
 document.addEventListener('toggle', (e) => { const d = e.target; if (d._set) { d._set = false; return; } if (d.open) { texNow(d); refit(d); } }, true); // _set: foldBox has done it already
 let lastW = window.innerWidth, rT = 0;
-window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { if (Math.abs(window.innerWidth - lastW) > 30) { lastW = window.innerWidth; refit(document.getElementById('main')); } }, 250); });
+window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { if (Math.abs(window.innerWidth - lastW) > 30) { lastW = window.innerWidth; refit(document.getElementById('main')); document.querySelectorAll('.jn[aria-pressed="true"]').forEach(yomiRoom); } }, 250); });
 
 /* ---------- Labels and icons that change. setLabel: the new text is in at once, so the button has its new size at once; then the old text
    (a ::after, so nobody hears it twice) fades out as it rises and the new one fades in from below, 200 ms. fromIcon: the old icon blurs out
@@ -11908,15 +11962,22 @@ const btnGlass = 'inline-flex items-center gap-2 rounded-full btn-2 px-3.5 py-1.
 // card(): a section of running text, its body in one card. group(): a section whose items are cards (its intro, if any, on the page).
 // Inside a card a box is a borderless well (see <style>), so nothing sits inside two bordered boxes.
 // The fifth argument (a colour name) is still passed by some pages but no longer used: the look is one ink.
-function secHead(icon, title, action) { // action: buttons beside the heading (they wrap below it when there is no room)
-  const h = '<h2 class="sec-h"><span class="icon-chip grid place-items-center shrink-0">' + svg(IC[icon], 'w-4 h-4') + '</span><span class="min-w-0">' + title + '</span></h2>';
+// A title's Japanese name (LA.JA), beside it: a small button. A tap shows each reading above its kanji, in the room the title's own line has, so nothing moves
+const jn = (key) => { const p = LA.JA.parts(key); return p.length ? '<span class="jn-gap"> </span><button type="button" class="jn" lang="ja" data-action="yomi" aria-pressed="false" title="Show or hide the reading">' +
+  p.map(([t, yomi]) => (yomi ? '<span class="jr">' + t + '<span class="jt">' + yomi + '</span></span>' : t)).join('') + '</button>' : ''; };
+function yomiRoom(el) { // where its readings have room: a name on a line of its own starts them at its own edge; on a section heading's second line they go below it
+  const r = el.getBoundingClientRect(), t = el.parentElement.getBoundingClientRect();
+  el.classList.toggle('is-first', r.left - t.left < 2); el.classList.toggle('is-low', !!el.closest('.sec-h') && r.top - t.top > 14);
+}
+function secHead(id, icon, title, action) { // action: buttons beside the heading (they wrap below it when there is no room)
+  const h = '<h2 class="sec-h"><span class="icon-chip grid place-items-center shrink-0">' + svg(IC[icon], 'w-4 h-4') + '</span><span class="min-w-0"><span class="sec-t">' + title + '</span>' + jn(id) + '</span></h2>';
   return action ? '<div class="sec-hrow">' + h + action + '</div>' : h;
 }
 function card(id, icon, title, body, action) {
-  return '<section id="' + id + '" class="sec scroll-mt-20 fade-in">' + secHead(icon, title, action) + '<div class="sec-card glass prose-la">' + body + '</div></section>';
+  return '<section id="' + id + '" class="sec scroll-mt-20 fade-in">' + secHead(id, icon, title, action) + '<div class="sec-card glass prose-la">' + body + '</div></section>';
 }
 function group(id, icon, title, body, action) {
-  return '<section id="' + id + '" class="sec scroll-mt-20 fade-in">' + secHead(icon, title, action) + '<div class="sec-b prose-la">' + body + '</div></section>';
+  return '<section id="' + id + '" class="sec scroll-mt-20 fade-in">' + secHead(id, icon, title, action) + '<div class="sec-b prose-la">' + body + '</div></section>';
 }
 const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's'); // 1 question, 4 questions
 const pill = (text, cls = '') => '<span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ' + cls + '">' + text + '</span>';
@@ -12001,10 +12062,10 @@ const ARC = 'M0 100Q500-100 1000 100', ARC_SVG = '<svg viewBox="0 0 1000 100" pr
 const SKY = '<span class="sky" aria-hidden="true">' + ARC_SVG + '><path d="' + ARC + 'V300H0z"/></svg></span>' +
   ARC_SVG + ' class="hz" aria-hidden="true"><defs><linearGradient id="hz-ink"><stop offset="0" stop-color="#7EB7FF" stop-opacity=".35"/><stop offset=".6" stop-color="#D5EAFF"/><stop offset="1" stop-color="#7EB7FF" stop-opacity=".35"/></linearGradient></defs>' +
   '<path d="' + ARC + '" stroke-width="7" opacity=".14"/><path d="' + ARC + '" stroke-width="3.5" opacity=".28"/><path d="' + ARC + '" stroke-width="1.5"/></svg>';
-function pageHead(kicker, title, lede, right = '') {
+function pageHead(kicker, title, lede, ja) { // ja: the title's key in LA.JA
   return '<header class="hd">' + SKY + '<div class="fade-in"><div class="flex flex-wrap items-start justify-between gap-3"><div class="min-w-0">' +
     '<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-ink">' + kicker + '</p>' +
-    '<h1 class="mt-1.5 text-[1.75rem] sm:text-4xl font-semibold tracking-[-0.03em] leading-tight">' + title + '</h1></div>' + right + '</div>' +
+    '<h1 class="mt-1.5 text-[1.75rem] sm:text-4xl font-semibold tracking-[-0.03em] leading-tight">' + title + jn(ja) + '</h1></div></div>' +
     (lede ? '<p class="mt-2 text-[15px] sm:text-base text-zinc-600 dark:text-zinc-300 max-w-2xl leading-relaxed">' + lede + '</p>' : '') + '</div></header>';
 }
 
@@ -12042,7 +12103,7 @@ function moduleHead(m) {
   const kicker = 'Module ' + m.n + ' · ' + C.blocks[m.block].name + (m.anton ? ' · <span class="text-zinc-600 dark:text-zinc-300 font-normal">' + m.anton + '</span>' : '');
   return '<header class="hd mhead">' + SKY + '<div class="fade-in"><div class="mhead-row"><div class="min-w-0">' +
       '<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-ink">' + kicker + '</p>' +
-      '<h1 class="mt-1 text-[1.5rem] sm:text-[2rem] font-semibold tracking-[-0.03em] leading-tight">' + m.title + '</h1></div>' + doneBtn(m) + '</div>' +
+      '<h1 class="mt-1 text-[1.5rem] sm:text-[2rem] font-semibold tracking-[-0.03em] leading-tight">' + m.title + jn(m.id) + '</h1></div>' + doneBtn(m) + '</div>' +
     (intro ? '<div class="mintro-wrap"><p id="' + m.id + '-intro" class="mintro text-[15px] sm:text-base text-zinc-600 dark:text-zinc-300 max-w-3xl leading-relaxed">' + intro + '</p>' +
       '<button type="button" class="mmore" data-action="intro-more" aria-expanded="false" aria-controls="' + m.id + '-intro">' + lbl('More') + '<span class="chev">' + svg('<path d="M6 9l6 6 6-6"/>', 'w-3.5 h-3.5') + '</span></button></div>' : '') +
     '</div></header>';
@@ -12443,7 +12504,7 @@ function bigClone(card) { // the card's own content, without ids or Show more, i
 function bigEl(sec, cards) { // built the first time a card of the section opens, after its grid
   let bv = sec.querySelector('.bigview');
   if (bv) return bv;
-  const id = sec.id + '-bv', h2 = sec.querySelector('h2');
+  const id = sec.id + '-bv', h2 = sec.querySelector('.sec-t');
   const nav = (d, ic, l) => '<button type="button" class="tab-nav ' + (d < 0 ? 'bv-prev' : 'bv-next') + '" data-bvnav="' + d + '" aria-label="' + l + '" aria-controls="' + id + '-box">' + svg(IC[ic], 'w-5 h-5') + '</button>';
   bv = document.createElement('div');
   bv.className = 'bigview'; bv.id = id;
@@ -12824,7 +12885,7 @@ function initModule(main) {
   };
 }
 
-LA.UI = { card, group, plural, pageHead, SKY, lbl, setLabel, ico, fromIcon, toast, reduced, btnPrimary, btnGlass, svg, IC, fold, pick, renew, regrow, swapIn, change, answer, pop, glideFrom, crossfade, go: (after) => crossfade(() => { render(); if (after) after(); }), typeset, typesetTo, typesetSteps: (el, first = window.innerHeight, wait) => typesetPage(el, first, wait), flush, esc, store, save, render, cardGrid, cardBtn, typeView, selectType, fitCards,
+LA.UI = { card, group, plural, pageHead, jn, SKY, lbl, setLabel, ico, fromIcon, toast, reduced, btnPrimary, btnGlass, svg, IC, fold, pick, renew, regrow, swapIn, change, answer, pop, glideFrom, crossfade, go: (after) => crossfade(() => { render(); if (after) after(); }), typeset, typesetTo, typesetSteps: (el, first = window.innerHeight, wait) => typesetPage(el, first, wait), flush, esc, store, save, render, cardGrid, cardBtn, typeView, selectType, fitCards,
   big: { open: bigOpen, close: bigClose, show: bigSwitch, state: () => ({ sec: big.sec ? big.sec.id : null, i: big.i }) }, track };
 
 /* ---------- Practice problems ---------- */
@@ -12924,7 +12985,7 @@ function render() {
     html = placeholderPage('Exam-style practice', 'Exam', 'Full questions in the style of past Christmas exams and finals, with new numbers.',
       ['Products, Hermitian conjugates, determinants and inverses of 3–4 matrices', 'A linear transformation from images of points; rotation', 'A 4-equation system with parameters', 'A 4×4 determinant and a patterned n×n one', 'A system with constants a, k', 'Hermitian parameters; true/false on determinants and unitary matrices', 'A block 6×6 determinant', 'LDU of a symmetric 3×3 and its inverse', 'Christmas exam mode (Modules 1–6), Final mode (everything), optional 60/90-minute timer'], 'd');
     title = 'Exam-style practice · CLA1 Linear Algebra';
-  } else html = pageHead('Not found', 'No such page', 'That address doesn’t match a page of this app.') + '<p class="mt-4"><a class="' + btnPrimary + '" href="#/">Go to the overview</a></p>';
+  } else html = pageHead('Not found', 'No such page', 'That address doesn’t match a page of this app.', 'missing') + '<p class="mt-4"><a class="' + btnPrimary + '" href="#/">Go to the overview</a></p>';
   main.classList.toggle('is-wide', r.page === 'home'); // the map uses the whole width
   main.classList.toggle('is-mod', r.page === 'module'); // a module page: wider from 1280 px, for its two columns
   main.dataset.route = location.hash; // the page drawn (a page change fades in after the address changes)
@@ -12974,6 +13035,10 @@ document.addEventListener('click', (e) => {
     const wrap = el.closest('.mintro-wrap'), open = el.getAttribute('aria-expanded') !== 'true';
     el.setAttribute('aria-expanded', String(open));
     swapIn(wrap.parentElement, wrap, () => wrap, () => { wrap.classList.toggle('is-open', open); el.querySelector('.lbl > span').textContent = open ? 'Less' : 'More'; }); // its lines break elsewhere without the button beside them: the text fades over
+  } else if (a === 'yomi') {
+    const on = el.getAttribute('aria-pressed') !== 'true';
+    if (on) yomiRoom(el);
+    el.setAttribute('aria-pressed', String(on)); // the CSS brings the reading in, and takes it away
   } else if (a === 'new-problem') {
     nextProblem(mid);
   } else if (a === 'expand-all') {
@@ -13189,7 +13254,7 @@ UI.transform = {
       '<li>The red and green arrows are the images of ' + M('\\mathbf e_1, \\mathbf e_2') + ', so they <strong>are</strong> the columns of the matrix. Change a column and its arrow moves.</li>' +
       '<li>The shaded parallelogram is the image of the unit square. Its area is the absolute value of ' + M('|A|') + '; if ' + M('|A| < 0') + ' the picture is flipped, if ' + M('|A| = 0') + ' it collapses onto a line.</li>' +
       '<li>A dashed line is mapped onto itself at ' + M('t = 1') + ': a direction of eigenvectors, stretched by its eigenvalue ' + M('\\lambda') + ' (a negative ' + M('\\lambda') + ' flips it). A rotation (not by ' + M('0') + ' or ' + M('\\pi') + ') has none.</li></ul>';
-    return U.pageHead('Interactive lab', '2D transformation visualizer', lede) + U.card('lab-tf', 'flask', 'What the matrix does to the plane', body) +
+    return U.pageHead('Interactive lab', '2D transformation visualizer', lede, 'lab-transform') + U.card('lab-tf', 'flask', 'What the matrix does to the plane', body) +
       U.card('lab-tf-read', 'list', 'Readouts', '<div id="tf-read" aria-live="polite"></div><div id="tf-mt" class="mt-2"></div>') + U.card('lab-tf-how', 'bulb', 'How to read the picture', how);
   },
   init(root) {
@@ -13350,7 +13415,7 @@ UI.rref = {
     const body = '<div id="rr-ctl">' + controls + '</div><div id="rr-cells" class="mt-3">' + UI.rref.grid() + '</div>' +
       '<p id="rr-err" class="m-0 mt-1 text-sm text-rose-700 dark:text-rose-400" aria-live="polite"></p>' +
       '<p class="m-0 mt-1 text-xs text-zinc-600 dark:text-zinc-400">Entries: integers, fractions, decimals or complex numbers such as <code class="inl">2-i</code>. Empty boxes count as ' + M('0') + '. Everything is computed exactly.</p>';
-    return U.pageHead('Interactive lab', 'RREF and system solver', 'Every row operation of Gauss–Jordan elimination, in exact fractions, up to 4 equations and 4 unknowns (or a 4×5 matrix). It ends with the ranks, the kind of roots and the roots themselves.') +
+    return U.pageHead('Interactive lab', 'RREF and system solver', 'Every row operation of Gauss–Jordan elimination, in exact fractions, up to 4 equations and 4 unknowns (or a 4×5 matrix). It ends with the ranks, the kind of roots and the roots themselves.', 'lab-rref') +
       U.card('lab-rr', 'flask', S.aug ? 'The system' : 'The matrix', body) + U.card('lab-rr-out', 'list', 'Steps and result', '<div id="rr-out"></div>');
   },
   init(root) {
@@ -13419,7 +13484,7 @@ UI.det = {
       '<div class="flex flex-wrap gap-1.5 mt-3"><button type="button" data-dt="rand" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">Random invertible</button><button type="button" data-dt="rand-sing" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">Random singular</button><button type="button" data-dt="clear" class="' + U.btnGlass + ' !px-3 !py-1 text-[13px]">Clear</button></div>';
     const body = controls + '<div id="dt-cells" class="mt-3">' + gridHTML('dt-grid', resize(S.cells, S.n, S.n), null) + '</div><p id="dt-err" class="m-0 mt-1 text-sm text-rose-700 dark:text-rose-400" aria-live="polite"></p>' +
       '<p class="m-0 mt-1 text-xs text-zinc-600 dark:text-zinc-400">Entries: integers, fractions, decimals or complex numbers. Empty boxes count as ' + M('0') + '.</p>';
-    return U.pageHead('Interactive lab', 'Determinant and inverse stepper', 'Up to 4×4, in exact fractions: the determinant by cofactor expansion along any row or column, or by row reduction, and the inverse by Gauss–Jordan on ' + M('[A\\,|\\,I]') + ' and by the adjugate.') +
+    return U.pageHead('Interactive lab', 'Determinant and inverse stepper', 'Up to 4×4, in exact fractions: the determinant by cofactor expansion along any row or column, or by row reduction, and the inverse by Gauss–Jordan on ' + M('[A\\,|\\,I]') + ' and by the adjugate.', 'lab-det') +
       U.card('lab-dt', 'flask', 'The matrix', body) + U.card('lab-dt-det', 'book', 'Determinant', '<div id="dt-det"></div>') + U.card('lab-dt-inv', 'pencil', 'Inverse', '<div id="dt-inv"></div>');
   },
   init(root) {
@@ -13555,7 +13620,7 @@ function bankHTML() {
 const EXUI = LA.EXAMUI = {
   html(mode) { // #/exam/xmas and #/exam/final (the map's exam nodes) choose the mode of the next paper; #/exam keeps the last one
     if (mode === 'xmas' || mode === 'final') st.mode = mode;
-    return U.pageHead('Exam', 'Exam-style practice', 'Whole questions of the kinds the Christmas exam and the final set, with new numbers every time. Every answer is checked by the app before it is shown.') +
+    return U.pageHead('Exam', 'Exam-style practice', 'Whole questions of the kinds the Christmas exam and the final set, with new numbers every time. Every answer is checked by the app before it is shown.', 'exam') +
       U.group('ex-setup', 'clock', 'Set up a paper', '<div id="ex-setup-body">' + setupHTML() + '</div>') +
       '<div id="ex-paper">' + paperHTML() + '</div>' + U.group('ex-past', 'list', 'Past exam papers', '<div id="ex-past-body">' + pastHTML() + '</div>') + U.group('ex-bank-card', 'dice', 'Practise one question type', bankHTML());
   },
@@ -13830,7 +13895,7 @@ function hubHTML() {
   const past = '<div id="qz-past-fold" class="pb-3"' + (st.pastOpen ? '' : ' hidden') + '>' + Q.pastYears().map((y) => '<p class="past-yr">' + esc(y) + '</p><div class="glass past-list">' + Q.pastOf(y).map(pastRow).join('') + '</div>').join('') + '</div>' +
     '<button type="button" data-qz="pastfold" aria-expanded="' + st.pastOpen + '" aria-controls="qz-past-fold" class="' + small + ' past-fold-btn">' + U.svg(U.IC.chev, 'w-4 h-4') +
       U.lbl(st.pastOpen ? 'Show less' : 'Show more') + '<span class="text-zinc-600 dark:text-zinc-300">· ' + (Q.past.length + (Q.past.length === 1 ? ' quiz' : ' quizzes')) + '</span></button>';
-  return U.pageHead('Practice', 'Quizzes', 'The real in-class quizzes with worked answers and their follow-ups, and new quizzes in the same style. Practise with the steps open, or take one as a test: type each answer and get it marked.') +
+  return U.pageHead('Practice', 'Quizzes', 'The real in-class quizzes with worked answers and their follow-ups, and new quizzes in the same style. Practise with the steps open, or take one as a test: type each answer and get it marked.', 'quizzes') +
     U.group('qz-sheets', 'list', 'In-class quizzes', '<div class="sec-list">' + list + '</div><p class="mt-2.5 mb-0 text-sm text-zinc-600 dark:text-zinc-400">Each one is added here, retyped with worked answers, after it is handed out.</p>') +
     (Q.past.length ? U.group('qz-past', 'list', 'Earlier years’ quizzes', past + '<p class="mt-2.5 mb-0 text-sm text-zinc-600 dark:text-zinc-400">The ' + Q.pastYears().slice().reverse().join(' and ') + ' quizzes on <span class="whitespace-nowrap">' + Q.pastSpan() + '</span>, the January classes included, retyped with worked answers. Each sheet opens with the site password.</p>') : '') +
     U.group('qz-new', 'dice', 'New quiz', '<div id="qz-setup">' + setupHTML() + '</div>') +
@@ -13848,7 +13913,7 @@ function sheetHTML(no) {
   };
   const lede = s.year ? 'The ' + esc(s.year) + ' quiz on ' + esc(s.covers) + ', set on ' + esc(s.date) + ': ' + esc(s.topics.charAt(0).toLowerCase() + s.topics.slice(1))
     : 'Handed out on ' + esc(s.date) + ' (' + esc(s.set) + '). It covers ' + esc(s.covers) + ' (' + esc(s.coversWhen) + '): ' + esc(s.topics.charAt(0).toLowerCase() + s.topics.slice(1));
-  return U.pageHead(s.year ? 'Quizzes · An earlier year' : 'Quizzes · In-class quiz', esc(Q.nameOf(s)), lede) +
+  return U.pageHead(s.year ? 'Quizzes · An earlier year' : 'Quizzes · In-class quiz', esc(Q.nameOf(s)), lede, 'quizzes') +
     '<div class="mt-4 flex flex-wrap gap-2 no-print">' + (s.qs ? take('sheet:' + (s.id || s.no), 'Take it as a test') : '') +
       '<button type="button" data-qz="like" data-v="like:' + (s.id || s.no) + '" class="' + U.btnGlass + '">' + U.svg(U.IC.dice, 'w-4 h-4') + 'New quiz like it</button>' +
       '<a href="#/quizzes" class="' + U.btnGlass + '">All quizzes</a></div>' +
@@ -13910,7 +13975,7 @@ function runHTML() {
   const z = st.quiz;
   if (!z) return U.pageHead('Quizzes', 'No quiz yet', 'Choose a template and press New quiz.') + '<p class="mt-4"><a class="' + U.btnPrimary + '" href="#/quizzes">Go to Quizzes</a></p>';
   const kicker = 'Quizzes · ' + (st.mode0 === 'test' ? 'Test' : 'Practice');
-  return U.pageHead(kicker, esc(z.title), esc(z.sub) + (z.real ? '' : ' <span class="text-zinc-500 dark:text-zinc-400 text-sm">#' + z.seed.toString(36) + '</span>')) +
+  return U.pageHead(kicker, esc(z.title), esc(z.sub) + (z.real ? '' : ' <span class="text-zinc-500 dark:text-zinc-400 text-sm">#' + z.seed.toString(36) + '</span>'), z.tpl === 'xmas' ? 'exam' : 'quizzes') +
     '<div id="qz-run">' + barHTML() + z.questions.map(runQuestion).join('') + '<div id="qz-end">' + scoreHTML() + '</div></div>';
 }
 
@@ -14212,7 +14277,7 @@ const ZOOM = '<div class="ov-zoom no-print" role="group" aria-label="Map view">'
 function html(after) {
   return '<header class="hd ov-head">' + U.SKY + '<div class="fade-in flex flex-wrap items-end justify-between gap-x-8 gap-y-2">' +
       '<div class="min-w-0"><p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-ink">CLA1 · Calculus &amp; Linear Algebra 1 — the Linear Algebra half</p>' +
-      '<h1 class="mt-1.5 text-[1.6rem] sm:text-[1.75rem] font-semibold tracking-[-0.03em] leading-tight">Linear Algebra study app</h1></div>' +
+      '<h1 class="mt-1.5 text-[1.6rem] sm:text-[1.75rem] font-semibold tracking-[-0.03em] leading-tight">Linear Algebra study app' + U.jn('home') + '</h1></div>' +
       '<p class="m-0 grow basis-80 max-w-[30rem] text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-300">Rules, the standard question types with their methods and tricks, full worked examples, and endless practice with exact answers that work out by hand. Built for paper exams: exact fractions and roots, no decimals.</p>' +
     '</div></header>' +
     '<section class="ov-canvas" id="ov-canvas" aria-label="Study map: the modules in syllabus order, the labs, the practice and the exams">' + searchHTML() + worldHTML(MAP.layout()) + ZOOM + '</section>' +
@@ -14354,17 +14419,17 @@ function init(root) {
     wiresEl.classList.toggle('is-search', !!set);
   }
   function draw() {
-    const q = input.value;
+    const q = input.value.replace(/([ぁ-ヶー])[A-Za-zａ-ｚ]+$/, '$1'); // Japanese input: a syllable still being typed (ぎょうれt) isn't searched yet
     if (!q.trim()) { res = null; list.innerHTML = ''; setOpen(false); dim(null); status.textContent = ''; return; }
     res = S.search(q);
     let k = 0;
     list.innerHTML = res.total
       ? res.groups.map((g) => '<div role="group" aria-labelledby="ov-g-' + g.id + '"><div class="ov-gh" id="ov-g-' + g.id + '" role="presentation">' + esc(g.label) + '</div>' +
           g.items.map((it) => '<div class="ov-opt" role="option" id="' + optId(k) + '" data-i="' + (k++) + '" data-href="' + esc(it.href) + '" aria-selected="false">' +
-            '<span class="ov-opt-t">' + it.titleHTML + '</span><span class="ov-opt-b">' + esc(it.badge) + '</span>' +
+            '<span class="ov-opt-t">' + it.titleHTML + (it.jaHTML ? ' <span class="ov-opt-j" lang="ja">' + it.jaHTML + '</span>' : '') + '</span><span class="ov-opt-b">' + esc(it.badge) + '</span>' +
             (it.snippet ? '<span class="ov-opt-s">' + (it.kind === 'module' ? '' : '<span class="ov-opt-k">' + esc(it.label) + ' · </span>') + it.snippetHTML + '</span>' : '') +
           '</div>').join('') + '</div>').join('')
-      : '<div class="ov-empty" role="presentation">No matches for <b>“' + esc(q.trim()) + '”</b>. Try a module name, or a term such as LDU, Cramer or Eigenvalues.</div>';
+      : '<div class="ov-empty" role="presentation">No matches for <b>“' + esc(q.trim()) + '”</b>. Try a module name, or a term such as LDU, Cramer or 行列式.</div>';
     setOpen(true);
     setActive(res.flat.length ? 0 : -1);
     dim(res.nodes);
@@ -14377,6 +14442,7 @@ function init(root) {
     if (location.hash === it.href) U.render(); else location.hash = it.href;
   }
   const onSearchKey = (e) => {
+    if (e.isComposing || e.keyCode === 229) return; // Japanese input: these keys choose the word, they don't open a result
     const n = res ? res.flat.length : 0;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (!input.value.trim()) return;

@@ -646,6 +646,7 @@ test('Quizzes: reading typed numbers', () => {
   const v = (s) => QZ.parseNum(s).v;
   ok(v('-3/2').eq(F(-3, 2)) && v('−3/2').eq(F(-3, 2)) && v(' 4 ').eq(F(4)) && v('1.5').eq(F(3, 2)) && v('6/4').eq(F(3, 2)) && v('+2').eq(F(2)), 'plain forms');
   ok(v('(-3)/2').eq(F(-3, 2)) && v('-(3/2)').eq(F(-3, 2)) && v('3/(-2)').eq(F(-3, 2)) && v('３／２').eq(F(3, 2)) && v('- 3 / 2').eq(F(-3, 2)), 'brackets, full-width, spaces');
+  ok(String(v('ー5')) === '-5' && String(v('－１／２')) === '-1/2' && String(v('２ー３ｉ')) === String(v('2-3i')), 'typed on a Japanese keyboard: full-width characters, and ー for its minus key');
   ok(QZ.parseNum('').empty && QZ.parseNum('   ').empty, 'empty');
   for (const bad of ['x', '1/0', '1/2/3', '--1', '2a', '/3', '3/', 'pi', '√', 'sqrt()', '√2/0', '2i3']) ok(QZ.parseNum(bad).bad, 'should not read "' + bad + '"');
   const S29 = new LA.Sq(F0, F1, 29n);
@@ -1445,6 +1446,40 @@ test('Overview: search finds LDU, Cramer, Eigenvalues, Hermitian and Cayley–Ha
   for (const q of ['matrix', 'determinant', 'inverse', 'rank']) for (const it of S.search(q).flat) ok(it.snippet.length <= 146 && !/<\/?[a-z]/i.test(it.snippet), q + ': snippet "' + it.snippet + '"');
   const long = 'word '.repeat(80) + 'needle ' + 'word '.repeat(80), sn = S.snippet(long, ['needle']);
   ok(sn.startsWith('… ') && sn.endsWith(' …') && sn.includes('needle') && sn.length <= 146, 'a snippet is a window around the match: ' + sn);
+});
+
+/* ---------- Japanese names (la-overview's LA.JA): what a page or a section is called, beside its title, and how it is read ---------- */
+// Every reading in the table, as the dictionary gives it (JMdict and UniDic, 22 Dec 2026): look a new word up before it goes in here
+const YOMI = { 線形代数: 'せんけいだいすう', 行列: 'ぎょうれつ', 複素行列: 'ふくそぎょうれつ', 逆行列: 'ぎゃくぎょうれつ', 線形変換: 'せんけいへんかん', 行列式: 'ぎょうれつしき', 連立一次方程式: 'れんりついちじほうていしき',
+  分解: 'ぶんかい', 応用: 'おうよう', 演習: 'えんしゅう', 平面: 'へいめん', 掃: 'は', 出: 'だ', 法: 'ほう', 小: 'しょう', 模擬試験: 'もぎしけん', 中間試験: 'ちゅうかんしけん', 期末試験: 'きまつしけん', 見: 'み',
+  要点: 'ようてん', 近道: 'ちかみち', 検算: 'けんざん', 本質: 'ほんしつ', 定義: 'ていぎ', 公式: 'こうしき', 頻出問題: 'ひんしゅつもんだい', 例題: 'れいだい', 練習問題: 'れんしゅうもんだい', 記号: 'きごう', 用語: 'ようご', 使: 'つか', 方: 'かた',
+  授業内: 'じゅぎょうない', 過去: 'かこ', 新規作成: 'しんきさくせい', 成績: 'せいせき', 類題: 'るいだい', 落: 'お', 穴: 'あな', 問題作成: 'もんだいさくせい', 過去問: 'かこもん', 一問一答: 'いちもんいっとう', 作用: 'さよう',
+  計算結果: 'けいさんけっか', 図: 'ず', 見方: 'みかた', 入力: 'にゅうりょく', 手順: 'てじゅん', 結果: 'けっか' };
+test('Japanese names: every page and every section has one, and every kanji its reading', () => {
+  const J = LA.JA, C = LA.CONTENT, keys = Object.keys(J.names);
+  const pages = ['home', 'quizzes', 'exam', 'xmas', 'final', 'missing', ...C.modules.map((m) => m.id), ...C.labs.map((l) => 'lab-' + l.id)];
+  const drawn = new Set(Array.from(html.matchAll(/\b(?:card|group)\('([\w-]+)'(?= ?[,+])/g), (m) => m[1]).flatMap((id) => (id === 'fu-' ? ['fu-A', 'fu-B'] : [id])));
+  for (const id of ['core', 'types', 'practice', 'notation', 'qz-new', 'ex-setup', 'lab-rr', 'fu-B']) ok(drawn.has(id), 'the sections are read from the page: ' + id);
+  for (const id of [...pages, ...drawn]) if (!['soon', 'qz-lock'].includes(id)) ok(J.name(id), id + ' has a Japanese name');
+  for (const k of keys) {
+    ok(pages.includes(k) || drawn.has(k), k + ' names a page or a section that is there');
+    ok(!/[\u3400-\u9fff々](?![\u3400-\u9fff々]*\[)/.test(J.names[k]), k + ': a reading after every kanji: ' + J.names[k]);
+    ok(J.parts(k).map(([t, y]) => (y ? t + '[' + y + ']' : t)).join('') === J.names[k], k + ': its parts are the whole name');
+    for (const [t, y] of J.parts(k)) if (y) ok(YOMI[t] === y && /^[ぁ-ゖー]+$/.test(y), k + ': ' + t + ' is read ' + YOMI[t] + ', not ' + y);
+    ok(!/[[\]]/.test(J.name(k)) && !/[[\]\u3400-\u9fff]/.test(J.yomi(k)), k + ': ' + J.name(k) + ', ' + J.yomi(k));
+  }
+  ok(J.name('m6') === '連立一次方程式' && J.yomi('lab-rref') === 'はきだしほう' && J.yomi('m1') === 'ぎょうれつとベクトル' && J.name('nope') === '' && !J.parts('soon').length, 'names and readings put together');
+  for (const w of Object.keys(YOMI)) ok(keys.some((k) => J.parts(k).some(([t]) => t === w)), w + ' is still used');
+});
+test('Overview: search finds a page by its Japanese name and by its reading', () => {
+  const S = LA.SEARCH, J = LA.JA, C = LA.CONTENT, hrefs = (q) => S.search(q).flat.map((i) => i.href);
+  const at = { ...Object.fromEntries(C.modules.map((m) => [m.id, '#/' + m.id])), ...Object.fromEntries(C.labs.map((l) => ['lab-' + l.id, '#/lab/' + l.id])), quizzes: '#/quizzes', exam: '#/exam', xmas: '#/exam/xmas', final: '#/exam/final' };
+  for (const [k, href] of Object.entries(at)) for (const q of [J.name(k), J.yomi(k)]) ok(hrefs(q)[0] === href, q + ' opens ' + href + ': ' + hrefs(q).slice(0, 3));
+  const g = hrefs('行列'); for (const h of ['#/m1', '#/m2', '#/m3', '#/m5', '#/lab/det']) ok(g.includes(h), '行列 finds ' + h + ': ' + g);
+  ok(hrefs('べくとる')[0] === '#/m1' && hrefs('ﾍﾞｸﾄﾙ')[0] === '#/m1' && hrefs('ぎょうれつし')[0] === '#/m5', 'hiragana, half-width katakana, half a reading');
+  const d = S.search('行列式').flat[0]; ok(d.title === 'Determinants' && d.titleHTML === 'Determinants' && d.jaHTML === '<mark>行列式</mark>' && d.badge === 'Module 5', 'the result shows both names, the query marked: ' + d.jaHTML);
+  ok(S.search('Sarrus').flat.every((i) => !!i.jaHTML === ['module', 'lab', 'exam', 'tool'].includes(i.kind)), 'pages show their name, a rule or a shortcut has none');
+  ok(hrefs('行列式 determinants')[0] === '#/m5' && hrefs('行列式 sarrus').join() === '#/m5', 'both languages together, and every word must be there: ' + hrefs('行列式 sarrus'));
 });
 
 /* ---------- The layout rules (la-overview's LA.LAYOUT): the card grids' column rule, and the scroll tracker behind the title bar that hides
