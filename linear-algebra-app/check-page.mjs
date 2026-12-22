@@ -48,8 +48,8 @@ async function routeAssets(ctx, opts = {}) {
   });
 }
 async function newPage(browser, viewport, opts = {}) {
-  const ctx = await browser.newContext({ viewport, deviceScaleFactor: opts.dsf || 1, colorScheme: opts.dark ? 'dark' : 'light', reducedMotion: opts.reduce ? 'reduce' : 'no-preference',
-    isMobile: !!opts.mobile, hasTouch: !!opts.mobile });
+  const looks = { colorScheme: opts.dark ? 'dark' : 'light', reducedMotion: opts.reduce ? 'reduce' : 'no-preference' };
+  const ctx = await browser.newContext(viewport ? { viewport, deviceScaleFactor: opts.dsf || 1, ...looks, isMobile: !!opts.mobile, hasTouch: !!opts.mobile } : { viewport: null, ...looks }); // null: the browser's own window, at its display's scaling
   await routeAssets(ctx, opts);
   if (opts.initScript) await ctx.addInitScript(opts.initScript);
   if (opts.unlockKey) await ctx.addInitScript((k) => { try { localStorage.setItem('cla1-unlock-key', k); } catch (e) { /* ignore */ } }, opts.unlockKey);
@@ -1518,6 +1518,10 @@ try {
             if (r.rowScroll && r.row !== 6) bad(tag + ' ' + vp.width + ': the question types\' tab row shows a ' + r.row + ' px bar, not 6');
             if (r.navScroll && r.nav !== 0) bad(tag + ' ' + vp.width + ': the section nav shows a scrollbar');
             if (vp.width < 640 && !r.rowScroll) bad(tag + ': the tab row does not scroll at 390 px, so its bar is not tested');
+            if (vp.height >= 600) { // whatever scrolls sideways in a page (long code, a wide formula) has the thin bar too, not the system's 15 px one with arrows
+              await page.goto(BASE + '#/m9'); await settle(page); const c = await page.evaluate(() => { document.querySelectorAll('#main details').forEach((d) => { d.open = true; }); LA.UI.flush(); return [...document.querySelectorAll('#main *')].filter((e) => e.getClientRects().length && /auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1).map((e) => [String(e.className).split(' ')[0], Math.round(e.offsetHeight - e.clientHeight - parseFloat(getComputedStyle(e).borderTopWidth) - parseFloat(getComputedStyle(e).borderBottomWidth))]); });
+              if (c.filter((x) => x[0] === 'mcode').length < 3) bad(tag + ' ' + vp.width + ': too few long code cells to test ' + JSON.stringify(c)); if (c.some((x) => x[1] > 6)) bad(tag + ' ' + vp.width + ': a thick scrollbar in the MATLAB corner ' + JSON.stringify(c.filter((x) => x[1] > 6).slice(0, 5)));
+            }
             // its colours: the track is the page's own colour; the thumb the app's grey (rgba over the page), no arrows at the ends
             if (vp.width >= 1024 && vp.height >= 600) {
               const png = await page.screenshot({ clip: { x: vp.width - 10, y: 0, width: 10, height: vp.height } });
@@ -2114,22 +2118,47 @@ try {
     }
   }
 
-  console.log('Letters are whole with a tall font (Segoe UI, as on Windows, reaches further above and below its line than the test font): no box cuts off a g, p or y, on any page, in any big view, a quiz, a paper, the search list or the drawer');
+  console.log('As on Windows: with its tall font (Segoe UI reaches further above and below its line than the test font) no box cuts off a g, p or y, on any page, in any big view, a quiz, a paper, the search list or the drawer; at its display scalings of 125 and 150% the band ends without a line and nothing shows below the fade of a card cut off');
   {
     // The test font with Segoe UI's heights (1.079 above the baseline, .251 below), in the first place of the app's font list
     const FACES = [[400, 'Regular'], [500, 'Medium'], [600, 'SemiBold'], [700, 'Bold']].map(([w, n]) => '@font-face{font-family:"ui-sans-serif";font-weight:' + w + ';src:' + ['Inter ' + n, 'Inter-' + n, 'Inter', w > 500 ? 'DejaVu Sans Bold' : 'DejaVu Sans', w > 500 ? 'Liberation Sans Bold' : 'Liberation Sans', 'Arial'].map((x) => 'local("' + x + '")').join(',') + ';ascent-override:107.91%;descent-override:25.1%;line-gap-override:0%}').join('');
     const TALL = 'document.addEventListener("DOMContentLoaded",()=>{const s=document.createElement("style");s.textContent=' + JSON.stringify(FACES) + ';document.head.append(s);},{once:true});';
     // Every line of text against the boxes that clip it: how far its ink (not its line) goes over their top or bottom. Left out: a card of a grid cut off on purpose (it fades out) and what a box scrolls up and down
-    const SLICED = () => { const cv = document.createElement('canvas').getContext('2d'), out = {}, clips = new Map(), clip = (e) => { if (!clips.has(e)) { const c = getComputedStyle(e); clips.set(e, c.overflowY !== 'visible' || c.overflowX !== 'visible' ? c : null); } return clips.get(e); }; let n = 0;
+    const SLICED = () => { const cv = document.createElement('canvas').getContext('2d'), out = {}, clips = new Map(), clip = (e) => { if (!clips.has(e)) { const c = getComputedStyle(e); clips.set(e, c.overflowY !== 'visible' ? c : null); } return clips.get(e); }; let n = 0;
       const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      for (let t; (t = w.nextNode());) { const s = t.data.trim(), p = t.parentElement; if (!s || !p || p.closest('script, style, .katex-mathml, .sr-only, [hidden]')) continue; const cs = getComputedStyle(p); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue;
+      for (let t; (t = w.nextNode());) { const s = t.data.trim(), p = t.parentElement; if (!s || !p || p.closest('script, style, .katex-mathml, .sr-only, [hidden], details:not([open]) > :not(summary)')) continue; const cs = getComputedStyle(p); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue;
         const r = document.createRange(); r.selectNodeContents(t); const rects = [...r.getClientRects()].filter((q) => q.width > 0.5); if (!rects.length) continue; cv.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; const m = cv.measureText(s); n++;
         for (let e = p; e && e !== document.body; e = e.parentElement) { const c = clip(e); if (!c) continue; if (e.classList.contains('is-cut') || (e.scrollHeight > e.clientHeight + 24 && /auto|scroll/.test(c.overflowY))) break; const b = e.getBoundingClientRect(), top = b.top + parseFloat(c.borderTopWidth), bot = b.bottom - parseFloat(c.borderBottomWidth);
           for (const q of rects) { if (q.top >= bot - 2 || q.bottom <= top + 2) continue; const z = q.height / ((m.fontBoundingBoxAscent + m.fontBoundingBoxDescent) || 1), base = q.bottom - m.fontBoundingBoxDescent * z, over = Math.max(base + m.actualBoundingBoxDescent * z - bot, top - (base - m.actualBoundingBoxAscent * z)); if (over > 0.3) { const k = String(e.className || e.tagName).slice(0, 40); out[k] = out[k] || [0, 0, '']; out[k][0]++; if (over > out[k][1]) { out[k][1] = +over.toFixed(1); out[k][2] = s.slice(0, 30); } } } } }
       return { n, out }; };
     const PAGES = [['#/m1', '#/m5', '#/m9', '#/exam', 'exam', '#/lab/det'], ['#/m2', '#/m6', '#/m8', '#/', 'search', '#/lab/rref'], ['#/m3', '#/m7', '#/quizzes', 'fold', 'quiz'], ['#/m4', '#/quizzes/14', '#/lab/transform', 'drawer']];
     let read = 0;
-    await Promise.all(PAGES.map(async (list) => { for (const [w, h, dark] of [[1280, 900, true], [390, 844, false]]) {
+    // The display's own scaling, which lays the page out on the screen's pixels (a 1 px border is 0.8 px at 125%); deviceScaleFactor only scales the drawing, and shows lines there that no Windows screen has
+    const EDGES = async (png, a) => { const i = new Image(); i.src = 'data:image/png;base64,' + png; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); const out = { line: 0, cards: [] };
+      if (a.band) { const y0 = Math.round(a.band * a.dsf) - 5, x0 = Math.ceil(300 * a.dsf), w = i.width - x0 - 24, d = g.getImageData(x0, y0, w, 12).data, m = []; for (let y = 0; y < 12; y++) { let s = 0; for (let x = 0; x < w; x++) s += d[(y * w + x) * 4 + 2]; m.push(s / w); } for (let y = 2; y < 10; y++) out.line = Math.max(out.line, Math.abs(m[y] - (m[y - 2] + m[y + 2]) / 2)); }
+      for (const b of a.boxes) { const x = Math.ceil((b.x + 34) * a.dsf), w = Math.floor((b.r - 34) * a.dsf) - x, d = g.getImageData(x, Math.round(b.b * a.dsf) - 6, w, 6).data; let most = 0; for (let y = 0; y < 6; y++) for (let k = 0; k < 3; k++) { let lo = 255, hi = 0; for (let q = 0; q < w; q++) { const v = d[(y * w + q) * 4 + k]; if (v < lo) lo = v; if (v > hi) hi = v; } most = Math.max(most, hi - lo); } out.cards.push([b.t, most]); } return out; };
+    const native = async ([dsf, dark]) => {
+      const br = await chromium.launch({ args: ['--force-device-scale-factor=' + dsf, '--window-size=' + Math.round(1920 / dsf) + ',' + Math.round(1000 / dsf)], ignoreDefaultArgs: ['--hide-scrollbars'] }), tag = ' on a display at ' + dsf * 100 + '%' + (dark ? ', dark' : ', light'); let n = 0;
+      try {
+        const { page } = await newPage(br, null, { dark, reduce: true, initScript: TALL }), look = async (a) => page.evaluate(([f, png, a]) => (0, eval)('(' + f + ')')(png, a), [String(EDGES), (await page.screenshot()).toString('base64'), { dsf, boxes: [], ...a }]);
+        for (const m of ['m1', 'm4', 'm5', 'm7', 'm9']) {
+          await page.goto(BASE + '#/' + m); await settle(page); await page.evaluate(() => { LA.UI.flush(); return document.fonts.ready; }); await page.mouse.move(2, 2); await page.waitForTimeout(120);
+          const own = await page.evaluate(() => ({ dpr: devicePixelRatio, line: parseFloat(getComputedStyle(document.querySelector('.ccard')).borderBottomWidth), band: document.querySelector('#main .sky').getBoundingClientRect().bottom, wide: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+          if (own.dpr !== dsf || Math.abs(own.line * dsf - 1) > 0.02 || own.wide > 0) bad('#/' + m + tag + ': not laid out on the screen\'s pixels, or wider than the window ' + JSON.stringify(own));
+          if (dark) { const e = await look({ band: own.band }); if (e.line > 7) bad('#/' + m + tag + ': a line runs along the end of the band (' + e.line.toFixed(1) + ' of 255 from the rows beside it)'); }
+          const r = await page.evaluate(SLICED); read += r.n; for (const [k, v] of Object.entries(r.out)) bad('#/' + m + tag + ': .' + k + ' cuts off ' + v[0] + ' lines of letters, by up to ' + v[1] + ' px ("' + v[2] + '")');
+          const seen = new Set(); for (let guard = 0; guard < 30; guard++) { // from cut card to cut card down the page; a picture of the screen shows every one whose edge is in view
+            const boxes = await page.evaluate((seen) => { const all = [...document.querySelectorAll('#main .ccard.is-cut')].filter((e) => e.getClientRects().length), i = all.findIndex((e, k) => !seen.includes(k)); if (i < 0) return []; window.scrollTo({ top: scrollY + all[i].getBoundingClientRect().bottom - innerHeight * 0.45, behavior: 'instant' });
+              return all.map((e, k) => { const r = e.getBoundingClientRect(); return { k, x: r.left, r: r.right, b: r.bottom, t: e.querySelector('.ccard-btn').textContent.trim().slice(0, 30) }; }).filter((b) => b.b > 90 && b.b < innerHeight - 70); }, [...seen]);
+            if (!boxes.length) break; boxes.forEach((b) => seen.add(b.k)); await page.waitForTimeout(60); for (const [t, most] of (await look({ boxes })).cards) if (most > 5) bad('#/' + m + tag + ': something shows below the fade of "' + t + '" (' + most + ' of 255 apart along its edge)');
+          }
+          n += seen.size;
+        }
+        if (n < 40) bad('too few cards cut off' + tag + ' (' + n + ')'); console.log('  ' + tag.trim() + ': ' + n + ' cards cut off, nothing below their fades');
+        for (const e of page.errors.splice(0)) bad('as on Windows' + tag + ': ' + e);
+      } finally { await br.close(); }
+    };
+    await Promise.all([native([1.25, true]), native([1.5, false]), ...PAGES.map(async (list) => { for (const [w, h, dark] of [[1280, 900, true], [390, 844, false]]) {
       const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark, reduce: true, mobile: w < 800, initScript: TALL }), tag = ' at ' + w; // reduced motion: every box is in its place at once
       const see = async (what) => { const r = await page.evaluate(SLICED); read += r.n; for (const [k, v] of Object.entries(r.out)) bad(what + tag + ': .' + k + ' cuts off ' + v[0] + ' lines of letters, by up to ' + v[1] + ' px ("' + v[2] + '")'); };
       const go = async (r) => { await page.goto(BASE + r); await settle(page); await page.evaluate(() => { document.querySelectorAll('#main details').forEach((d) => { d.open = true; }); window.LA.UI.flush(); }); await page.waitForTimeout(80); };
@@ -2144,7 +2173,7 @@ try {
       }
       for (const e of page.errors.splice(0)) bad('tall font' + tag + ': ' + e);
       await ctx.close();
-    } }));
+    } })]);
     if (read < 20000) bad('too few lines of text were read with the tall font: ' + read);
   }
 
@@ -2461,6 +2490,21 @@ try {
       await page.evaluate(() => window.scrollTo(0, 2100)); await page.waitForTimeout(400); const b = await strip();
       if (moved.x > 6) { const d = await see(page, [a, b], (im, a) => { const [p, q] = im, w = p.w; let m = 0; for (let y = 0; y < p.h; y++) for (let x = Math.ceil(w - (a.x - 3) * a.dsf); x < w; x++) for (let k = 0; k < 3; k++) m = Math.max(m, Math.abs(p.d[(y * w + x) * 4 + k] - q.d[(y * w + x) * 4 + k])); return m; }, { x: moved.x, dsf }); if (d > 0) bad(t0 + ': the haze and the grain should not move with the page (' + d + '/255 apart beside the cards)'); }
       else bad(t0 + ': no room beside the cards to look at the grain (' + moved.x + ' px)');
+      for (const e of page.errors.splice(0)) bad(t0 + ' sky: ' + e);
+      await ctx.close();
+    }));
+
+    // On a page zoomed with two fingers (a drawing scaled in between whole pixels, as deviceScaleFactor does it here), nothing of the glow is left along the band's end: every row of the screen there is as dark as the ones around it
+    await Promise.all([[1396, 664, 1.1], [1536, 730, 1.25], [1280, 610, 1.5], [1097, 523, 1.75]].map(async ([w, h, dsf]) => {
+      const { ctx, page } = await newPage(browser, { width: w, height: h }, { dark: true, reduce: true, dsf }), t0 = w + ' dark zoomed ' + dsf + '×'; let rows = 0, most = 0;
+      await page.goto(BASE + SKIES[0]); await settle(page); await page.evaluate(() => document.fonts.ready);
+      for (const route of SKIES) {
+        await go(page, route); const at = await page.evaluate(() => { const s = document.querySelector('#main .sky').getBoundingClientRect(), side = document.querySelector('#sidebar').getBoundingClientRect(); return { b: s.bottom, x: Math.max(0, side.right) + 2 }; }), y0 = Math.floor(at.b - 3), clip = { x: Math.ceil(at.x), y: y0, width: Math.floor(w - at.x - 20), height: 14 };
+        const line = await see(page, await page.screenshot({ clip }), (im, dsf) => { const { d, w, h } = im[0], mean = []; for (let y = 0; y < h; y++) { const s = [0, 0, 0]; for (let x = 0; x < w; x++) for (let k = 0; k < 3; k++) s[k] += d[(y * w + x) * 4 + k]; mean.push(s.map((v) => v / w)); }
+          let m = 0, row = -1; for (let y = 2; y < h - 2; y++) for (let k = 0; k < 3; k++) { const v = Math.abs(mean[y][k] - (mean[y - 2][k] + mean[y + 2][k]) / 2); if (v > m) { m = v; row = y; } } return { m: +m.toFixed(1), row, n: h, px: row < 0 ? [] : mean[row].map(Math.round), by: row < 2 ? [] : mean[row - 2].map(Math.round) }; }, dsf);
+        rows += line.n; most = Math.max(most, line.m); if (line.m > 7) bad(t0 + ' ' + route + ': a line runs along the end of the band ' + JSON.stringify(line));
+      }
+      console.log('  ' + t0 + ': no line along the band\'s end (' + rows + ' rows of pixels read, at most ' + most + ' of 255 from the rows beside them)');
       for (const e of page.errors.splice(0)) bad(t0 + ' sky: ' + e);
       await ctx.close();
     }));

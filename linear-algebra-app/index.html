@@ -198,7 +198,7 @@
     @supports (overflow: clip) { html.dark .sky, html.dark .hz { display: block; } } /* a browser without it (Safari before 16) would scroll sideways: no band there */
     html.dark .hd { padding-bottom: calc(var(--hz-gap) + var(--hz-drop) + var(--hz-tail)); } /* the band has its own room between the heading and what follows; light mode has none */
     .sky, .hz { position: absolute; left: 50%; width: 100vw; margin-left: -50vw; }
-    .sky { z-index: -2; top: -8rem; bottom: 0; overflow: hidden; background: var(--band); }
+    .sky { z-index: -2; top: -8rem; bottom: 0; background: var(--band); } /* never clipped at its end (overflow, clip-path): on a page zoomed with two fingers, whose edges fall between the screen's pixels, a row of the glow then shows through as a blue line. The dark under the arc, in the page's colour, runs past it instead (SKY) */
     .hz { z-index: -1; bottom: var(--hz-tail); height: var(--hz-drop); overflow: visible; }
     .sky svg { position: absolute; left: 0; width: 100%; bottom: var(--hz-tail); height: var(--hz-drop); overflow: visible; }
     .sky path { fill: var(--page); }
@@ -293,9 +293,9 @@
   /* KaTeX's hidden MathML copy is absolutely positioned: keep it inside the box that scrolls */
   .katex-display, .scroll-x, .step { position: relative; }
   .katex { font-size: 1.06em; }
-  .katex-display::-webkit-scrollbar, .scroll-x::-webkit-scrollbar { height: 6px; }
-  .katex-display::-webkit-scrollbar-thumb, .scroll-x::-webkit-scrollbar-thumb { background: var(--sb-thumb); border-radius: 99px; }
-  .katex-display::-webkit-scrollbar-thumb:hover, .scroll-x::-webkit-scrollbar-thumb:hover { background: var(--sb-thumb-hover); }
+  :is(.katex-display, .scroll-x, .step, .mcode, .mout)::-webkit-scrollbar { height: 6px; }
+  :is(.katex-display, .scroll-x, .step, .mcode, .mout)::-webkit-scrollbar-thumb { background: var(--sb-thumb); border-radius: 99px; }
+  :is(.katex-display, .scroll-x, .step, .mcode, .mout)::-webkit-scrollbar-thumb:hover { background: var(--sb-thumb-hover); }
 
   /* ---------- Thin scrollbars on the page, the sidebar and the chip tab rows: a rounded thumb in the app's grey on a clear track, a little
      brighter under the pointer, no arrows. Firefox takes the standard properties; Chrome, Edge and Safari take the ::-webkit-scrollbar
@@ -11974,7 +11974,7 @@ window.matchMedia('(min-width: 1024px)').addEventListener('change', (e) => { if 
 
 /* ---------- Pages ---------- */
 const ARC = 'M0 100Q500-100 1000 100', ARC_SVG = '<svg viewBox="0 0 1000 100" preserveAspectRatio="none"';
-const SKY = '<span class="sky" aria-hidden="true">' + ARC_SVG + '><path d="' + ARC + 'V1000H0z"/></svg></span>' +
+const SKY = '<span class="sky" aria-hidden="true">' + ARC_SVG + '><path d="' + ARC + 'V300H0z"/></svg></span>' +
   ARC_SVG + ' class="hz" aria-hidden="true"><defs><linearGradient id="hz-ink"><stop offset="0" stop-color="#7EB7FF" stop-opacity=".35"/><stop offset=".6" stop-color="#D5EAFF"/><stop offset="1" stop-color="#7EB7FF" stop-opacity=".35"/></linearGradient></defs>' +
   '<path d="' + ARC + '" stroke-width="7" opacity=".14"/><path d="' + ARC + '" stroke-width="3.5" opacity=".28"/><path d="' + ARC + '" stroke-width="1.5"/></svg>';
 function pageHead(kicker, title, lede, right = '') {
