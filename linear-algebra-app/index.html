@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#FAFAFA">
 <title>CLA1 Linear Algebra · Study app</title>
 <meta name="description" content="Unofficial exam-prep app for the Linear Algebra half of CLA1: rules, question types, worked examples and practice with exact answers.">
+<!-- Opened from the study site, and going back to it, the two pages cross-fade: its pages have this rule too -->
+<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
 <script>
   // Set light/dark before the first paint, so the page never flashes.
   (function () {
@@ -404,6 +406,7 @@
      the same in both still: the bars, the sidebar), while the new page's sections fade in and rise as they always did: the content fades
      out and the new one fades in */
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .32s; }
+  #main:empty + footer { visibility: hidden; } /* while the app opens: not alone at the top of an empty page */
   /* between the home screen and the course map: the small map and the large one are the same thing, so one grows into the other */
   html.vt-map :is(.hm-mini, .ov-canvas) { view-transition-name: course-map; }
   ::view-transition-group(course-map) { animation-duration: .42s; animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
